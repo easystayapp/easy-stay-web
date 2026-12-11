@@ -1,0 +1,129 @@
+"use client";
+
+import { Command as CommandPrimitive, defaultFilter } from "cmdk";
+import { signOut } from "firebase/auth";
+import { Dialog as DialogPrimitive } from "radix-ui";
+import { CornerDownLeft, LogOut, Search } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { firebaseAuth } from "@/lib/client/firebase";
+import { SECTIONS, lookupActions } from "./nav";
+import { useQueueBadges } from "./queue-counts";
+
+const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+
+/** "⌘K" on a Mac, "Ctrl K" elsewhere. */
+export function ShortcutHint({ className = "" }: { className?: string }) {
+  const [mac, setMac] = useState(true);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => setMac(isMac()), []);
+  return (
+    <kbd className={`rounded-md border border-current/20 px-1.5 py-0.5 font-sans text-[11px] font-semibold ${className}`}>
+      {mac ? "⌘K" : "Ctrl K"}
+    </kbd>
+  );
+}
+
+/** Opens on ⌘K / Ctrl+K from anywhere in the console. */
+export function useCommandShortcut(setOpen: (fn: (open: boolean) => boolean) => void) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        setOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [setOpen]);
+}
+
+const itemClass =
+  "flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold text-ink select-none data-[selected=true]:bg-blush data-[selected=true]:text-brand-dark";
+const groupClass = "p-1.5 **:[[cmdk-group-heading]]:px-3 **:[[cmdk-group-heading]]:pt-2 **:[[cmdk-group-heading]]:pb-1 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-semibold **:[[cmdk-group-heading]]:text-muted-2";
+
+/** Jump to any page, or look up a user (email, phone, name) or a listing (id). */
+export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const router = useRouter();
+  const badges = useQueueBadges();
+  const [q, setQ] = useState("");
+  const lookups = lookupActions(q);
+
+  const go = (href: string) => {
+    onOpenChange(false);
+    setQ("");
+    router.push(href);
+  };
+
+  return (
+    <DialogPrimitive.Root open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) setQ(""); }}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-ink/30 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+        <DialogPrimitive.Content
+          aria-describedby={undefined}
+          className="fixed top-[12vh] left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_-12px_rgb(28_25_30/0.35)] ring-1 ring-ink/10 outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] motion-reduce:animate-none"
+        >
+          <DialogPrimitive.Title className="sr-only">Search the admin</DialogPrimitive.Title>
+          <CommandPrimitive
+            loop
+            label="Search the admin"
+            // Look-ups are built from what was typed, so they always match; pages use cmdk's fuzzy score.
+            filter={(value, search, keywords) => (value.startsWith("lookup ") ? 1 : defaultFilter(value, search, keywords))}
+          >
+            <div className="flex items-center gap-3 border-b px-4">
+              <Search className="size-4 shrink-0 text-muted-2" aria-hidden />
+              <CommandPrimitive.Input
+                value={q}
+                onValueChange={setQ}
+                placeholder="Jump to a page, or type an email, phone or id"
+                className="h-14 w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-muted-2"
+              />
+            </div>
+            <CommandPrimitive.List className="max-h-[min(60vh,26rem)] overflow-y-auto overscroll-contain">
+              <CommandPrimitive.Empty className="px-4 py-8 text-center text-sm text-muted-2">
+                Nothing matches. Try an email, a phone number or an id.
+              </CommandPrimitive.Empty>
+              {lookups.length > 0 && (
+                <CommandPrimitive.Group heading="Look up" className={groupClass}>
+                  {lookups.map((l) => (
+                    <CommandPrimitive.Item key={l.href} value={`lookup ${l.href}`} onSelect={() => go(l.href)} className={itemClass}>
+                      <Search className="size-4 shrink-0 text-muted-2" aria-hidden />
+                      <span className="min-w-0 flex-1 truncate">{l.label}</span>
+                      <CornerDownLeft className="size-3.5 shrink-0 text-muted-2" aria-hidden />
+                    </CommandPrimitive.Item>
+                  ))}
+                </CommandPrimitive.Group>
+              )}
+              {SECTIONS.map((s) => (
+                <CommandPrimitive.Group key={s.title ?? "home"} heading={s.title ?? "Pages"} className={groupClass}>
+                  {s.items.map(({ href, label, icon: Icon }) => (
+                    <CommandPrimitive.Item key={href} value={label} keywords={[href.slice(1)]} onSelect={() => go(href)} className={itemClass}>
+                      <Icon className="size-4 shrink-0 text-muted-2" aria-hidden />
+                      <span className="flex-1">{label}</span>
+                      {badges[href] && (
+                        <span className={`rounded-full px-1.5 text-[11px] font-extrabold tabular-nums ${badges[href]!.urgent ? "bg-brand text-white" : "bg-surface text-muted-2"}`}>
+                          {badges[href]!.text} waiting
+                        </span>
+                      )}
+                    </CommandPrimitive.Item>
+                  ))}
+                </CommandPrimitive.Group>
+              ))}
+              <CommandPrimitive.Group heading="Account" className={groupClass}>
+                <CommandPrimitive.Item value="Sign out" onSelect={() => { onOpenChange(false); void signOut(firebaseAuth()); }} className={itemClass}>
+                  <LogOut className="size-4 shrink-0 text-muted-2" aria-hidden />
+                  Sign out
+                </CommandPrimitive.Item>
+              </CommandPrimitive.Group>
+            </CommandPrimitive.List>
+            <div className="flex items-center gap-4 border-t bg-surface/60 px-4 py-2 text-xs text-muted-2">
+              <span><kbd className="font-sans font-semibold">↑↓</kbd> to move</span>
+              <span><kbd className="font-sans font-semibold">Enter</kbd> to open</span>
+              <span><kbd className="font-sans font-semibold">Esc</kbd> to close</span>
+            </div>
+          </CommandPrimitive>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}

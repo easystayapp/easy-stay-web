@@ -145,6 +145,9 @@ export function useNow() {
   return now;
 }
 
+/** Fired on window after any admin action succeeds, so the sidebar's queue counts can refresh. */
+export const ADMIN_CHANGED = "easystay-admin:changed";
+
 /** Runs a mutation with busy + error state. */
 export function useAction() {
   const [busy, setBusy] = useState(false);
@@ -157,6 +160,7 @@ export function useAction() {
     try {
       await fn();
       setDone(okMsg);
+      window.dispatchEvent(new Event(ADMIN_CHANGED));
       return true;
     } catch (e) {
       setError((e as Error).message);

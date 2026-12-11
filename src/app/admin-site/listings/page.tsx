@@ -202,9 +202,10 @@ function Results() {
             </thead>
             <tbody className="divide-y divide-line">
               {data?.items.map((l) => (
-                <tr key={l.id} className="hover:bg-surface-2">
+                <tr key={l.id} className="relative focus-within:bg-surface-2 hover:bg-surface-2">
                   <td className="px-4 py-2.5">
-                    <Link href={`/listings?id=${encodeURIComponent(l.id)}`} className="font-bold text-ink">{l.name}</Link>
+                    {/* The link's ::after covers the row, so the whole row opens the listing. */}
+                    <Link href={`/listings?id=${encodeURIComponent(l.id)}`} className="font-bold text-ink no-underline outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand">{l.name}</Link>
                     {l.adminBlocked && <span className="ml-2"><Pill tone="red">Blocked</Pill></span>}
                   </td>
                   <td className="px-4 py-2.5 text-muted-2">{[l.locality, cityLabel(l.city)].filter(Boolean).join(", ")}</td>
