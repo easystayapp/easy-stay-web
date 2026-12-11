@@ -162,6 +162,9 @@ export async function seedDemoData(repos: Repositories, now = new Date()): Promi
       ratingSummary: emptySummary(),
       unitId: null,
       availableBeds: null,
+      adminBlocked: false,
+      adminBlockReason: null,
+      featuredUntil: null,
       createdAt: publishedAt,
       updatedAt: publishedAt,
     });

@@ -198,6 +198,12 @@ export interface Property {
   unitId: ID | null;
   /** Free beds of a managed PG room (app-managed listings only). */
   availableBeds: number | null;
+  /** Set by EasyStay: hidden from everyone but the owner. The website never writes it. */
+  adminBlocked: boolean;
+  /** Shown to the owner as "Blocked by EasyStay: {reason}". */
+  adminBlockReason: string | null;
+  /** Featured (shown first, with a chip) while in the future. Written by the Worker only. */
+  featuredUntil: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }

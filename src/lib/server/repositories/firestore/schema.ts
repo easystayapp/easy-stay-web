@@ -219,6 +219,9 @@ export function propertyIn(id: string, d: Doc, contact: Doc | null, cities: City
     ratingSummary: ratingSummaryIn(d.rating),
     unitId: typeof d.unitId === "string" && d.unitId ? d.unitId : null,
     availableBeds: num(d.availableBeds),
+    adminBlocked: d.adminBlocked === true,
+    adminBlockReason: typeof d.adminBlockReason === "string" && d.adminBlockReason ? d.adminBlockReason : null,
+    featuredUntil: date(d.featuredUntil),
     createdAt: created,
     updatedAt: date(d.updatedAt) ?? created,
   };

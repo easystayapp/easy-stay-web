@@ -16,7 +16,8 @@
     "vercel:env": "tsx scripts/vercel-env.ts",
     "env:service-account": "tsx scripts/env-from-service-account.ts",
     "seed:content": "tsx scripts/seed-content.ts",
-    "admin:create": "tsx scripts/make-admin.ts"
+    "admin:create": "tsx scripts/make-admin.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1164.0",
@@ -43,7 +44,8 @@
     "eslint-config-next": "^16.4.5",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": "22.x"

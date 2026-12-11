@@ -250,6 +250,9 @@ export async function createProperty(
     ratingSummary: emptySummary(),
     unitId: null,
     availableBeds: null,
+    adminBlocked: false,
+    adminBlockReason: null,
+    featuredUntil: null,
     createdAt: now,
     updatedAt: now,
   });
