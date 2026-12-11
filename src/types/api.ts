@@ -111,6 +111,8 @@ export interface PropertyDetail extends PropertyCard {
   availableBeds: number | null;
   /** Belongs to a room in the app's Manage tab: its owner edits it in the app. */
   managedInApp: boolean;
+  /** Only for the owner viewing their own blocked listing; null for everyone else. */
+  adminBlockReason: string | null;
   owner: OwnerProfile;
   viewerIsOwner: boolean;
   expiresAt: string | null;
@@ -236,6 +238,8 @@ export interface OwnerListing extends PropertyCard {
   /** Belongs to a room in the app's Manage tab: read-only on the website. */
   managedInApp: boolean;
   availableBeds: number | null;
+  /** Set only when EasyStay blocked the listing; shown as "Blocked by EasyStay: {reason}". */
+  adminBlockReason: string | null;
 }
 
 export interface ReminderItem {
@@ -260,6 +264,8 @@ export interface EditableProperty {
   publishedAt: string | null;
   expiresAt: string | null;
   viewCount: number;
+  /** Set only when EasyStay blocked the listing; shown as "Blocked by EasyStay: {reason}". */
+  adminBlockReason: string | null;
   input: PropertyInput;
 }
 

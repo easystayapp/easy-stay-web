@@ -46,7 +46,7 @@ import type { PropertySafety } from "@/lib/domain/ops";
 import { deleteMedia, verifyPhotos } from "./media";
 import { popularIn } from "./content";
 import { sendListingEvent } from "./events";
-import { factorAverages, toDetail, toEditable, toInput, toOwnerListing } from "./mappers";
+import { blockReason, factorAverages, toDetail, toEditable, toInput, toOwnerListing } from "./mappers";
 import { requireOwner } from "./users";
 
 const CANDIDATE_LIMIT = 500;
@@ -143,7 +143,8 @@ export async function getPropertyDetail(
   const p = await loadProperty(repos, id);
   const isOwner = auth?.uid === p.ownerId;
   // Rented listings stay viewable (shown as "Sold out") so saved and shared links still explain themselves.
-  if (!isOwner && !isPubliclyVisible(p) && p.status !== "rented") {
+  // Blocked listings are never shown to anyone but their owner.
+  if (!isOwner && (p.adminBlocked || (!isPubliclyVisible(p) && p.status !== "rented"))) {
     throw new DomainError("not_found", "This property is no longer available. It may have been rented or expired.");
   }
   const [owner, theirs, safety] = await Promise.all([
@@ -191,6 +192,9 @@ async function loadOwned(repos: Repositories, auth: AuthUser, id: string) {
 }
 
 export const MANAGED_IN_APP = "This listing follows a room in the EasyStay app. Manage it in the app.";
+export const BLOCKED_PREFIX = "Blocked by EasyStay: ";
+/** Actions that would bring a listing back in front of seekers. */
+const REVIVING_ACTIONS: readonly ListingAction[] = ["publish", "resume", "repost"];
 
 /**
  * An owned listing the website may change. Listings with a `unitId` belong to
@@ -300,6 +304,9 @@ export async function applyAction(
     throw new DomainError("invalid_input", "Unknown action.");
   }
   const { p } = await loadChangeable(repos, auth, id);
+  if (p.adminBlocked && REVIVING_ACTIONS.includes(action as ListingAction)) {
+    throw new DomainError("forbidden", BLOCKED_PREFIX + blockReason(p));
+  }
   await assertActive(repos, auth);
   // An admin-hidden listing can't be brought back by its owner.
   if (action !== "pause" && action !== "rented") await assertNotHidden(repos, id);

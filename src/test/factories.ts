@@ -1,4 +1,6 @@
-import { RATING_FACTORS, type Property, type RatingFactor } from "@/lib/domain/types";
+import { RATING_FACTORS, type Property, type RatingFactor, type User } from "@/lib/domain/types";
+import type { AuthUser } from "@/lib/server/auth";
+import { memoryStore } from "@/lib/server/repositories/memory";
 
 const DAY = 86_400_000;
 
@@ -42,4 +44,43 @@ export function makeProperty(overrides: Partial<Property> = {}): Property {
     updatedAt: new Date(now - DAY),
     ...overrides,
   };
+}
+
+/** An ordinary signed-in person, or an approved owner with owner tools on. */
+export function makeUser(id: string, owner = false): User {
+  const now = new Date();
+  return {
+    id,
+    displayName: owner ? "Rahul" : "Asha",
+    email: `${id}@example.com`,
+    phone: null,
+    photoUrl: null,
+    role: owner ? "owner" : null,
+    ownerRequest: null,
+    ownerRequestedAt: null,
+    owner: owner
+      ? {
+          enabled: true,
+          enabledAt: now,
+          contactPhone: "+919876543210",
+          whatsappPhone: null,
+          contactMethod: "both",
+          greeting: null,
+          notify: { expiryReminders: true, newRating: true, weeklySummary: false },
+        }
+      : null,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export function makeAuth(uid: string): AuthUser {
+  return { uid, email: `${uid}@example.com`, name: null, picture: null, emailVerified: true, admin: false, authTime: Date.now(), idToken: "test-token" };
+}
+
+/** Stores the users and listings in the in-memory database. */
+export function seed({ users = [], properties = [] }: { users?: User[]; properties?: Property[] }) {
+  const s = memoryStore();
+  for (const u of users) s.users.set(u.id, u);
+  for (const p of properties) s.properties.set(p.id, p);
 }

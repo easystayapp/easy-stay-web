@@ -39,6 +39,7 @@ import {
 import type { ContactInfo, PropertyDetail, RatingsResponse } from "@/types/api";
 import { availabilityLabel, formatDate, formatRupees } from "@/lib/domain/format";
 import type { Amenity, ContactChannel } from "@/lib/domain/types";
+import { BlockedNotice } from "@/components/property/blocked-notice";
 
 const AMENITY_ICON: Record<Amenity, LucideIcon> = { wifi: Wifi, ac: Snowflake, parking: Car, attached_bath: Bath };
 
@@ -172,6 +173,7 @@ export function PropertyDetails() {
     <div className="flex flex-col gap-3 rounded-[20px] border border-blush-line bg-blush p-4">
       <span className="text-sm font-bold text-brand-dark">This is your listing{p.status !== "active" ? ` · ${p.status}` : ""}</span>
       {p.managedInApp && <span className="text-xs text-muted-2">This listing follows a room you manage in the EasyStay app. Change it there.</span>}
+      <BlockedNotice reason={p.adminBlockReason} />
       <div className="flex gap-2">
         {!p.managedInApp && (
           <ButtonLink href={`/my-listings/${p.id}/edit`} variant="primary" size="sm" className="flex-1">

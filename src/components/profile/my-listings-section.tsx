@@ -14,6 +14,7 @@ import { api, errorMessage } from "@/lib/client/api";
 import type { Me, OwnerListing, OwnerListingsResponse } from "@/types/api";
 import { firstName, formatRupees } from "@/lib/domain/format";
 import type { ListingStatus } from "@/lib/domain/types";
+import { BlockedNotice } from "@/components/property/blocked-notice";
 
 type FilterKey = "all" | ListingStatus;
 
@@ -65,6 +66,17 @@ export function MyListingsSection({ me, embedded = false }: { me: Me; embedded?:
           <Smartphone aria-hidden className="size-4 shrink-0 text-brand" />
           Manage this in the EasyStay app
         </span>
+      );
+    }
+    // Blocked by EasyStay: the owner may edit, pause or mark rented, but not bring it back.
+    if (l.adminBlockReason) {
+      return (
+        <>
+          <ButtonLink href={`/my-listings/${l.id}/edit`} variant="neutral" size={sz}>Edit</ButtonLink>
+          {l.status === "active" && (
+            <Button variant="neutral" size={sz} loading={actions.isBusy(l.id, "pause")} onClick={() => actions.run(l.id, "pause")}>Pause</Button>
+          )}
+        </>
       );
     }
     switch (l.status) {
@@ -206,6 +218,7 @@ export function MyListingsSection({ me, embedded = false }: { me: Me; embedded?:
                     </div>
                   </div>
                 )}
+                <BlockedNotice reason={l.adminBlockReason} />
                 <div className="grid auto-cols-fr grid-flow-col gap-2 [&>*]:w-full">{rowActions(l, true)}</div>
               </li>
             ))}
@@ -230,6 +243,7 @@ export function MyListingsSection({ me, embedded = false }: { me: Me; embedded?:
                         <div className="flex flex-col">
                           <Link href={`/properties/${l.id}`} className="text-sm font-bold text-ink hover:text-brand">{l.title}</Link>
                           <span className="text-xs text-muted-foreground">{l.locality}, {l.city}{bedsNote(l)}</span>
+                          <BlockedNotice reason={l.adminBlockReason} className="mt-1.5" />
                         </div>
                       </div>
                     </TableCell>

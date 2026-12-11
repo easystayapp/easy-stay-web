@@ -18,6 +18,7 @@ import { api, errorMessage } from "@/lib/client/api";
 import { PROPERTY_TYPE_LABEL, SHARING_LABEL } from "@/lib/domain/catalog";
 import { checkPropertyInput, type PropertyInput } from "@/lib/domain/validation";
 import type { EditableProperty } from "@/types/api";
+import { BlockedNotice } from "@/components/property/blocked-notice";
 
 function EditProperty({ id }: { id: string }) {
   const router = useRouter();
@@ -92,6 +93,7 @@ function EditProperty({ id }: { id: string }) {
         subtitle={`${input.title || "Untitled"} · ${input.locality || "No locality"}`}
         action={<StatusBadge status={data.status} />}
       />
+      <BlockedNotice reason={data.adminBlockReason} />
 
       <Tabs value={tab} onValueChange={setTab} className="gap-6">
         <TabsList className="h-auto! w-full rounded-[14px] bg-surface p-1">
@@ -130,7 +132,7 @@ function EditProperty({ id }: { id: string }) {
       </Button>
 
       <div className="fixed inset-x-0 bottom-0 z-40 flex justify-end gap-3 border-t border-line bg-white px-5 pt-3.5 pb-6 md:static md:border-0 md:p-0">
-        {data.status === "draft" ? (
+        {data.status === "draft" && !data.adminBlockReason ? (
           <>
             <Button variant="neutral" size="lg" loading={busy === "save"} onClick={() => save(false)}>
               Save draft

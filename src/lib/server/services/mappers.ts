@@ -94,6 +94,7 @@ export function toDetail(
       memberSince: owner?.createdAt ? iso(owner.createdAt) : null,
     },
     viewerIsOwner: viewerId === p.ownerId,
+    adminBlockReason: viewerId === p.ownerId ? blockReason(p) : null,
     expiresAt: iso(p.expiresAt),
   };
 }
@@ -107,6 +108,7 @@ export function toOwnerListing(p: Property, now = new Date()): OwnerListing {
     expiresAt: iso(p.expiresAt),
     managedInApp: !!p.unitId,
     availableBeds: p.availableBeds,
+    adminBlockReason: blockReason(p),
   };
 }
 
@@ -170,6 +172,12 @@ export function toEditable(p: Property, now = new Date()): EditableProperty {
     publishedAt: iso(p.publishedAt),
     expiresAt: iso(p.expiresAt),
     viewCount: p.viewCount,
+    adminBlockReason: blockReason(p),
     input: toInput(p),
   };
+}
+
+/** The reason to show the owner of a blocked listing, or null when not blocked. */
+export function blockReason(p: Pick<Property, "adminBlocked" | "adminBlockReason">): string | null {
+  return p.adminBlocked ? p.adminBlockReason || "No reason given" : null;
 }
