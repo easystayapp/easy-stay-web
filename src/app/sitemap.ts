@@ -15,7 +15,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: absoluteUrl("/properties"), lastModified: now, changeFrequency: "hourly", priority: 0.9 },
     { url: absoluteUrl("/guides"), changeFrequency: "weekly", priority: 0.6 },
     ...GUIDES.map((g) => ({ url: absoluteUrl(`/guides/${g.slug}`), lastModified: new Date(g.updated), changeFrequency: "monthly" as const, priority: 0.6 })),
-    ...["about", "help", "terms", "privacy"].map((p) => ({ url: absoluteUrl(`/${p}`), changeFrequency: "monthly" as const, priority: 0.3 })),
+    ...["about", "help", "terms", "privacy", "delete-account"].map((p) => ({ url: absoluteUrl(`/${p}`), changeFrequency: "monthly" as const, priority: 0.3 })),
   ];
   try {
     const repos = await getRepositories();

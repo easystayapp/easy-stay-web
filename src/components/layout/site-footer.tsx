@@ -78,6 +78,7 @@ export function SiteFooter() {
           <li><Link href="/help" className={linkClass}>Help &amp; support</Link></li>
           <li><Link href="/terms" className={linkClass}>Terms of use</Link></li>
           <li><Link href="/privacy" className={linkClass}>Privacy policy</Link></li>
+          <li><Link href="/delete-account" className={linkClass}>Delete your account</Link></li>
         </Column>
       </div>
 

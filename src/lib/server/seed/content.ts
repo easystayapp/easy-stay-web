@@ -7,6 +7,7 @@
  * in-memory backend. The running app reads everything from the database.
  */
 import type { AppConfig, City, HomeContent, Page, WelcomeContent } from "@/lib/domain/content";
+import { LEGAL_PAGES } from "./legal";
 
 export const SEED_CITIES: City[] = [
   {
@@ -174,50 +175,6 @@ export const SEED_PAGES: Page[] = [
       }),
     ],
   },
-  {
-    slug: "terms",
-    title: "Terms of use",
-    intro: "[Draft — have these reviewed by your legal advisor before launch.]",
-    sections: [
-      section("Listings", {
-        items: [
-          "Owners must list only properties they own or are authorised to rent out.",
-          "Listing details, photos and rent must be accurate and kept up to date.",
-          "Listings are live for 15 days and can be reposted. EasyStay may remove listings that break these terms.",
-        ],
-      }),
-      section("Contacting owners", {
-        items: [
-          "Owner numbers are shown only to logged-in users and must be used only to enquire about the listing.",
-          "EasyStay is not a party to any rental agreement between seekers and owners.",
-        ],
-      }),
-      section("Ratings", {
-        items: [
-          "Only people who contacted the owner through EasyStay can rate a property, once each.",
-          "Ratings must be honest and based on your own experience. Owners cannot edit or delete ratings.",
-        ],
-      }),
-    ],
-  },
-  {
-    slug: "privacy",
-    title: "Privacy policy",
-    intro: "[Draft — have this reviewed by your legal advisor before launch.]",
-    sections: [
-      section("What we collect", {
-        items: [
-          "Your name and email (Google sign-in), and the contact number you add as an owner.",
-          "Listings you publish, places you save, owners you contact and ratings you give.",
-          "A count of listing views, once per person or device per day. Who viewed a listing is never shown to owners.",
-        ],
-      }),
-      section("What others see", {
-        items: [
-          "Owner numbers are shown only to logged-in seekers who choose to call or WhatsApp.",
-          "On ratings, only your first name is shown. Your number is never shown.",
-        ],
-      }),
-    ],
-  },
+  // Terms, privacy and delete-account: the app's texts, served from code (seed/legal.ts).
+  ...LEGAL_PAGES,
 ];
