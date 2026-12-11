@@ -3,10 +3,13 @@ import { notFound } from "next/navigation";
 import { Fragment, type ReactNode } from "react";
 import type { Page } from "@/lib/domain/content";
 import { getRepositories } from "@/lib/server/repositories";
-import { getPage } from "@/lib/server/services/content";
+import { getPage, legalPage } from "@/lib/server/services/content";
 import { ProsePage } from "./prose-page";
 
 async function load(slug: string): Promise<Page | null> {
+  // Legal pages live in code, so they render even when the database can't be reached.
+  const legal = legalPage(slug);
+  if (legal) return legal;
   try {
     return await getPage(await getRepositories(), slug);
   } catch (err) {

@@ -47,7 +47,7 @@ export function LoginPanel({
   onDone: () => void;
 }) {
   const { configured, signInWithGoogle, signInWithApple, refreshMe } = useAuth();
-  const [busy, setBusy] = useState<"google" | "apple" | false>(false);
+  const [busy, setBusy] = useState<"google" | "apple" | "name" | false>(false);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
 
@@ -73,7 +73,7 @@ export function LoginPanel({
   const saveName = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    setBusy("google");
+    setBusy("name");
     try {
       await api.updateProfile({ displayName: name });
       await refreshMe();

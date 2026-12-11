@@ -58,7 +58,11 @@ export async function greeting(repos: Repositories, type: PropertyType): Promise
  * (`seed/legal.ts`) so they match what the app links to; the rest from the CMS.
  */
 export async function getPage(repos: Repositories, slug: string): Promise<Page | null> {
+  return legalPage(slug) ?? repos.content.getPage(slug);
+}
+
+/** Terms, privacy or delete-account, straight from code: no database needed. Null for other slugs. */
+export function legalPage(slug: string): Page | null {
   const legal = LEGAL_PAGES.find((p) => p.slug === slug);
-  if (legal) return structuredClone(legal);
-  return repos.content.getPage(slug);
+  return legal ? structuredClone(legal) : null;
 }

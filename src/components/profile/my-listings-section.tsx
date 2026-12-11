@@ -76,6 +76,9 @@ export function MyListingsSection({ me, embedded = false }: { me: Me; embedded?:
           {l.status === "active" && (
             <Button variant="neutral" size={sz} loading={actions.isBusy(l.id, "pause")} onClick={() => actions.run(l.id, "pause")}>Pause</Button>
           )}
+          {l.status !== "rented" && l.status !== "draft" && (
+            <Button variant="soft" size={sz} onClick={() => actions.ask("mark_rented", l)}>Mark rented</Button>
+          )}
         </>
       );
     }

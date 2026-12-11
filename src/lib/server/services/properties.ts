@@ -309,7 +309,7 @@ export async function applyAction(
   }
   await assertActive(repos, auth);
   // An admin-hidden listing can't be brought back by its owner.
-  if (action !== "pause" && action !== "rented") await assertNotHidden(repos, id);
+  if (action !== "pause" && action !== "mark_rented") await assertNotHidden(repos, id);
   const now = new Date();
   if (action === "publish") {
     // A draft must be complete before going live.

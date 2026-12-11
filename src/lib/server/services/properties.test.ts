@@ -52,3 +52,9 @@ test("owner list shows the block reason", async () => {
 test("only the owner's detail view carries the block reason", async () => {
   expect((await getPropertyDetail(repos, "p1", ownerAuth)).adminBlockReason).toBe("Fake photos");
 });
+
+test("an owner can mark an EasyStay-hidden listing rented", async () => {
+  seed({ properties: [makeProperty({ id: "p4", ownerId: "o1" })] });
+  await repos.docs("propertySafety").set("p4", { hidden: true });
+  await expect(applyAction(repos, ownerAuth, "p4", "mark_rented")).resolves.toMatchObject({ status: "rented" });
+});

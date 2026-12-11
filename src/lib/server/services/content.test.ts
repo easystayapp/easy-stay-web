@@ -3,7 +3,7 @@ import { createMemoryRepositories, memoryStore } from "@/lib/server/repositories
 import type { Repositories } from "@/lib/server/repositories/types";
 import type { Page } from "@/lib/domain/content";
 import { LEGAL, LEGAL_SLUGS, missingLegalValues } from "@/lib/server/seed/legal";
-import { getPage } from "./content";
+import { getPage, legalPage } from "./content";
 
 let repos: Repositories;
 beforeEach(() => {
@@ -43,3 +43,15 @@ test("other pages still come from the CMS", async () => {
 });
 
 test("unknown slug is still null", async () => expect(await getPage(repos, "nope")).toBeNull());
+
+test("legal pages need no database", () => {
+  expect(legalPage("delete-account")?.title).toBe("Delete your EasyStay account");
+  expect(legalPage("about")).toBeNull();
+});
+
+test("delete-account: the in-app steps come before 'deleted at once'", () => {
+  const sections = legalPage("delete-account")!.sections;
+  const steps = sections.findIndex((s) => s.heading === "In the app");
+  expect(sections[steps].paragraphs).toEqual([]);
+  expect(sections[steps + 1].paragraphs).toEqual(["Your account is deleted at once."]);
+});

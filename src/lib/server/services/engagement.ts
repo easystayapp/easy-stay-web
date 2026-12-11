@@ -166,7 +166,9 @@ export async function listSaved(repos: Repositories, auth: AuthUser): Promise<Sa
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
     .map((s) => {
       const p = props.get(s.propertyId)!;
-      return { property: toCard(p), available: isPubliclyVisible(p, now), savedAt: s.createdAt.toISOString() };
+      // A listing EasyStay blocked (often for its photos) keeps none of its photos here.
+      const card = p.adminBlocked ? { ...toCard(p), coverUrl: null, photos: [] } : toCard(p);
+      return { property: card, available: isPubliclyVisible(p, now), savedAt: s.createdAt.toISOString() };
     });
 }
 

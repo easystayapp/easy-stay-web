@@ -291,15 +291,15 @@ export const LEGAL_PAGES: Page[] = [
     sections: [
       section(
         `In the app`,
-        [
-          `Your account is deleted at once.`,
-        ],
+        [],
         [
           `Open EasyStay and tap the menu button.`,
           `Tap **Account settings**.`,
           `Tap **Delete my account** and confirm with the Google or Apple account you signed in with.`,
         ],
       ),
+      // After the steps, as in the app's draft (pages show paragraphs before list items).
+      section(null, [`Your account is deleted at once.`], []),
       section(
         `Without the app`,
         [

@@ -86,7 +86,7 @@ export function NotificationsSection({ embedded = false }: { embedded?: boolean 
                           ? "expires tomorrow. Repost it to continue receiving enquiries."
                           : `expires in ${n.daysLeft} days. Is your property still available?`}
                     </span>
-                    {l && n.kind === "expired" && l.status === "expired" && (
+                    {l && n.kind === "expired" && l.status === "expired" && !l.adminBlockReason && (
                       <Button size="sm" className="self-start" onClick={() => actions.ask("repost", l)}>
                         Repost
                       </Button>

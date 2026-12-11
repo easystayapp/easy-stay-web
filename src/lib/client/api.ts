@@ -194,7 +194,7 @@ function firebaseErrorMessage(code: string): string {
     "auth/cancelled-popup-request": "Sign-in was cancelled.",
     "auth/popup-blocked": "Your browser blocked the sign-in window. Allow pop-ups and try again.",
     "auth/too-many-requests": "Too many attempts. Please wait a few minutes and try again.",
-    "auth/account-exists-with-different-credential": "This email is already used by another EasyStay account.",
+    "auth/account-exists-with-different-credential": "This email already has an EasyStay account. Try the other sign-in button (Google or Apple).",
     "auth/unauthorized-domain": "Sign-in isn't allowed on this domain yet. Add it under Firebase Authentication → Settings → Authorized domains.",
     "auth/network-request-failed": "Network error. Check your connection and try again.",
   };
