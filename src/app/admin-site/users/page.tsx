@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowLeft, MapPin, Phone, Search } from "lucide-react";
+import { ArrowLeft, Building2, CreditCard, KeyRound, MapPin, Phone, Search, UserRound, UserRoundPlus, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
+  CardHead,
   ConfirmButton,
   CopyId,
   EmptyState,
@@ -53,7 +54,7 @@ function Access({ u, reload }: { u: AdminUserDetail["user"]; reload: () => void 
     );
 
   return (
-    <Panel title="Access">
+    <Panel icon={KeyRound} title="Access">
       <p className="text-sm text-muted-2">
         Today: <span className="font-bold text-ink">{roleLabel(u.role)}</span>
         {u.banned && <>, account banned</>}.
@@ -120,7 +121,7 @@ function Plan({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
   const t = useAction();
   const now = useNow();
   return (
-    <Panel title="Plan and free premium">
+    <Panel icon={CreditCard} title="Plan and free premium">
       <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[9rem_1fr]">
         <dt className="text-muted-2">Paid plan</dt>
         <dd className="font-semibold">{planText(u.plan, now)}</dd>
@@ -203,7 +204,7 @@ function Plan({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
 function Listings({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
   return (
-    <Panel title={`Listings (${d.listings.length})`}>
+    <Panel icon={Building2} title={`Listings (${d.listings.length})`}>
       {d.listings.length === 0 ? (
         <p className="text-sm text-muted-2">No listings.</p>
       ) : (
@@ -249,34 +250,34 @@ function Detail({ uid }: { uid: string }) {
   const r = u.ownerRequest;
   return (
     <>
-      <section className="mb-4 admin-card rounded-2xl p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="flex flex-wrap items-center gap-2 text-xl font-bold">
-              {u.name || "No name"}
-              <Pill tone={roleTone(u.role)}>{roleLabel(u.role)}</Pill>
-              {u.banned && <Pill tone="red">Banned</Pill>}
-              {u.superAdmin && <Pill tone="blue">Super admin</Pill>}
-            </h2>
-            <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-2">
-              {u.email && <span>{u.email}</span>}
-              {u.phone && (
-                <a href={`tel:${u.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1 font-semibold">
-                  <Phone className="size-3.5" aria-hidden />
-                  {formatPhone(u.phone)}
-                </a>
-              )}
-              <CopyId id={u.id} />
-            </p>
-          </div>
-        </div>
-      </section>
+      <Panel
+        icon={UserRound}
+        title={
+          <span className="flex flex-wrap items-center gap-2">
+            {u.name || "No name"}
+            <Pill tone={roleTone(u.role)}>{roleLabel(u.role)}</Pill>
+            {u.banned && <Pill tone="red">Banned</Pill>}
+            {u.superAdmin && <Pill tone="blue">Super admin</Pill>}
+          </span>
+        }
+      >
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-2">
+          {u.email && <span>{u.email}</span>}
+          {u.phone && (
+            <a href={`tel:${u.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1 font-semibold">
+              <Phone className="size-3.5" aria-hidden />
+              {formatPhone(u.phone)}
+            </a>
+          )}
+          <CopyId id={u.id} />
+        </p>
+      </Panel>
 
       <div className="grid items-start gap-x-4 xl:grid-cols-2">
         <div>
           <Access u={u} reload={reload} />
           {r && (
-            <Panel title="Owner request">
+            <Panel icon={UserRoundPlus} title="Owner request">
               <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[6rem_1fr]">
                 <dt className="text-muted-2">Name</dt>
                 <dd className="font-semibold">{r.name || "Not given"}</dd>
@@ -325,25 +326,28 @@ function Results({ q }: { q: string }) {
   if (loading && !data) return <ListSkeleton rows={1} />;
   if (!data?.items.length) return <EmptyState title="No one found">Search needs the full email, the mobile number, the exact name or the user id.</EmptyState>;
   return (
-    <ul className="divide-y admin-card rounded-2xl">
-      {data.items.map((u) => (
-        <li key={u.id}>
-          <Link
-            href={`/users?uid=${encodeURIComponent(u.id)}`}
-            className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-ink no-underline hover:bg-surface"
-          >
-            <span className="min-w-0">
-              <span className="block font-bold">{u.name || "No name"}</span>
-              <span className="block text-sm text-muted-2">{[u.email, u.phone && formatPhone(u.phone)].filter(Boolean).join(", ") || u.id}</span>
-            </span>
-            <span className="flex items-center gap-2">
-              {u.plan && u.plan.activeUntil > now && <Pill tone="blue">{planName(u.plan.tier)}</Pill>}
-              <Pill tone={roleTone(u.role)}>{roleLabel(u.role)}</Pill>
-            </span>
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <section className="admin-card overflow-hidden rounded-2xl">
+      <CardHead icon={UsersRound} title="People found" right={<span className="shrink-0 text-xs text-muted-2 tabular-nums">{data.items.length}</span>} />
+      <ul className="divide-y divide-ink/[0.07]">
+        {data.items.map((u) => (
+          <li key={u.id}>
+            <Link
+              href={`/users?uid=${encodeURIComponent(u.id)}`}
+              className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-ink no-underline hover:bg-surface"
+            >
+              <span className="min-w-0">
+                <span className="block font-semibold">{u.name || "No name"}</span>
+                <span className="block text-sm text-muted-2">{[u.email, u.phone && formatPhone(u.phone)].filter(Boolean).join(", ") || u.id}</span>
+              </span>
+              <span className="flex items-center gap-2">
+                {u.plan && u.plan.activeUntil > now && <Pill tone="blue">{planName(u.plan.tier)}</Pill>}
+                <Pill tone={roleTone(u.role)}>{roleLabel(u.role)}</Pill>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

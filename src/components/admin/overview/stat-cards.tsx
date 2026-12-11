@@ -1,50 +1,151 @@
 import { ArrowUpRight, BedDouble, Building2, UserRoundCheck, UsersRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import type { AdminOverview } from "@/types/api";
 import { CardHead } from "@/components/admin/ui";
+import type { AdminOverview } from "@/types/api";
 import { fmtCount } from "./format";
 
 type Count = AdminOverview["people"]["users"];
-type Stat = { href: string; label: string; value: Count; parts: [Count, string][]; icon: LucideIcon };
+type Slice = { label: string; value: Count; color: string };
+type Stat = { href: string; label: string; icon: LucideIcon; total: Count; slices: Slice[] };
 
 const sum = (a: Count, b: Count): Count => (a == null || b == null ? null : a + b);
-const less = (a: Count, b: Count): Count => (a == null || b == null ? null : a - b);
+const less = (a: Count, b: Count): Count => (a == null || b == null ? null : Math.max(0, a - b));
 
-/** "3 live, 2 posted this week", skipping any count that couldn't be taken. */
-const line = (parts: [Count, string][]) =>
-  parts.filter(([n]) => n != null).map(([n, text]) => `${fmtCount(n)} ${text}`).join(", ") || null;
+/* Status colours match the listing mix and the stay charts, so a colour means the same thing everywhere. */
+const C = {
+  live: "var(--color-ok)",
+  rented: "var(--color-info)",
+  paused: "var(--color-pause)",
+  expired: "var(--color-star)",
+  blocked: "var(--color-brand)",
+  current: "#6d3fc0",
+  movedOut: "#0284c7",
+  quiet: "var(--color-line-2)",
+};
 
-/** The four all-time totals, each opening the page that lists them, with what's active now underneath. */
+/** The four all-time totals, each split into its parts, and each opening the page that lists them. */
 export function StatCards({ data }: { data: AdminOverview }) {
   const { listings, people, stays } = data;
   const stats: Stat[] = [
-    { href: "/listings", label: "Listings", value: listings.total, parts: [[listings.live, "live"], [listings.posted7d, "posted this week"]], icon: Building2 },
-    // Blocked owners were approved once, so they count towards the total.
-    { href: "/owners", label: "Owners", value: sum(people.owners, people.blocked), parts: [[people.owners, "approved"], [people.blocked, "blocked"]], icon: UserRoundCheck },
-    { href: "/tenants", label: "Stays", value: stays.total, parts: [[stays.current, "current"], [less(stays.total, stays.current), "moved out"]], icon: BedDouble },
-    { href: "/users", label: "Accounts", value: people.users, parts: [[people.signedIn7d, "signed in this week"]], icon: UsersRound },
+    {
+      href: "/listings",
+      label: "Listings",
+      icon: Building2,
+      total: listings.total,
+      slices: [
+        { label: "Live", value: listings.live, color: C.live },
+        { label: "Rented", value: listings.rented, color: C.rented },
+        { label: "Paused", value: listings.paused, color: C.paused },
+        { label: "Expired", value: listings.expired, color: C.expired },
+      ],
+    },
+    {
+      href: "/owners",
+      label: "Owners",
+      icon: UserRoundCheck,
+      // Blocked owners were approved once, so they count towards the total.
+      total: sum(people.owners, people.blocked),
+      slices: [
+        { label: "Approved", value: people.owners, color: C.live },
+        { label: "Blocked", value: people.blocked, color: C.blocked },
+      ],
+    },
+    {
+      href: "/tenants",
+      label: "Stays",
+      icon: BedDouble,
+      total: stays.total,
+      slices: [
+        { label: "Current", value: stays.current, color: C.current },
+        { label: "Moved out", value: less(stays.total, stays.current), color: C.movedOut },
+      ],
+    },
+    {
+      href: "/users",
+      label: "Accounts",
+      icon: UsersRound,
+      total: people.users,
+      slices: [
+        // Active: signed in during the last 7 days.
+        { label: "Active", value: people.signedIn7d, color: C.rented },
+        { label: "Inactive", value: less(people.users, people.signedIn7d), color: C.quiet },
+      ],
+    },
   ];
+
   return (
     <ul className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {stats.map(({ href, label, value, parts, icon: Icon }) => (
+      {stats.map(({ href, label, icon, total, slices }) => (
         <li key={href}>
           <Link
             href={href}
             className="group admin-card flex h-full flex-col rounded-2xl text-ink no-underline hover:border-blush-line hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           >
-            <CardHead
-              as="h3"
-              icon={Icon}
-              title={label}
-              right={<ArrowUpRight className="size-4 text-muted-2 group-hover:text-brand" aria-hidden />}
-            />
-            <span className="block px-4 pt-3 pb-4">
-              <span className="block text-[1.625rem] leading-tight font-bold tracking-tight tabular-nums">{fmtCount(value)}</span>
-              {line(parts) && <span className="mt-0.5 block text-xs text-muted-2">{line(parts)}</span>}
+            <CardHead as="h3" icon={icon} title={label} right={<ArrowUpRight className="size-4 text-muted-2 group-hover:text-brand" aria-hidden />} />
+            <span className="@container flex flex-1 items-center gap-3 px-4 py-3">
+              <Gauge total={total} slices={slices} />
+              <span className="min-w-0 flex-1 space-y-1">
+                <span className="sr-only">Total {fmtCount(total)}.</span>
+                {slices.map((s) => (
+                  <span key={s.label} className="flex items-center gap-2 text-xs">
+                    <span className="size-2 shrink-0 rounded-full" style={{ background: s.color }} aria-hidden />
+                    <span className="min-w-0 flex-1 truncate text-muted-2">{s.label}</span>
+                    <span className="font-semibold tabular-nums text-ink">{fmtCount(s.value)}</span>
+                    <span className="hidden w-10 shrink-0 rounded-md bg-ink/[0.05] py-px text-center text-[11px] tabular-nums text-muted-2 @[15rem]:inline-block">{share(s.value, total)}</span>
+                  </span>
+                ))}
+              </span>
             </span>
           </Link>
         </li>
       ))}
     </ul>
+  );
+}
+
+/** "60%" of the total, or "—" when either count is missing or there's nothing yet. */
+function share(value: Count, total: Count) {
+  if (value == null || !total) return "—";
+  return `${Math.round((value / total) * 100)}%`;
+}
+
+const W = 104;
+const STROKE = 10;
+const R = (W - STROKE) / 2;
+const CX = W / 2;
+const CY = R + STROKE / 2;
+/** Room between slices: the round caps reach STROKE/2 past each end, plus a 3px gap. */
+const GAP = (STROKE + 3) / R;
+
+const point = (a: number) => `${(CX + R * Math.cos(a)).toFixed(2)} ${(CY + R * Math.sin(a)).toFixed(2)}`;
+/** An arc over the top of the circle, from angle a to b (π is the left end, 2π the right). */
+const arc = (a: number, b: number) => `M ${point(a)} A ${R} ${R} 0 0 1 ${point(b)}`;
+
+/** A half ring split by share, with the total in the middle, kept small so the card stays short. */
+function Gauge({ total, slices }: { total: Count; slices: Slice[] }) {
+  const shown = slices.filter((s) => (s.value ?? 0) > 0);
+  const sumShown = shown.reduce((n, s) => n + (s.value ?? 0), 0);
+  const spans = shown.map((s) => ((s.value ?? 0) / sumShown) * Math.PI);
+  const pad = shown.length > 1 ? GAP / 2 : 0;
+  const arcs = shown.map((s, i) => {
+    const start = Math.PI + spans.slice(0, i).reduce((n, x) => n + x, 0);
+    const a = start + pad;
+    const b = start + spans[i] - pad;
+    return { key: s.label, color: s.color, d: arc(a, Math.max(a + 0.001, b)) };
+  });
+
+  return (
+    <span className="relative block w-[84px] shrink-0 @[15rem]:w-[94px]" aria-hidden>
+      <svg viewBox={`0 0 ${W} ${CY + STROKE / 2}`} className="block h-auto w-full overflow-visible">
+        <path d={arc(Math.PI, 2 * Math.PI)} fill="none" stroke="rgb(30 27 31 / 0.06)" strokeWidth={STROKE} strokeLinecap="round" />
+        {arcs.map((p) => (
+          <path key={p.key} d={p.d} fill="none" stroke={p.color} strokeWidth={STROKE} strokeLinecap="round" />
+        ))}
+      </svg>
+      <span className="absolute inset-x-0 bottom-0 text-center leading-none">
+        <span className="block text-[10px] text-muted-2">Total</span>
+        <span className="mt-0.5 block text-[1.0625rem] font-bold tracking-tight tabular-nums text-ink @[15rem]:text-[1.25rem]">{fmtCount(total)}</span>
+      </span>
+    </span>
   );
 }

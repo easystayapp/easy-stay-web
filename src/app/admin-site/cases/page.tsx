@@ -89,7 +89,7 @@ function Takedown({ onDone, onClose }: { onDone: () => void; onClose: () => void
   const [details, setDetails] = useState("");
   const { busy, error, done, run } = useAction();
   return (
-    <Panel title="Start a 36-hour takedown" right={<Button size="icon-sm" variant="ghost" onClick={onClose}><X aria-hidden /><span className="sr-only">Close</span></Button>}>
+    <Panel icon={Gavel} title="Start a 36-hour takedown" right={<Button size="icon-sm" variant="ghost" onClick={onClose}><X aria-hidden /><span className="sr-only">Close</span></Button>}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Listing id">
           <input className={field} value={id} onChange={(e) => setId(e.target.value.trim())} autoFocus />

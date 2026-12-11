@@ -18,6 +18,18 @@ type Admin = { uid: string; email: string | null; name: string | null };
 const AdminCtx = createContext<Admin | null>(null);
 export const useAdmin = () => useContext(AdminCtx)!;
 
+/** A page's title and one line about it, shown at the left of the top bar on wider screens. */
+type BarTitle = { title: string; description?: string };
+const BarTitleCtx = createContext<(t: BarTitle | null) => void>(() => {});
+/** Puts this page's title in the top bar while the page is open. */
+export function useBarTitle(title: string, description?: string) {
+  const set = useContext(BarTitleCtx);
+  useEffect(() => {
+    set({ title, description });
+    return () => set(null);
+  }, [set, title, description]);
+}
+
 const COLLAPSED_KEY = "easystay-admin:sidebar-collapsed";
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 
@@ -75,6 +87,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 function Frame({ admin, children }: { admin: Admin; children: React.ReactNode }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [barTitle, setBarTitle] = useState<BarTitle | null>(null);
   // Mounted only after sign-in on the client, so reading localStorage here can't mismatch the server render.
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === "1");
   const path = usePathname();
@@ -149,10 +162,20 @@ function Frame({ admin, children }: { admin: Admin; children: React.ReactNode })
 
           <div className="md:hidden"><Brand compact /></div>
 
+          {/* The page's title on the left (wider screens); search sits at the far right. */}
+          <div className="hidden min-w-0 flex-1 md:block">
+            {barTitle && (
+              <>
+                <h1 className="truncate text-lg leading-tight font-bold tracking-tight">{barTitle.title}</h1>
+                {barTitle.description && <p className="truncate text-xs text-muted-2">{barTitle.description}</p>}
+              </>
+            )}
+          </div>
+
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className={`flex h-10 min-w-0 flex-1 items-center gap-3 rounded-full border border-white bg-white/80 px-4 text-left text-sm text-muted-2 shadow-[inset_0_1px_2px_rgb(30_27_31/0.05)] hover:bg-white md:max-w-xl ${focusRing}`}
+            className={`flex h-10 min-w-0 flex-1 items-center gap-3 rounded-full border border-white bg-white/80 px-4 text-left text-sm text-muted-2 shadow-[inset_0_1px_2px_rgb(30_27_31/0.05)] hover:bg-white md:w-full md:max-w-md md:flex-none ${focusRing}`}
           >
             <Search className="size-4 shrink-0 text-brand" aria-hidden />
             <span className="min-w-0 flex-1 truncate">
@@ -164,7 +187,9 @@ function Frame({ admin, children }: { admin: Admin; children: React.ReactNode })
         </header>
 
         <main className="min-w-0 flex-1 px-2 pt-2 pb-6 md:px-4 md:pt-4">
-          <div className="mx-auto max-w-6xl">{children}</div>
+          <div className="mx-auto max-w-6xl">
+            <BarTitleCtx.Provider value={setBarTitle}>{children}</BarTitleCtx.Provider>
+          </div>
         </main>
       </div>
 

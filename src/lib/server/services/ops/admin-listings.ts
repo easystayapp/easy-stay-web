@@ -8,11 +8,14 @@ import { listingRow, newestFirst, propertiesRaw, text } from "./team-shared";
 
 const STATUSES = ["ACTIVE", "PAUSED", "EXPIRED", "RENTED"];
 
-/** Equality filters only, so Firestore needs no composite index; sorted newest first here. */
+/**
+ * Equality filters only, so Firestore needs no composite index; sorted newest first here.
+ * `limit` (1 to 100) trims the list, so the overview can ask for just the newest few.
+ */
 export async function searchListings(
   repos: Repositories,
   auth: AuthUser,
-  f: { city?: unknown; status?: unknown; blocked?: unknown; owner?: unknown },
+  f: { city?: unknown; status?: unknown; blocked?: unknown; owner?: unknown; limit?: unknown },
 ): Promise<{ items: AdminListingRow[] }> {
   await requireAdmin(repos, auth);
   const where: Where[] = [];
@@ -23,10 +26,12 @@ export async function searchListings(
   if (STATUSES.includes(status)) where.push(["status", "==", status]);
   if (f.blocked === "1" || f.blocked === true) where.push(["adminBlocked", "==", true]);
   if (owner) where.push(["ownerId", "==", owner]);
+  const asked = Number.parseInt(String(f.limit ?? ""), 10);
+  const limit = Number.isFinite(asked) ? Math.min(100, Math.max(1, asked)) : 100;
   const rows = where.length
     ? await propertiesRaw(repos).query({ where, limit: 200 })
-    : await propertiesRaw(repos).query({ orderBy: ["publishedAt", "desc"], limit: 100 });
-  return { items: rows.map(listingRow).sort(newestFirst((l) => l.publishedAt)) };
+    : await propertiesRaw(repos).query({ orderBy: ["publishedAt", "desc"], limit });
+  return { items: rows.map(listingRow).sort(newestFirst((l) => l.publishedAt)).slice(0, limit) };
 }
 
 /**

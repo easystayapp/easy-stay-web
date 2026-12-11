@@ -1,8 +1,9 @@
 "use client";
 
+import { History } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAdmin } from "@/components/admin/admin-shell";
-import { CopyId, EmptyState, ErrorCallout, Field, ListSkeleton, PageHeader, field, useAdminGet } from "@/components/admin/ui";
+import { CardHead, CopyId, EmptyState, ErrorCallout, Field, ListSkeleton, PageHeader, field, useAdminGet } from "@/components/admin/ui";
 import type { AuditEntry } from "@/lib/domain/ops";
 
 const ACTION: Record<string, string> = {
@@ -82,24 +83,27 @@ export default function Audit() {
           {target ? "Check the id, or clear the filter to see every action." : "Actions taken in this console appear here."}
         </EmptyState>
       ) : (
-        <ol className="divide-y admin-card rounded-2xl">
-          {data?.items.map((a) => (
-            <li key={a.id} className="grid gap-1 px-5 py-3 text-sm sm:grid-cols-[9rem_1fr]">
-              <time dateTime={new Date(a.at).toISOString()} className="text-xs tabular-nums text-muted-2 sm:pt-0.5">
-                {when(a.at)}
-              </time>
-              <div className="min-w-0">
-                <p className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-bold">{ACTION[a.action] ?? a.action}</span>
-                  <CopyId id={a.targetId} />
-                  <span className="text-xs text-muted-2">by {a.actorId === me.uid ? "you" : <CopyId id={a.actorId} />}</span>
-                </p>
-                <Change before={a.before} after={a.after} />
-                {a.note && <p className="mt-1 text-muted-2">“{a.note}”</p>}
-              </div>
-            </li>
-          ))}
-        </ol>
+        <section className="admin-card overflow-hidden rounded-2xl">
+          <CardHead icon={History} title={target ? "Actions on this id" : "Latest actions"} />
+          <ol className="divide-y divide-ink/[0.07]">
+            {data?.items.map((a) => (
+              <li key={a.id} className="grid gap-1 px-5 py-3 text-sm sm:grid-cols-[9rem_1fr]">
+                <time dateTime={new Date(a.at).toISOString()} className="text-xs tabular-nums text-muted-2 sm:pt-0.5">
+                  {when(a.at)}
+                </time>
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-semibold">{ACTION[a.action] ?? a.action}</span>
+                    <CopyId id={a.targetId} />
+                    <span className="text-xs text-muted-2">by {a.actorId === me.uid ? "you" : <CopyId id={a.actorId} />}</span>
+                  </p>
+                  <Change before={a.before} after={a.after} />
+                  {a.note && <p className="mt-1 text-muted-2">“{a.note}”</p>}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
       )}
     </>
   );

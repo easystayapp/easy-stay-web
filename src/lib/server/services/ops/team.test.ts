@@ -208,3 +208,29 @@ test("block writes adminBlocked and the reason only; unblock clears the flag", a
   expect(await props().get("l1")).toMatchObject({ adminBlocked: false, status: "ACTIVE", adminBlockNotified: true });
   expect(await audits()).toEqual(expect.arrayContaining(["listing.block", "listing.unblock"]));
 });
+
+test("owner requests carry the account photo, but only an https one", async () => {
+  await users().merge("p1", { photoUrl: "https://lh3.googleusercontent.com/a/asha" });
+  await users().merge("p2", { photoUrl: "javascript:alert(1)" });
+  const photos = Object.fromEntries((await listOwnerRequests(repos, admin)).items.map((r) => [r.uid, r.photoUrl]));
+  expect(photos).toEqual({ p1: "https://lh3.googleusercontent.com/a/asha", p2: null });
+});
+
+test("listing rows carry the first photo as the site shows it, but never a script link", async () => {
+  await props().merge("l1", { photoUrls: ["https://pub.example.r2.dev/listings/a.jpg", "https://example.com/b.jpg"] });
+  await props().merge("l2", { photoUrls: ["javascript:alert(1)"] });
+  await props().merge("l3", { photoUrls: ["/demo/hill-flat.jpg"] });
+  let photos = Object.fromEntries((await searchListings(repos, admin, {})).items.map((l) => [l.id, l.photo]));
+  expect(photos).toEqual({ l1: "https://pub.example.r2.dev/listings/a.jpg", l2: null, l3: "/demo/hill-flat.jpg" });
+
+  await props().merge("l1", { photoUrls: ["http://localhost:8787/files/listings/a.jpg"] });
+  await props().merge("l3", { photoUrls: ["//evil.example/x.jpg"] });
+  photos = Object.fromEntries((await searchListings(repos, admin, {})).items.map((l) => [l.id, l.photo]));
+  expect(photos).toMatchObject({ l1: "http://localhost:8787/files/listings/a.jpg", l3: null });
+});
+
+test("the newest listings can be asked for a few at a time, newest first", async () => {
+  expect((await searchListings(repos, admin, { limit: "2" })).items.map((l) => l.id)).toEqual(["l1", "l3"]);
+  expect((await searchListings(repos, admin, { limit: "0" })).items).toHaveLength(1);
+  expect((await searchListings(repos, admin, { limit: "500" })).items).toHaveLength(3);
+});

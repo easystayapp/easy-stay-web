@@ -47,8 +47,18 @@ export const Panel = ({ title, icon, children, right }: { title?: React.ReactNod
 );
 
 /** Page title, one line on what the page is for, and page-level actions on the right. */
-export const PageHeader = ({ title, description, actions }: { title: string; description?: React.ReactNode; actions?: React.ReactNode }) => (
-  <header className="mb-7 flex flex-wrap items-end justify-between gap-3">
+export const PageHeader = ({
+  title,
+  description,
+  actions,
+  className = "",
+}: {
+  title: string;
+  description?: React.ReactNode;
+  actions?: React.ReactNode;
+  className?: string;
+}) => (
+  <header className={`mb-7 flex flex-wrap items-end justify-between gap-3 ${className}`}>
     <div className="min-w-0">
       <h1 className="text-[1.5rem] leading-tight font-bold tracking-tight text-balance md:text-[1.625rem]">{title}</h1>
       {description && <p className="mt-1.5 max-w-[65ch] text-base text-muted-2">{description}</p>}

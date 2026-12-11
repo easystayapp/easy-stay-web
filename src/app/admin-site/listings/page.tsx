@@ -8,16 +8,41 @@ import type { AdminListingRow } from "@/types/api";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { CardHead, CopyId, EmptyState, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, Pill, field, useAction, useAdminGet } from "@/components/admin/ui";
+import {
+  CardHead,
+  CopyId,
+  EmptyState,
+  ErrorCallout,
+  Field,
+  ListSkeleton,
+  Note,
+  PageHeader,
+  Panel,
+  Pill,
+  field,
+  useAction,
+  useAdminGet,
+} from "@/components/admin/ui";
 import { adminFetch } from "@/lib/client/admin-api";
 import { PROPERTY_TYPE_LABEL } from "@/lib/domain/catalog";
 import type { PropertyType } from "@/lib/domain/types";
 import { WOMEN_FIRST_CHECKS, WOMEN_FIRST_LABEL, WOMEN_FIRST_VALID_DAYS, womenFirstUntil, type PropertySafety, type WomenFirstChecks } from "@/lib/domain/ops";
 
 interface Listing {
-  id: string; title: string; type: string; status: string; rent: number; city: string; locality: string;
-  ownerId: string; ownerName: string | null; ownerEmail: string | null; photo: string | null; safety: PropertySafety;
-  adminBlocked: boolean; adminBlockReason: string | null;
+  id: string;
+  title: string;
+  type: string;
+  status: string;
+  rent: number;
+  city: string;
+  locality: string;
+  ownerId: string;
+  ownerName: string | null;
+  ownerEmail: string | null;
+  photo: string | null;
+  safety: PropertySafety;
+  adminBlocked: boolean;
+  adminBlockReason: string | null;
 }
 
 const isPast = (ms: number, now = Date.now()) => now > ms;
@@ -35,7 +60,13 @@ function WomenFirstPanel({ l, reload }: { l: Listing; reload: () => void }) {
     <Panel
       icon={ShieldCheck}
       title="Women-First"
-      right={live ? <Pill tone="green">Badge live until {dateIN(until)}</Pill> : <Pill tone={until ? "amber" : "gray"}>{until ? "Lapsed, visit again" : "Not verified"}</Pill>}
+      right={
+        live ? (
+          <Pill tone="green">Badge live until {dateIN(until)}</Pill>
+        ) : (
+          <Pill tone={until ? "amber" : "gray"}>{until ? "Lapsed, visit again" : "Not verified"}</Pill>
+        )
+      }
     >
       <p className="mb-3 text-sm text-muted-2">
         Tick only what you confirmed on a site visit. All three earn the Women-First badge for {WOMEN_FIRST_VALID_DAYS} days, and saving restarts that clock.
@@ -44,14 +75,25 @@ function WomenFirstPanel({ l, reload }: { l: Listing; reload: () => void }) {
         <legend className="sr-only">Checks confirmed on the visit</legend>
         {WOMEN_FIRST_CHECKS.map((k) => (
           <label key={k} className="flex items-center gap-2 text-sm font-semibold">
-            <input type="checkbox" className="size-4 accent-primary" checked={checks[k]} onChange={(e) => setChecks({ ...checks, [k]: e.target.checked })} /> {WOMEN_FIRST_LABEL[k]}
+            <input type="checkbox" className="size-4 accent-primary" checked={checks[k]} onChange={(e) => setChecks({ ...checks, [k]: e.target.checked })} />{" "}
+            {WOMEN_FIRST_LABEL[k]}
           </label>
         ))}
       </fieldset>
       <Field label="Visit notes" hint="Kept in the audit log." className="mt-3">
         <input className={field} value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
-      <Button className="mt-3" size="sm" disabled={act.busy} onClick={() => act.run(async () => { await adminFetch(`/properties/${l.id}/women-first`, { method: "PUT", body: { ...checks, note } }); reload(); }, "Saved.")}>
+      <Button
+        className="mt-3"
+        size="sm"
+        disabled={act.busy}
+        onClick={() =>
+          act.run(async () => {
+            await adminFetch(`/properties/${l.id}/women-first`, { method: "PUT", body: { ...checks, note } });
+            reload();
+          }, "Saved.")
+        }
+      >
         Save checks
       </Button>
       <Note error={act.error} done={act.done} />
@@ -65,7 +107,11 @@ function Detail({ l, reload }: { l: Listing; reload: () => void }) {
   const [note, setNote] = useState("");
   const health = useAction();
   const mod = useAction();
-  const nocs = [["Fire", l.safety.noc.fire], ["Structural", l.safety.noc.structural], ["Electrical", l.safety.noc.electrical]] as const;
+  const nocs = [
+    ["Fire", l.safety.noc.fire],
+    ["Structural", l.safety.noc.structural],
+    ["Electrical", l.safety.noc.electrical],
+  ] as const;
   return (
     <div className="grid max-w-5xl gap-x-4 lg:grid-cols-2">
       <Panel icon={Building2} title="Listing">
@@ -77,24 +123,40 @@ function Detail({ l, reload }: { l: Listing; reload: () => void }) {
           )}
           <div className="min-w-0">
             <h3 className="text-lg font-semibold text-balance">{l.title}</h3>
-            <p className="text-sm text-muted-2">{PROPERTY_TYPE_LABEL[l.type.toLowerCase() as PropertyType] ?? sentence(l.type)} in {l.locality}, {l.city}</p>
-            <p className="mt-0.5 font-bold tabular-nums">₹{rupees.format(l.rent)}<span className="font-normal text-muted-2"> a month</span></p>
+            <p className="text-sm text-muted-2">
+              {PROPERTY_TYPE_LABEL[l.type.toLowerCase() as PropertyType] ?? sentence(l.type)} in {l.locality}, {l.city}
+            </p>
+            <p className="mt-0.5 font-bold tabular-nums">
+              ₹{rupees.format(l.rent)}
+              <span className="font-normal text-muted-2"> a month</span>
+            </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               <Pill tone={listingStatusTone(l.status.toUpperCase())}>{LISTING_STATUS[l.status.toUpperCase()] ?? sentence(l.status)}</Pill>
               {l.adminBlocked && <Pill tone="red">Blocked by EasyStay</Pill>}
               {l.safety.hidden && <Pill tone="red">Hidden on the website</Pill>}
-              {l.safety.ownerKycVerified && <Pill tone="blue"><BadgeCheck className="size-3" aria-hidden />Owner verified</Pill>}
+              {l.safety.ownerKycVerified && (
+                <Pill tone="blue">
+                  <BadgeCheck className="size-3" aria-hidden />
+                  Owner verified
+                </Pill>
+              )}
             </div>
           </div>
         </div>
         <dl className="mt-4 grid gap-x-4 gap-y-2 border-t border-ink/[0.07] pt-4 text-sm sm:grid-cols-[auto_1fr]">
           <dt className="text-muted-2">Listing</dt>
-          <dd><CopyId id={l.id} /></dd>
+          <dd>
+            <CopyId id={l.id} />
+          </dd>
           <dt className="text-muted-2">Owner</dt>
           <dd className="min-w-0">
-            <Link href={`/users?uid=${encodeURIComponent(l.ownerId)}`} className="block font-semibold">{l.ownerName ?? "No name"}</Link>
+            <Link href={`/users?uid=${encodeURIComponent(l.ownerId)}`} className="block font-semibold">
+              {l.ownerName ?? "No name"}
+            </Link>
             {l.ownerEmail && <span className="block truncate text-muted-2">{l.ownerEmail}</span>}
-            <span className="mt-1 block"><CopyId id={l.ownerId} /></span>
+            <span className="mt-1 block">
+              <CopyId id={l.ownerId} />
+            </span>
           </dd>
           <dt className="text-muted-2">NOCs</dt>
           <dd>
@@ -103,7 +165,10 @@ function Detail({ l, reload }: { l: Listing; reload: () => void }) {
                 <li key={name} className="flex gap-2">
                   <span className="w-20 text-muted-2">{name}</span>
                   {ms ? (
-                    <span className={`font-semibold tabular-nums ${isPast(ms) ? "text-brand-dark" : ""}`}>{dateIN(ms)}{isPast(ms) ? ", expired" : ""}</span>
+                    <span className={`font-semibold tabular-nums ${isPast(ms) ? "text-brand-dark" : ""}`}>
+                      {dateIN(ms)}
+                      {isPast(ms) ? ", expired" : ""}
+                    </span>
                   ) : (
                     <span className="text-muted-2">None on file</span>
                   )}
@@ -125,7 +190,19 @@ function Detail({ l, reload }: { l: Listing; reload: () => void }) {
         <Field label="Reason for the change" hint="Kept in the audit log." className="mt-3">
           <input className={field} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
-        <Button className="mt-3" size="sm" disabled={health.busy || score === ""} onClick={() => health.run(async () => { await adminFetch(`/properties/${l.id}/health`, { method: "PUT", body: { score: Number(score), publish, note } }); reload(); }, "Saved.")}>Save score</Button>
+        <Button
+          className="mt-3"
+          size="sm"
+          disabled={health.busy || score === ""}
+          onClick={() =>
+            health.run(async () => {
+              await adminFetch(`/properties/${l.id}/health`, { method: "PUT", body: { score: Number(score), publish, note } });
+              reload();
+            }, "Saved.")
+          }
+        >
+          Save score
+        </Button>
         <Note error={health.error} done={health.done} />
       </Panel>
       <WomenFirstPanel l={l} reload={reload} />
@@ -133,8 +210,21 @@ function Detail({ l, reload }: { l: Listing; reload: () => void }) {
         <BlockListing id={l.id} blocked={l.adminBlocked} reason={l.adminBlockReason} onDone={reload} />
         {l.safety.hidden && (
           <div className="mt-4 border-t border-ink/[0.07] pt-3">
-            <p className="text-sm text-muted-2"><span className="font-bold text-ink">Also hidden on the website:</span> {l.safety.hiddenReason}</p>
-            <Button className="mt-2" size="sm" variant="neutral" disabled={mod.busy} onClick={() => mod.run(async () => { await adminFetch(`/properties/${l.id}/moderate`, { method: "POST", body: { hide: false } }); reload(); }, "Shown on the website again. The owner has to resume it.")}>
+            <p className="text-sm text-muted-2">
+              <span className="font-bold text-ink">Also hidden on the website:</span> {l.safety.hiddenReason}
+            </p>
+            <Button
+              className="mt-2"
+              size="sm"
+              variant="neutral"
+              disabled={mod.busy}
+              onClick={() =>
+                mod.run(async () => {
+                  await adminFetch(`/properties/${l.id}/moderate`, { method: "POST", body: { hide: false } });
+                  reload();
+                }, "Shown on the website again. The owner has to resume it.")
+              }
+            >
               Show on the website again
             </Button>
             <Note error={mod.error} done={mod.done} />
@@ -145,7 +235,10 @@ function Detail({ l, reload }: { l: Listing; reload: () => void }) {
   );
 }
 
-interface City { name: string; label: string }
+interface City {
+  name: string;
+  label: string;
+}
 
 function Results() {
   const sp = useSearchParams();
@@ -165,27 +258,47 @@ function Results() {
   return (
     <>
       <section className="admin-card mb-4 rounded-2xl">
-      <CardHead icon={ListFilter} title="Filters" />
-      <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Field label="City">
-          <select className={field} value={filters.city} onChange={(e) => set("city", e.target.value)}>
-            <option value="">All cities</option>
-            {cities.map((c) => <option key={c.name} value={c.name}>{c.label}</option>)}
-          </select>
-        </Field>
-        <Field label="Status">
-          <select className={field} value={filters.status} onChange={(e) => set("status", e.target.value)}>
-            <option value="">Any status</option>
-            {Object.entries(LISTING_STATUS).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-          </select>
-        </Field>
-        <Field label="Owner id">
-          <input className={`${field} font-mono`} defaultValue={filters.owner} onBlur={(e) => set("owner", e.target.value.trim())} onKeyDown={(e) => e.key === "Enter" && set("owner", e.currentTarget.value.trim())} spellCheck={false} />
-        </Field>
-        <label className="flex items-end gap-2 pb-2.5 text-sm font-semibold">
-          <input type="checkbox" className="size-4 accent-primary" checked={filters.blocked === "1"} onChange={(e) => set("blocked", e.target.checked ? "1" : "")} /> Blocked only
-        </label>
-      </div>
+        <CardHead icon={ListFilter} title="Filters" />
+        <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="City">
+            <select className={field} value={filters.city} onChange={(e) => set("city", e.target.value)}>
+              <option value="">All cities</option>
+              {cities.map((c) => (
+                <option key={c.name} value={c.name}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Status">
+            <select className={field} value={filters.status} onChange={(e) => set("status", e.target.value)}>
+              <option value="">Any status</option>
+              {Object.entries(LISTING_STATUS).map(([v, label]) => (
+                <option key={v} value={v}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Owner id">
+            <input
+              className={`${field} font-mono`}
+              defaultValue={filters.owner}
+              onBlur={(e) => set("owner", e.target.value.trim())}
+              onKeyDown={(e) => e.key === "Enter" && set("owner", e.currentTarget.value.trim())}
+              spellCheck={false}
+            />
+          </Field>
+          <label className="flex items-end gap-2 pb-2.5 text-sm font-semibold">
+            <input
+              type="checkbox"
+              className="size-4 accent-primary"
+              checked={filters.blocked === "1"}
+              onChange={(e) => set("blocked", e.target.checked ? "1" : "")}
+            />{" "}
+            Blocked only
+          </label>
+        </div>
       </section>
       {error && <ErrorCallout>Couldn’t search listings: {error}</ErrorCallout>}
       {loading && !data ? (
@@ -194,36 +307,63 @@ function Results() {
         <EmptyState title="No listings match">Try another city or status, or clear the filters.</EmptyState>
       ) : (
         <section className="admin-card overflow-hidden rounded-2xl">
-        <CardHead icon={Building2} title="Listings" right={<span className="shrink-0 text-xs text-muted-2 tabular-nums">{data?.items.length ?? 0} found</span>} />
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-sm">
-            <thead className="border-b admin-well text-left text-xs text-muted-2">
-              <tr>
-                <th scope="col" className="px-4 py-2.5 font-semibold">Listing</th>
-                <th scope="col" className="px-4 py-2.5 font-semibold">Where</th>
-                <th scope="col" className="px-4 py-2.5 font-semibold">Status</th>
-                <th scope="col" className="px-4 py-2.5 text-right font-semibold">Rent</th>
-                <th scope="col" className="px-4 py-2.5 font-semibold">Posted</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-ink/[0.07]">
-              {data?.items.map((l) => (
-                <tr key={l.id} className="relative focus-within:bg-surface hover:bg-surface">
-                  <td className="px-4 py-2.5">
-                    {/* The link's ::after covers the row, so the whole row opens the listing. */}
-                    <Link href={`/listings?id=${encodeURIComponent(l.id)}`} className="font-bold text-ink no-underline outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand">{l.name}</Link>
-                    {l.adminBlocked && <span className="ml-2"><Pill tone="red">Blocked</Pill></span>}
-                  </td>
-                  <td className="px-4 py-2.5 text-muted-2">{[l.locality, cityLabel(l.city)].filter(Boolean).join(", ")}</td>
-                  <td className="px-4 py-2.5"><Pill tone={listingStatusTone(l.status)}>{LISTING_STATUS[l.status] ?? l.status}</Pill></td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">{l.rent != null ? `₹${rupees.format(l.rent)}` : "—"}</td>
-                  <td className="px-4 py-2.5 tabular-nums text-muted-2">{l.publishedAt ? dateIN(l.publishedAt) : "—"}</td>
+          <CardHead
+            icon={Building2}
+            title="Listings"
+            right={<span className="shrink-0 text-xs text-muted-2 tabular-nums">{data?.items.length ?? 0} found</span>}
+          />
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead className="border-b admin-well text-left text-xs text-muted-2">
+                <tr>
+                  <th scope="col" className="px-4 py-2.5 font-semibold">
+                    Listing
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 font-semibold">
+                    Where
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 font-semibold">
+                    Status
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 text-right font-semibold">
+                    Rent
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 font-semibold">
+                    Posted
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          {data && data.items.length >= 100 && <p className="border-t px-4 py-2 text-xs text-muted-2">Showing the first {data.items.length}. Narrow the filters to see the rest.</p>}
-        </div>
+              </thead>
+              <tbody className="divide-y divide-ink/[0.07]">
+                {data?.items.map((l) => (
+                  <tr key={l.id} className="relative focus-within:bg-surface hover:bg-surface">
+                    <td className="px-4 py-2.5">
+                      {/* The link's ::after covers the row, so the whole row opens the listing. */}
+                      <Link
+                        href={`/listings?id=${encodeURIComponent(l.id)}`}
+                        className="font-bold text-ink no-underline outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand"
+                      >
+                        {l.name}
+                      </Link>
+                      {l.adminBlocked && (
+                        <span className="ml-2">
+                          <Pill tone="red">Blocked</Pill>
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5 text-muted-2">{[l.locality, cityLabel(l.city)].filter(Boolean).join(", ")}</td>
+                    <td className="px-4 py-2.5">
+                      <Pill tone={listingStatusTone(l.status)}>{LISTING_STATUS[l.status] ?? l.status}</Pill>
+                    </td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">{l.rent != null ? `₹${rupees.format(l.rent)}` : "—"}</td>
+                    <td className="px-4 py-2.5 tabular-nums text-muted-2">{l.publishedAt ? dateIN(l.publishedAt) : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {data && data.items.length >= 100 && (
+              <p className="border-t px-4 py-2 text-xs text-muted-2">Showing the first {data.items.length}. Narrow the filters to see the rest.</p>
+            )}
+          </div>
         </section>
       )}
     </>
@@ -242,10 +382,29 @@ function Listings() {
         title="Listings"
         description="Find a listing by city, status or owner. Open one to block it, set its health score or record a Women-First visit."
         actions={
-          <form role="search" className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (input.trim()) router.push(`/listings?id=${encodeURIComponent(input.trim())}`); }}>
-            <label className="sr-only" htmlFor="listing-id">Listing id</label>
-            <input id="listing-id" className={`${field} w-56 font-mono`} placeholder="Open by listing id" value={input} onChange={(e) => setInput(e.target.value)} spellCheck={false} />
-            <Button type="submit" size="sm" variant="neutral" disabled={!input.trim()}><Search aria-hidden />Open</Button>
+          <form
+            role="search"
+            className="flex items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (input.trim()) router.push(`/listings?id=${encodeURIComponent(input.trim())}`);
+            }}
+          >
+            <label className="sr-only" htmlFor="listing-id">
+              Listing id
+            </label>
+            <input
+              id="listing-id"
+              className={`${field} w-56 font-mono`}
+              placeholder="Open by listing id"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              spellCheck={false}
+            />
+            <Button type="submit" size="sm" variant="neutral" disabled={!input.trim()}>
+              <Search aria-hidden />
+              Open
+            </Button>
           </form>
         }
       />
@@ -253,7 +412,10 @@ function Listings() {
         <Results />
       ) : (
         <>
-          <Link href="/listings" className="mb-3 inline-flex items-center gap-1 text-sm font-semibold"><ArrowLeft className="size-4" aria-hidden />All listings</Link>
+          <Link href="/listings" className="mb-3 inline-flex items-center gap-1 text-sm font-semibold">
+            <ArrowLeft className="size-4" aria-hidden />
+            All listings
+          </Link>
           {error && <ErrorCallout>Couldn’t open that listing: {error}</ErrorCallout>}
           {loading && !data ? <ListSkeleton rows={2} /> : data && <Detail key={data.id + data.safety.updatedAt} l={data} reload={reload} />}
         </>
@@ -263,5 +425,9 @@ function Listings() {
 }
 
 export default function Page() {
-  return <Suspense><Listings /></Suspense>;
+  return (
+    <Suspense>
+      <Listings />
+    </Suspense>
+  );
 }

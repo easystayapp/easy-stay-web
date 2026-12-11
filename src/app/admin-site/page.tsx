@@ -1,6 +1,7 @@
 "use client";
 
 import { CreditCard } from "lucide-react";
+import { useBarTitle } from "@/components/admin/admin-shell";
 import { AttentionList } from "@/components/admin/overview/attention-list";
 import { CityTable } from "@/components/admin/overview/city-table";
 import { FigureList } from "@/components/admin/overview/figure-list";
@@ -11,15 +12,17 @@ import { ErrorCallout, PageHeader, useAdminGet } from "@/components/admin/ui";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { AdminOverview } from "@/types/api";
 
+const TITLE = "EasyStay today";
+const ABOUT = "Every city, every owner, every listing.";
+
 export default function Overview() {
+  useBarTitle(TITLE, ABOUT);
   const { data, error } = useAdminGet<AdminOverview>("/overview");
 
   return (
     <>
-      <PageHeader
-        title="EasyStay today"
-        description="Every city, every owner, every listing."
-      />
+      {/* On wider screens the title lives in the top bar; phones keep it here. */}
+      <PageHeader className="md:hidden" title={TITLE} description={ABOUT} />
 
       {error && <ErrorCallout>Couldn’t load the overview: {error}</ErrorCallout>}
 
@@ -32,7 +35,7 @@ export default function Overview() {
           <StatCards data={data} />
           <AttentionList attention={data.attention} capped={data.queuesCapped} />
           <div className="grid gap-4 lg:grid-cols-3">
-            <div className="lg:col-span-2"><ListingMix listings={data.listings} /></div>
+            <div className="lg:col-span-2"><ListingMix total={data.listings.total} /></div>
             <FigureList
               title="Plans"
               icon={CreditCard}

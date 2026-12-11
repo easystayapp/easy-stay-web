@@ -71,16 +71,34 @@ async function countEverything(repos: Repositories, auth: AuthUser, now: Date): 
       console.error("overview: web queues failed:", e);
       return null;
     }),
-    Promise.all(cities.map(async (c) => ({ id: c.id, label: c.label, live: await count("properties", [["city", "==", c.name], ["status", "==", "ACTIVE"]]) }))),
+    // Equality filters only (city and status), which Firestore serves without a composite index.
+    Promise.all(
+      cities.map(async (c) => {
+        const inCity = (status?: string): Where[] => [["city", "==", c.name], ...(status ? ([["status", "==", status]] as Where[]) : [])];
+        const [total, live, rented, paused, expired] = await Promise.all([
+          count("properties", inCity()),
+          count("properties", inCity("ACTIVE")),
+          count("properties", inCity("RENTED")),
+          count("properties", inCity("PAUSED")),
+          count("properties", inCity("EXPIRED")),
+        ]);
+        return { id: c.id, label: c.label, name: c.name, total, live, rented, paused, expired };
+      }),
+    ),
     // One range on one field per count, so no composite index is needed.
     Promise.all(istLastDays(now, 7).map(async ({ day, start, end }) => {
       const within = (field: string): Where[] => [[field, ">=", start], [field, "<", end]];
-      const [listingsPosted, staysAdded, movedOut] = await Promise.all([
+      const [listingsPosted, tenantsAdded, ownerRequests, movedIn, movedOut, visitsBooked, listingsExpired, reportsFiled] = await Promise.all([
         count("properties", within("publishedAt")),
         count("tenancies", within("createdAt")),
+        count("users", within("ownerRequestedAt")),
+        count("tenancies", within("joinedAt")),
         count("tenancies", within("leftAt")),
+        count("visits", within("createdAt")),
+        count("properties", within("expiresAt")),
+        count("reports", within("createdAt")),
       ]);
-      return { day, listingsPosted, staysAdded, movedOut };
+      return { day, listingsPosted, tenantsAdded, ownerRequests, movedIn, movedOut, visitsBooked, listingsExpired, reportsFiled };
     })),
   ]);
 
@@ -101,6 +119,6 @@ async function countEverything(repos: Repositories, auth: AuthUser, now: Date): 
     stays: { total: allStays, current, linked },
     plans: { active: activePlans, trialsEndingThisMonth: trialsEnding },
     trend,
-    cities: perCity.sort((a, b) => (b.live ?? -1) - (a.live ?? -1) || a.label.localeCompare(b.label)),
+    cities: perCity.sort((a, b) => (b.live ?? -1) - (a.live ?? -1) || (b.total ?? -1) - (a.total ?? -1) || a.label.localeCompare(b.label)),
   };
 }

@@ -427,17 +427,35 @@ export interface AdminOverview {
   /** total: every stay ever added, current and moved out. */
   stays: { total: Count; current: Count; linked: Count };
   plans: { active: Count; trialsEndingThisMonth: Count };
-  /** Live listings per city, busiest first. */
-  cities: { id: string; label: string; live: Count }[];
+  /** Listings per city by status, the most live first. name is what listings store in `city`. */
+  cities: { id: string; label: string; name: string; total: Count; live: Count; rented: Count; paused: Count; expired: Count }[];
   /** The last seven India-time days, oldest first; today is still running. */
   trend: AdminTrendDay[];
 }
 
 /**
- * One day of the overview trend. listingsPosted counts publishedAt, which a repost
- * also sets; staysAdded counts when an owner added the stay in the app (createdAt).
+ * One day of the overview trend, each a count of documents whose date falls on that
+ * India-time day:
+ *   listingsPosted   properties.publishedAt (a repost sets it again)
+ *   tenantsAdded     tenancies.createdAt (when the owner added the tenant in the app)
+ *   ownerRequests    users.ownerRequestedAt (kept after approval; a withdrawn request drops out)
+ *   movedIn          tenancies.joinedAt (the move-in date the owner entered)
+ *   movedOut         tenancies.leftAt
+ *   visitsBooked     visits.createdAt
+ *   listingsExpired  properties.expiresAt (a renewed listing moves to its new date)
+ *   reportsFiled     reports.createdAt
  */
-export interface AdminTrendDay { day: string; listingsPosted: Count; staysAdded: Count; movedOut: Count }
+export interface AdminTrendDay {
+  day: string;
+  listingsPosted: Count;
+  tenantsAdded: Count;
+  ownerRequests: Count;
+  movedIn: Count;
+  movedOut: Count;
+  visitsBooked: Count;
+  listingsExpired: Count;
+  reportsFiled: Count;
+}
 
 /* ------------------------------------------------------------ admin team screens */
 
@@ -452,6 +470,8 @@ export interface AdminOwnerRequest {
   accountName: string;
   email: string | null;
   requestedAt: number | null;
+  /** Their Google or Apple profile photo, https only. */
+  photoUrl: string | null;
 }
 
 export interface AdminPlan { tier: string; activeUntil: number }
@@ -481,6 +501,8 @@ export interface AdminListingRow {
   adminBlockReason: string | null;
   publishedAt: number | null;
   expiresAt: number | null;
+  /** The listing's first photo: an http(s) link or a path on this site. */
+  photo: string | null;
 }
 
 /** Owners by role, or stays: the lists stop at 200 and say so. */

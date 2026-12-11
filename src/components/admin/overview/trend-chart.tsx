@@ -1,22 +1,21 @@
 "use client";
 
-import { BedDouble, Building2, CircleHelp, DoorOpen, type LucideIcon } from "lucide-react";
+import { CalendarCheck, CircleHelp, DoorOpen, Flag, Hourglass, KeyRound, type LucideIcon, UserRoundPlus, UsersRound, Building2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { CardHead } from "@/components/admin/ui";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { AdminTrendDay, Count } from "@/types/api";
 import { fmtCount } from "./format";
 
-type Key = "listingsPosted" | "staysAdded" | "movedOut";
+type Key = Exclude<keyof AdminTrendDay, "day">;
 
-/** Fixed order and colours, checked for colour-blind separation on the white card. */
-const SERIES: {
-  key: Key;
-  label: string;
-  about: string;
-  color: string;
-  icon: LucideIcon;
-}[] = [
+/**
+ * Fixed order and colours. The grid is four across, so every pair of cards that
+ * touch, side by side or one above the other, was checked for colour-blind
+ * separation on the white card. Each card is also named, so colour is never the
+ * only cue.
+ */
+const SERIES: { key: Key; label: string; about: string; color: string; icon: LucideIcon }[] = [
   {
     key: "listingsPosted",
     label: "Listings posted",
@@ -25,22 +24,57 @@ const SERIES: {
     icon: Building2,
   },
   {
-    key: "staysAdded",
-    label: "Stays added",
-    about: "Stays owners added in the app each day, counted by the day they were added, not the move-in date.",
+    key: "tenantsAdded",
+    label: "Tenants added",
+    about: "Tenants owners added in the app each day, counted by the day they were added, whatever the move-in date.",
     color: "#6d3fc0",
-    icon: BedDouble,
+    icon: UsersRound,
+  },
+  {
+    key: "ownerRequests",
+    label: "Owner requests",
+    about: "People who asked to list as an owner each day. It still counts after you approve them; a request they withdrew drops out.",
+    color: "#008a17",
+    icon: UserRoundPlus,
+  },
+  {
+    key: "movedIn",
+    label: "Moved in",
+    about: "Tenants who moved in each day, by the move-in date the owner entered. A tenant added later with an earlier date shows on that earlier day.",
+    color: "#c2367a",
+    icon: KeyRound,
   },
   {
     key: "movedOut",
     label: "Moved out",
-    about: "Stays that ended each day, by the leaving date the owner recorded.",
+    about: "Tenants who left each day, by the leaving date the owner recorded.",
     color: "#0284c7",
     icon: DoorOpen,
   },
+  {
+    key: "visitsBooked",
+    label: "Visits booked",
+    about: "Visits people asked to make each day, counted on the day they booked, whether or not the owner accepted.",
+    color: "#e8590c",
+    icon: CalendarCheck,
+  },
+  {
+    key: "listingsExpired",
+    label: "Listings expiring",
+    about: "Listings whose end date fell on each day. Today counts the ones ending later today too. A listing renewed in time moves to its new date.",
+    color: "#4c6ef5",
+    icon: Hourglass,
+  },
+  {
+    key: "reportsFiled",
+    label: "Reports filed",
+    about: "Reports people sent about listings each day, open or already handled.",
+    color: "#5c940d",
+    icon: Flag,
+  },
 ];
 
-const HEIGHT = 184;
+const HEIGHT = 152;
 const PAD = { top: 8, right: 8, bottom: 28, left: 30 };
 const FRAME = "rgb(30 27 31 / 0.12)";
 const GRID = "rgb(30 27 31 / 0.07)";
@@ -109,7 +143,7 @@ export function TrendChart({ trend }: { trend: AdminTrendDay[] }) {
         </h2>
         <p className="text-xs text-muted-2">New each day, in India time. Today is still counting.</p>
       </div>
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {SERIES.map((s) => (
           <MiniTrend
             key={s.key}
