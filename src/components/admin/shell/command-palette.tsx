@@ -39,7 +39,7 @@ export function useCommandShortcut(setOpen: (fn: (open: boolean) => boolean) => 
 }
 
 const itemClass =
-  "flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold text-ink select-none data-[selected=true]:bg-white data-[selected=true]:text-brand-dark data-[selected=true]:shadow-[0_6px_16px_-10px_rgb(90_30_70/0.45)]";
+  "flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold text-ink select-none data-[selected=true]:bg-blush data-[selected=true]:text-brand-dark data-[selected=true]:**:[svg]:text-brand";
 const groupClass = "p-1.5 **:[[cmdk-group-heading]]:px-3 **:[[cmdk-group-heading]]:pt-2 **:[[cmdk-group-heading]]:pb-1 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-semibold **:[[cmdk-group-heading]]:text-muted-2";
 
 /** Jump to any page, or look up a user (email, phone, name) or a listing (id). */
@@ -58,10 +58,10 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) setQ(""); }}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-ink/20 backdrop-blur-[3px] data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-ink/30 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <DialogPrimitive.Content
           aria-describedby={undefined}
-          className="fixed top-[12vh] left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 glass-strong overflow-hidden rounded-3xl outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] motion-reduce:animate-none"
+          className="fixed top-[12vh] left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 admin-float overflow-hidden rounded-2xl outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] motion-reduce:animate-none"
         >
           <DialogPrimitive.Title className="sr-only">Search the admin</DialogPrimitive.Title>
           <CommandPrimitive
@@ -76,7 +76,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                 value={q}
                 onValueChange={setQ}
                 placeholder="Jump to a page, or type an email, phone or id"
-                className="h-14 w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-muted-2"
+                className="h-14 w-full bg-transparent text-base text-ink outline-none placeholder:text-muted-2"
               />
             </div>
             <CommandPrimitive.List className="max-h-[min(60vh,26rem)] overflow-y-auto overscroll-contain">
@@ -101,7 +101,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                       <Icon className="size-4 shrink-0 text-muted-2" aria-hidden />
                       <span className="flex-1">{label}</span>
                       {badges[href] && (
-                        <span className={`rounded-full px-1.5 text-[11px] font-extrabold tabular-nums ${badges[href]!.urgent ? "bg-brand text-white" : "bg-ink/[0.06] text-muted-2"}`}>
+                        <span className={`rounded-full px-1.5 text-[11px] font-bold tabular-nums ${badges[href]!.urgent ? "bg-brand text-white" : "bg-blush text-brand-dark"}`}>
                           {badges[href]!.text} waiting
                         </span>
                       )}
@@ -116,7 +116,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                 </CommandPrimitive.Item>
               </CommandPrimitive.Group>
             </CommandPrimitive.List>
-            <div className="flex items-center gap-4 glass-well border-t border-white/70 px-4 py-2 text-xs text-muted-2">
+            <div className="flex items-center gap-4 admin-well border-t border-white/70 px-4 py-2 text-xs text-muted-2">
               <span><kbd className="font-sans font-semibold">↑↓</kbd> to move</span>
               <span><kbd className="font-sans font-semibold">Enter</kbd> to open</span>
               <span><kbd className="font-sans font-semibold">Esc</kbd> to close</span>

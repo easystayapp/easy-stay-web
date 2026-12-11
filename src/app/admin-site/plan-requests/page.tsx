@@ -1,6 +1,6 @@
 "use client";
 
-import { Phone } from "lucide-react";
+import { CreditCard, Phone } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -16,26 +16,26 @@ function Request({ r, onDone }: { r: AdminPlanRequest; onDone: () => void }) {
   const [open, setOpen] = useState(false);
   const now = useNow();
   return (
-    <Panel>
+    <Panel
+      icon={CreditCard}
+      title={
+        <span className="flex flex-wrap items-center gap-2">
+          <Link href={`/users?uid=${encodeURIComponent(r.uid)}`} className="text-ink">{r.name || "No name"}</Link>
+          <Pill tone={roleTone(r.role)}>{roleLabel(r.role)}</Pill>
+        </span>
+      }
+      right={r.createdAt && <span className="shrink-0 text-xs text-muted-2">Asked {ago(r.createdAt)}</span>}
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="flex flex-wrap items-center gap-2 text-lg font-extrabold">
-            <Link href={`/users?uid=${encodeURIComponent(r.uid)}`} className="text-ink">{r.name || "No name"}</Link>
-            <Pill tone={roleTone(r.role)}>{roleLabel(r.role)}</Pill>
-          </h2>
-          <p className="mt-0.5 text-sm text-muted-2">
-            Wants <span className="font-bold text-ink">{planName(r.tier)}</span>
-            {PLAN_PRICE[r.tier as PlanTier] && <> at ₹{PLAN_PRICE[r.tier as PlanTier]} a month</>}. Today: {planText(r.current, now)}.
-          </p>
-        </div>
-        <div className="flex items-center gap-3 text-xs text-muted-2">
-          {r.createdAt && <span>Asked {ago(r.createdAt)}</span>}
-          {r.phone && (
-            <a href={`tel:${r.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1.5 text-sm font-semibold">
-              <Phone className="size-3.5" aria-hidden />{formatPhone(r.phone)}
-            </a>
-          )}
-        </div>
+        <p className="text-sm text-muted-2">
+          Wants <span className="font-semibold text-ink">{planName(r.tier)}</span>
+          {PLAN_PRICE[r.tier as PlanTier] && <> at ₹{PLAN_PRICE[r.tier as PlanTier]} a month</>}. Today: {planText(r.current, now)}.
+        </p>
+        {r.phone && (
+          <a href={`tel:${r.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1.5 text-sm font-semibold">
+            <Phone className="size-3.5" aria-hidden />{formatPhone(r.phone)}
+          </a>
+        )}
       </div>
       <div className="mt-4 border-t border-ink/[0.07] pt-4">
         {open ? (

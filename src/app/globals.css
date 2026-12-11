@@ -225,107 +225,79 @@ html {
   }
 }
 
-/* ---------------------------------------------------------------------------
- * Admin console (admin.easystay.in): glass panels over a deep EasyStay canvas.
- * Ink and wine at the edges, coral and brand-red glows, a blush light behind
- * the content sheet. Only the admin uses these names; the public site is untouched.
+/* -------------------------------------------------------------------------
+ * Admin console (admin.easystay.in): EasyStay glass, split 60-30-10.
+ *   60%  frosted white: cards and panels (admin-card) over a warm canvas.
+ *   30%  blush glass and ink: sidebar, top bar, selected states, text.
+ *   10%  brand red: main actions, the active marker, urgent counts.
+ * Status colours (ok, warn, info) stay small and only label state.
+ * Every text surface is at least 70% opaque so contrast holds over the glows.
  * ------------------------------------------------------------------------- */
 
-/* The canvas everything floats on. Fixed behind every admin page. */
+/* A denser type scale for the admin, one step under the public site. Set on body so the
+   pop-ups portalled out of the shell (menu drawer, search, popovers) shrink with it. */
+body:has(.admin-ui) {
+  font-size: 0.875rem; /* 14px for text with no size of its own */
+  --text-xs: 0.71875rem; /* 11.5px */
+  --text-sm: 0.8125rem; /* 13px */
+  --text-base: 0.875rem; /* 14px */
+  --text-lg: 1rem; /* 16px */
+  --text-xl: 1.125rem; /* 18px */
+  --text-2xl: 1.3125rem; /* 21px */
+  --text-4xl: 1.875rem; /* 30px */
+}
+
+/* The warm canvas the glass frosts: blush base with soft coral and peach light. */
 @utility admin-canvas {
-  background-color: #241319;
+  background-color: #fbf4f5;
   background-image:
-    radial-gradient(58rem 40rem at 74% 34%, rgb(255 221 226 / 0.92), transparent 66%),
-    radial-gradient(40rem 30rem at 96% 96%, rgb(255 140 150 / 0.55), transparent 62%),
-    radial-gradient(44rem 34rem at 30% 70%, rgb(214 40 67 / 0.62), transparent 64%),
-    radial-gradient(36rem 28rem at 6% 8%, rgb(255 77 99 / 0.55), transparent 62%),
-    linear-gradient(160deg, #1e1b1f 0%, #3a1420 38%, #5a1a2a 62%, #2a1219 100%);
+    radial-gradient(42rem 30rem at 92% 4%, rgb(255 77 99 / 0.26), transparent 65%),
+    radial-gradient(38rem 28rem at 2% 30%, rgb(251 227 230 / 0.95), transparent 62%),
+    radial-gradient(46rem 34rem at 70% 100%, rgb(246 234 224 / 0.95), transparent 64%),
+    radial-gradient(30rem 24rem at 30% 92%, rgb(214 40 67 / 0.1), transparent 62%);
 }
 
-/* Sidebar and top bar: clear glass over the dark canvas, white text. */
-@utility glass-chrome {
-  background-color: rgb(255 255 255 / 0.09);
-  border: 1px solid rgb(255 255 255 / 0.16);
+/* 30%: blush glass for the frame (sidebar, top bar). */
+@utility admin-chrome {
+  background-color: rgb(255 241 242 / 0.7);
+  border: 1px solid rgb(255 255 255 / 0.85);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.14),
-    0 24px 48px -24px rgb(20 5 12 / 0.6);
-  -webkit-backdrop-filter: blur(26px) saturate(160%);
-  backdrop-filter: blur(26px) saturate(160%);
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    0 18px 40px -26px rgb(168 30 51 / 0.35);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
 }
 
-/* The big frosted sheet each page sits on. */
-@utility glass-sheet {
-  background-color: rgb(255 244 246 / 0.6);
-  border: 1px solid rgb(255 255 255 / 0.5);
+/* 60%: frosted white cards and panels. */
+@utility admin-card {
+  background-color: rgb(255 255 255 / 0.74);
+  border: 1px solid rgb(255 255 255 / 0.9);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.7),
-    0 40px 80px -40px rgb(30 8 16 / 0.6);
-  -webkit-backdrop-filter: blur(34px) saturate(170%);
-  backdrop-filter: blur(34px) saturate(170%);
-}
-
-/* Cards and panels inside the sheet. */
-@utility glass {
-  background-color: rgb(255 255 255 / 0.58);
-  border: 1px solid rgb(255 255 255 / 0.8);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.95),
-    0 1px 2px rgb(70 20 45 / 0.05),
-    0 16px 36px -22px rgb(90 20 45 / 0.35);
+    inset 0 1px 0 rgb(255 255 255),
+    0 1px 2px rgb(30 27 31 / 0.04),
+    0 16px 36px -24px rgb(168 30 51 / 0.28);
   -webkit-backdrop-filter: blur(18px) saturate(160%);
   backdrop-filter: blur(18px) saturate(160%);
 }
 
 /* A quieter well inside a card: table heads, footers, nested notes. */
-@utility glass-well {
-  background-color: rgb(255 255 255 / 0.45);
+@utility admin-well {
+  background-color: rgb(255 241 242 / 0.55);
 }
 
-/* Floating layers over content: the command palette, the sign-in card. */
-@utility glass-strong {
-  background-color: rgb(255 246 248 / 0.78);
-  border: 1px solid rgb(255 255 255 / 0.85);
+/* Floating layers: the command palette, the sign-in card, the phone menu. */
+@utility admin-float {
+  background-color: rgb(255 255 255 / 0.88);
+  border: 1px solid rgb(255 255 255 / 0.95);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.95),
-    0 40px 90px -24px rgb(40 8 20 / 0.55);
-  -webkit-backdrop-filter: blur(30px) saturate(180%);
-  backdrop-filter: blur(30px) saturate(180%);
+    inset 0 1px 0 rgb(255 255 255),
+    0 30px 70px -24px rgb(168 30 51 / 0.35);
+  -webkit-backdrop-filter: blur(28px) saturate(170%);
+  backdrop-filter: blur(28px) saturate(170%);
 }
 
-/* The phone menu drawer: smoked glass so white text holds over any page. */
-@utility glass-dark {
-  background-color: rgb(36 18 25 / 0.82);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.08),
-    0 0 0 1px rgb(255 255 255 / 0.08),
-    0 30px 60px -24px rgb(20 5 12 / 0.7);
-  -webkit-backdrop-filter: blur(26px) saturate(160%);
-  backdrop-filter: blur(26px) saturate(160%);
-}
-
-/* Form controls on glass. */
-@utility glass-field {
-  background-color: rgb(255 255 255 / 0.72);
-  border: 1px solid rgb(30 27 31 / 0.12);
-  box-shadow: inset 0 1px 2px rgb(70 20 45 / 0.06), 0 1px 0 rgb(255 255 255 / 0.6);
-}
-
-/* Buttons inside the admin are pills: brand red for the main action, glass for the rest. */
-.admin-ui [data-slot="button"] {
-  border-radius: 9999px;
-}
-.admin-ui [data-slot="button"][data-variant="neutral"],
-.admin-ui [data-slot="button"][data-variant="outline"] {
-  background-color: rgb(255 255 255 / 0.66);
-  border: 1px solid rgb(255 255 255 / 0.9);
-  box-shadow: inset 0 1px 0 rgb(255 255 255), 0 6px 16px -10px rgb(90 20 45 / 0.45);
-}
-.admin-ui [data-slot="button"][data-variant="neutral"]:hover,
-.admin-ui [data-slot="button"][data-variant="outline"]:hover {
-  background-color: rgb(255 255 255 / 0.92);
-}
-.admin-ui [data-slot="button"]:not([data-variant]),
-.admin-ui [data-slot="button"][data-variant="primary"],
-.admin-ui [data-slot="button"][data-variant="default"] {
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 10px 22px -12px rgb(214 40 67 / 0.8);
+/* Form controls: near-solid so typed text keeps full contrast. */
+@utility admin-field {
+  background-color: rgb(255 255 255 / 0.9);
+  border: 1px solid var(--color-line-2);
 }

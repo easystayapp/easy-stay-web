@@ -5,7 +5,7 @@
  * otherwise equality, which Firestore serves without composite indexes; a count
  * that still fails (say, a missing index) comes back as null on its own.
  */
-import { istMonthRange } from "@/lib/domain/overview";
+import { istLastDays, istMonthRange } from "@/lib/domain/overview";
 import type { AdminOverview, Count } from "@/types/api";
 import type { AuthUser } from "../../auth";
 import type { Repositories, Where } from "../../repositories/types";
@@ -44,21 +44,23 @@ async function countEverything(repos: Repositories, auth: AuthUser, now: Date): 
   const cities = await repos.content.listCities().catch(() => []);
   const [
     users, owners, signedIn7d, blocked, ownerRequests,
-    live, paused, rented, expired, adminBlocked, posted7d,
-    current, linked, activePlans, trialsEnding, planRequests, openReports,
-    queues, perCity,
+    allListings, live, paused, rented, expired, adminBlocked, posted7d,
+    allStays, current, linked, activePlans, trialsEnding, planRequests, openReports,
+    queues, perCity, trend,
   ] = await Promise.all([
     count("users"),
     count("users", [["role", "in", ["owner", "admin"]]]),
     count("users", [["lastSignInAt", ">=", weekAgo]]),
     count("users", [["role", "==", "blocked"]]),
     count("users", [["role", "==", "pending"]]),
+    count("properties"),
     listings("ACTIVE"),
     listings("PAUSED"),
     listings("RENTED"),
     listings("EXPIRED"),
     count("properties", [["adminBlocked", "==", true]]),
     count("properties", [["publishedAt", ">=", weekAgo]]),
+    count("tenancies"),
     count("tenancies", [["leftAt", "==", null]]),
     count("tenancies", [["leftAt", "==", null], ["linkedUid", "!=", null]]),
     count("users", [["plan.activeUntil", ">", t]]),
@@ -70,6 +72,16 @@ async function countEverything(repos: Repositories, auth: AuthUser, now: Date): 
       return null;
     }),
     Promise.all(cities.map(async (c) => ({ id: c.id, label: c.label, live: await count("properties", [["city", "==", c.name], ["status", "==", "ACTIVE"]]) }))),
+    // One range on one field per count, so no composite index is needed.
+    Promise.all(istLastDays(now, 7).map(async ({ day, start, end }) => {
+      const within = (field: string): Where[] => [[field, ">=", start], [field, "<", end]];
+      const [listingsPosted, staysAdded, movedOut] = await Promise.all([
+        count("properties", within("publishedAt")),
+        count("tenancies", within("createdAt")),
+        count("tenancies", within("leftAt")),
+      ]);
+      return { day, listingsPosted, staysAdded, movedOut };
+    })),
   ]);
 
   return {
@@ -85,9 +97,10 @@ async function countEverything(repos: Repositories, auth: AuthUser, now: Date): 
     },
     queuesCapped: queues?.capped ?? false,
     people: { users, owners, signedIn7d, blocked },
-    listings: { live, paused, rented, expired, blocked: adminBlocked, posted7d },
-    stays: { current, linked },
+    listings: { total: allListings, live, paused, rented, expired, blocked: adminBlocked, posted7d },
+    stays: { total: allStays, current, linked },
     plans: { active: activePlans, trialsEndingThisMonth: trialsEnding },
+    trend,
     cities: perCity.sort((a, b) => (b.live ?? -1) - (a.live ?? -1) || a.label.localeCompare(b.label)),
   };
 }

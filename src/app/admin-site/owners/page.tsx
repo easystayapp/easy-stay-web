@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pill, Segmented, field, useAdminGet, useNow } from "@/components/admin/ui";
+import { UserRoundCheck } from "lucide-react";
+import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pill, Segmented, field, useAdminGet, useNow } from "@/components/admin/ui";
 import { planName } from "@/components/admin/team/labels";
 import { dateIN } from "@/lib/client/admin-api";
 import { formatPhone } from "@/lib/domain/format";
@@ -22,13 +23,13 @@ const haystack = (u: AdminUserRow) => `${u.name} ${u.email ?? ""} ${u.phone ?? "
 
 function OwnerCards({ rows, now }: { rows: AdminUserRow[]; now: number }) {
   return (
-    <ul className="glass divide-y divide-ink/[0.07] rounded-3xl md:hidden">
+    <ul className="divide-y divide-ink/[0.07] md:hidden">
       {rows.map((u) => {
         const plan = u.plan && u.plan.activeUntil > now ? u.plan : null;
         const trial = u.trialEndsAt && u.trialEndsAt > now ? u.trialEndsAt : null;
         return (
           <li key={u.id}>
-            <Link href={`/users?uid=${encodeURIComponent(u.id)}`} className="block px-4 py-3 text-ink no-underline hover:bg-white/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
+            <Link href={`/users?uid=${encodeURIComponent(u.id)}`} className="block px-4 py-3 text-ink no-underline hover:bg-surface focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
               <span className="flex items-center justify-between gap-2">
                 <span className="min-w-0 truncate font-bold">{u.name || "No name"}</span>
                 {plan ? <Pill tone="blue">{planName(plan.tier)}</Pill> : <span className="text-xs text-muted-2">Free</span>}
@@ -45,7 +46,7 @@ function OwnerCards({ rows, now }: { rows: AdminUserRow[]; now: number }) {
 
 function OwnerTable({ rows, now }: { rows: AdminUserRow[]; now: number }) {
   return (
-    <div className="glass hidden overflow-x-auto rounded-3xl md:block">
+    <div className="hidden overflow-x-auto md:block">
       <table className="w-full min-w-[40rem] text-left text-sm">
         <thead>
           <tr className="border-b border-ink/[0.07] text-xs text-muted-2">
@@ -60,7 +61,7 @@ function OwnerTable({ rows, now }: { rows: AdminUserRow[]; now: number }) {
             const plan = u.plan && u.plan.activeUntil > now ? u.plan : null;
             const trial = u.trialEndsAt && u.trialEndsAt > now ? u.trialEndsAt : null;
             return (
-              <tr key={u.id} className="relative focus-within:bg-white/50 hover:bg-white/50">
+              <tr key={u.id} className="relative focus-within:bg-surface hover:bg-surface">
                 <td className="px-5 py-3">
                   <Link
                     href={`/users?uid=${encodeURIComponent(u.id)}`}
@@ -112,7 +113,6 @@ function Owners() {
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         />
-        {data && <p className="text-sm text-muted-2">{q ? `${rows.length} of ${data.items.length}` : `${data.items.length}${data.capped ? "+" : ""}`} shown</p>}
       </div>
       {error ? (
         <ErrorCallout>Couldn’t load owners: {error}</ErrorCallout>
@@ -124,8 +124,15 @@ function Owners() {
         <EmptyState title="No match">No owner here matches “{filter.trim()}”. To look past this list, use All users.</EmptyState>
       ) : (
         <>
-          <OwnerCards rows={rows} now={now} />
-          <OwnerTable rows={rows} now={now} />
+          <section className="admin-card overflow-hidden rounded-2xl">
+            <CardHead
+              icon={UserRoundCheck}
+              title={STATUSES.find(([s]) => s === status)?.[1] ?? "Owners"}
+              right={<span className="shrink-0 text-xs text-muted-2 tabular-nums">{q ? `${rows.length} of ${data.items.length}` : `${data.items.length}${data.capped ? "+" : ""}`} shown</span>}
+            />
+            <OwnerCards rows={rows} now={now} />
+            <OwnerTable rows={rows} now={now} />
+          </section>
           {data.capped && <p className="mt-3 px-1 text-xs text-muted-2">Showing the first 200. Find anyone else by email or phone in All users.</p>}
         </>
       )}

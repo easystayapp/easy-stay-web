@@ -1,6 +1,6 @@
 "use client";
 
-import { MapPin, Phone } from "lucide-react";
+import { MapPin, Phone, UserRoundPlus } from "lucide-react";
 import Link from "next/link";
 import { EmptyState, ErrorCallout, ListSkeleton, PageHeader, Panel, useAdminGet } from "@/components/admin/ui";
 import { OwnerRequestActions } from "@/components/admin/team/owner-request-actions";
@@ -10,17 +10,15 @@ import type { AdminOwnerRequest } from "@/types/api";
 
 function Request({ r, onDone }: { r: AdminOwnerRequest; onDone: () => void }) {
   return (
-    <Panel>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-lg font-extrabold">{r.name || "No name given"}</h2>
-          <p className="text-sm text-muted-2">
-            <Link href={`/users?uid=${encodeURIComponent(r.uid)}`}>{r.accountName && r.accountName !== r.name ? r.accountName : "Open account"}</Link>
-            {r.email && <> ({r.email})</>}
-          </p>
-        </div>
-        {r.requestedAt && <span className="text-xs text-muted-2">Asked {ago(r.requestedAt)}</span>}
-      </div>
+    <Panel
+      icon={UserRoundPlus}
+      title={r.name || "No name given"}
+      right={r.requestedAt && <span className="shrink-0 text-xs text-muted-2">Asked {ago(r.requestedAt)}</span>}
+    >
+      <p className="text-sm text-muted-2">
+        <Link href={`/users?uid=${encodeURIComponent(r.uid)}`}>{r.accountName && r.accountName !== r.name ? r.accountName : "Open account"}</Link>
+        {r.email && <> ({r.email})</>}
+      </p>
       <dl className="mt-3 grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[6rem_1fr]">
         <dt className="text-muted-2">Phone</dt>
         <dd>

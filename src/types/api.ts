@@ -422,12 +422,22 @@ export interface AdminOverview {
   /** signedIn7d: lastSignInAt in the last 7 days (the app saves no join date). */
   people: { users: Count; owners: Count; signedIn7d: Count; blocked: Count };
   /** posted7d: publishedAt in the last 7 days, which a repost also sets. */
-  listings: { live: Count; paused: Count; rented: Count; expired: Count; blocked: Count; posted7d: Count };
-  stays: { current: Count; linked: Count };
+  /** total: every listing, whatever its status. */
+  listings: { total: Count; live: Count; paused: Count; rented: Count; expired: Count; blocked: Count; posted7d: Count };
+  /** total: every stay ever added, current and moved out. */
+  stays: { total: Count; current: Count; linked: Count };
   plans: { active: Count; trialsEndingThisMonth: Count };
   /** Live listings per city, busiest first. */
   cities: { id: string; label: string; live: Count }[];
+  /** The last seven India-time days, oldest first; today is still running. */
+  trend: AdminTrendDay[];
 }
+
+/**
+ * One day of the overview trend. listingsPosted counts publishedAt, which a repost
+ * also sets; staysAdded counts when an owner added the stay in the app (createdAt).
+ */
+export interface AdminTrendDay { day: string; listingsPosted: Count; staysAdded: Count; movedOut: Count }
 
 /* ------------------------------------------------------------ admin team screens */
 

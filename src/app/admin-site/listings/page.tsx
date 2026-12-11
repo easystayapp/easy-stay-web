@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, BadgeCheck, Search } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Ban, Building2, HeartPulse, ListFilter, Search, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { BlockListing } from "@/components/admin/team/block-listing";
 import { LISTING_STATUS, listingStatusTone } from "@/components/admin/team/labels";
@@ -8,7 +8,7 @@ import type { AdminListingRow } from "@/types/api";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { CopyId, EmptyState, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, Pill, field, useAction, useAdminGet } from "@/components/admin/ui";
+import { CardHead, CopyId, EmptyState, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, Pill, field, useAction, useAdminGet } from "@/components/admin/ui";
 import { adminFetch } from "@/lib/client/admin-api";
 import { PROPERTY_TYPE_LABEL } from "@/lib/domain/catalog";
 import type { PropertyType } from "@/lib/domain/types";
@@ -33,6 +33,7 @@ function WomenFirstPanel({ l, reload }: { l: Listing; reload: () => void }) {
   const live = until !== null && !isPast(until);
   return (
     <Panel
+      icon={ShieldCheck}
       title="Women-First"
       right={live ? <Pill tone="green">Badge live until {dateIN(until)}</Pill> : <Pill tone={until ? "amber" : "gray"}>{until ? "Lapsed, visit again" : "Not verified"}</Pill>}
     >
@@ -67,7 +68,7 @@ function Detail({ l, reload }: { l: Listing; reload: () => void }) {
   const nocs = [["Fire", l.safety.noc.fire], ["Structural", l.safety.noc.structural], ["Electrical", l.safety.noc.electrical]] as const;
   return (
     <div className="grid max-w-5xl gap-x-4 lg:grid-cols-2">
-      <Panel>
+      <Panel icon={Building2} title="Listing">
         <div className="flex gap-4">
           {l.photo && (
             // Signed storage URL from the admin API: next/image can't optimise it.
@@ -75,7 +76,7 @@ function Detail({ l, reload }: { l: Listing; reload: () => void }) {
             <img src={l.photo} alt="" width={96} height={96} className="size-24 shrink-0 rounded-xl bg-ink/[0.06] object-cover" />
           )}
           <div className="min-w-0">
-            <h2 className="text-lg font-extrabold text-balance">{l.title}</h2>
+            <h3 className="text-lg font-semibold text-balance">{l.title}</h3>
             <p className="text-sm text-muted-2">{PROPERTY_TYPE_LABEL[l.type.toLowerCase() as PropertyType] ?? sentence(l.type)} in {l.locality}, {l.city}</p>
             <p className="mt-0.5 font-bold tabular-nums">₹{rupees.format(l.rent)}<span className="font-normal text-muted-2"> a month</span></p>
             <div className="mt-2 flex flex-wrap gap-1.5">
@@ -112,7 +113,7 @@ function Detail({ l, reload }: { l: Listing; reload: () => void }) {
           </dd>
         </dl>
       </Panel>
-      <Panel title="Health score">
+      <Panel icon={HeartPulse} title="Health score">
         <div className="flex flex-wrap items-end gap-4">
           <Field label="Score out of 100" className="w-36">
             <input className={field} type="number" inputMode="numeric" min={0} max={100} value={score} onChange={(e) => setScore(e.target.value)} />
@@ -128,7 +129,7 @@ function Detail({ l, reload }: { l: Listing; reload: () => void }) {
         <Note error={health.error} done={health.done} />
       </Panel>
       <WomenFirstPanel l={l} reload={reload} />
-      <Panel title={l.adminBlocked ? "Blocked listing" : "Block listing"}>
+      <Panel icon={Ban} title={l.adminBlocked ? "Blocked listing" : "Block listing"}>
         <BlockListing id={l.id} blocked={l.adminBlocked} reason={l.adminBlockReason} onDone={reload} />
         {l.safety.hidden && (
           <div className="mt-4 border-t border-ink/[0.07] pt-3">
@@ -163,7 +164,9 @@ function Results() {
 
   return (
     <>
-      <div className="mb-4 grid gap-3 glass rounded-3xl p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="admin-card mb-4 rounded-2xl">
+      <CardHead icon={ListFilter} title="Filters" />
+      <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="City">
           <select className={field} value={filters.city} onChange={(e) => set("city", e.target.value)}>
             <option value="">All cities</option>
@@ -183,15 +186,18 @@ function Results() {
           <input type="checkbox" className="size-4 accent-primary" checked={filters.blocked === "1"} onChange={(e) => set("blocked", e.target.checked ? "1" : "")} /> Blocked only
         </label>
       </div>
+      </section>
       {error && <ErrorCallout>Couldn’t search listings: {error}</ErrorCallout>}
       {loading && !data ? (
         <ListSkeleton rows={2} />
       ) : data?.items.length === 0 ? (
         <EmptyState title="No listings match">Try another city or status, or clear the filters.</EmptyState>
       ) : (
-        <div className="overflow-x-auto glass rounded-3xl">
+        <section className="admin-card overflow-hidden rounded-2xl">
+        <CardHead icon={Building2} title="Listings" right={<span className="shrink-0 text-xs text-muted-2 tabular-nums">{data?.items.length ?? 0} found</span>} />
+        <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm">
-            <thead className="border-b glass-well text-left text-xs text-muted-2">
+            <thead className="border-b admin-well text-left text-xs text-muted-2">
               <tr>
                 <th scope="col" className="px-4 py-2.5 font-semibold">Listing</th>
                 <th scope="col" className="px-4 py-2.5 font-semibold">Where</th>
@@ -202,7 +208,7 @@ function Results() {
             </thead>
             <tbody className="divide-y divide-ink/[0.07]">
               {data?.items.map((l) => (
-                <tr key={l.id} className="relative focus-within:bg-white/50 hover:bg-white/50">
+                <tr key={l.id} className="relative focus-within:bg-surface hover:bg-surface">
                   <td className="px-4 py-2.5">
                     {/* The link's ::after covers the row, so the whole row opens the listing. */}
                     <Link href={`/listings?id=${encodeURIComponent(l.id)}`} className="font-bold text-ink no-underline outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand">{l.name}</Link>
@@ -218,6 +224,7 @@ function Results() {
           </table>
           {data && data.items.length >= 100 && <p className="border-t px-4 py-2 text-xs text-muted-2">Showing the first {data.items.length}. Narrow the filters to see the rest.</p>}
         </div>
+        </section>
       )}
     </>
   );

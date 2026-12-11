@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
+import { Gavel, Plus, Scale, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
@@ -27,13 +27,21 @@ function CaseRow({ c, onDone }: { c: Row; onDone: () => void }) {
   const closed = c.status === "resolved" || c.status === "rejected";
   const deadline = c.status === "open" ? c.acknowledgeBy : c.resolveBy;
   return (
-    <Panel>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+    <Panel
+      icon={c.kind === "takedown" ? Gavel : Scale}
+      title={
+        <span className="flex flex-wrap items-center gap-1.5">
+          {c.kind === "takedown" ? "Takedown notice" : REPORT_REASON_LABEL[c.reason] ?? c.reason}
           {c.kind !== "takedown" && <Pill>{KIND[c.kind] ?? c.kind}</Pill>}
           {c.overdue && <Pill tone="red">Overdue</Pill>}
-          <h2 className="font-extrabold">{c.kind === "takedown" ? "Takedown notice" : REPORT_REASON_LABEL[c.reason] ?? c.reason}</h2>
-        </div>
+        </span>
+      }
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-2">
+          {c.targetType === "property" ? <Link href={`/listings?id=${encodeURIComponent(c.targetId)}`}>Listing</Link> : TARGET[c.targetType] ?? c.targetType}
+          {c.targetType !== "platform" && <CopyId id={c.targetId} />}
+        </p>
         <p className="text-xs text-muted-2">
           Filed {ago(c.createdAt)}
           {!closed && (
@@ -48,12 +56,7 @@ function CaseRow({ c, onDone }: { c: Row; onDone: () => void }) {
           )}
         </p>
       </div>
-
-      <p className="mt-2 flex flex-wrap items-center gap-1.5 text-sm text-muted-2">
-        {c.targetType === "property" ? <Link href={`/listings?id=${encodeURIComponent(c.targetId)}`}>Listing</Link> : TARGET[c.targetType] ?? c.targetType}
-        {c.targetType !== "platform" && <CopyId id={c.targetId} />}
-      </p>
-      {c.details && <p className="mt-3 max-w-[70ch] rounded-xl glass-well px-4 py-3 text-sm text-ink">{c.details}</p>}
+      {c.details && <p className="mt-3 max-w-[70ch] rounded-xl admin-well px-4 py-3 text-sm text-ink">{c.details}</p>}
 
       {closed ? (
         <p className="mt-3 text-sm text-muted-2">

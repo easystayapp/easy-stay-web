@@ -23,9 +23,9 @@ export function AttentionList({ attention, capped }: { attention: AdminAttention
 
   return (
     <section aria-labelledby="attention-title" className="mb-6">
-      <h2 id="attention-title" className="mb-3 text-[15px] font-extrabold">Needs attention</h2>
+      <h2 id="attention-title" className="mb-3 text-base font-bold">Needs attention</h2>
       {waiting.length === 0 ? (
-        <p className="glass flex items-center gap-3 rounded-3xl px-5 py-5 text-sm font-semibold text-ok">
+        <p className="admin-card flex items-center gap-3 rounded-2xl border-ok/20 bg-ok-bg px-5 py-5 text-sm font-semibold text-ok">
           <CircleCheck className="size-5" aria-hidden />
           Every queue is clear.
         </p>
@@ -33,18 +33,18 @@ export function AttentionList({ attention, capped }: { attention: AdminAttention
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {waiting.map(({ key, count, urgent }) => {
             const q = QUEUES[key];
-            const tile = `glass group relative flex h-full flex-col rounded-3xl p-5 no-underline ${
-              urgent ? "bg-[rgb(255_236_239/0.72)] border-coral/35" : ""
+            const tile = `admin-card group relative flex h-full flex-col rounded-2xl p-5 no-underline ${
+              urgent ? "bg-blush border-coral/40" : ""
             }`;
             const body = (
               <>
                 <span className="flex items-start justify-between gap-3">
-                  <span className={`text-[2.75rem] leading-none font-extrabold tracking-tight tabular-nums ${urgent ? "text-brand" : "text-ink"}`}>
+                  <span className={`text-[2.125rem] leading-none font-bold tracking-tight tabular-nums ${urgent ? "text-brand" : "text-ink"}`}>
                     {fmtCount(count)}
                     {capped && count === 100 ? "+" : ""}
                   </span>
                   {q.href && (
-                    <span className="flex size-9 items-center justify-center rounded-full bg-white/70 text-ink shadow-[inset_0_1px_0_rgb(255_255_255)] motion-safe:transition-transform motion-safe:duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden>
+                    <span className="flex size-9 items-center justify-center rounded-full bg-surface text-ink motion-safe:transition-transform motion-safe:duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden>
                       <ArrowUpRight className="size-4" />
                     </span>
                   )}

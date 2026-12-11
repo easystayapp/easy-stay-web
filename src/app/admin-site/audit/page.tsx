@@ -42,12 +42,20 @@ function Change({ before, after }: { before: unknown; after: unknown }) {
     if (!keys.length) return null;
     return (
       <ul className="mt-1 space-y-0.5">
-        {keys.map((k) => <li key={k}><span className="text-muted-2">{k}:</span> {show(b[k])} <span className="text-muted-2">to</span> {show(a[k])}</li>)}
+        {keys.map((k) => (
+          <li key={k}>
+            <span className="text-muted-2">{k}:</span> {show(b[k])} <span className="text-muted-2">to</span> {show(a[k])}
+          </li>
+        ))}
       </ul>
     );
   }
   if (before === after || (before == null && after == null)) return null;
-  return <p className="mt-1"><span className="text-muted-2">From</span> {show(before)} <span className="text-muted-2">to</span> {show(after)}</p>;
+  return (
+    <p className="mt-1">
+      <span className="text-muted-2">From</span> {show(before)} <span className="text-muted-2">to</span> {show(after)}
+    </p>
+  );
 }
 
 export default function Audit() {
@@ -70,12 +78,16 @@ export default function Audit() {
       {loading && !data ? (
         <ListSkeleton rows={2} />
       ) : data?.items.length === 0 ? (
-        <EmptyState title={target ? "No actions on this id" : "Nothing logged yet"}>{target ? "Check the id, or clear the filter to see every action." : "Actions taken in this console appear here."}</EmptyState>
+        <EmptyState title={target ? "No actions on this id" : "Nothing logged yet"}>
+          {target ? "Check the id, or clear the filter to see every action." : "Actions taken in this console appear here."}
+        </EmptyState>
       ) : (
-        <ol className="divide-y glass rounded-3xl">
+        <ol className="divide-y admin-card rounded-2xl">
           {data?.items.map((a) => (
             <li key={a.id} className="grid gap-1 px-5 py-3 text-sm sm:grid-cols-[9rem_1fr]">
-              <time dateTime={new Date(a.at).toISOString()} className="text-xs tabular-nums text-muted-2 sm:pt-0.5">{when(a.at)}</time>
+              <time dateTime={new Date(a.at).toISOString()} className="text-xs tabular-nums text-muted-2 sm:pt-0.5">
+                {when(a.at)}
+              </time>
               <div className="min-w-0">
                 <p className="flex flex-wrap items-center gap-1.5">
                   <span className="font-bold">{ACTION[a.action] ?? a.action}</span>

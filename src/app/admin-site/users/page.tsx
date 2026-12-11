@@ -5,7 +5,22 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ConfirmButton, CopyId, EmptyState, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, Pill, field, useAction, useAdminGet, useNow } from "@/components/admin/ui";
+import {
+  ConfirmButton,
+  CopyId,
+  EmptyState,
+  ErrorCallout,
+  Field,
+  ListSkeleton,
+  Note,
+  PageHeader,
+  Panel,
+  Pill,
+  field,
+  useAction,
+  useAdminGet,
+  useNow,
+} from "@/components/admin/ui";
 import { ActivatePlan } from "@/components/admin/team/activate-plan";
 import { BlockListing } from "@/components/admin/team/block-listing";
 import { LISTING_STATUS, listingStatusTone, planName, planText, roleLabel, roleTone } from "@/components/admin/team/labels";
@@ -21,28 +36,51 @@ function Access({ u, reload }: { u: AdminUserDetail["user"]; reload: () => void 
   const ban = useAction();
   const [banReason, setBanReason] = useState("");
   const setRole = (r: string) =>
-    role.run(async () => { await adminFetch(`/users/${encodeURIComponent(u.id)}/role`, { method: "POST", body: { role: r } }); reload(); },
-      r === "blocked" ? "Blocked. Owner tools are off now." : r === "owner" ? "Unblocked as an owner." : "Unblocked. They need to be verified again.");
+    role.run(
+      async () => {
+        await adminFetch(`/users/${encodeURIComponent(u.id)}/role`, { method: "POST", body: { role: r } });
+        reload();
+      },
+      r === "blocked" ? "Blocked. Owner tools are off now." : r === "owner" ? "Unblocked as an owner." : "Unblocked. They need to be verified again.",
+    );
   const setBan = (banned: boolean) =>
-    ban.run(async () => { await adminFetch(`/users/${encodeURIComponent(u.id)}/ban`, { method: "POST", body: { banned, reason: banReason } }); reload(); },
-      banned ? "Account banned and signed out everywhere." : "Account restored.");
+    ban.run(
+      async () => {
+        await adminFetch(`/users/${encodeURIComponent(u.id)}/ban`, { method: "POST", body: { banned, reason: banReason } });
+        reload();
+      },
+      banned ? "Account banned and signed out everywhere." : "Account restored.",
+    );
 
   return (
     <Panel title="Access">
-      <p className="text-sm text-muted-2">Today: <span className="font-bold text-ink">{roleLabel(u.role)}</span>{u.banned && <>, account banned</>}.</p>
+      <p className="text-sm text-muted-2">
+        Today: <span className="font-bold text-ink">{roleLabel(u.role)}</span>
+        {u.banned && <>, account banned</>}.
+      </p>
       {u.role === "rejected" && u.rejectReason && <p className="mt-1 text-sm text-muted-2">Told: “{u.rejectReason}”</p>}
 
       <div className="mt-4">
         <h3 className="text-sm font-bold">Owner tools</h3>
         {u.role === "blocked" ? (
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button size="sm" disabled={role.busy} onClick={() => setRole("owner")}>Unblock as owner</Button>
-            <Button size="sm" variant="neutral" disabled={role.busy} onClick={() => setRole("pending")}>Unblock and verify again</Button>
+            <Button size="sm" disabled={role.busy} onClick={() => setRole("owner")}>
+              Unblock as owner
+            </Button>
+            <Button size="sm" variant="neutral" disabled={role.busy} onClick={() => setRole("pending")}>
+              Unblock and verify again
+            </Button>
           </div>
         ) : (
           <>
-            <p className="mt-1 text-xs text-muted-2">Blocking turns owner tools off at once and stops them asking again. Their live listings stay until they expire, so block those below too.</p>
-            <div className="mt-2"><ConfirmButton confirmText="Block this person" disabled={role.busy} onConfirm={() => setRole("blocked")}>Block</ConfirmButton></div>
+            <p className="mt-1 text-xs text-muted-2">
+              Blocking turns owner tools off at once and stops them asking again. Their live listings stay until they expire, so block those below too.
+            </p>
+            <div className="mt-2">
+              <ConfirmButton confirmText="Block this person" disabled={role.busy} onConfirm={() => setRole("blocked")}>
+                Block
+              </ConfirmButton>
+            </div>
           </>
         )}
         <Note error={role.error} done={role.done} />
@@ -51,14 +89,20 @@ function Access({ u, reload }: { u: AdminUserDetail["user"]; reload: () => void 
       <div className="mt-5 border-t border-ink/[0.07] pt-4">
         <h3 className="text-sm font-bold">Account</h3>
         {u.banned ? (
-          <Button className="mt-2" size="sm" variant="neutral" disabled={ban.busy} onClick={() => setBan(false)}>Restore account</Button>
+          <Button className="mt-2" size="sm" variant="neutral" disabled={ban.busy} onClick={() => setBan(false)}>
+            Restore account
+          </Button>
         ) : (
           <>
             <p className="mt-1 text-xs text-muted-2">Banning goes further: it disables sign-in on the app and the website and pauses every listing.</p>
             <Field label="Reason for the ban" hint="Kept in the audit log." className="mt-2">
               <input className={field} value={banReason} onChange={(e) => setBanReason(e.target.value)} maxLength={300} />
             </Field>
-            <div className="mt-2"><ConfirmButton confirmText="Ban this account" disabled={ban.busy || !banReason.trim()} onConfirm={() => setBan(true)}>Ban account</ConfirmButton></div>
+            <div className="mt-2">
+              <ConfirmButton confirmText="Ban this account" disabled={ban.busy || !banReason.trim()} onConfirm={() => setBan(true)}>
+                Ban account
+              </ConfirmButton>
+            </div>
           </>
         )}
         <Note error={ban.error} done={ban.done} />
@@ -85,16 +129,29 @@ function Plan({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
         {d.planRequest && (
           <>
             <dt className="text-muted-2">Asked for</dt>
-            <dd><Pill tone="amber">{planName(d.planRequest.tier)}</Pill></dd>
+            <dd>
+              <Pill tone="amber">{planName(d.planRequest.tier)}</Pill>
+            </dd>
           </>
         )}
       </dl>
 
-      <form className="mt-4 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void t.run(async () => { await adminFetch(`/users/${encodeURIComponent(u.id)}/trial`, { method: "PUT", body: { trialEndsAt: istDayStart(trial) } }); reload(); }, "Free premium date changed."); }}>
+      <form
+        className="mt-4 flex flex-wrap items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void t.run(async () => {
+            await adminFetch(`/users/${encodeURIComponent(u.id)}/trial`, { method: "PUT", body: { trialEndsAt: istDayStart(trial) } });
+            reload();
+          }, "Free premium date changed.");
+        }}
+      >
         <Field label="Free premium until" className="w-48">
           <input className={field} type="date" value={trial} onChange={(e) => setTrial(e.target.value)} required />
         </Field>
-        <Button type="submit" size="sm" variant="neutral" disabled={t.busy || !trial}>Change date</Button>
+        <Button type="submit" size="sm" variant="neutral" disabled={t.busy || !trial}>
+          Change date
+        </Button>
       </form>
       <Note error={t.error} done={t.done} />
 
@@ -102,7 +159,9 @@ function Plan({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
         {activating ? (
           <ActivatePlan uid={u.id} current={u.plan} defaultTier={d.planRequest?.tier ?? u.plan?.tier ?? "PREMIUM"} onDone={reload} />
         ) : (
-          <Button size="sm" onClick={() => setActivating(true)}>Record a payment</Button>
+          <Button size="sm" onClick={() => setActivating(true)}>
+            Record a payment
+          </Button>
         )}
       </div>
 
@@ -111,13 +170,21 @@ function Plan({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
           <h3 className="mb-2 text-sm font-bold">Payments</h3>
           <table className="w-full min-w-[480px] text-sm">
             <thead className="text-left text-xs text-muted-2">
-              <tr><th className="py-1 font-semibold">Paid on</th><th className="py-1 font-semibold">Plan</th><th className="py-1 text-right font-semibold">Amount</th><th className="py-1 pl-4 font-semibold">UTR</th><th className="py-1 font-semibold">Active until</th></tr>
+              <tr>
+                <th className="py-1 font-semibold">Paid on</th>
+                <th className="py-1 font-semibold">Plan</th>
+                <th className="py-1 text-right font-semibold">Amount</th>
+                <th className="py-1 pl-4 font-semibold">UTR</th>
+                <th className="py-1 font-semibold">Active until</th>
+              </tr>
             </thead>
             <tbody className="divide-y divide-ink/[0.07]">
               {d.payments.map((p) => (
                 <tr key={p.id}>
                   <td className="py-1.5 tabular-nums">{dateIN(p.paidOn)}</td>
-                  <td className="py-1.5">{planName(p.tier)}, {p.months} {p.months === 1 ? "month" : "months"}</td>
+                  <td className="py-1.5">
+                    {planName(p.tier)}, {p.months} {p.months === 1 ? "month" : "months"}
+                  </td>
                   <td className="py-1.5 text-right tabular-nums">{rupees(p.amount)}</td>
                   <td className="py-1.5 pl-4 font-mono text-xs">{p.utr ?? "—"}</td>
                   <td className="py-1.5 tabular-nums">{dateIN(p.activeUntil)}</td>
@@ -145,16 +212,24 @@ function Listings({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
             <li key={l.id} className="py-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <Link href={`/listings?id=${encodeURIComponent(l.id)}`} className="font-bold text-ink">{l.name}</Link>
+                  <Link href={`/listings?id=${encodeURIComponent(l.id)}`} className="font-bold text-ink">
+                    {l.name}
+                  </Link>
                   <p className="text-xs text-muted-2">{[l.locality, l.city].filter(Boolean).join(", ")}</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <Pill tone={listingStatusTone(l.status)}>{LISTING_STATUS[l.status] ?? l.status}</Pill>
                   {l.adminBlocked && <Pill tone="red">Blocked</Pill>}
-                  <Button size="xs" variant="ghost" aria-expanded={open === l.id} onClick={() => setOpen(open === l.id ? null : l.id)}>{l.adminBlocked ? "Unblock" : "Block"}</Button>
+                  <Button size="xs" variant="ghost" aria-expanded={open === l.id} onClick={() => setOpen(open === l.id ? null : l.id)}>
+                    {l.adminBlocked ? "Unblock" : "Block"}
+                  </Button>
                 </div>
               </div>
-              {open === l.id && <div className="mt-3 rounded-xl glass-well p-3"><BlockListing id={l.id} blocked={l.adminBlocked} reason={l.adminBlockReason} onDone={reload} /></div>}
+              {open === l.id && (
+                <div className="mt-3 rounded-xl admin-well p-3">
+                  <BlockListing id={l.id} blocked={l.adminBlocked} reason={l.adminBlockReason} onDone={reload} />
+                </div>
+              )}
             </li>
           ))}
         </ul>
@@ -174,10 +249,10 @@ function Detail({ uid }: { uid: string }) {
   const r = u.ownerRequest;
   return (
     <>
-      <section className="mb-4 glass rounded-3xl p-5">
+      <section className="mb-4 admin-card rounded-2xl p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="flex flex-wrap items-center gap-2 text-xl font-extrabold">
+            <h2 className="flex flex-wrap items-center gap-2 text-xl font-bold">
               {u.name || "No name"}
               <Pill tone={roleTone(u.role)}>{roleLabel(u.role)}</Pill>
               {u.banned && <Pill tone="red">Banned</Pill>}
@@ -185,7 +260,12 @@ function Detail({ uid }: { uid: string }) {
             </h2>
             <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-2">
               {u.email && <span>{u.email}</span>}
-              {u.phone && <a href={`tel:${u.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1 font-semibold"><Phone className="size-3.5" aria-hidden />{formatPhone(u.phone)}</a>}
+              {u.phone && (
+                <a href={`tel:${u.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1 font-semibold">
+                  <Phone className="size-3.5" aria-hidden />
+                  {formatPhone(u.phone)}
+                </a>
+              )}
               <CopyId id={u.id} />
             </p>
           </div>
@@ -198,16 +278,32 @@ function Detail({ uid }: { uid: string }) {
           {r && (
             <Panel title="Owner request">
               <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[6rem_1fr]">
-                <dt className="text-muted-2">Name</dt><dd className="font-semibold">{r.name || "Not given"}</dd>
-                <dt className="text-muted-2">Phone</dt><dd>{r.phone ? <a href={`tel:${r.phone.replace(/\s/g, "")}`}>{formatPhone(r.phone)}</a> : "Not given"}</dd>
+                <dt className="text-muted-2">Name</dt>
+                <dd className="font-semibold">{r.name || "Not given"}</dd>
+                <dt className="text-muted-2">Phone</dt>
+                <dd>{r.phone ? <a href={`tel:${r.phone.replace(/\s/g, "")}`}>{formatPhone(r.phone)}</a> : "Not given"}</dd>
                 <dt className="text-muted-2">Property</dt>
                 <dd>
                   {r.address || "No address"}
-                  {r.mapLink && /^https?:\/\//i.test(r.mapLink) && <a href={r.mapLink} target="_blank" rel="noreferrer noopener" className="ml-2 inline-flex items-center gap-1 font-semibold"><MapPin className="size-3.5" aria-hidden />Map</a>}
+                  {r.mapLink && /^https?:\/\//i.test(r.mapLink) && (
+                    <a href={r.mapLink} target="_blank" rel="noreferrer noopener" className="ml-2 inline-flex items-center gap-1 font-semibold">
+                      <MapPin className="size-3.5" aria-hidden />
+                      Map
+                    </a>
+                  )}
                 </dd>
-                {r.requestedAt && <><dt className="text-muted-2">Asked</dt><dd>{dateIN(r.requestedAt)}</dd></>}
+                {r.requestedAt && (
+                  <>
+                    <dt className="text-muted-2">Asked</dt>
+                    <dd>{dateIN(r.requestedAt)}</dd>
+                  </>
+                )}
               </dl>
-              {u.role === "pending" && <div className="mt-4 border-t border-ink/[0.07] pt-4"><OwnerRequestActions uid={u.id} onDone={reload} /></div>}
+              {u.role === "pending" && (
+                <div className="mt-4 border-t border-ink/[0.07] pt-4">
+                  <OwnerRequestActions uid={u.id} onDone={reload} />
+                </div>
+              )}
             </Panel>
           )}
         </div>
@@ -229,10 +325,13 @@ function Results({ q }: { q: string }) {
   if (loading && !data) return <ListSkeleton rows={1} />;
   if (!data?.items.length) return <EmptyState title="No one found">Search needs the full email, the mobile number, the exact name or the user id.</EmptyState>;
   return (
-    <ul className="divide-y glass rounded-3xl">
+    <ul className="divide-y admin-card rounded-2xl">
       {data.items.map((u) => (
         <li key={u.id}>
-          <Link href={`/users?uid=${encodeURIComponent(u.id)}`} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-ink no-underline hover:bg-white/50">
+          <Link
+            href={`/users?uid=${encodeURIComponent(u.id)}`}
+            className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-ink no-underline hover:bg-surface"
+          >
             <span className="min-w-0">
               <span className="block font-bold">{u.name || "No name"}</span>
               <span className="block text-sm text-muted-2">{[u.email, u.phone && formatPhone(u.phone)].filter(Boolean).join(", ") || u.id}</span>
@@ -256,16 +355,34 @@ function Users() {
   const [input, setInput] = useState(q);
   return (
     <>
-      <PageHeader title="All users" description="Find anyone, tenant or owner, to see their role, plan, free premium and listings, and to block, unblock or activate a plan." />
-      <form role="search" className="mb-5 flex max-w-xl items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (input.trim()) router.push(`/users?q=${encodeURIComponent(input.trim())}`); }}>
+      <PageHeader
+        title="All users"
+        description="Find anyone, tenant or owner, to see their role, plan, free premium and listings, and to block, unblock or activate a plan."
+      />
+      <form
+        role="search"
+        className="mb-5 flex max-w-xl items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (input.trim()) router.push(`/users?q=${encodeURIComponent(input.trim())}`);
+        }}
+      >
         <Field label="Email, mobile number, exact name or user id" className="flex-1">
           <input className={field} value={input} onChange={(e) => setInput(e.target.value)} spellCheck={false} />
         </Field>
-        <Button type="submit" size="sm" disabled={!input.trim()}><Search aria-hidden />Find</Button>
+        <Button type="submit" size="sm" disabled={!input.trim()}>
+          <Search aria-hidden />
+          Find
+        </Button>
       </form>
       {uid ? (
         <>
-          {q && <Link href={`/users?q=${encodeURIComponent(q)}`} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold"><ArrowLeft className="size-4" aria-hidden />Back to results</Link>}
+          {q && (
+            <Link href={`/users?q=${encodeURIComponent(q)}`} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold">
+              <ArrowLeft className="size-4" aria-hidden />
+              Back to results
+            </Link>
+          )}
           <Detail key={uid} uid={uid} />
         </>
       ) : q ? (
@@ -278,5 +395,9 @@ function Users() {
 }
 
 export default function Page() {
-  return <Suspense><Users /></Suspense>;
+  return (
+    <Suspense>
+      <Users />
+    </Suspense>
+  );
 }

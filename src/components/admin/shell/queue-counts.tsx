@@ -43,13 +43,13 @@ export function QueueCountsProvider({ children }: { children: React.ReactNode })
   return <QueueCtx.Provider value={badges}>{children}</QueueCtx.Provider>;
 }
 
-/** A queue count next to a nav item: coral when something is overdue, quiet otherwise. */
+/** A queue count next to a nav item: brand red when something is overdue, quiet otherwise. */
 export function CountBadge({ badge, className = "" }: { badge: Badge | undefined; className?: string }) {
   if (!badge) return null;
   return (
     <span
-      className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-extrabold tabular-nums ${
-        badge.urgent ? "bg-coral text-white" : "bg-white/15 text-white"
+      className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums ${
+        badge.urgent ? "bg-brand text-white" : "bg-white text-brand-dark ring-1 ring-blush-line"
       } ${className}`}
     >
       {badge.text}

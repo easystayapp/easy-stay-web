@@ -1,9 +1,9 @@
 "use client";
 
-import { BedDouble, CalendarClock, IndianRupee, Smartphone, type LucideIcon } from "lucide-react";
+import { BedDouble, CalendarClock, DoorOpen, IndianRupee, Smartphone, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pill, field, useAdminGet } from "@/components/admin/ui";
+import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pill, field, useAdminGet } from "@/components/admin/ui";
 import { dateIN, rupees } from "@/lib/client/admin-api";
 import { formatPhone } from "@/lib/domain/format";
 import type { AdminCappedList, AdminTenancyRow } from "@/types/api";
@@ -89,7 +89,7 @@ function StayStatus({ t }: { t: AdminTenancyRow }) {
 /** Phones get one card per stay instead of a table that scrolls sideways. */
 function StayCards({ rows, current }: { rows: AdminTenancyRow[]; current: boolean }) {
   return (
-    <ul className="glass divide-y divide-ink/[0.07] rounded-3xl md:hidden">
+    <ul className="divide-y divide-ink/[0.07] md:hidden">
       {rows.map((t) => (
         <li key={t.id} className="space-y-2 px-4 py-3 text-sm">
           <div className="flex items-start justify-between gap-3">
@@ -113,7 +113,7 @@ function StayCards({ rows, current }: { rows: AdminTenancyRow[]; current: boolea
 
 function CurrentTable({ rows }: { rows: AdminTenancyRow[] }) {
   return (
-    <div className="glass hidden overflow-x-auto rounded-3xl md:block">
+    <div className="hidden overflow-x-auto md:block">
       <table className="w-full min-w-[46rem] text-left text-sm">
         <thead>
           <tr className="border-b border-ink/[0.07] text-xs text-muted-2">
@@ -143,7 +143,7 @@ function CurrentTable({ rows }: { rows: AdminTenancyRow[] }) {
 
 function PastTable({ rows }: { rows: AdminTenancyRow[] }) {
   return (
-    <div className="glass hidden overflow-x-auto rounded-3xl md:block">
+    <div className="hidden overflow-x-auto md:block">
       <table className="w-full min-w-[46rem] text-left text-sm">
         <thead>
           <tr className="border-b border-ink/[0.07] text-xs text-muted-2">
@@ -203,19 +203,19 @@ export function Stays({ status }: { status: "current" | "past" }) {
                 type="button"
                 aria-pressed={on}
                 onClick={() => setView(id)}
-                className={`flex items-center gap-3 rounded-3xl p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-                  on ? "bg-ink text-white shadow-[0_16px_30px_-18px_rgb(30_27_31/0.9)]" : "glass text-ink hover:bg-white/75"
+                className={`flex items-center gap-3 rounded-2xl p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                  on ? "border border-brand bg-blush text-ink ring-1 ring-brand" : "admin-card text-ink hover:border-blush-line"
                 }`}
               >
-                <span className={`flex size-11 shrink-0 items-center justify-center rounded-full ${on ? "bg-coral text-white" : "bg-blush text-brand"}`}>
+                <span className={`flex size-11 shrink-0 items-center justify-center rounded-full ${on ? "bg-brand text-white" : "bg-blush text-brand"}`}>
                   <Icon className="size-5" aria-hidden />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-2xl leading-none font-extrabold tabular-nums">
+                  <span className="block text-2xl leading-none font-bold tabular-nums">
                     {all.filter(test).length}
                     {data.capped && id === "all" ? "+" : ""}
                   </span>
-                  <span className={`mt-1 block truncate text-xs font-semibold ${on ? "text-white/75" : "text-muted-2"}`}>{label}</span>
+                  <span className={`mt-1 block truncate text-xs font-semibold ${on ? "text-brand-dark" : "text-muted-2"}`}>{label}</span>
                 </span>
               </button>
             );
@@ -233,7 +233,6 @@ export function Stays({ status }: { status: "current" | "past" }) {
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         />
-        {data && (q || view !== "all") && <p className="text-sm text-muted-2">{rows.length} shown</p>}
       </div>
       )}
 
@@ -249,8 +248,15 @@ export function Stays({ status }: { status: "current" | "past" }) {
         <EmptyState title="No match">{q ? `No stay here matches “${filter.trim()}”.` : "None right now."}</EmptyState>
       ) : (
         <>
-          <StayCards rows={rows} current={current} />
-          {current ? <CurrentTable rows={rows} /> : <PastTable rows={rows} />}
+          <section className="admin-card overflow-hidden rounded-2xl">
+            <CardHead
+              icon={current ? BedDouble : DoorOpen}
+              title={current ? "Current stays" : "Moved out"}
+              right={<span className="shrink-0 text-xs text-muted-2 tabular-nums">{rows.length} shown</span>}
+            />
+            <StayCards rows={rows} current={current} />
+            {current ? <CurrentTable rows={rows} /> : <PastTable rows={rows} />}
+          </section>
           {data?.capped && <p className="mt-3 px-1 text-xs text-muted-2">Showing the first 200 stays.</p>}
         </>
       )}

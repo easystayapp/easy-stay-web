@@ -1,20 +1,48 @@
 "use client";
 
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { adminFetch } from "@/lib/client/admin-api";
 
-export const Panel = ({ title, children, right }: { title?: string; children: React.ReactNode; right?: React.ReactNode }) => (
-  <section className="glass mb-4 rounded-3xl p-5">
-    {(title || right) && (
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-[15px] font-extrabold">{title}</h2>
-        {right}
-      </div>
+/**
+ * The heading row every admin card shares: a small tinted icon, the title, and an
+ * action on the right, over a hairline that separates it from the card's body.
+ * `tint` is a hex colour for the icon chip; it defaults to the brand blush.
+ */
+export const CardHead = ({
+  title,
+  icon: Icon,
+  tint,
+  right,
+  as: Heading = "h2",
+}: {
+  title: React.ReactNode;
+  icon?: LucideIcon;
+  tint?: string;
+  right?: React.ReactNode;
+  as?: "h2" | "h3";
+}) => (
+  <div className="flex min-h-12 items-center gap-2.5 border-b border-ink/[0.07] px-4 py-2">
+    {Icon && (
+      <span
+        className={`flex size-6 shrink-0 items-center justify-center rounded-md ${tint ? "" : "bg-blush text-brand"}`}
+        style={tint ? { background: `${tint}1a`, color: tint } : undefined}
+        aria-hidden
+      >
+        <Icon className="size-3.5" />
+      </span>
     )}
-    {children}
+    <Heading className="min-w-0 flex-1 text-base font-medium text-ink">{title}</Heading>
+    {right}
+  </div>
+);
+
+export const Panel = ({ title, icon, children, right }: { title?: React.ReactNode; icon?: LucideIcon; children: React.ReactNode; right?: React.ReactNode }) => (
+  <section className="admin-card mb-4 rounded-2xl">
+    {(title || right) && <CardHead title={title} icon={icon} right={right} />}
+    <div className="p-4">{children}</div>
   </section>
 );
 
@@ -22,8 +50,8 @@ export const Panel = ({ title, children, right }: { title?: string; children: Re
 export const PageHeader = ({ title, description, actions }: { title: string; description?: React.ReactNode; actions?: React.ReactNode }) => (
   <header className="mb-7 flex flex-wrap items-end justify-between gap-3">
     <div className="min-w-0">
-      <h1 className="text-[1.75rem] leading-tight font-extrabold tracking-tight text-balance md:text-[2rem]">{title}</h1>
-      {description && <p className="mt-1.5 max-w-[65ch] text-[15px] text-muted-2">{description}</p>}
+      <h1 className="text-[1.5rem] leading-tight font-bold tracking-tight text-balance md:text-[1.625rem]">{title}</h1>
+      {description && <p className="mt-1.5 max-w-[65ch] text-base text-muted-2">{description}</p>}
     </div>
     {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
   </header>
@@ -45,15 +73,15 @@ export const ErrorCallout = ({ children }: { children: React.ReactNode }) => (
 
 /** What an empty list means and what to do next. */
 export const EmptyState = ({ title, children }: { title: string; children?: React.ReactNode }) => (
-  <section className="glass rounded-3xl px-6 py-12 text-center">
-    <h2 className="font-extrabold text-ink">{title}</h2>
+  <section className="admin-card rounded-2xl px-6 py-12 text-center">
+    <h2 className="font-bold text-ink">{title}</h2>
     {children && <p className="mx-auto mt-1 max-w-[52ch] text-sm text-muted-2">{children}</p>}
   </section>
 );
 
 export const ListSkeleton = ({ rows = 3 }: { rows?: number }) => (
   <div aria-busy className="space-y-4">
-    {Array.from({ length: rows }, (_, i) => <Skeleton key={i} className="h-36 rounded-3xl bg-white/45" />)}
+    {Array.from({ length: rows }, (_, i) => <Skeleton key={i} className="h-36 rounded-2xl bg-surface" />)}
   </div>
 );
 
@@ -113,10 +141,10 @@ export const Pill = ({ children, tone = "gray" }: { children: React.ReactNode; t
   </span>
 );
 
-/** Pill tabs on a glass track; the chosen one is a dark pill. */
+/** Pill tabs on a admin-card track; the chosen one is a dark pill. */
 export function Segmented<T extends string>({ label, options, value, onChange }: { label: string; options: readonly (readonly [T, string])[]; value: T; onChange: (v: T) => void }) {
   return (
-    <div role="group" aria-label={label} className="glass inline-flex max-w-full overflow-x-auto rounded-full p-1">
+    <div role="group" aria-label={label} className="admin-card inline-flex max-w-full overflow-x-auto rounded-full p-1">
       {options.map(([v, text]) => (
         <button
           key={v}
@@ -124,7 +152,7 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
           aria-pressed={v === value}
           onClick={() => onChange(v)}
           className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-bold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
-            v === value ? "bg-ink text-white shadow-[0_6px_14px_-8px_rgb(30_27_31/0.8)]" : "text-muted-2 hover:bg-white/70 hover:text-ink"
+            v === value ? "bg-brand text-white shadow-[0_6px_14px_-8px_rgb(214_40_67/0.7)]" : "text-muted-2 hover:bg-blush hover:text-brand-dark"
           }`}
         >
           {text}
@@ -134,7 +162,7 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
   );
 }
 
-export const field = "glass-field h-10 w-full rounded-xl px-3 text-sm text-ink outline-none transition-shadow placeholder:text-muted-2/70 focus:border-coral/60 focus:bg-white focus:ring-4 focus:ring-coral/15";
+export const field = "admin-field h-10 w-full rounded-xl px-3 text-sm text-ink outline-none transition-shadow placeholder:text-muted-2/70 focus:border-coral/60 focus:bg-white focus:ring-4 focus:ring-coral/15";
 
 /** Loads GET /api/admin<path> and exposes reload + error. */
 export function useAdminGet<T>(path: string | null) {

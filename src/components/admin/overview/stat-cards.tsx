@@ -1,38 +1,47 @@
 import { ArrowUpRight, BedDouble, Building2, UserRoundCheck, UsersRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { AdminOverview } from "@/types/api";
+import { CardHead } from "@/components/admin/ui";
 import { fmtCount } from "./format";
 
 type Count = AdminOverview["people"]["users"];
-type Stat = { href: string; label: string; value: Count; sub: [Count, string]; icon: LucideIcon };
+type Stat = { href: string; label: string; value: Count; parts: [Count, string][]; icon: LucideIcon };
 
-/** The four headline numbers, each opening the page that lists them. */
+const sum = (a: Count, b: Count): Count => (a == null || b == null ? null : a + b);
+const less = (a: Count, b: Count): Count => (a == null || b == null ? null : a - b);
+
+/** "3 live, 2 posted this week", skipping any count that couldn't be taken. */
+const line = (parts: [Count, string][]) =>
+  parts.filter(([n]) => n != null).map(([n, text]) => `${fmtCount(n)} ${text}`).join(", ") || null;
+
+/** The four all-time totals, each opening the page that lists them, with what's active now underneath. */
 export function StatCards({ data }: { data: AdminOverview }) {
+  const { listings, people, stays } = data;
   const stats: Stat[] = [
-    { href: "/listings", label: "Live listings", value: data.listings.live, sub: [data.listings.posted7d, "posted this week"], icon: Building2 },
-    { href: "/owners", label: "Approved owners", value: data.people.owners, sub: [data.people.blocked, "blocked"], icon: UserRoundCheck },
-    { href: "/tenants", label: "Current stays", value: data.stays.current, sub: [data.stays.linked, "tenants on the app"], icon: BedDouble },
-    { href: "/users", label: "Accounts", value: data.people.users, sub: [data.people.signedIn7d, "signed in this week"], icon: UsersRound },
+    { href: "/listings", label: "Listings", value: listings.total, parts: [[listings.live, "live"], [listings.posted7d, "posted this week"]], icon: Building2 },
+    // Blocked owners were approved once, so they count towards the total.
+    { href: "/owners", label: "Owners", value: sum(people.owners, people.blocked), parts: [[people.owners, "approved"], [people.blocked, "blocked"]], icon: UserRoundCheck },
+    { href: "/tenants", label: "Stays", value: stays.total, parts: [[stays.current, "current"], [less(stays.total, stays.current), "moved out"]], icon: BedDouble },
+    { href: "/users", label: "Accounts", value: people.users, parts: [[people.signedIn7d, "signed in this week"]], icon: UsersRound },
   ];
   return (
     <ul className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {stats.map(({ href, label, value, sub, icon: Icon }) => (
+      {stats.map(({ href, label, value, parts, icon: Icon }) => (
         <li key={href}>
           <Link
             href={href}
-            className="group glass flex h-full flex-col rounded-3xl p-4 text-ink no-underline hover:bg-white/75 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            className="group admin-card flex h-full flex-col rounded-2xl text-ink no-underline hover:border-blush-line hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           >
-            <span className="flex items-start justify-between">
-              <span className="flex size-11 items-center justify-center rounded-full bg-blush text-brand ring-1 ring-coral/15" aria-hidden>
-                <Icon className="size-5" />
-              </span>
-              <span className="flex size-8 items-center justify-center rounded-full bg-white/70 text-muted-2 group-hover:bg-ink group-hover:text-white" aria-hidden>
-                <ArrowUpRight className="size-4" />
-              </span>
+            <CardHead
+              as="h3"
+              icon={Icon}
+              title={label}
+              right={<ArrowUpRight className="size-4 text-muted-2 group-hover:text-brand" aria-hidden />}
+            />
+            <span className="block px-4 pt-3 pb-4">
+              <span className="block text-[1.625rem] leading-tight font-bold tracking-tight tabular-nums">{fmtCount(value)}</span>
+              {line(parts) && <span className="mt-0.5 block text-xs text-muted-2">{line(parts)}</span>}
             </span>
-            <span className="mt-4 block text-sm font-semibold text-muted-2">{label}</span>
-            <span className="block text-[2rem] leading-tight font-extrabold tracking-tight tabular-nums">{fmtCount(value)}</span>
-            {sub[0] != null && <span className="block text-xs text-muted-2">{fmtCount(sub[0])} {sub[1]}</span>}
           </Link>
         </li>
       ))}

@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, FileText } from "lucide-react";
+import { ExternalLink, FileText, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -25,20 +25,20 @@ function Item({ v, onDone }: { v: Verification; onDone: () => void }) {
       onDone();
     });
   return (
-    <Panel>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="flex flex-wrap items-center gap-2 font-extrabold">
-            {LABEL[v.kind] ?? v.kind}
-            {v.documentType && <Pill>{DOC[v.documentType] ?? v.documentType}</Pill>}
-          </h2>
-          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-muted-2">
-            {v.kind === "kyc" ? "Owner" : <Link href={`/listings?id=${encodeURIComponent(v.subjectId)}`}>Listing</Link>}
-            <CopyId id={v.subjectId} />
-          </p>
-        </div>
-        <span className="text-xs text-muted-2">Submitted {ago(v.submittedAt)}</span>
-      </div>
+    <Panel
+      icon={ShieldCheck}
+      title={
+        <span className="flex flex-wrap items-center gap-2">
+          {LABEL[v.kind] ?? v.kind}
+          {v.documentType && <Pill>{DOC[v.documentType] ?? v.documentType}</Pill>}
+        </span>
+      }
+      right={<span className="shrink-0 text-xs text-muted-2">Submitted {ago(v.submittedAt)}</span>}
+    >
+      <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-2">
+        {v.kind === "kyc" ? "Owner" : <Link href={`/listings?id=${encodeURIComponent(v.subjectId)}`}>Listing</Link>}
+        <CopyId id={v.subjectId} />
+      </p>
 
       <ul className="my-4 flex flex-wrap gap-2">
         {v.files.map((f, i) => (

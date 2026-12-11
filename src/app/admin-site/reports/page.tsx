@@ -1,5 +1,6 @@
 "use client";
 
+import { Flag } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -14,25 +15,25 @@ function Group({ g, onDone }: { g: AdminReportGroup; onDone: () => void }) {
   const close = useAction();
   const l = g.listing;
   return (
-    <Panel>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="flex flex-wrap items-center gap-2 text-lg font-extrabold">
-            <Link href={`/listings?id=${encodeURIComponent(g.propertyId)}`} className="text-ink">{l?.name ?? "Deleted listing"}</Link>
-            <Pill tone={g.count > 1 ? "red" : "amber"}>{g.count} {g.count === 1 ? "report" : "reports"}</Pill>
-            {l?.adminBlocked && <Pill tone="red">Blocked</Pill>}
-          </h2>
-          {l && (
-            <p className="mt-0.5 text-sm text-muted-2">
-              {[l.locality, l.city].filter(Boolean).join(", ")}, {LISTING_STATUS[l.status] ?? l.status}. Owner{" "}
-              <Link href={`/users?uid=${encodeURIComponent(l.ownerId)}`}>profile</Link>
-            </p>
-          )}
-        </div>
-        <span className="text-xs text-muted-2">Latest {ago(g.latestAt)}</span>
-      </div>
+    <Panel
+      icon={Flag}
+      title={
+        <span className="flex flex-wrap items-center gap-2">
+          <Link href={`/listings?id=${encodeURIComponent(g.propertyId)}`} className="text-ink">{l?.name ?? "Deleted listing"}</Link>
+          <Pill tone={g.count > 1 ? "red" : "amber"}>{g.count} {g.count === 1 ? "report" : "reports"}</Pill>
+          {l?.adminBlocked && <Pill tone="red">Blocked</Pill>}
+        </span>
+      }
+      right={<span className="shrink-0 text-xs text-muted-2">Latest {ago(g.latestAt)}</span>}
+    >
+      {l && (
+        <p className="text-sm text-muted-2">
+          {[l.locality, l.city].filter(Boolean).join(", ")}, {LISTING_STATUS[l.status] ?? l.status}. Owner{" "}
+          <Link href={`/users?uid=${encodeURIComponent(l.ownerId)}`}>profile</Link>
+        </p>
+      )}
 
-      <ul className="mt-3 divide-y divide-ink/[0.07] rounded-xl glass-well">
+      <ul className={`${l ? "mt-3 " : ""}divide-y divide-ink/[0.07] rounded-xl admin-well`}>
         {g.reports.map((r) => (
           <li key={r.id} className="px-4 py-2.5 text-sm">
             <span className="font-bold">{REPORT_REASON[r.reason] ?? r.reason}</span>
