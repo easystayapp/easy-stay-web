@@ -191,7 +191,7 @@ async function loadOwned(repos: Repositories, auth: AuthUser, id: string) {
   return { owner, p };
 }
 
-export const MANAGED_IN_APP = "This listing follows a room in the EasyStay app. Manage it in the app.";
+export const MANAGED_IN_APP = "This listing follows a room you manage. Change it from the room’s page under Manage properties, or in the app.";
 export const BLOCKED_PREFIX = "Blocked by EasyStay: ";
 /** Actions that would bring a listing back in front of seekers. */
 const REVIVING_ACTIONS: readonly ListingAction[] = ["publish", "resume", "repost"];

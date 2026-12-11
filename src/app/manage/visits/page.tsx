@@ -1,0 +1,182 @@
+"use client";
+
+import { CalendarClock, Hourglass } from "lucide-react";
+import { useState } from "react";
+import { CardHead, ConfirmButton, Field, Pill, Segmented, field } from "@/components/admin/ui";
+import { useLive, useManage, useManageAction } from "@/components/manage/manage-context";
+import { useView } from "@/components/manage/parts";
+import { Screen, Toolbar, dateIN, fromDateInput, phoneHref, toDateInput } from "@/components/manage/ui";
+import { AppDialog } from "@/components/ui/app-dialog";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { formatPhone } from "@/lib/domain/format";
+import { VISIT_DAYS_AHEAD, type Visit, type VisitStatus, type WaitlistEntry, bookableSlots, slotLabel, visitEndsAt, visitIsOpen, visitNeedsAnswer, visitsNewestFirst, waitlists } from "@/lib/manage/community";
+import { DAY_MS, type Listing } from "@/lib/manage/models";
+import type { Dashboard } from "@/lib/manage/views";
+
+const STATUS: Record<VisitStatus, { label: string; tone: "red" | "amber" | "green" | "gray" | "blue" }> = {
+  REQUESTED: { label: "Waiting for you", tone: "red" },
+  ACCEPTED: { label: "Confirmed", tone: "green" },
+  RESCHEDULED: { label: "You suggested a time", tone: "amber" },
+  DONE: { label: "Done", tone: "gray" },
+  CANCELLED: { label: "Cancelled", tone: "gray" },
+};
+const VIEWS = ["upcoming", "past"] as const;
+const weekday = (ms: number) => new Date(ms).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+
+export default function Visits() {
+  return (
+    <Screen title="Visits & waitlist" description="People who asked to see a place, and people waiting for a space.">
+      {(d) => <Body d={d} />}
+    </Screen>
+  );
+}
+
+function Body({ d }: { d: Dashboard }) {
+  const { visits, tools, ownerId, now } = useManage();
+  const [view, setView] = useView(VIEWS, "upcoming");
+  const [suggest, setSuggest] = useState<Visit | null>(null);
+  const waiting = useLive<WaitlistEntry[]>((onData, onError) => tools.observeWaitlist(ownerId, onData, onError), `waitlist:${ownerId}`);
+  const listings = new Map(d.units.flatMap((u) => (u.listing ? [[u.listing.id, u.listing] as const] : [])));
+  const all = visitsNewestFirst(visits);
+  const upcoming = all.filter((v) => visitIsOpen(v) && visitEndsAt(v) > now).sort((a, b) => Number(visitNeedsAnswer(b, now)) - Number(visitNeedsAnswer(a, now)) || a.date - b.date);
+  const past = all.filter((v) => !upcoming.includes(v));
+  const shown = view === "upcoming" ? upcoming : past;
+  const lists = waitlists(waiting.data ?? [], now);
+
+  return (
+    <>
+      <Toolbar>
+        <Segmented label="Which visits" options={[["upcoming", `Upcoming (${upcoming.length})`], ["past", "Earlier"]] as const} value={view} onChange={setView} />
+      </Toolbar>
+
+      <section className="admin-card mb-4 rounded-2xl">
+        <CardHead title={view === "upcoming" ? "Visit requests" : "Earlier visits"} icon={CalendarClock} right={<span className="text-xs text-muted-2">{shown.length}</span>} />
+        {shown.length === 0 ? (
+          <p className="px-5 py-8 text-center text-sm text-muted-2">
+            {view === "upcoming" ? "No visits are booked. Seekers can ask for one from a listing that has visiting hours." : "No earlier visits."}
+          </p>
+        ) : (
+          <ul className="divide-y divide-ink/[0.07] text-sm">
+            {shown.map((v) => <Row key={v.id} v={v} open={view === "upcoming"} onSuggest={() => setSuggest(v)} />)}
+          </ul>
+        )}
+      </section>
+
+      <section className="admin-card rounded-2xl">
+        <CardHead title="Waitlist" icon={Hourglass} right={<span className="text-xs text-muted-2">{[...lists.values()].reduce((n, l) => n + l.length, 0)} waiting</span>} />
+        {waiting.error ? (
+          <p role="alert" className="p-4 text-sm font-semibold text-brand-dark">Couldn’t load the waitlist: {waiting.error}</p>
+        ) : lists.size === 0 ? (
+          <p className="p-4 text-sm text-muted-2">
+            Nobody is waiting. When a listing shows as Full, seekers can join its waitlist; they are told, in the order they joined, when you put a space To-Let again.
+          </p>
+        ) : (
+          <ul className="divide-y divide-ink/[0.07] text-sm">
+            {[...lists].map(([listingId, people]) => (
+              <li key={listingId} className="px-4 py-3">
+                <span className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold">{listings.get(listingId)?.name ?? "A listing"}</span>
+                  <Pill tone="blue">{people.length} waiting</Pill>
+                </span>
+                <ol className="mt-2 space-y-1 text-xs text-muted-2">
+                  {people.map((w, i) => (
+                    <li key={w.id}><span className="font-semibold text-ink">{i + 1}. {w.name || "A seeker"}</span> · joined {dateIN(w.joinedAt)}</li>
+                  ))}
+                </ol>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="border-t border-ink/[0.07] px-4 py-3 text-xs text-muted-2">
+          Their numbers stay private until they contact you. <ButtonLink href="/my-listings" size="xs" variant="ghost">My listings</ButtonLink>
+        </p>
+      </section>
+
+      {suggest && <SuggestDialog v={suggest} listing={listings.get(suggest.propertyId) ?? null} onClose={() => setSuggest(null)} />}
+    </>
+  );
+}
+
+function Row({ v, open, onSuggest }: { v: Visit; open: boolean; onSuggest: () => void }) {
+  const { tools, now } = useManage();
+  const { busy, run } = useManageAction();
+  const missed = v.status === "REQUESTED" && visitEndsAt(v) <= now;
+  return (
+    <li className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-2 font-bold">
+          {v.seekerName || "A seeker"}
+          <Pill tone={missed ? "gray" : STATUS[v.status].tone}>{missed ? "Not answered" : STATUS[v.status].label}</Pill>
+        </span>
+        <span className="block">{weekday(v.date)}, {slotLabel(v.slot)}</span>
+        <span className="block text-xs text-muted-2">
+          {v.propertyName || "A listing"}
+          {v.seekerPhone && <> · <a href={phoneHref(v.seekerPhone)} className="font-semibold">{formatPhone(v.seekerPhone)}</a></>}
+        </span>
+        {v.note && <span className="mt-1 block text-xs text-ink/80">“{v.note}”</span>}
+      </span>
+      {open && (
+        <span className="flex flex-wrap items-center gap-2">
+          {v.status === "REQUESTED" && <Button size="sm" loading={busy} onClick={() => void run(() => tools.acceptVisit(v), "Visit confirmed. The seeker is told.")}>Accept</Button>}
+          <Button size="sm" variant="neutral" disabled={busy} onClick={onSuggest}>Another time</Button>
+          <ConfirmButton confirmText={v.status === "REQUESTED" ? "Yes, decline" : "Yes, cancel"} disabled={busy} onConfirm={() => void run(() => tools.cancelVisit(v), v.status === "REQUESTED" ? "Declined." : "Visit cancelled.")}>
+            {v.status === "REQUESTED" ? "Decline" : "Cancel"}
+          </ConfirmButton>
+        </span>
+      )}
+    </li>
+  );
+}
+
+function SuggestDialog({ v, listing, onClose }: { v: Visit; listing: Listing | null; onClose: () => void }) {
+  const { tools, now } = useManage();
+  const { busy, run } = useManageAction();
+  const slots = listing?.visitSlots ?? [];
+  const [date, setDate] = useState(toDateInput(now + DAY_MS));
+  const [slot, setSlot] = useState("");
+  const day = fromDateInput(date);
+  const free = day ? bookableSlots(slots, day, now) : [];
+  const chosen = free.includes(slot) ? slot : "";
+  const send = async () => {
+    if (!day || !chosen) return;
+    if (await run(() => tools.suggestVisit(v, slots, day, chosen), "Suggested. The seeker accepts or cancels.")) onClose();
+  };
+
+  return (
+    <AppDialog open onClose={onClose} title="Suggest another time" description={`${v.seekerName || "The seeker"} asked for ${weekday(v.date)}, ${slotLabel(v.slot)}.`}>
+      {slots.length === 0 ? (
+        <p className="mt-5 text-sm text-muted-2">This listing has no visiting hours now, so another time can’t be suggested. Add visiting hours to the listing, or call the seeker.</p>
+      ) : (
+        <form
+          className="mt-5 space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send();
+          }}
+        >
+          <Field label="Day" hint={`Within ${VISIT_DAYS_AHEAD} days.`}>
+            <input type="date" className={field} value={date} min={toDateInput(now)} max={toDateInput(now + VISIT_DAYS_AHEAD * DAY_MS)} onChange={(e) => setDate(e.target.value)} />
+          </Field>
+          <fieldset>
+            <legend className="mb-2 text-xs font-bold text-muted-2">Time</legend>
+            {free.length === 0 ? (
+              <p className="text-sm text-muted-2">None of the listing’s visiting hours are free that day. Pick another day.</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {free.map((s) => (
+                  <button key={s} type="button" aria-pressed={s === chosen} onClick={() => setSlot(s)} className={`rounded-full border px-3 py-1.5 text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${s === chosen ? "border-brand bg-brand text-white" : "border-ink/10 bg-white/70 text-ink hover:bg-white"}`}>
+                    {slotLabel(s)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </fieldset>
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="ghost" onClick={onClose}>Cancel</Button>
+            <Button type="submit" size="sm" loading={busy} disabled={!chosen}>Suggest this time</Button>
+          </div>
+        </form>
+      )}
+    </AppDialog>
+  );
+}

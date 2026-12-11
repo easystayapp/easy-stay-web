@@ -1,0 +1,120 @@
+"use client";
+
+import { useState } from "react";
+import { EmptyState, Segmented, field } from "@/components/admin/ui";
+import { useManage } from "@/components/manage/manage-context";
+import { PaidButton, StayPills, TenantCell, useView } from "@/components/manage/parts";
+import { RentPill, RoomLink, Screen, Table, Toolbar, dateIN, ordinal, rupees, td } from "@/components/manage/ui";
+import { ButtonLink } from "@/components/ui/button";
+import { type Tenancy, WHOLE_UNIT, digitsOf, isActive, rentDueDay, unpaidMonths } from "@/lib/manage/models";
+import { type Dashboard, type UnitView, findUnit, oldestUnpaid, rentOverdue } from "@/lib/manage/views";
+
+const VIEWS = ["all", "due", "notice"] as const;
+type View = (typeof VIEWS)[number];
+const LABEL: Record<View, string> = { all: "Everyone", due: "Rent unpaid", notice: "Moving out" };
+
+export default function Tenants() {
+  return (
+    <Screen title="Current tenants" description="Everyone staying with you, what they owe and who is leaving.">
+      {(d) => <List d={d} />}
+    </Screen>
+  );
+}
+
+const Where = ({ u, t }: { u: UnitView | null; t: Tenancy }) =>
+  u ? (
+    <>
+      <RoomLink u={u} />
+      {t.bed !== WHOLE_UNIT && <span className="block text-xs text-muted-2">Bed {t.bed}</span>}
+    </>
+  ) : (
+    <span className="text-muted-2">Room removed</span>
+  );
+
+function List({ d }: { d: Dashboard }) {
+  const { now } = useManage();
+  const [view, setView] = useView(VIEWS, "all");
+  const [building, setBuilding] = useState("");
+  const [q, setQ] = useState("");
+  const current = d.tenancies.filter(isActive);
+
+  if (current.length === 0) {
+    return (
+      <EmptyState title="No tenants yet">
+        Open a room and add the tenant to their bed. Rent is tracked from the month you add them.
+        <span className="mt-5 flex justify-center">
+          <ButtonLink href="/manage/rooms" size="sm">Go to rooms</ButtonLink>
+        </span>
+      </EmptyState>
+    );
+  }
+
+  const test: Record<View, (t: Tenancy) => boolean> = { all: () => true, due: (t) => unpaidMonths(t, now).length > 0, notice: (t) => t.notice !== null };
+  const inScope = current.filter((t) => !building || t.buildingId === building);
+  const needle = q.trim().toLowerCase();
+  const rows = inScope
+    .filter((t) => test[view](t) && (!needle || `${t.name} ${t.phone} ${digitsOf(t.phone)}`.toLowerCase().includes(needle)))
+    .sort((a, b) => Number(rentOverdue(b, now)) - Number(rentOverdue(a, now)) || a.name.localeCompare(b.name))
+    .map((t) => ({ t, u: findUnit(d, t.unitId), month: oldestUnpaid(t, now) }));
+
+  return (
+    <>
+      <Toolbar>
+        <Segmented label="Show" options={VIEWS.map((v) => [v, `${LABEL[v]} ${inScope.filter(test[v]).length}`] as const)} value={view} onChange={setView} />
+        <span className="flex w-full flex-wrap gap-2 sm:w-auto">
+          {d.buildings.length > 1 && (
+            <select aria-label="Property" className={`${field} sm:w-48`} value={building} onChange={(e) => setBuilding(e.target.value)}>
+              <option value="">All properties</option>
+              {d.buildings.map((b) => <option key={b.building.id} value={b.building.id}>{b.building.name}</option>)}
+            </select>
+          )}
+          <input type="search" aria-label="Search tenants" placeholder="Name or phone" className={`${field} sm:w-56`} value={q} onChange={(e) => setQ(e.target.value)} />
+        </span>
+      </Toolbar>
+
+      {rows.length === 0 ? (
+        <EmptyState title="No tenants match">{view === "due" ? "Everyone here is paid up." : view === "notice" ? "Nobody has a move-out date." : "Try a different search."}</EmptyState>
+      ) : (
+        <section className="admin-card rounded-2xl">
+          <div className="hidden md:block">
+            <Table head={["Tenant", "Where", "Rent", "Status", ""]} min="48rem">
+              {rows.map(({ t, u, month }) => (
+                <tr key={t.id}>
+                  <td className={td("first")}><TenantCell t={t} /></td>
+                  <td className={td()}><Where u={u} t={t} /></td>
+                  <td className={`${td()} whitespace-nowrap`}>
+                    <span className="block font-semibold tabular-nums">{rupees(t.rent)}</span>
+                    <span className="block text-xs text-muted-2">due on the {ordinal(rentDueDay(t))}</span>
+                  </td>
+                  <td className={td()}>
+                    <span className="flex flex-wrap gap-1.5"><RentPill t={t} now={now} /><StayPills t={t} now={now} /></span>
+                    <span className="mt-1 block text-xs text-muted-2">since {dateIN(t.joinedAt)}</span>
+                  </td>
+                  <td className={`${td("last")} text-right`}>{month && <PaidButton t={t} month={month} />}</td>
+                </tr>
+              ))}
+            </Table>
+          </div>
+          <ul className="divide-y divide-ink/[0.07] md:hidden">
+            {rows.map(({ t, u, month }) => (
+              <li key={t.id} className="space-y-2 px-4 py-3 text-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0"><TenantCell t={t} /></div>
+                  <div className="text-right whitespace-nowrap">
+                    <span className="block font-semibold tabular-nums">{rupees(t.rent)}</span>
+                    <span className="block text-xs text-muted-2">due on the {ordinal(rentDueDay(t))}</span>
+                  </div>
+                </div>
+                <div><Where u={u} t={t} /></div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex flex-wrap gap-1.5"><RentPill t={t} now={now} /><StayPills t={t} now={now} /></span>
+                  {month && <PaidButton t={t} month={month} />}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}

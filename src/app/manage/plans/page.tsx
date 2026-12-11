@@ -1,0 +1,118 @@
+"use client";
+
+import { BadgeCheck, Check, PhoneCall } from "lucide-react";
+import { CardHead, Pill } from "@/components/admin/ui";
+import { useManage, useManageAction } from "@/components/manage/manage-context";
+import { Screen, dateIN, rupees } from "@/components/manage/ui";
+import { Button } from "@/components/ui/button";
+import { PLAN_OFFERS, type PlanOffer, discountPercent } from "@/lib/manage/plans";
+
+const NAME = { PREMIUM: "Premium", MULTI: "Multi-user" } as const;
+const FREE = ["Listings on EasyStay", "Tenants and move-outs", "Rent dashboard, UPI Pay rent and reminders", "Complaints and the notice board", "Food menu, waitlist and tenant history"];
+const INCLUDES: Record<PlanOffer["tier"], string[]> = {
+  PREMIUM: ["Everything in Free", "Expenses, profit and export reports", "Analytics and listing insights", "Electricity bill split", "Staff and inventory", "Rent agreement and tenant documents", "Featured listing"],
+  MULTI: ["Everything in Premium", "Caretakers: invite people to manage a property for you", "See what each caretaker changed"],
+};
+
+export default function Plans() {
+  return (
+    <Screen title="Plans" description="What your account has now, and how to keep the premium tools.">
+      {() => <Body />}
+    </Screen>
+  );
+}
+
+function Body() {
+  const { plan, planRequest, repo } = useManage();
+  const { busy, run } = useManageAction();
+  const active = plan.activePlan;
+
+  return (
+    <>
+      <section className="admin-card mb-4 rounded-2xl">
+        <CardHead title="Your plan" icon={BadgeCheck} right={<Pill tone={plan.premiumOn ? "green" : "gray"}>{active ? NAME[active.tier as PlanOffer["tier"]] : plan.inTrial ? "Free premium" : "Free"}</Pill>} />
+        <div className="space-y-2 p-5 text-sm">
+          {active ? (
+            <p>
+              <strong>{NAME[active.tier as PlanOffer["tier"]]}</strong> is active until <strong>{dateIN(active.activeUntil)}</strong>.
+              {active.tier === "PREMIUM" && " Caretakers need Multi-user."}
+            </p>
+          ) : plan.inTrial ? (
+            <p>
+              Every premium tool and caretakers are free until <strong>{dateIN(plan.trialEnd)}</strong> ({plan.trialDaysLeft} {plan.trialDaysLeft === 1 ? "day" : "days"} left).
+            </p>
+          ) : (
+            <p>You are on the Free plan. The premium tools are locked; what you recorded with them is kept and nothing is deleted.</p>
+          )}
+          {plan.inTrial && active && <p className="text-muted-2">Your free premium also runs until {dateIN(plan.trialEnd)}.</p>}
+        </div>
+      </section>
+
+      {planRequest && (
+        <section className="admin-card mb-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border-info/20 bg-info-bg px-5 py-4">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-info" aria-hidden>
+            <PhoneCall className="size-4" />
+          </span>
+          <p className="min-w-0 flex-1 text-sm">
+            <span className="block font-bold">You asked for {NAME[planRequest.tier as PlanOffer["tier"]]}{planRequest.createdAt ? ` on ${dateIN(planRequest.createdAt)}` : ""}</span>
+            <span className="block text-muted-2">EasyStay will call you to take the payment, then switch the plan on. You’ll see it here.</span>
+          </p>
+          <Button size="sm" variant="ghost" loading={busy} onClick={() => void run(() => repo.withdrawPlanRequest(), "Request withdrawn.")}>Withdraw request</Button>
+        </section>
+      )}
+
+      <div className="grid items-start gap-4 lg:grid-cols-3">
+        <section className="admin-card rounded-2xl p-5">
+          <h2 className="text-base font-bold">Free</h2>
+          <p className="mt-2 text-[1.75rem] leading-none font-bold tracking-tight tabular-nums">₹0</p>
+          <p className="mt-1 text-xs text-muted-2">Always</p>
+          <Includes items={FREE} />
+        </section>
+        {PLAN_OFFERS.map((o) => {
+          const mine = active?.tier === o.tier;
+          const asked = planRequest?.tier === o.tier;
+          return (
+            <section key={o.tier} className={`admin-card rounded-2xl p-5 ${o.tier === "PREMIUM" ? "border-coral/40" : ""}`}>
+              <h2 className="flex items-center justify-between gap-2 text-base font-bold">
+                {NAME[o.tier]}
+                {mine && <Pill tone="green">Active</Pill>}
+              </h2>
+              <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
+                <span className="text-[1.75rem] leading-none font-bold tracking-tight tabular-nums">{rupees(o.price)}</span>
+                <span className="text-sm text-muted-2">a month</span>
+              </p>
+              <p className="mt-1 text-xs text-muted-2">
+                <s className="tabular-nums">{rupees(o.was)}</s> · {discountPercent(o)}% off
+              </p>
+              <Includes items={INCLUDES[o.tier]} />
+              <Button
+                size="sm"
+                variant={o.tier === "PREMIUM" ? "primary" : "neutral"}
+                className="mt-5 w-full"
+                loading={busy}
+                disabled={asked}
+                onClick={() => void run(() => repo.requestPlan(o.tier), `Asked for ${NAME[o.tier]}. EasyStay will call you.`)}
+              >
+                {asked ? "Requested" : mine ? `Renew ${NAME[o.tier]}` : `Ask for ${NAME[o.tier]}`}
+              </Button>
+            </section>
+          );
+        })}
+      </div>
+      <p className="mt-4 max-w-[70ch] text-sm text-muted-2">
+        There is no online payment here. When you ask for a plan, EasyStay calls the number on your account, takes the payment and switches the plan on, usually within 15 minutes of the payment.
+      </p>
+    </>
+  );
+}
+
+const Includes = ({ items }: { items: string[] }) => (
+  <ul className="mt-4 space-y-2 text-sm">
+    {items.map((x) => (
+      <li key={x} className="flex gap-2">
+        <Check className="mt-0.5 size-4 shrink-0 text-ok" aria-hidden />
+        <span>{x}</span>
+      </li>
+    ))}
+  </ul>
+);

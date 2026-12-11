@@ -62,10 +62,10 @@ export function MyListingsSection({ me, embedded = false }: { me: Me; embedded?:
     // Follows a room in the app's Manage tab: status and beds move with the room.
     if (l.managedInApp) {
       return (
-        <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-2">
+        <Link href="/manage/rooms" className="flex items-center gap-1.5 text-xs font-bold">
           <Smartphone aria-hidden className="size-4 shrink-0 text-brand" />
-          Manage this in the EasyStay app
-        </span>
+          Follows a room: open Manage
+        </Link>
       );
     }
     // Blocked by EasyStay: the owner may edit, pause or mark rented, but not bring it back.

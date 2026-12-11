@@ -1,0 +1,168 @@
+"use client";
+
+import { ArrowLeft, FileSignature, Printer } from "lucide-react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useState } from "react";
+import { CardHead, EmptyState, Field, field } from "@/components/admin/ui";
+import { PremiumScreen } from "@/components/manage/plan-gate";
+import { RupeeField, Toolbar, dateIN, fromDateInput, toDateInput } from "@/components/manage/ui";
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/use-auth";
+import { type Tenancy, spaceTitle } from "@/lib/manage/models";
+import { type AgreementInput, type AgreementProblem, agreementClauses, agreementEnd, agreementFrom, agreementProblems } from "@/lib/manage/premium";
+import { type UnitView, findUnit } from "@/lib/manage/views";
+
+const PROBLEM: Record<AgreementProblem, string> = {
+  owner: "your name",
+  tenant: "the tenant’s name",
+  address: "the property’s address",
+  rent: "the rent",
+  deposit: "the deposit",
+  months: "the length (1 to 60 months)",
+  notice: "the notice period (up to 180 days)",
+  dueDay: "the rent day (1 to 28)",
+  terms: "shorter extra terms (up to 2,000 characters)",
+};
+const money = (n: number) => `Rs. ${new Intl.NumberFormat("en-IN").format(n)}`;
+const longDate = (ms: number) => new Date(ms).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** The agreement as a page of its own, so printing it never drags the dashboard along. */
+function printable(a: AgreementInput): string {
+  const party = (role: string, name: string, lines: string[]) => `<p><strong>${esc(role)}:</strong> ${esc(name)}${lines.filter(Boolean).map((l) => `<br>${esc(l)}`).join("")}</p>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Rent agreement</title><style>
+    @page { margin: 20mm; }
+    body { font: 12pt/1.5 Georgia, "Times New Roman", serif; color: #111; }
+    h1 { font-size: 16pt; text-align: center; letter-spacing: 0.04em; margin: 0 0 18pt; }
+    ol { padding-left: 18pt; } li { margin-bottom: 7pt; white-space: pre-wrap; }
+    .sign { display: flex; justify-content: space-between; margin-top: 54pt; page-break-inside: avoid; }
+    .sign div { width: 42%; border-top: 1px solid #111; padding-top: 5pt; }
+    .note { margin-top: 26pt; font-size: 9pt; color: #555; }
+  </style></head><body>
+    <h1>RENT AGREEMENT</h1>
+    <p>This agreement is made at ${esc(a.signingPlace || "__________")} on ____________________ between:</p>
+    ${party("Owner", a.ownerName, [a.ownerAddress])}
+    ${party("Tenant", a.tenantName, [a.tenantAddress, a.tenantPhone ? `Phone: ${a.tenantPhone}` : ""])}
+    <p>The Owner and the Tenant agree as follows:</p>
+    <ol>${agreementClauses(a, { money, date: longDate }).map((c) => `<li>${esc(c)}</li>`).join("")}</ol>
+    <div class="sign"><div>Owner<br>${esc(a.ownerName)}</div><div>Tenant<br>${esc(a.tenantName)}</div></div>
+    <div class="sign"><div>Witness 1</div><div>Witness 2</div></div>
+    <p class="note">A plain template made with EasyStay. Add stamp duty, registration or police verification where your state’s law asks for it.</p>
+  </body></html>`;
+}
+
+function print(a: AgreementInput) {
+  const frame = document.createElement("iframe");
+  frame.setAttribute("aria-hidden", "true");
+  frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+  frame.srcdoc = printable(a);
+  frame.onload = () => {
+    frame.contentWindow?.focus();
+    frame.contentWindow?.print();
+    // Some browsers return from print() before the dialog closes.
+    setTimeout(() => frame.remove(), 60_000);
+  };
+  document.body.appendChild(frame);
+}
+
+export default function Agreement() {
+  const { tenancyId } = useParams<{ tenancyId: string }>();
+  return (
+    <PremiumScreen worksOnlyWithPlan title="Rent agreement" description="Fill in the terms, print it, and sign it with your tenant.">
+      {(d, locked) => {
+        const t = d.tenancies.find((x) => x.id === tenancyId) ?? null;
+        const u = t ? findUnit(d, t.unitId) : null;
+        return t && u ? <Form key={t.id} t={t} u={u} locked={locked} /> : <EmptyState title="Tenant not found">The record may have been removed, or its room no longer exists.</EmptyState>;
+      }}
+    </PremiumScreen>
+  );
+}
+
+function Form({ t, u, locked }: { t: Tenancy; u: UnitView; locked: boolean }) {
+  const { me } = useAuth();
+  const [a, setA] = useState<AgreementInput>(() => agreementFrom(t, u.building, spaceTitle(u.unit, t.bed), u.building.ownerName || me?.displayName || ""));
+  const set = <K extends keyof AgreementInput>(k: K, v: AgreementInput[K]) => setA((x) => ({ ...x, [k]: v }));
+  const whole = (v: string, max: number) => Math.min(max, Number(v.replace(/\D/g, "").slice(0, 3)) || 0);
+  const problems = agreementProblems(a);
+  const clauses = agreementClauses(a, { money, date: longDate });
+
+  return (
+    <>
+      <Toolbar>
+        <Link href={`/manage/tenants/${t.id}`} className="flex items-center gap-1.5 text-sm font-bold">
+          <ArrowLeft className="size-4" aria-hidden /> {t.name}
+        </Link>
+        <Button size="sm" disabled={locked || problems.length > 0} onClick={() => print(a)}><Printer aria-hidden /> Print or save as PDF</Button>
+      </Toolbar>
+
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+        <section className="admin-card rounded-2xl">
+          <CardHead title="The terms" icon={FileSignature} />
+          <div className="grid gap-4 p-4 sm:grid-cols-2">
+            <Field label="Your name (owner)">
+              <input className={field} maxLength={80} value={a.ownerName} onChange={(e) => set("ownerName", e.target.value)} />
+            </Field>
+            <Field label="Your address" hint="Optional.">
+              <input className={field} maxLength={200} value={a.ownerAddress} onChange={(e) => set("ownerAddress", e.target.value)} />
+            </Field>
+            <Field label="Tenant’s name">
+              <input className={field} maxLength={80} value={a.tenantName} onChange={(e) => set("tenantName", e.target.value)} />
+            </Field>
+            <Field label="Tenant’s permanent address" hint="Optional.">
+              <input className={field} maxLength={200} value={a.tenantAddress} onChange={(e) => set("tenantAddress", e.target.value)} />
+            </Field>
+            <Field label="Property’s address" className="sm:col-span-2">
+              <input className={field} maxLength={200} value={a.propertyAddress} onChange={(e) => set("propertyAddress", e.target.value)} />
+            </Field>
+            <Field label="Rent a month">
+              <RupeeField value={a.rent || null} onChange={(n) => set("rent", n ?? 0)} />
+            </Field>
+            <Field label="Security deposit">
+              <RupeeField value={a.deposit || null} onChange={(n) => set("deposit", n ?? 0)} placeholder="0" />
+            </Field>
+            <Field label="Starts on">
+              <input type="date" className={field} value={toDateInput(a.startDate)} onChange={(e) => { const day = fromDateInput(e.target.value); if (day) set("startDate", day.getTime()); }} />
+            </Field>
+            <Field label="For how many months" hint={`Ends ${dateIN(agreementEnd(a))}.`}>
+              <input className={`${field} tabular-nums`} inputMode="numeric" value={a.months || ""} onChange={(e) => set("months", whole(e.target.value, 60))} />
+            </Field>
+            <Field label="Rent is due by day">
+              <input className={`${field} tabular-nums`} inputMode="numeric" value={a.dueDay || ""} onChange={(e) => set("dueDay", whole(e.target.value, 31))} />
+            </Field>
+            <Field label="Notice, in days">
+              <input className={`${field} tabular-nums`} inputMode="numeric" value={a.noticeDays} onChange={(e) => set("noticeDays", whole(e.target.value, 999))} />
+            </Field>
+            <Field label="Signed at" hint="City or town.">
+              <input className={field} maxLength={60} value={a.signingPlace} onChange={(e) => set("signingPlace", e.target.value)} />
+            </Field>
+            <Field label="Anything else you agreed" hint={`Optional. ${a.extraTerms.length} of 2,000 characters.`} className="sm:col-span-2">
+              <textarea rows={3} value={a.extraTerms} onChange={(e) => set("extraTerms", e.target.value)} placeholder="No pets. Gate closes at 10:30 pm." className="admin-field w-full rounded-xl px-3 py-2 text-sm text-ink outline-none focus:border-coral/60 focus:bg-white focus:ring-4 focus:ring-coral/15" />
+            </Field>
+            {problems.length > 0 && <p role="alert" className="text-sm font-semibold text-brand-dark sm:col-span-2">To print it, fill in {problems.map((p) => PROBLEM[p]).join(", ")}.</p>}
+          </div>
+        </section>
+
+        <section className="admin-card rounded-2xl" aria-label="How the agreement reads">
+          <div className="rounded-2xl bg-white p-6 font-serif text-sm leading-relaxed text-ink sm:p-8">
+            <h2 className="mb-4 text-center text-base font-bold tracking-wide">RENT AGREEMENT</h2>
+            <p>This agreement is made at {a.signingPlace || "__________"} on ____________ between:</p>
+            <p className="mt-2"><strong>Owner:</strong> {a.ownerName || "__________"}{a.ownerAddress && <><br />{a.ownerAddress}</>}</p>
+            <p className="mt-2"><strong>Tenant:</strong> {a.tenantName || "__________"}{a.tenantAddress && <><br />{a.tenantAddress}</>}{a.tenantPhone && <><br />Phone: {a.tenantPhone}</>}</p>
+            <p className="mt-3">The Owner and the Tenant agree as follows:</p>
+            <ol className="mt-2 list-decimal space-y-1.5 pl-5">
+              {clauses.map((c, i) => <li key={i} className="whitespace-pre-wrap">{c}</li>)}
+            </ol>
+            <div className="mt-10 grid grid-cols-2 gap-8 text-xs">
+              <p className="border-t border-ink pt-1">Owner<br />{a.ownerName}</p>
+              <p className="border-t border-ink pt-1">Tenant<br />{a.tenantName}</p>
+            </div>
+          </div>
+          <p className="border-t border-ink/[0.07] px-4 py-3 text-xs text-muted-2">
+            A plain template. Add stamp duty, registration or police verification where your state’s law asks for it. Nothing here is saved on EasyStay: keep the signed copy, or add a photo of it under the tenant’s documents.
+          </p>
+        </section>
+      </div>
+    </>
+  );
+}

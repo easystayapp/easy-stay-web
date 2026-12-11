@@ -9,6 +9,7 @@
  * about 35 minutes, but nobody is notified.
  */
 import { after } from "next/server";
+import { DomainError } from "@/lib/domain/errors";
 import type { Property } from "@/lib/domain/types";
 import type { AuthUser } from "../auth";
 import type { Repositories } from "../repositories";
@@ -66,4 +67,65 @@ export async function sendListingEvent(repos: Repositories, auth: AuthUser, p: P
   const cities = (await getCatalog(repos).catch(() => null))?.cities ?? [];
   const city = cities.find((c) => c.label === p.location.city || c.name === p.location.city)?.name ?? p.location.city;
   sendEvent(auth, { type: "listing", id: p.id, city });
+}
+
+/**
+ * What the browser may send through /api/worker/events (the Worker allows no browser calls), and
+ * the fields each type carries. Property management writes to Firestore directly, then reports what
+ * changed, as the app does; a few requests (reminders, plan requests, stay photos) are done by the
+ * Worker itself. The Worker trusts nothing in the body: it checks every id against Firestore.
+ */
+const RELAYED: Record<string, readonly string[]> = {
+  listing: ["id", "city"],
+  rent_marked: ["id"],
+  complaint: ["id"],
+  notice: ["id"],
+  visit: ["id"],
+  remind: ["id"],
+  remind_all: [],
+  plan_request: ["tier"],
+  stay_photo: ["id", "stage", "url", "remove"],
+  doc_delete: ["id"],
+  feature: ["id"],
+  caretaker_invites: [],
+  caretaker_accept: ["id"],
+};
+const NEEDS_NO_ID = new Set(["remind_all", "plan_request", "caretaker_invites"]);
+const relayable = (v: unknown) => v === true || (typeof v === "string" && v.length > 0 && v.length <= 500);
+
+/** The Worker's answer: its JSON on success, otherwise its status and error code ("offline" when unreachable or off). */
+export interface Relayed {
+  ok: boolean;
+  status: number;
+  error?: string;
+  data?: Record<string, unknown>;
+}
+
+/** Forwards one allowed event or request with the caller's own ID token. */
+export async function relayEvent(auth: AuthUser, body: Record<string, unknown>): Promise<Relayed> {
+  const type = typeof body.type === "string" ? body.type : "";
+  const fields = Object.hasOwn(RELAYED, type) ? RELAYED[type] : null;
+  if (!fields) throw new DomainError("invalid_input", "Unknown event.");
+  const payload: Record<string, unknown> = { type };
+  for (const f of fields) if (relayable(body[f])) payload[f] = body[f];
+  if (!NEEDS_NO_ID.has(type) && typeof payload.id !== "string") throw new DomainError("invalid_input", "Missing id.");
+  const base = workerUrl();
+  if (!base) return { ok: false, status: 0, error: "offline" };
+  try {
+    const res = await fetch(`${base}/events`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${auth.idToken}` },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(15_000),
+      cache: "no-store",
+    });
+    const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    if (res.ok && data && typeof data === "object") return { ok: true, status: res.status, data };
+    const error = typeof data?.error === "string" ? data.error.slice(0, 60) : "error";
+    console.warn(`[events] relayed ${type} → ${res.status} ${error}`);
+    return { ok: false, status: res.status, error };
+  } catch (e) {
+    console.warn(`[events] relayed ${type} failed:`, e instanceof Error ? e.message : e);
+    return { ok: false, status: 0, error: "offline" };
+  }
 }

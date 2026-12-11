@@ -44,6 +44,11 @@ export function SiteHeader() {
               My listings
             </Link>
           )}
+          {ownerOn && (
+            <Link href="/manage" className={navLink(false)}>
+              Manage properties
+            </Link>
+          )}
         </nav>
         <div className="ml-auto flex items-center gap-2">
           {user && <NotificationBell />}

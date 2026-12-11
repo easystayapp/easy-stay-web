@@ -5,8 +5,8 @@ import type { AdminOverview } from "@/types/api";
 import { fmtCount } from "./format";
 
 type Count = AdminOverview["people"]["users"];
-type Slice = { label: string; value: Count; color: string };
-type Stat = { href: string; label: string; icon: LucideIcon; total: Count; slices: Slice[] };
+export type Slice = { label: string; value: Count; color: string };
+export type Stat = { href: string; label: string; icon: LucideIcon; total: Count; slices: Slice[]; format?: (n: Count) => string };
 
 const sum = (a: Count, b: Count): Count => (a == null || b == null ? null : a + b);
 const less = (a: Count, b: Count): Count => (a == null || b == null ? null : Math.max(0, a - b));
@@ -73,9 +73,14 @@ export function StatCards({ data }: { data: AdminOverview }) {
     },
   ];
 
+  return <StatGrid stats={stats} />;
+}
+
+/** Gauge cards in a row: a total split into its parts, each card opening the page behind it. */
+export function StatGrid({ stats }: { stats: Stat[] }) {
   return (
     <ul className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {stats.map(({ href, label, icon, total, slices }) => (
+      {stats.map(({ href, label, icon, total, slices, format: fmt = fmtCount }) => (
         <li key={href}>
           <Link
             href={href}
@@ -83,14 +88,14 @@ export function StatCards({ data }: { data: AdminOverview }) {
           >
             <CardHead as="h3" icon={icon} title={label} right={<ArrowUpRight className="size-4 text-muted-2 group-hover:text-brand" aria-hidden />} />
             <span className="@container flex flex-1 items-center gap-3 px-4 py-3">
-              <Gauge total={total} slices={slices} />
+              <Gauge total={total} slices={slices} format={fmt} />
               <span className="min-w-0 flex-1 space-y-1">
-                <span className="sr-only">Total {fmtCount(total)}.</span>
+                <span className="sr-only">Total {fmt(total)}.</span>
                 {slices.map((s) => (
                   <span key={s.label} className="flex items-center gap-2 text-xs">
                     <span className="size-2 shrink-0 rounded-full" style={{ background: s.color }} aria-hidden />
                     <span className="min-w-0 flex-1 truncate text-muted-2">{s.label}</span>
-                    <span className="font-semibold tabular-nums text-ink">{fmtCount(s.value)}</span>
+                    <span className="font-semibold tabular-nums text-ink">{fmt(s.value)}</span>
                     <span className="hidden w-10 shrink-0 rounded-md bg-ink/[0.05] py-px text-center text-[11px] tabular-nums text-muted-2 @[15rem]:inline-block">{share(s.value, total)}</span>
                   </span>
                 ))}
@@ -122,7 +127,7 @@ const point = (a: number) => `${(CX + R * Math.cos(a)).toFixed(2)} ${(CY + R * M
 const arc = (a: number, b: number) => `M ${point(a)} A ${R} ${R} 0 0 1 ${point(b)}`;
 
 /** A half ring split by share, with the total in the middle, kept small so the card stays short. */
-function Gauge({ total, slices }: { total: Count; slices: Slice[] }) {
+function Gauge({ total, slices, format: fmt = fmtCount }: { total: Count; slices: Slice[]; format?: (n: Count) => string }) {
   const shown = slices.filter((s) => (s.value ?? 0) > 0);
   const sumShown = shown.reduce((n, s) => n + (s.value ?? 0), 0);
   const spans = shown.map((s) => ((s.value ?? 0) / sumShown) * Math.PI);
@@ -144,7 +149,7 @@ function Gauge({ total, slices }: { total: Count; slices: Slice[] }) {
       </svg>
       <span className="absolute inset-x-0 bottom-0 text-center leading-none">
         <span className="block text-[10px] text-muted-2">Total</span>
-        <span className="mt-0.5 block text-[1.0625rem] font-bold tracking-tight tabular-nums text-ink @[15rem]:text-[1.25rem]">{fmtCount(total)}</span>
+        <span className="mt-0.5 block text-[1.0625rem] font-bold tracking-tight tabular-nums text-ink @[15rem]:text-[1.25rem]">{fmt(total)}</span>
       </span>
     </span>
   );

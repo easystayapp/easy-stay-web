@@ -16,8 +16,10 @@ export function parseRole(v: unknown): UserRole | null {
 export const isApprovedRole = (r: UserRole | null) => r === "owner" || r === "admin";
 
 /**
- * - `none`: never asked (or asked without owner settings), show the request form
- * - `pending`: asked, waiting for EasyStay to verify
+ * - `none`: never asked (or asked without owner settings), show the request form.
+ *   Owner settings with no role count here too: they were written before the request
+ *   flow existed (before f19a7a4), so no request is waiting and the admin queue can't see one.
+ * - `pending`: asked (role "pending"), waiting in the admin queue for EasyStay to verify
  * - `approved`: verified; may list while owner tools are on
  * - `blocked`: stopped by EasyStay
  */
@@ -26,7 +28,8 @@ export type OwnerStatus = "none" | "pending" | "approved" | "blocked";
 export function ownerStatus(u: Pick<User, "role" | "owner">): OwnerStatus {
   if (u.role === "blocked") return "blocked";
   if (!u.owner) return "none";
-  return isApprovedRole(u.role) ? "approved" : "pending";
+  if (isApprovedRole(u.role)) return "approved";
+  return u.role === "pending" ? "pending" : "none";
 }
 
 /** May create and manage listings right now. */

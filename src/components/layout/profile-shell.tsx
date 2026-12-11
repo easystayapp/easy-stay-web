@@ -22,6 +22,7 @@ export function ProfileShell({ me, active, children }: { me: Me; active: Profile
       ? [
           { tab: "owner-settings" as const, href: tabHref("owner-settings"), label: "Owner settings" },
           { tab: "listings" as const, href: tabHref("listings"), label: "My listings" },
+          { tab: null, href: "/manage", label: "Manage properties" },
           { tab: "notifications" as const, href: tabHref("notifications"), label: "Notifications" },
           { tab: null, href: "/owner/verification", label: "Verification & safety" },
         ]

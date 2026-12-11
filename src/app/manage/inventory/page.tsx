@@ -1,0 +1,220 @@
+"use client";
+
+import { Armchair, Pencil, Plus, Wrench } from "lucide-react";
+import { useState } from "react";
+import { CardHead, ConfirmButton, EmptyState, Field, Pill, field } from "@/components/admin/ui";
+import { useLive, useManage, useManageAction } from "@/components/manage/manage-context";
+import { PremiumScreen } from "@/components/manage/plan-gate";
+import { BuildingSelect, ITEM_LABEL, LiveNote } from "@/components/manage/premium-ui";
+import { RupeeField, Toolbar, dateIN, fromDateInput, toDateInput } from "@/components/manage/ui";
+import { AppDialog } from "@/components/ui/app-dialog";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { DAY_MS, unitName } from "@/lib/manage/models";
+import { ITEM_KINDS, type InventoryItem, type ItemKind, SERVICE_INTERVALS, itemInputValid, nextServiceAt, serviceDueWithin } from "@/lib/manage/premium";
+import type { BuildingView, Dashboard } from "@/lib/manage/views";
+
+const INTERVAL_LABEL: Record<number, string> = { 0: "No service needed", 90: "Every 3 months", 182: "Every 6 months", 365: "Once a year" };
+const itemTitle = (i: InventoryItem) => `${ITEM_LABEL[i.kind]}${i.name ? ` · ${i.name}` : ""}`;
+
+export default function Inventory() {
+  return (
+    <PremiumScreen title="Inventory" description="What is in each room, and when it needs a service.">
+      {(d, locked) =>
+        d.buildings.length === 0 ? (
+          <EmptyState title="Add a property first">
+            Inventory belongs to a property’s rooms.
+            <span className="mt-5 flex justify-center"><ButtonLink href="/manage/properties" size="sm">Go to properties</ButtonLink></span>
+          </EmptyState>
+        ) : (
+          <Body d={d} locked={locked} />
+        )
+      }
+    </PremiumScreen>
+  );
+}
+
+function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
+  const { tools, ownerId, now } = useManage();
+  const live = useLive<InventoryItem[]>((onData, onError) => tools.observeInventory(ownerId, onData, onError), `inventory:${ownerId}`);
+  const [building, setBuilding] = useState("");
+  const [editing, setEditing] = useState<InventoryItem | "new" | null>(null);
+  const [servicing, setServicing] = useState<InventoryItem | null>(null);
+  const all = (live.data ?? []).filter((i) => !building || i.buildingId === building);
+  const due = all.filter((i) => serviceDueWithin(i, now, 14)).sort((a, b) => (nextServiceAt(a) ?? 0) - (nextServiceAt(b) ?? 0));
+  const shown = d.buildings.filter((b) => !building || b.building.id === building);
+
+  return (
+    <>
+      <Toolbar>
+        <p className="text-sm text-muted-2">{all.reduce((n, i) => n + i.count, 0)} things in {new Set(all.map((i) => i.unitId ?? i.buildingId)).size} places</p>
+        <span className="flex flex-wrap items-center gap-2">
+          <BuildingSelect d={d} value={building} onChange={setBuilding} />
+          <Button size="sm" disabled={locked} onClick={() => setEditing("new")}><Plus aria-hidden /> Add item</Button>
+        </span>
+      </Toolbar>
+      <LiveNote live={live} what="the inventory" />
+      {live.data !== null && all.length === 0 && <EmptyState title="Nothing listed yet">Add the beds, ACs, geysers and purifiers. EasyStay reminds you when a service is due.</EmptyState>}
+
+      {due.length > 0 && (
+        <section className="admin-card mb-4 rounded-2xl border-star/30">
+          <CardHead title="Service due" icon={Wrench} right={<span className="text-xs text-muted-2">{due.length}</span>} />
+          <ul className="divide-y divide-ink/[0.07] text-sm">
+            {due.map((i) => <Row key={i.id} i={i} d={d} locked={locked} showPlace onEdit={() => setEditing(i)} onService={() => setServicing(i)} />)}
+          </ul>
+        </section>
+      )}
+
+      <div className="space-y-4">
+        {shown.map((b) => {
+          const items = all.filter((i) => i.buildingId === b.building.id);
+          if (items.length === 0) return null;
+          const groups = [{ id: null as string | null, title: "Whole property" }, ...b.units.map((u) => ({ id: u.unit.id as string | null, title: unitName(u.unit) }))];
+          const known = new Set(b.units.map((u) => u.unit.id));
+          return (
+            <section key={b.building.id} className="admin-card rounded-2xl">
+              <CardHead title={b.building.name} icon={Armchair} right={<span className="text-xs text-muted-2">{items.reduce((n, i) => n + i.count, 0)} things</span>} />
+              {groups.map((g) => {
+                const mine = items.filter((i) => (g.id === null ? i.unitId === null || !known.has(i.unitId) : i.unitId === g.id));
+                return mine.length === 0 ? null : (
+                  <div key={g.id ?? "all"}>
+                    <h3 className="border-y border-ink/[0.07] bg-ink/[0.025] px-4 py-1.5 text-xs font-bold text-muted-2">{g.title}</h3>
+                    <ul className="divide-y divide-ink/[0.07] text-sm">
+                      {mine.map((i) => <Row key={i.id} i={i} d={d} locked={locked} onEdit={() => setEditing(i)} onService={() => setServicing(i)} />)}
+                    </ul>
+                  </div>
+                );
+              })}
+            </section>
+          );
+        })}
+      </div>
+
+      {editing && <ItemDialog d={d} existing={editing === "new" ? null : editing} startBuilding={building} onClose={() => setEditing(null)} />}
+      {servicing && <ServiceDialog i={servicing} onClose={() => setServicing(null)} />}
+    </>
+  );
+}
+
+function Row({ i, d, locked, showPlace = false, onEdit, onService }: { i: InventoryItem; d: Dashboard; locked: boolean; showPlace?: boolean; onEdit: () => void; onService: () => void }) {
+  const { tools, now } = useManage();
+  const { busy, run } = useManageAction();
+  const next = nextServiceAt(i);
+  const b = d.buildings.find((x) => x.building.id === i.buildingId);
+  const u = i.unitId ? b?.units.find((x) => x.unit.id === i.unitId) : null;
+  const overdue = next !== null && next <= now;
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <span className="min-w-0">
+        <span className="flex flex-wrap items-center gap-2 font-semibold">
+          {itemTitle(i)}
+          {i.count > 1 && <Pill>× {i.count}</Pill>}
+          {next !== null && serviceDueWithin(i, now, 14) && <Pill tone={overdue ? "red" : "amber"}>{overdue ? "Service overdue" : `Service in ${Math.max(1, Math.ceil((next - now) / DAY_MS))} days`}</Pill>}
+        </span>
+        <span className="block text-xs text-muted-2">
+          {[showPlace ? [b?.building.name, u ? unitName(u.unit) : null].filter(Boolean).join(", ") : null, next === null ? "No service reminders" : `${INTERVAL_LABEL[i.serviceEveryDays] ?? `Every ${i.serviceEveryDays} days`} · next ${dateIN(next)}`, i.lastServiceAt ? `last ${dateIN(i.lastServiceAt)}` : null].filter(Boolean).join(" · ")}
+        </span>
+      </span>
+      <span className="flex items-center gap-1">
+        {next !== null && <Button size="sm" variant="neutral" disabled={locked} onClick={onService}>Serviced</Button>}
+        <Button size="icon-sm" variant="ghost" disabled={locked} aria-label={`Edit ${itemTitle(i)}`} onClick={onEdit}><Pencil aria-hidden /></Button>
+        <ConfirmButton confirmText="Yes, delete" disabled={busy} onConfirm={() => void run(() => tools.deleteItem(i.id), "Item deleted.")}>Delete</ConfirmButton>
+      </span>
+    </li>
+  );
+}
+
+function ItemDialog({ d, existing, startBuilding, onClose }: { d: Dashboard; existing: InventoryItem | null; startBuilding: string; onClose: () => void }) {
+  const { tools, now } = useManage();
+  const { busy, run } = useManageAction();
+  const [buildingId, setBuildingId] = useState(existing?.buildingId ?? (startBuilding || d.buildings[0].building.id));
+  const [unitId, setUnitId] = useState(existing?.unitId ?? "");
+  const [kind, setKind] = useState<ItemKind>(existing?.kind ?? "BED");
+  const [name, setName] = useState(existing?.name ?? "");
+  const [count, setCount] = useState(String(existing?.count ?? 1));
+  const [every, setEvery] = useState(existing?.serviceEveryDays ?? 0);
+  const [last, setLast] = useState(existing?.lastServiceAt ? toDateInput(existing.lastServiceAt) : "");
+  const b: BuildingView | null = d.buildings.find((x) => x.building.id === buildingId) ?? null;
+  const input = { unitId: b?.units.some((u) => u.unit.id === unitId) ? unitId : null, kind, name, count: Number(count), serviceEveryDays: every, lastServiceAt: every > 0 && last ? fromDateInput(last) : null };
+  const valid = b !== null && count !== "" && itemInputValid(input, now);
+  const save = async () => {
+    if (!b) return;
+    if (await run(() => tools.saveItem(b.building, input, existing ?? undefined), existing ? "Saved." : "Item added.")) onClose();
+  };
+
+  return (
+    <AppDialog open onClose={onClose} title={existing ? "Change the item" : "Add an item"} wide>
+      <form
+        className="mt-5 grid gap-4 sm:grid-cols-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        <Field label="Property">
+          <select className={field} value={buildingId} disabled={existing !== null} onChange={(e) => { setBuildingId(e.target.value); setUnitId(""); }}>
+            {d.buildings.map((x) => <option key={x.building.id} value={x.building.id}>{x.building.name}</option>)}
+          </select>
+        </Field>
+        <Field label="Room">
+          <select className={field} value={unitId} onChange={(e) => setUnitId(e.target.value)}>
+            <option value="">Whole property</option>
+            {b?.units.map((u) => <option key={u.unit.id} value={u.unit.id}>{unitName(u.unit)}</option>)}
+          </select>
+        </Field>
+        <Field label="What">
+          <select className={field} value={kind} onChange={(e) => setKind(e.target.value as ItemKind)}>
+            {ITEM_KINDS.map((k) => <option key={k} value={k}>{ITEM_LABEL[k]}</option>)}
+          </select>
+        </Field>
+        <Field label="How many">
+          <input className={`${field} tabular-nums`} inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value.replace(/\D/g, "").slice(0, 3))} />
+        </Field>
+        <Field label="Brand or note" hint="Optional." className="sm:col-span-2">
+          <input className={field} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder="Voltas 1.5 ton" />
+        </Field>
+        <Field label="Service">
+          <select className={field} value={every} onChange={(e) => setEvery(Number(e.target.value))}>
+            {SERVICE_INTERVALS.map((n) => <option key={n} value={n}>{INTERVAL_LABEL[n]}</option>)}
+          </select>
+        </Field>
+        {every > 0 && (
+          <Field label="Last serviced" hint="Optional. Without it the first service counts from today.">
+            <input type="date" className={field} value={last} max={toDateInput(now)} onChange={(e) => setLast(e.target.value)} />
+          </Field>
+        )}
+        <div className="flex justify-end gap-2 sm:col-span-2">
+          <Button size="sm" variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button type="submit" size="sm" loading={busy} disabled={!valid}>{existing ? "Save changes" : "Add item"}</Button>
+        </div>
+      </form>
+    </AppDialog>
+  );
+}
+
+function ServiceDialog({ i, onClose }: { i: InventoryItem; onClose: () => void }) {
+  const { tools } = useManage();
+  const { busy, run } = useManageAction();
+  const [cost, setCost] = useState<number | null>(null);
+  const save = async () => {
+    if (await run(() => tools.markServiced(i, cost ?? 0, itemTitle(i)), "Marked as serviced today.")) onClose();
+  };
+  return (
+    <AppDialog open onClose={onClose} title="Serviced today" description={`${itemTitle(i)}. The next service is counted from today.`}>
+      <form
+        className="mt-5 space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        <Field label="What it cost" hint="Optional. It is added to Expenses as Maintenance.">
+          <RupeeField value={cost} onChange={setCost} placeholder="600" />
+        </Field>
+        <div className="flex justify-end gap-2">
+          <Button size="sm" variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button type="submit" size="sm" loading={busy}>Mark serviced</Button>
+        </div>
+      </form>
+    </AppDialog>
+  );
+}

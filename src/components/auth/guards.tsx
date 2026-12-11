@@ -57,7 +57,7 @@ export function RequireOwner({ children, fallback }: { children: (me: Me) => Rea
   );
 }
 
-function NotOwnerYet({ me }: { me: Me }) {
+export function NotOwnerYet({ me }: { me: Me }) {
   // Unlocks in place once EasyStay approves the account.
   useOwnerApprovalWatch(me.ownerStatus === "pending");
   const state = {

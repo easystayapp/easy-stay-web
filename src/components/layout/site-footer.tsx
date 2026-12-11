@@ -69,6 +69,11 @@ export function SiteFooter() {
               <Link href="/my-listings" className={linkClass}>My listings</Link>
             </li>
           )}
+          {ownerOn && (
+            <li>
+              <Link href="/manage" className={linkClass}>Manage rooms, tenants and rent</Link>
+            </li>
+          )}
           <li><Link href="/help" className={linkClass}>How listing works</Link></li>
           <li><Link href="/help#ratings" className={linkClass}>How ratings work</Link></li>
         </Column>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, ChevronLeft, ChevronRight, Flag, Heart, KeyRound, LayoutGrid, LifeBuoy, Settings, ShieldCheck, Star, type LucideIcon } from "lucide-react";
+import { Bell, Building2, ChevronLeft, ChevronRight, Flag, Heart, KeyRound, LayoutGrid, LifeBuoy, Settings, ShieldCheck, Star, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -131,6 +131,7 @@ function PersonalDetails({ me }: { me: Me }) {
           <span className="eyebrow">Owner settings</span>
           <div className="divide-y divide-line overflow-hidden rounded-[20px] border border-line">
             <Row href={tabHref("listings")} icon={LayoutGrid} label="My listings" />
+            <Row href="/manage" icon={Building2} label="Manage properties" hint="Rooms, tenants, rent and move-outs" />
             <Row href="/owner/verification" icon={ShieldCheck} label="Verification & safety" hint="KYC and fire / structural / electrical NOCs" />
             <Row href={tabHref("owner-settings")} icon={Settings} label="Contact & notification settings" hint={`Listing number ${formatPhone(me.owner?.contactPhone)}`} />
             <Row href={tabHref("notifications")} icon={Bell} label="Expiry reminders" />
