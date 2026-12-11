@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { CopyId, EmptyState, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, Pill, field, useAction, useAdminGet } from "@/components/admin/ui";
+import { CopyId, EmptyState, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, Pill, Segmented, field, useAction, useAdminGet } from "@/components/admin/ui";
 import { adminFetch, ago, until } from "@/lib/client/admin-api";
 import { REPORT_REASON_LABEL, type Case, type CaseStatus } from "@/lib/domain/ops";
 
@@ -53,7 +53,7 @@ function CaseRow({ c, onDone }: { c: Row; onDone: () => void }) {
         {c.targetType === "property" ? <Link href={`/listings?id=${encodeURIComponent(c.targetId)}`}>Listing</Link> : TARGET[c.targetType] ?? c.targetType}
         {c.targetType !== "platform" && <CopyId id={c.targetId} />}
       </p>
-      {c.details && <p className="mt-3 max-w-[70ch] rounded-xl bg-surface-2 px-4 py-3 text-sm text-ink">{c.details}</p>}
+      {c.details && <p className="mt-3 max-w-[70ch] rounded-xl glass-well px-4 py-3 text-sm text-ink">{c.details}</p>}
 
       {closed ? (
         <p className="mt-3 text-sm text-muted-2">
@@ -134,19 +134,7 @@ function Cases() {
       {takedown && <Takedown onDone={reload} onClose={() => setTakedown(false)} />}
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="Status" className="inline-flex rounded-xl border bg-white p-1">
-          {STATUSES.map(([s, label]) => (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={s === status}
-              onClick={() => setParam("status", s)}
-              className={`rounded-lg px-3 py-1.5 text-sm font-bold focus-visible:outline-2 focus-visible:outline-brand ${s === status ? "bg-ink text-white" : "text-muted-2 hover:bg-surface hover:text-ink"}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented label="Status" options={STATUSES} value={status as CaseStatus} onChange={(s) => setParam("status", s)} />
         {kind && (
           <button type="button" onClick={() => setParam("kind", null)} className="inline-flex items-center gap-1 rounded-full bg-blush px-3 py-1.5 text-xs font-bold text-brand-dark hover:bg-blush-2">
             {KIND[kind] ?? kind}s only <X className="size-3.5" aria-hidden /><span className="sr-only">Clear filter</span>

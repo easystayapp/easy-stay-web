@@ -72,7 +72,7 @@ export default function Audit() {
       ) : data?.items.length === 0 ? (
         <EmptyState title={target ? "No actions on this id" : "Nothing logged yet"}>{target ? "Check the id, or clear the filter to see every action." : "Actions taken in this console appear here."}</EmptyState>
       ) : (
-        <ol className="divide-y rounded-2xl border bg-white">
+        <ol className="divide-y glass rounded-3xl">
           {data?.items.map((a) => (
             <li key={a.id} className="grid gap-1 px-5 py-3 text-sm sm:grid-cols-[9rem_1fr]">
               <time dateTime={new Date(a.at).toISOString()} className="text-xs tabular-nums text-muted-2 sm:pt-0.5">{when(a.at)}</time>

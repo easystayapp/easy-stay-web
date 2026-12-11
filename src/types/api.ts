@@ -473,6 +473,36 @@ export interface AdminListingRow {
   expiresAt: number | null;
 }
 
+/** Owners by role, or stays: the lists stop at 200 and say so. */
+export interface AdminCappedList<T> {
+  items: T[];
+  capped: boolean;
+}
+
+/** A tenant's stay as the owner recorded it in the app (`tenancies`). Read-only on the web. */
+export interface AdminTenancyRow {
+  id: string;
+  name: string;
+  phone: string | null;
+  ownerId: string;
+  ownerName: string | null;
+  building: string | null;
+  unit: string | null;
+  bed: string | null;
+  rent: number;
+  deposit: number;
+  joinedAt: number | null;
+  leftAt: number | null;
+  /** Day of the month rent is due (1–28). */
+  dueDay: number | null;
+  /** The tenant's EasyStay account, once they accepted the owner's invite. */
+  linkedUid: string | null;
+  notice: { date: number; byTenant: boolean; confirmed: boolean } | null;
+  /** Months ("202612") not marked paid, newest first. Current stays only. */
+  unpaid: string[];
+  endReason: string | null;
+}
+
 export interface AdminPlanPayment {
   id: string;
   tier: string;

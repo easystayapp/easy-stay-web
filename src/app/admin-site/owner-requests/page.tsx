@@ -40,7 +40,7 @@ function Request({ r, onDone }: { r: AdminOwnerRequest; onDone: () => void }) {
           )}
         </dd>
       </dl>
-      <div className="mt-4 border-t border-line pt-4">
+      <div className="mt-4 border-t border-ink/[0.07] pt-4">
         <OwnerRequestActions uid={r.uid} onDone={onDone} />
       </div>
     </Panel>

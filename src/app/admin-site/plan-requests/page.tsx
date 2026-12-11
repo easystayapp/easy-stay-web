@@ -37,7 +37,7 @@ function Request({ r, onDone }: { r: AdminPlanRequest; onDone: () => void }) {
           )}
         </div>
       </div>
-      <div className="mt-4 border-t border-line pt-4">
+      <div className="mt-4 border-t border-ink/[0.07] pt-4">
         {open ? (
           <ActivatePlan uid={r.uid} current={r.current} defaultTier={r.tier} onDone={onDone} />
         ) : (

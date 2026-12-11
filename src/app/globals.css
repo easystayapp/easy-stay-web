@@ -224,3 +224,108 @@ html {
     transform: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Admin console (admin.easystay.in): glass panels over a deep EasyStay canvas.
+ * Ink and wine at the edges, coral and brand-red glows, a blush light behind
+ * the content sheet. Only the admin uses these names; the public site is untouched.
+ * ------------------------------------------------------------------------- */
+
+/* The canvas everything floats on. Fixed behind every admin page. */
+@utility admin-canvas {
+  background-color: #241319;
+  background-image:
+    radial-gradient(58rem 40rem at 74% 34%, rgb(255 221 226 / 0.92), transparent 66%),
+    radial-gradient(40rem 30rem at 96% 96%, rgb(255 140 150 / 0.55), transparent 62%),
+    radial-gradient(44rem 34rem at 30% 70%, rgb(214 40 67 / 0.62), transparent 64%),
+    radial-gradient(36rem 28rem at 6% 8%, rgb(255 77 99 / 0.55), transparent 62%),
+    linear-gradient(160deg, #1e1b1f 0%, #3a1420 38%, #5a1a2a 62%, #2a1219 100%);
+}
+
+/* Sidebar and top bar: clear glass over the dark canvas, white text. */
+@utility glass-chrome {
+  background-color: rgb(255 255 255 / 0.09);
+  border: 1px solid rgb(255 255 255 / 0.16);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    0 24px 48px -24px rgb(20 5 12 / 0.6);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  backdrop-filter: blur(26px) saturate(160%);
+}
+
+/* The big frosted sheet each page sits on. */
+@utility glass-sheet {
+  background-color: rgb(255 244 246 / 0.6);
+  border: 1px solid rgb(255 255 255 / 0.5);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.7),
+    0 40px 80px -40px rgb(30 8 16 / 0.6);
+  -webkit-backdrop-filter: blur(34px) saturate(170%);
+  backdrop-filter: blur(34px) saturate(170%);
+}
+
+/* Cards and panels inside the sheet. */
+@utility glass {
+  background-color: rgb(255 255 255 / 0.58);
+  border: 1px solid rgb(255 255 255 / 0.8);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    0 1px 2px rgb(70 20 45 / 0.05),
+    0 16px 36px -22px rgb(90 20 45 / 0.35);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+}
+
+/* A quieter well inside a card: table heads, footers, nested notes. */
+@utility glass-well {
+  background-color: rgb(255 255 255 / 0.45);
+}
+
+/* Floating layers over content: the command palette, the sign-in card. */
+@utility glass-strong {
+  background-color: rgb(255 246 248 / 0.78);
+  border: 1px solid rgb(255 255 255 / 0.85);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    0 40px 90px -24px rgb(40 8 20 / 0.55);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
+}
+
+/* The phone menu drawer: smoked glass so white text holds over any page. */
+@utility glass-dark {
+  background-color: rgb(36 18 25 / 0.82);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 0 0 1px rgb(255 255 255 / 0.08),
+    0 30px 60px -24px rgb(20 5 12 / 0.7);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  backdrop-filter: blur(26px) saturate(160%);
+}
+
+/* Form controls on glass. */
+@utility glass-field {
+  background-color: rgb(255 255 255 / 0.72);
+  border: 1px solid rgb(30 27 31 / 0.12);
+  box-shadow: inset 0 1px 2px rgb(70 20 45 / 0.06), 0 1px 0 rgb(255 255 255 / 0.6);
+}
+
+/* Buttons inside the admin are pills: brand red for the main action, glass for the rest. */
+.admin-ui [data-slot="button"] {
+  border-radius: 9999px;
+}
+.admin-ui [data-slot="button"][data-variant="neutral"],
+.admin-ui [data-slot="button"][data-variant="outline"] {
+  background-color: rgb(255 255 255 / 0.66);
+  border: 1px solid rgb(255 255 255 / 0.9);
+  box-shadow: inset 0 1px 0 rgb(255 255 255), 0 6px 16px -10px rgb(90 20 45 / 0.45);
+}
+.admin-ui [data-slot="button"][data-variant="neutral"]:hover,
+.admin-ui [data-slot="button"][data-variant="outline"]:hover {
+  background-color: rgb(255 255 255 / 0.92);
+}
+.admin-ui [data-slot="button"]:not([data-variant]),
+.admin-ui [data-slot="button"][data-variant="primary"],
+.admin-ui [data-slot="button"][data-variant="default"] {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 10px 22px -12px rgb(214 40 67 / 0.8);
+}

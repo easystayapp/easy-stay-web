@@ -32,7 +32,7 @@ function Group({ g, onDone }: { g: AdminReportGroup; onDone: () => void }) {
         <span className="text-xs text-muted-2">Latest {ago(g.latestAt)}</span>
       </div>
 
-      <ul className="mt-3 divide-y divide-line rounded-xl bg-surface-2">
+      <ul className="mt-3 divide-y divide-ink/[0.07] rounded-xl glass-well">
         {g.reports.map((r) => (
           <li key={r.id} className="px-4 py-2.5 text-sm">
             <span className="font-bold">{REPORT_REASON[r.reason] ?? r.reason}</span>
@@ -42,7 +42,7 @@ function Group({ g, onDone }: { g: AdminReportGroup; onDone: () => void }) {
         ))}
       </ul>
 
-      <div className="mt-4 grid gap-5 border-t border-line pt-4 lg:grid-cols-2">
+      <div className="mt-4 grid gap-5 border-t border-ink/[0.07] pt-4 lg:grid-cols-2">
         <section aria-label="Block the listing">
           {l ? <BlockListing id={g.propertyId} blocked={l.adminBlocked} reason={l.adminBlockReason} onDone={onDone} /> : <p className="text-sm text-muted-2">The listing no longer exists. Close the reports.</p>}
           {l && <p className="mt-3 text-xs text-muted-2">To stop the owner listing anything, block them from their <Link href={`/users?uid=${encodeURIComponent(l.ownerId)}`}>profile</Link>.</p>}

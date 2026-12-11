@@ -8,6 +8,7 @@ import { CityTable } from "@/components/admin/overview/city-table";
 import { FigureList } from "@/components/admin/overview/figure-list";
 import { fmtTime } from "@/components/admin/overview/format";
 import { ListingMix } from "@/components/admin/overview/listing-mix";
+import { StatCards } from "@/components/admin/overview/stat-cards";
 import { ErrorCallout, PageHeader, useAdminGet } from "@/components/admin/ui";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { AdminOverview } from "@/types/api";
@@ -38,28 +39,19 @@ export default function Overview() {
         !error && <OverviewSkeleton />
       ) : (
         <>
+          <StatCards data={data} />
           <AttentionList attention={data.attention} capped={data.queuesCapped} />
           <div className="grid gap-4 lg:grid-cols-3">
             <div className="lg:col-span-2"><ListingMix listings={data.listings} /></div>
             <FigureList
-              title="People"
+              title="Plans"
               figures={[
-                { label: "Accounts", value: data.people.users },
-                { label: "Approved owners", value: data.people.owners },
-                { label: "Signed in this week", value: data.people.signedIn7d },
-                { label: "Blocked", value: data.people.blocked },
-              ]}
-            />
-            <div className="lg:col-span-2"><CityTable cities={data.cities} /></div>
-            <FigureList
-              title="Stays and plans"
-              figures={[
-                { label: "Current stays", value: data.stays.current, hint: "Tenants owners are managing now" },
-                { label: "Tenants on the app", value: data.stays.linked, hint: "Current stays linked to a tenant account" },
                 { label: "Paid plans", value: data.plans.active, hint: "Premium or Multi-user, not yet ended" },
                 { label: "Free premium ending", value: data.plans.trialsEndingThisMonth, hint: "This calendar month" },
+                { label: "Tenants on the app", value: data.stays.linked, hint: "Current stays linked to a tenant account" },
               ]}
             />
+            <div className="lg:col-span-3"><CityTable cities={data.cities} /></div>
           </div>
         </>
       )}
@@ -70,10 +62,11 @@ export default function Overview() {
 function OverviewSkeleton() {
   return (
     <div aria-busy className="space-y-4">
-      <Skeleton className="h-48 rounded-2xl" />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28 rounded-3xl bg-white/45" />)}</div>
+      <Skeleton className="h-48 rounded-3xl bg-white/45" />
       <div className="grid gap-4 lg:grid-cols-3">
-        <Skeleton className="h-56 rounded-2xl lg:col-span-2" />
-        <Skeleton className="h-56 rounded-2xl" />
+        <Skeleton className="h-56 rounded-3xl bg-white/45 lg:col-span-2" />
+        <Skeleton className="h-56 rounded-3xl bg-white/45" />
       </div>
     </div>
   );

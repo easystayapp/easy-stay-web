@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { AdminAttention } from "@/types/api";
-import { isActive, lookupActions, queueBadges } from "./nav";
+import { SECTIONS, isActive, lookupActions, queueBadges } from "./nav";
 
 const attention = (o: Partial<AdminAttention> = {}): AdminAttention => ({
   ownerRequests: 0, planRequests: 0, openReports: 0, pendingVerifications: 0, openCases: 0, overdueCases: 0, takedownsOpen: 0, ...o,
@@ -42,4 +42,16 @@ test("palette lookups: email and phone find a user, a bare id opens a user or a 
   ]);
   expect(lookupActions("Asha Rao")).toEqual([{ label: "Find user named Asha Rao", href: "/users?q=Asha%20Rao" }]);
   expect(lookupActions("ow")).toEqual([]);
+});
+
+test("owners and tenants each have their own section with their own pages", () => {
+  const hrefs = (title: string) => SECTIONS.find((s) => s.title === title)?.items.map((i) => i.href);
+  expect(hrefs("Owners")).toEqual(["/owners", "/owner-requests", "/plan-requests", "/verifications"]);
+  expect(hrefs("Tenants")).toEqual(["/tenants", "/tenants/moved-out"]);
+});
+
+test("a nested page lights up only its own item, not its parent", () => {
+  expect(isActive("/tenants/moved-out", "/tenants/moved-out")).toBe(true);
+  expect(isActive("/tenants/moved-out", "/tenants")).toBe(false);
+  expect(isActive("/tenants", "/tenants")).toBe(true);
 });

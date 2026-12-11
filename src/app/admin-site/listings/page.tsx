@@ -72,7 +72,7 @@ function Detail({ l, reload }: { l: Listing; reload: () => void }) {
           {l.photo && (
             // Signed storage URL from the admin API: next/image can't optimise it.
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={l.photo} alt="" width={96} height={96} className="size-24 shrink-0 rounded-xl bg-surface object-cover" />
+            <img src={l.photo} alt="" width={96} height={96} className="size-24 shrink-0 rounded-xl bg-ink/[0.06] object-cover" />
           )}
           <div className="min-w-0">
             <h2 className="text-lg font-extrabold text-balance">{l.title}</h2>
@@ -86,7 +86,7 @@ function Detail({ l, reload }: { l: Listing; reload: () => void }) {
             </div>
           </div>
         </div>
-        <dl className="mt-4 grid gap-x-4 gap-y-2 border-t border-line pt-4 text-sm sm:grid-cols-[auto_1fr]">
+        <dl className="mt-4 grid gap-x-4 gap-y-2 border-t border-ink/[0.07] pt-4 text-sm sm:grid-cols-[auto_1fr]">
           <dt className="text-muted-2">Listing</dt>
           <dd><CopyId id={l.id} /></dd>
           <dt className="text-muted-2">Owner</dt>
@@ -131,7 +131,7 @@ function Detail({ l, reload }: { l: Listing; reload: () => void }) {
       <Panel title={l.adminBlocked ? "Blocked listing" : "Block listing"}>
         <BlockListing id={l.id} blocked={l.adminBlocked} reason={l.adminBlockReason} onDone={reload} />
         {l.safety.hidden && (
-          <div className="mt-4 border-t border-line pt-3">
+          <div className="mt-4 border-t border-ink/[0.07] pt-3">
             <p className="text-sm text-muted-2"><span className="font-bold text-ink">Also hidden on the website:</span> {l.safety.hiddenReason}</p>
             <Button className="mt-2" size="sm" variant="neutral" disabled={mod.busy} onClick={() => mod.run(async () => { await adminFetch(`/properties/${l.id}/moderate`, { method: "POST", body: { hide: false } }); reload(); }, "Shown on the website again. The owner has to resume it.")}>
               Show on the website again
@@ -163,7 +163,7 @@ function Results() {
 
   return (
     <>
-      <div className="mb-4 grid gap-3 rounded-2xl border bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-4 grid gap-3 glass rounded-3xl p-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="City">
           <select className={field} value={filters.city} onChange={(e) => set("city", e.target.value)}>
             <option value="">All cities</option>
@@ -189,9 +189,9 @@ function Results() {
       ) : data?.items.length === 0 ? (
         <EmptyState title="No listings match">Try another city or status, or clear the filters.</EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border bg-white">
+        <div className="overflow-x-auto glass rounded-3xl">
           <table className="w-full min-w-[640px] text-sm">
-            <thead className="border-b bg-surface-2 text-left text-xs text-muted-2">
+            <thead className="border-b glass-well text-left text-xs text-muted-2">
               <tr>
                 <th scope="col" className="px-4 py-2.5 font-semibold">Listing</th>
                 <th scope="col" className="px-4 py-2.5 font-semibold">Where</th>
@@ -200,9 +200,9 @@ function Results() {
                 <th scope="col" className="px-4 py-2.5 font-semibold">Posted</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-ink/[0.07]">
               {data?.items.map((l) => (
-                <tr key={l.id} className="relative focus-within:bg-surface-2 hover:bg-surface-2">
+                <tr key={l.id} className="relative focus-within:bg-white/50 hover:bg-white/50">
                   <td className="px-4 py-2.5">
                     {/* The link's ::after covers the row, so the whole row opens the listing. */}
                     <Link href={`/listings?id=${encodeURIComponent(l.id)}`} className="font-bold text-ink no-underline outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand">{l.name}</Link>

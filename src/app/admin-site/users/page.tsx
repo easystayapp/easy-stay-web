@@ -48,7 +48,7 @@ function Access({ u, reload }: { u: AdminUserDetail["user"]; reload: () => void 
         <Note error={role.error} done={role.done} />
       </div>
 
-      <div className="mt-5 border-t border-line pt-4">
+      <div className="mt-5 border-t border-ink/[0.07] pt-4">
         <h3 className="text-sm font-bold">Account</h3>
         {u.banned ? (
           <Button className="mt-2" size="sm" variant="neutral" disabled={ban.busy} onClick={() => setBan(false)}>Restore account</Button>
@@ -98,7 +98,7 @@ function Plan({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
       </form>
       <Note error={t.error} done={t.done} />
 
-      <div className="mt-5 border-t border-line pt-4">
+      <div className="mt-5 border-t border-ink/[0.07] pt-4">
         {activating ? (
           <ActivatePlan uid={u.id} current={u.plan} defaultTier={d.planRequest?.tier ?? u.plan?.tier ?? "PREMIUM"} onDone={reload} />
         ) : (
@@ -107,13 +107,13 @@ function Plan({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
       </div>
 
       {d.payments.length > 0 && (
-        <div className="mt-5 overflow-x-auto border-t border-line pt-4">
+        <div className="mt-5 overflow-x-auto border-t border-ink/[0.07] pt-4">
           <h3 className="mb-2 text-sm font-bold">Payments</h3>
           <table className="w-full min-w-[480px] text-sm">
             <thead className="text-left text-xs text-muted-2">
               <tr><th className="py-1 font-semibold">Paid on</th><th className="py-1 font-semibold">Plan</th><th className="py-1 text-right font-semibold">Amount</th><th className="py-1 pl-4 font-semibold">UTR</th><th className="py-1 font-semibold">Active until</th></tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-ink/[0.07]">
               {d.payments.map((p) => (
                 <tr key={p.id}>
                   <td className="py-1.5 tabular-nums">{dateIN(p.paidOn)}</td>
@@ -140,7 +140,7 @@ function Listings({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
       {d.listings.length === 0 ? (
         <p className="text-sm text-muted-2">No listings.</p>
       ) : (
-        <ul className="divide-y divide-line">
+        <ul className="divide-y divide-ink/[0.07]">
           {d.listings.map((l) => (
             <li key={l.id} className="py-3">
               <div className="flex items-start justify-between gap-3">
@@ -154,7 +154,7 @@ function Listings({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
                   <Button size="xs" variant="ghost" aria-expanded={open === l.id} onClick={() => setOpen(open === l.id ? null : l.id)}>{l.adminBlocked ? "Unblock" : "Block"}</Button>
                 </div>
               </div>
-              {open === l.id && <div className="mt-3 rounded-xl bg-surface-2 p-3"><BlockListing id={l.id} blocked={l.adminBlocked} reason={l.adminBlockReason} onDone={reload} /></div>}
+              {open === l.id && <div className="mt-3 rounded-xl glass-well p-3"><BlockListing id={l.id} blocked={l.adminBlocked} reason={l.adminBlockReason} onDone={reload} /></div>}
             </li>
           ))}
         </ul>
@@ -174,7 +174,7 @@ function Detail({ uid }: { uid: string }) {
   const r = u.ownerRequest;
   return (
     <>
-      <section className="mb-4 rounded-2xl border bg-white p-5">
+      <section className="mb-4 glass rounded-3xl p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="flex flex-wrap items-center gap-2 text-xl font-extrabold">
@@ -207,7 +207,7 @@ function Detail({ uid }: { uid: string }) {
                 </dd>
                 {r.requestedAt && <><dt className="text-muted-2">Asked</dt><dd>{dateIN(r.requestedAt)}</dd></>}
               </dl>
-              {u.role === "pending" && <div className="mt-4 border-t border-line pt-4"><OwnerRequestActions uid={u.id} onDone={reload} /></div>}
+              {u.role === "pending" && <div className="mt-4 border-t border-ink/[0.07] pt-4"><OwnerRequestActions uid={u.id} onDone={reload} /></div>}
             </Panel>
           )}
         </div>
@@ -229,10 +229,10 @@ function Results({ q }: { q: string }) {
   if (loading && !data) return <ListSkeleton rows={1} />;
   if (!data?.items.length) return <EmptyState title="No one found">Search needs the full email, the mobile number, the exact name or the user id.</EmptyState>;
   return (
-    <ul className="divide-y rounded-2xl border bg-white">
+    <ul className="divide-y glass rounded-3xl">
       {data.items.map((u) => (
         <li key={u.id}>
-          <Link href={`/users?uid=${encodeURIComponent(u.id)}`} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-ink no-underline hover:bg-surface-2">
+          <Link href={`/users?uid=${encodeURIComponent(u.id)}`} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-ink no-underline hover:bg-white/50">
             <span className="min-w-0">
               <span className="block font-bold">{u.name || "No name"}</span>
               <span className="block text-sm text-muted-2">{[u.email, u.phone && formatPhone(u.phone)].filter(Boolean).join(", ") || u.id}</span>
@@ -256,7 +256,7 @@ function Users() {
   const [input, setInput] = useState(q);
   return (
     <>
-      <PageHeader title="Users" description="Find a person to see their role, plan, free premium and listings, and to block, unblock or activate a plan." />
+      <PageHeader title="All users" description="Find anyone, tenant or owner, to see their role, plan, free premium and listings, and to block, unblock or activate a plan." />
       <form role="search" className="mb-5 flex max-w-xl items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (input.trim()) router.push(`/users?q=${encodeURIComponent(input.trim())}`); }}>
         <Field label="Email, mobile number, exact name or user id" className="flex-1">
           <input className={field} value={input} onChange={(e) => setInput(e.target.value)} spellCheck={false} />

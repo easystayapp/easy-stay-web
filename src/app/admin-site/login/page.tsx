@@ -35,9 +35,10 @@ export default function AdminLogin() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-surface p-4">
-      <form onSubmit={submit} className="w-full max-w-sm rounded-2xl border bg-white p-6 shadow-sm">
-        <h1 className="text-xl font-extrabold">EasyStay <span className="text-primary">Admin</span></h1>
+    <main className="flex min-h-screen items-center justify-center p-4">
+      <form onSubmit={submit} className="glass-strong w-full max-w-sm rounded-[1.75rem] p-7">
+        <span className="mb-5 flex size-11 items-center justify-center rounded-2xl bg-coral text-lg font-extrabold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_10px_24px_-8px_rgb(255_77_99/0.7)]" aria-hidden>E</span>
+        <h1 className="text-2xl font-extrabold tracking-tight">EasyStay <span className="text-brand">Admin</span></h1>
         <p className="mt-1 mb-6 text-sm text-muted-2">For the EasyStay team. Closing the tab signs you out.</p>
         <div className="grid gap-3">
           <Field label="Email">

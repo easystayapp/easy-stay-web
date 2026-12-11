@@ -43,7 +43,7 @@ function Item({ v, onDone }: { v: Verification; onDone: () => void }) {
       <ul className="my-4 flex flex-wrap gap-2">
         {v.files.map((f, i) => (
           <li key={i}>
-            <a href={f} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold text-ink no-underline hover:border-input hover:bg-surface-2">
+            <a href={f} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold text-ink no-underline hover:border-input hover:bg-white/50">
               <FileText className="size-4 text-muted-2" aria-hidden />
               Document {i + 1}
               <ExternalLink className="size-3.5 text-muted-2" aria-hidden />
