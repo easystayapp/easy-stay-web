@@ -31,7 +31,7 @@ const report = (auth = seekerAuth, reason = "unsafe", details: string = "No fire
 test("report writes the app's reports doc and sends the event", async () => {
   await report();
   const doc = await repos.docs<ReportDoc>("reports").get("p1_s1");
-  expect(doc).toMatchObject({ propertyId: "p1", ownerId: "o1", reporterUid: "s1", reason: "OTHER", text: "No fire exit", status: "OPEN" });
+  expect(doc).toMatchObject({ propertyId: "p1", ownerId: "o1", reporterUid: "s1", reason: "OTHER", text: "Unsafe place or person: No fire exit", status: "OPEN" });
   expect(Object.keys(doc!).filter((k) => k !== "id").sort()).toEqual(["createdAt", "ownerId", "propertyId", "reason", "reporterUid", "status", "text"]);
   expect(typeof doc!.createdAt).toBe("number");
   await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
@@ -68,3 +68,30 @@ test("web reasons map onto the app's four", () => {
     "FAKE", "WRONG_INFO", "SCAM", "OTHER", "OTHER", "OTHER", "OTHER",
   ]);
 });
+
+test("a repeat report reopens a closed case with the new reason and details", async () => {
+  await report(seekerAuth, "fake", "Photos are stock images");
+  await repos.docs("cases").merge("p1_s1", { status: "resolved", resolvedAt: Date.now(), resolution: "Checked" });
+  const again = await report(seekerAuth, "scam", "Asked for a token advance");
+  expect(again.duplicate).toBe(false);
+  expect(await repos.docs("cases").get("p1_s1")).toMatchObject({
+    status: "open", reason: "scam", details: "Asked for a token advance", resolvedAt: null, resolution: null,
+  });
+});
+
+test("reporting again while the case is still open says so, and keeps the newest details", async () => {
+  await report(seekerAuth, "fake", "first");
+  const again = await report(seekerAuth, "fake", "second");
+  expect(again.duplicate).toBe(true);
+  expect(await repos.docs("cases").get("p1_s1")).toMatchObject({ status: "open", details: "second" });
+});
+
+test("a reason the app doesn't have keeps its label in the text, within 500 characters", async () => {
+  await report(seekerAuth, "abusive", "");
+  expect((await repos.docs<ReportDoc>("reports").get("p1_s1"))!.text).toBe("Abusive or harassing behaviour");
+  await report(seekerAuth, "unavailable", "y".repeat(800));
+  const text = (await repos.docs<ReportDoc>("reports").get("p1_s1"))!.text;
+  expect(text).toHaveLength(500);
+  expect(text.startsWith("Already rented / not available: ")).toBe(true);
+});
+

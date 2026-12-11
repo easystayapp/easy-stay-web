@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { getAuth } from "firebase-admin/auth";
 import { DomainError } from "@/lib/domain/errors";
 import {
-  CASE_KINDS, REPORT_REASONS, isOverdue, slaDeadlines, toAppReportReason,
+  CASE_KINDS, REPORT_REASONS, REPORT_REASON_LABEL, isOverdue, slaDeadlines, toAppReportReason,
   type AppReportReason, type AuditEntry, type Case, type CaseKind, type CaseTarget, type ReportReason,
 } from "@/lib/domain/ops";
 import type { AuthUser } from "../../auth";
@@ -51,20 +51,35 @@ export async function fileCase(
   if (kind === "grievance" && details.length < 10) throw new DomainError("invalid_input", "Describe the problem in a few words.", { details: "required" });
   const now = Date.now();
   const id = kind === "report" ? `${targetId}_${auth.uid}` : `g_${now}_${randomUUID().slice(0, 6)}`;
+  const fresh = {
+    status: "open" as const, reason, details,
+    ...slaDeadlines(kind, now), acknowledgedAt: null, resolvedAt: null, resolution: null, updatedAt: now,
+  };
   const created = await store(repos).create(id, {
-    kind, status: "open", targetType, targetId, reporterId: auth.uid, reason, details,
-    ...slaDeadlines(kind, now), acknowledgedAt: null, resolvedAt: null, resolution: null, assigneeId: null,
-    createdAt: now, updatedAt: now,
+    kind, targetType, targetId, reporterId: auth.uid, ...fresh, assigneeId: null, createdAt: now,
   });
+  let duplicate = !created;
+  if (!created && kind === "report") {
+    // A new report replaces the old one, as in the app: newest reason and details, reopened if it was closed.
+    const before = await store(repos).get(id);
+    duplicate = before?.status === "open" || before?.status === "acknowledged";
+    await store(repos).merge(id, duplicate ? { reason, details, updatedAt: now } : fresh);
+  }
   if (listing && kind === "report") {
     // The app's report (guide §8): one per person and listing, replaced on a new report, then the Worker tells admins.
     await repos.docs<AppReport>("reports").set(id, {
       propertyId: listing.id, ownerId: listing.ownerId, reporterUid: auth.uid,
-      reason: toAppReportReason(reason), text: details.slice(0, 500), createdAt: now, status: "OPEN",
+      reason: toAppReportReason(reason), text: appReportText(reason, details), createdAt: now, status: "OPEN",
     });
     sendEvent(auth, { type: "report", id });
   }
-  return { id, duplicate: !created };
+  return { id, duplicate };
+}
+
+/** The app has four reasons; a finer web reason that maps to OTHER keeps its label in the text. */
+function appReportText(reason: ReportReason, details: string): string {
+  const label = toAppReportReason(reason) === "OTHER" && reason !== "other" ? REPORT_REASON_LABEL[reason] : "";
+  return (label && details ? `${label}: ${details}` : label || details).slice(0, 500);
 }
 
 /** The caller's own reports and grievances, newest first, with SLA status (grievance tracker). */
