@@ -1,0 +1,100 @@
+/** Users (admin guide §4.3): find, block / unblock via `role`, change free premium (`trialEndsAt`). */
+import { getAuth } from "firebase-admin/auth";
+import { DomainError } from "@/lib/domain/errors";
+import { formatPhone, normalizeIndianMobile } from "@/lib/domain/format";
+import type { AdminUserDetail, AdminUserRow } from "@/types/api";
+import type { AuthUser } from "../../auth";
+import { getAdminApp } from "../../firebase-admin";
+import { dataBackend } from "../../repositories";
+import type { Repositories, Where } from "../../repositories/types";
+import { audit, getMeta, requireAdmin } from "./guard";
+import { listingRow, ms, newestFirst, ownerRequestRow, propertiesRaw, str, text, userRow, usersRaw, withoutId, type Raw } from "./team-shared";
+
+/** Find people by id, email, Indian mobile number (any format) or exact name. */
+export async function searchUsers(repos: Repositories, auth: AuthUser, query: unknown): Promise<{ items: AdminUserRow[] }> {
+  await requireAdmin(repos, auth);
+  const q = text(query, 200);
+  if (!q) return { items: [] };
+  const store = usersRaw(repos);
+  const found = new Map<string, Raw>();
+  const add = (rows: (Raw | null)[]) => rows.forEach((r) => r && found.set(r.id, r));
+
+  const lookups: Promise<(Raw | null)[]>[] = [];
+  if (!q.includes("/")) lookups.push(store.get(q).then((r) => [r]));
+  const where: Where[][] = [];
+  const e164 = normalizeIndianMobile(q);
+  if (q.includes("@")) {
+    for (const e of new Set([q, q.toLowerCase()])) where.push([["email", "==", e]]);
+    // Auth's email lookup ignores case, which Firestore can't.
+    if (dataBackend() === "firestore") {
+      lookups.push(getAuth(getAdminApp()).getUserByEmail(q).then((u) => store.get(u.uid)).then((r) => [r], () => []));
+    }
+  } else if (e164) {
+    for (const p of new Set([e164, formatPhone(e164), e164.slice(3)])) where.push([["phone", "==", p]]);
+  } else {
+    where.push([["name", "==", q]]);
+  }
+  lookups.push(...where.map((w) => store.query({ where: w, limit: 20 })));
+  for (const rows of await Promise.all(lookups)) add(rows);
+  return { items: [...found.values()].slice(0, 20).map(userRow) };
+}
+
+export async function userDetail(repos: Repositories, auth: AuthUser, uid: string): Promise<AdminUserDetail> {
+  await requireAdmin(repos, auth);
+  const u = await usersRaw(repos).get(uid);
+  if (!u) throw new DomainError("not_found", "User not found.");
+  const [listings, payments, request, meta] = await Promise.all([
+    propertiesRaw(repos).query({ where: [["ownerId", "==", uid]], limit: 100 }),
+    repos.docs<Raw>("planPayments").query({ where: [["uid", "==", uid]], limit: 50 }),
+    repos.docs<Raw>("planRequests").get(uid),
+    getMeta(repos, uid),
+  ]);
+  return {
+    user: { ...userRow(u), ownerRequest: u.ownerRequest ? ownerRequestRow(u) : null, rejectReason: str(u.rejectReason), banned: meta.banned },
+    listings: listings.map(listingRow).sort(newestFirst((l) => l.publishedAt)),
+    payments: payments
+      .map((p) => ({
+        id: p.id, tier: String(p.tier ?? ""), months: Number(p.months ?? 0), amount: Number(p.amount ?? 0),
+        utr: str(p.utr), paidOn: ms(p.paidOn) ?? 0, activeUntil: ms(p.activeUntil) ?? 0, by: String(p.by ?? ""),
+      }))
+      .sort(newestFirst((p) => p.paidOn)),
+    planRequest: request ? { tier: String(request.tier ?? ""), createdAt: ms(request.createdAt) } : null,
+  };
+}
+
+const UNBLOCK_TO = ["owner", "pending"];
+
+/**
+ * Block: role "blocked" (owner tools off at once; listings stay until they expire).
+ * Unblock: back to "owner", or "pending" to verify again.
+ */
+export async function setUserRole(repos: Repositories, auth: AuthUser, uid: string, body: { role?: unknown }) {
+  await requireAdmin(repos, auth);
+  const role = body.role;
+  if (role !== "blocked" && !UNBLOCK_TO.includes(role as string)) throw new DomainError("invalid_input", "Choose blocked, owner or pending.");
+  if (uid === auth.uid) throw new DomainError("forbidden", "You can't block or unblock yourself.");
+  type Outcome = { error: "missing" | "state" } | { before: string | null };
+  const outcome = await usersRaw(repos).update<Outcome>(uid, (cur) => {
+    if (!cur) return { result: { error: "missing" } };
+    if (role === "blocked" ? cur.role === "blocked" : cur.role !== "blocked") return { result: { error: "state" } };
+    return { next: { ...withoutId(cur), role }, result: { before: (cur.role as string | undefined) ?? null } };
+  });
+  if ("error" in outcome) {
+    if (outcome.error === "missing") throw new DomainError("not_found", "User not found.");
+    throw new DomainError("conflict", role === "blocked" ? "This person is already blocked." : "Only a blocked person can be unblocked.");
+  }
+  await audit(repos, { actorId: auth.uid, action: role === "blocked" ? "user.block" : "user.unblock", targetType: "user", targetId: uid, before: outcome.before, after: role });
+  return { ok: true };
+}
+
+/** Free premium end (`trialEndsAt`, epoch ms). Rarely needed. */
+export async function setTrialEnd(repos: Repositories, auth: AuthUser, uid: string, body: { trialEndsAt?: unknown }) {
+  await requireAdmin(repos, auth);
+  const at = Number(body.trialEndsAt);
+  if (!Number.isFinite(at) || at <= 0) throw new DomainError("invalid_input", "Choose a date.", { trialEndsAt: "invalid" });
+  const u = await usersRaw(repos).get(uid);
+  if (!u) throw new DomainError("not_found", "User not found.");
+  await usersRaw(repos).merge(uid, { trialEndsAt: at });
+  await audit(repos, { actorId: auth.uid, action: "trial.set", targetType: "user", targetId: uid, before: ms(u.trialEndsAt), after: at });
+  return { ok: true };
+}

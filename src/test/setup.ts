@@ -8,4 +8,6 @@ beforeEach(() => {
   // A fresh in-memory database for every test.
   delete (globalThis as { __easyStayMemory?: unknown }).__easyStayMemory;
   delete (globalThis as { __easyStayRepos?: unknown }).__easyStayRepos;
+  delete (globalThis as { __easyStayDocs?: unknown }).__easyStayDocs;
+  delete (globalThis as { __easyStayOverview?: unknown }).__easyStayOverview;
 });

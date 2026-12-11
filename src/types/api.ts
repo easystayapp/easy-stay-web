@@ -390,3 +390,121 @@ export interface UploadedPhoto {
   url: string;
   path: string;
 }
+
+/* ------------------------------------------------------------ admin overview */
+
+/** A count, or null when that one count couldn't be run (shown as "—"). */
+export type Count = number | null;
+
+export interface AdminAttention {
+  /** users.role == "pending": asked to become an owner. */
+  ownerRequests: Count;
+  /** planRequests: owners who tapped "Ask for Premium / Multi-user". */
+  planRequests: Count;
+  /** reports with status OPEN (app and web "Report this listing"). */
+  openReports: Count;
+  /** Web KYC queue (verifications, pending). */
+  pendingVerifications: Count;
+  /** Web grievance cases still open. */
+  openCases: Count;
+  /** Open or acknowledged cases past their 24 h / 15 day deadline. */
+  overdueCases: Count;
+  /** Takedown requests inside their 36 hour window. */
+  takedownsOpen: Count;
+}
+
+export interface AdminOverview {
+  /** When the counts were taken (ISO). They're cached for five minutes. */
+  generatedAt: string;
+  attention: AdminAttention;
+  /** The web queues stop counting at 100. */
+  queuesCapped: boolean;
+  /** signedIn7d: lastSignInAt in the last 7 days (the app saves no join date). */
+  people: { users: Count; owners: Count; signedIn7d: Count; blocked: Count };
+  /** posted7d: publishedAt in the last 7 days, which a repost also sets. */
+  listings: { live: Count; paused: Count; rented: Count; expired: Count; blocked: Count; posted7d: Count };
+  stays: { current: Count; linked: Count };
+  plans: { active: Count; trialsEndingThisMonth: Count };
+  /** Live listings per city, busiest first. */
+  cities: { id: string; label: string; live: Count }[];
+}
+
+/* ------------------------------------------------------------ admin team screens */
+
+export interface AdminOwnerRequest {
+  uid: string;
+  /** What they typed in the owner form. */
+  name: string;
+  phone: string | null;
+  address: string;
+  mapLink: string | null;
+  /** From their account. */
+  accountName: string;
+  email: string | null;
+  requestedAt: number | null;
+}
+
+export interface AdminPlan { tier: string; activeUntil: number }
+
+export interface AdminUserRow {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  /** pending | owner | admin | rejected | blocked, or null for a seeker. */
+  role: string | null;
+  trialEndsAt: number | null;
+  plan: AdminPlan | null;
+  superAdmin: boolean;
+}
+
+export interface AdminListingRow {
+  id: string;
+  name: string;
+  city: string;
+  locality: string;
+  /** ACTIVE | PAUSED | EXPIRED | RENTED, as the app stores it. */
+  status: string;
+  rent: number | null;
+  ownerId: string;
+  adminBlocked: boolean;
+  adminBlockReason: string | null;
+  publishedAt: number | null;
+  expiresAt: number | null;
+}
+
+export interface AdminPlanPayment {
+  id: string;
+  tier: string;
+  months: number;
+  amount: number;
+  utr: string | null;
+  paidOn: number;
+  activeUntil: number;
+  by: string;
+}
+
+export interface AdminUserDetail {
+  user: AdminUserRow & { ownerRequest: AdminOwnerRequest | null; rejectReason: string | null; banned: boolean };
+  listings: AdminListingRow[];
+  payments: AdminPlanPayment[];
+  planRequest: { tier: string; createdAt: number | null } | null;
+}
+
+export interface AdminPlanRequest {
+  uid: string;
+  tier: string;
+  name: string;
+  phone: string | null;
+  createdAt: number | null;
+  role: string | null;
+  current: AdminPlan | null;
+}
+
+export interface AdminReportGroup {
+  propertyId: string;
+  listing: AdminListingRow | null;
+  count: number;
+  latestAt: number;
+  reports: { id: string; reason: string; text: string; createdAt: number }[];
+}

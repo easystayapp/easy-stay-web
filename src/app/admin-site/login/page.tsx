@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { adminFetch } from "@/lib/client/admin-api";
 import { firebaseAuth } from "@/lib/client/firebase";
-import { field } from "@/components/admin/ui";
+import { Field, field } from "@/components/admin/ui";
 
 /** Email + password only, on its own origin. Non-admin accounts are signed straight back out. */
 export default function AdminLogin() {
@@ -27,7 +27,7 @@ export default function AdminLogin() {
       await signOut(firebaseAuth()).catch(() => {});
       const code = (err as { code?: string }).code;
       setError(
-        code?.startsWith("auth/") ? "Incorrect email or password." : "This account doesn't have admin access.",
+        code?.startsWith("auth/") ? "Incorrect email or password." : "This account doesn’t have admin access. Ask an EasyStay admin to add it.",
       );
     } finally {
       setBusy(false);
@@ -35,16 +35,20 @@ export default function AdminLogin() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
+    <main className="flex min-h-screen items-center justify-center bg-surface p-4">
       <form onSubmit={submit} className="w-full max-w-sm rounded-2xl border bg-white p-6 shadow-sm">
-        <div className="text-xl font-extrabold">EasyStay <span className="text-primary">Admin</span></div>
-        <p className="mt-1 mb-5 text-sm text-muted-foreground">Staff sign-in. Authorised accounts only.</p>
-        <label className="mb-1 block text-xs font-bold">Email</label>
-        <input className={`${field} mb-3`} type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        <label className="mb-1 block text-xs font-bold">Password</label>
-        <input className={`${field} mb-4`} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-        {error && <p className="mb-3 text-sm font-semibold text-red-600">{error}</p>}
-        <Button type="submit" className="w-full" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
+        <h1 className="text-xl font-extrabold">EasyStay <span className="text-primary">Admin</span></h1>
+        <p className="mt-1 mb-6 text-sm text-muted-2">For the EasyStay team. Closing the tab signs you out.</p>
+        <div className="grid gap-3">
+          <Field label="Email">
+            <input className={field} type="email" autoComplete="username" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
+          </Field>
+          <Field label="Password">
+            <input className={field} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          </Field>
+        </div>
+        {error && <p role="alert" className="mt-3 text-sm font-semibold text-brand-dark">{error}</p>}
+        <Button type="submit" className="mt-5 w-full" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
       </form>
     </main>
   );

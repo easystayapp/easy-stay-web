@@ -157,6 +157,8 @@ export interface DocStore<T extends { id: string }> {
   merge(id: string, patch: Record<string, unknown>): Promise<void>;
   delete(id: string): Promise<void>;
   query(q: Query): Promise<T[]>;
+  /** How many documents match, without reading them (Firestore count aggregation). */
+  count(where?: Where[]): Promise<number>;
   /** Read-modify-write in one transaction. Return `undefined` to leave the doc unchanged. */
   update<R>(id: string, fn: (current: T | null) => { next?: Omit<T, "id">; result: R }): Promise<R>;
 }

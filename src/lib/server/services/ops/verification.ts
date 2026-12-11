@@ -279,6 +279,8 @@ export async function adminListing(repos: Repositories, auth: AuthUser, id: stri
     city: p.location.city, locality: p.location.locality, ownerId: p.ownerId,
     ownerName: owner?.displayName ?? null, ownerEmail: owner?.email ?? null,
     photo: p.photos[0]?.url ?? null,
+    adminBlocked: p.adminBlocked,
+    adminBlockReason: p.adminBlockReason,
     safety: safety
       ? { ...emptySafety(id, 0), ...safety, noc: { ...emptySafety(id, 0).noc, ...safety.noc }, womenFirst: { ...emptyWomenFirst(), ...safety.womenFirst } }
       : emptySafety(id, 0),
