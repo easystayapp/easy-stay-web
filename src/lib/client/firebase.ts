@@ -10,6 +10,9 @@ const config = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
+/** Show "Continue with Apple" only once the Apple provider is on in Firebase Auth. */
+export const APPLE_SIGN_IN_ENABLED = process.env.NEXT_PUBLIC_APPLE_SIGN_IN === "1";
+
 let app: FirebaseApp | null = null;
 let auth: Auth | null = null;
 
