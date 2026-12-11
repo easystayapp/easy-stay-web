@@ -28,7 +28,6 @@ export function ProfileShell({ me, active, children }: { me: Me; active: Profile
       : [{ tab: null, href: "/owner/setup", label: "Own a property?" }]),
     { tab: "saved", href: tabHref("saved"), label: "Saved properties" },
     { tab: "ratings", href: tabHref("ratings"), label: "My ratings" },
-    { tab: null, href: "/inbox", label: "Messages & visits" },
     { tab: null, href: "/profile/reports", label: "Reports & grievances" },
   ];
   return (

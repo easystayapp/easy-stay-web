@@ -9,21 +9,17 @@
 import { randomUUID } from "node:crypto";
 import { DomainError } from "@/lib/domain/errors";
 import { formatVisit } from "@/lib/domain/format";
-import { effectiveStatus } from "@/lib/domain/listing";
 import {
   MAX_MESSAGE_LENGTH,
   MAX_VISIT_AHEAD_DAYS,
   OWNER_TRANSITIONS,
-  enquiryId,
   type Enquiry,
   type EnquiryStatus,
   type Message,
-  type PropertySafety,
-  type Visit,
 } from "@/lib/domain/ops";
 import type { AuthUser } from "../../auth";
 import { PATHS, inc, type Repositories } from "../../repositories";
-import { assertActive, notify, requireVerifiedEmail } from "./guard";
+import { assertActive, notify } from "./guard";
 
 type Side = "seeker" | "owner";
 const store = (r: Repositories) => r.docs<Enquiry>(PATHS.enquiries);
@@ -87,62 +83,15 @@ async function append(repos: Repositories, e: Enquiry, side: Side | "system", se
 
 /* ------------------------------------------------------------- send enquiry */
 
-export async function sendEnquiry(
-  repos: Repositories,
-  auth: AuthUser,
-  body: { propertyId?: unknown; message?: unknown; visitAt?: unknown },
-) {
-  await assertActive(repos, auth);
-  requireVerifiedEmail(auth);
-  const propertyId = typeof body.propertyId === "string" ? body.propertyId : "";
-  const property = propertyId ? await repos.properties.get(propertyId) : null;
-  const now = Date.now();
-  if (!property || effectiveStatus(property, new Date(now)) !== "active") throw new DomainError("not_found", "This listing isn't available.");
-  if (property.ownerId === auth.uid) throw new DomainError("forbidden", "You can't enquire about your own listing.");
-  const safety = await repos.docs<PropertySafety & { id: string }>(PATHS.safety).get(propertyId);
-  if (safety?.hidden) throw new DomainError("not_found", "This listing isn't available.");
+export const ENQUIRIES_OFF = "Messages are off on EasyStay. Call or WhatsApp the owner instead.";
 
-  const text = cleanText(body.message, false) || "Hi, is this still available?";
-  const visitAt = body.visitAt === undefined || body.visitAt === null ? null : checkVisitTime(body.visitAt, now);
-  const id = enquiryId(propertyId, auth.uid);
-  const owner = await repos.users.get(property.ownerId);
-  const seeker = await repos.users.get(auth.uid);
-
-  const visit: Visit | null = visitAt ? { at: visitAt, status: "requested", by: "seeker", note: null, updatedAt: now } : null;
-  const created = await store(repos).create(id, {
-    propertyId,
-    ownerId: property.ownerId,
-    seekerId: auth.uid,
-    status: "open",
-    visit,
-    propertyTitle: property.title,
-    propertyThumb: property.photos[0]?.url ?? null,
-    seekerName: (seeker?.displayName || auth.name || "Seeker").split(" ")[0],
-    ownerName: (owner?.displayName || "Owner").split(" ")[0],
-    lastMessage: "",
-    lastMessageAt: now,
-    lastSender: "seeker",
-    unreadSeeker: 0,
-    unreadOwner: 0,
-    acceptedAt: null,
-    createdAt: now,
-    updatedAt: now,
-  });
-  const e = (await store(repos).get(id))!;
-  if (!created && (e.status === "declined" || e.status === "closed")) {
-    throw new DomainError("conflict", "The owner has closed this conversation.");
-  }
-  await append(repos, e, "seeker", auth.uid, e.acceptedAt ? text : maskContacts(text), created ? {} : visit ? { visit } : {});
-  if (created || visit) {
-    await notify(repos, {
-      userId: property.ownerId,
-      type: "new_enquiry",
-      title: `New enquiry for ${property.title}`,
-      body: visit ? "A visit time was requested." : text.slice(0, 80),
-      href: `/inbox/${id}`,
-    });
-  }
-  return { id, created };
+/**
+ * New enquiries are off (spec §12): owners on the app never saw them. Seekers
+ * contact owners by call or WhatsApp (`contactOwner`), as in the app. Old
+ * threads stay readable until they are deleted after launch.
+ */
+export async function sendEnquiry(): Promise<never> {
+  throw new DomainError("conflict", ENQUIRIES_OFF);
 }
 
 /* ------------------------------------------------------------------- inbox */
