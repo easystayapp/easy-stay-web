@@ -18,6 +18,7 @@ export type WorkerEvent =
   | { type: "listing"; id: string; city: string }
   | { type: "contact"; id: string }
   | { type: "rating"; id: string }
+  | { type: "report"; id: string }
   | { type: "owner_request" };
 
 const DEFAULT_WORKER_URL = "https://easystay-worker.easystayapp.workers.dev";
@@ -26,7 +27,7 @@ const DEFAULT_WORKER_URL = "https://easystay-worker.easystayapp.workers.dev";
  * `EASYSTAY_WORKER_URL` overrides the Worker; "off" disables events. They are
  * off by default against the Auth emulator, whose tokens the Worker rejects.
  */
-function workerUrl(): string | null {
+export function workerUrl(): string | null {
   const v = process.env.EASYSTAY_WORKER_URL?.trim();
   if (v === "off") return null;
   if (v) return v.replace(/\/+$/, "");
