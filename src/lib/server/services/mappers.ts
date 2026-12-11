@@ -11,7 +11,7 @@ import type {
 } from "@/types/api";
 import { firstName } from "@/lib/domain/format";
 import { canList, ownerStatus } from "@/lib/domain/owner";
-import { daysLeft, effectiveStatus, freshAt } from "@/lib/domain/listing";
+import { daysLeft, effectiveStatus, freshAt, isFeatured } from "@/lib/domain/listing";
 import type { SafetyBadge } from "@/lib/domain/ops";
 import { factorAverage } from "@/lib/domain/rating";
 import { dayKey } from "@/lib/domain/time";
@@ -58,6 +58,7 @@ export function toCard(p: Property, safety?: SafetyBadge | null): PropertyCard {
     freshAt: iso(freshAt(p)),
     rating: { average: p.ratingSummary.average, count: p.ratingSummary.count },
     safety: toCardSafety(safety),
+    featured: isFeatured(p),
   };
 }
 

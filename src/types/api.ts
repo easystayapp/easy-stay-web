@@ -69,6 +69,8 @@ export interface PropertyCard {
   freshAt: string | null;
   rating: RatingBadge;
   safety: CardSafety | null;
+  /** Featured by EasyStay right now: listed first with a "Featured" chip. */
+  featured: boolean;
 }
 
 /** A home-carousel stay (the card already carries every photo). */
