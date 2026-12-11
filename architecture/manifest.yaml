@@ -1,0 +1,33 @@
+version: 2
+system_name: "EasyStay"
+generated_by_skill: "architect-plan"
+mode: "update"
+evidence_basis: "mixed"
+architecture_state: "proposed"
+repo_archetype: "full_stack_product"
+modeling_style:
+  primary: "C4"
+  supplemental: []
+scope:
+  in_scope:
+    - "/Users/shyamvaranpal/easy-stay-web (target monorepo)"
+    - "Contracts from /Users/shyamvaranpal/easystay_flutter (rules, Worker, guides)"
+  out_of_scope:
+    - "Flutter app internals beyond its data contract"
+    - "Worker internals beyond its routes and events"
+audiences: ["new_hires", "pms", "senior_architects"]
+artifacts:
+  - { id: "model", path: "architecture/model.yaml", type: "canonical_model", status: "complete" }
+  - { id: "system-context", path: "architecture/views/system-context.yaml", type: "view", status: "complete" }
+  - { id: "container", path: "architecture/views/container.yaml", type: "view", status: "complete" }
+  - { id: "component-owner-app", path: "architecture/views/component-owner-app.yaml", type: "view", status: "complete" }
+  - { id: "component-web-app", path: "architecture/views/component-web-app.yaml", type: "view", status: "complete" }
+  - { id: "component-admin-app", path: "architecture/views/component-admin-app.yaml", type: "view", status: "complete" }
+  - { id: "summary", path: "architecture/summary.md", type: "summary", status: "complete" }
+  - { id: "diff", path: "architecture/diff.yaml", type: "diff", status: "complete" }
+  - { id: "diagram", path: "architecture/diagram.html", type: "diagram", status: "complete" }
+assumptions:
+  - text: "Flutter Dart repositories are the authoritative spec for web writes."
+    confidence: "strong_inference"
+unknowns: ["Q3 web-only features: defaults await confirmation"]
+overall_summary: "Three Next.js apps in one monorepo bring every Flutter-app feature to the web: easystay.in (public, seekers, tenants' My Stay), owner.easystay.in (owners, caretakers) and admin.easystay.in (team). Every user-originated write uses the Firestore client SDK under the same Security Rules as the app, plus Worker events through server relays; only the admin app uses the Admin SDK, after a superAdmin check."
