@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { isPubliclyVisible } from "@/lib/domain/listing";
 import { emptyFilters } from "@/lib/domain/search";
 import { getRepositories } from "@/lib/server/repositories";
 import { landingIndex } from "@/lib/server/services/landing";
@@ -28,9 +29,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }
     }
     const live = await repos.properties.findCandidates(emptyFilters(""), 5000);
-    const t = now.getTime();
     for (const p of live) {
-      if (p.status !== "active" || (p.expiresAt && p.expiresAt.getTime() < t)) continue;
+      if (!isPubliclyVisible(p, now)) continue; // live, not expired, not blocked by EasyStay
       entries.push({
         url: absoluteUrl(`/properties/${p.id}`),
         lastModified: p.updatedAt,
