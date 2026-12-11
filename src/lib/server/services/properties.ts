@@ -45,6 +45,7 @@ import { PATHS, type Repositories } from "../repositories";
 import type { PropertySafety } from "@/lib/domain/ops";
 import { deleteMedia, verifyPhotos } from "./media";
 import { popularIn } from "./content";
+import { sendListingEvent } from "./events";
 import { factorAverages, toDetail, toEditable, toInput, toOwnerListing } from "./mappers";
 import { requireOwner } from "./users";
 
@@ -189,6 +190,19 @@ async function loadOwned(repos: Repositories, auth: AuthUser, id: string) {
   return { owner, p };
 }
 
+export const MANAGED_IN_APP = "This listing follows a room in the EasyStay app. Manage it in the app.";
+
+/**
+ * An owned listing the website may change. Listings with a `unitId` belong to
+ * a room in the app's Manage tab: their status and beds move with the room in
+ * one transaction there, so changing them here alone would break availability.
+ */
+async function loadChangeable(repos: Repositories, auth: AuthUser, id: string) {
+  const found = await loadOwned(repos, auth, id);
+  if (found.p.unitId) throw new DomainError("conflict", MANAGED_IN_APP);
+  return found;
+}
+
 function buildFields(input: PropertyInput, owner: User & { owner: NonNullable<User["owner"]> }) {
   return {
     type: input.type,
@@ -199,7 +213,11 @@ function buildFields(input: PropertyInput, owner: User & { owner: NonNullable<Us
     location: { city: input.city, locality: input.locality, address: input.address, geo: input.geo },
     photos: input.photos,
     availableFor: input.availableFor,
-    contact: { phone: owner.owner.contactPhone, whatsapp: input.whatsapp ? normalizeIndianMobile(input.whatsapp) : null },
+    contact: {
+      phone: owner.owner.contactPhone,
+      whatsapp: input.whatsapp ? normalizeIndianMobile(input.whatsapp) : null,
+      method: owner.owner.contactMethod,
+    },
     furnishing: input.furnishing,
     food: input.food,
     amenities: input.amenities,
@@ -230,14 +248,17 @@ export async function createProperty(
     availabilityConfirmedAt: null,
     viewCount: 0,
     ratingSummary: emptySummary(),
+    unitId: null,
+    availableBeds: null,
     createdAt: now,
     updatedAt: now,
   });
+  if (publish) await sendListingEvent(repos, auth, p);
   return toEditable(p, now);
 }
 
 export async function getEditableProperty(repos: Repositories, auth: AuthUser, id: string): Promise<EditableProperty> {
-  const { p } = await loadOwned(repos, auth, id);
+  const { p } = await loadChangeable(repos, auth, id);
   return toEditable(p);
 }
 
@@ -247,7 +268,7 @@ export async function updateProperty(
   id: string,
   body: unknown,
 ): Promise<EditableProperty> {
-  const { owner, p } = await loadOwned(repos, auth, id);
+  const { owner, p } = await loadChangeable(repos, auth, id);
   const input = assertPropertyInput(body, p.status === "draft" ? "draft" : "publish");
   input.photos = await verifyPhotos(auth.uid, input.photos, p.photos);
   const fields = buildFields(input, owner);
@@ -255,13 +276,15 @@ export async function updateProperty(
   await repos.properties.update(id, { ...fields, updatedAt: now });
   const kept = new Set(input.photos.map((x) => x.path));
   await deleteMedia(p.photos.map((x) => x.path).filter((path) => !kept.has(path)));
+  if (p.status !== "draft") await sendListingEvent(repos, auth, { ...p, ...fields });
   return toEditable({ ...p, ...fields, updatedAt: now });
 }
 
 export async function deleteProperty(repos: Repositories, auth: AuthUser, id: string): Promise<void> {
-  const { p } = await loadOwned(repos, auth, id);
-  await repos.properties.delete(id);
+  const { p } = await loadChangeable(repos, auth, id);
+  await repos.properties.delete(id); // listing and its private contact, in one batch
   await deleteMedia(p.photos.map((x) => x.path));
+  if (p.status !== "draft") await sendListingEvent(repos, auth, p);
 }
 
 export async function applyAction(
@@ -273,7 +296,7 @@ export async function applyAction(
   if (!LISTING_ACTIONS.includes(action as ListingAction)) {
     throw new DomainError("invalid_input", "Unknown action.");
   }
-  const { p } = await loadOwned(repos, auth, id);
+  const { p } = await loadChangeable(repos, auth, id);
   await assertActive(repos, auth);
   // An admin-hidden listing can't be brought back by its owner.
   if (action !== "pause" && action !== "rented") await assertNotHidden(repos, id);
@@ -284,12 +307,14 @@ export async function applyAction(
   }
   const patch = applyListingAction(p, action as ListingAction, now);
   await repos.properties.update(id, { ...patch, updatedAt: now });
-  return toEditable({ ...p, ...patch, updatedAt: now }, now);
+  const next = { ...p, ...patch, updatedAt: now };
+  if (next.status !== "draft") await sendListingEvent(repos, auth, next);
+  return toEditable(next, now);
 }
 
-/** Persists the derived `expired` status so stored data stays truthful. */
+/** Persists the derived `expired` status so stored data stays truthful (app-managed listings are left to the app). */
 async function settleExpired(repos: Repositories, items: Property[], now: Date) {
-  const stale = items.filter((p) => p.status === "active" && effectiveStatus(p, now) === "expired");
+  const stale = items.filter((p) => !p.unitId && p.status === "active" && effectiveStatus(p, now) === "expired");
   await Promise.all(stale.map((p) => repos.properties.update(p.id, { status: "expired" })));
 }
 
@@ -313,7 +338,7 @@ export async function listOwnerListings(repos: Repositories, auth: AuthUser): Pr
   let reminder: ReminderItem | null = null;
   if (owner.owner.notify.expiryReminders) {
     const due = items
-      .filter((p) => effectiveStatus(p, now) === "active")
+      .filter((p) => !p.unitId && effectiveStatus(p, now) === "active")
       .flatMap((p) => listingReminders(p, now).map((r) => ({ r, p })))
       .sort((a, b) => a.r.daysLeft - b.r.daysLeft || (a.p.expiresAt!.getTime() - b.p.expiresAt!.getTime()));
     if (due[0]) {
@@ -335,7 +360,7 @@ export async function listNotifications(repos: Repositories, auth: AuthUser): Pr
   const user = await repos.users.get(auth.uid);
   if (!user?.owner?.enabled || !user.owner.notify.expiryReminders) return [];
   const now = new Date();
-  const items = await repos.properties.listByOwner(auth.uid);
+  const items = (await repos.properties.listByOwner(auth.uid)).filter((p) => !p.unitId); // the app reminds about managed rooms
   return items
     .flatMap((p) =>
       listingReminders(p, now).map<ReminderItem>((r) => ({

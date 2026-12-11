@@ -10,6 +10,7 @@ import type {
   RatingItem,
 } from "@/types/api";
 import { firstName } from "@/lib/domain/format";
+import { canList, ownerStatus } from "@/lib/domain/owner";
 import { daysLeft, effectiveStatus, freshAt } from "@/lib/domain/listing";
 import type { SafetyBadge } from "@/lib/domain/ops";
 import { factorAverage } from "@/lib/domain/rating";
@@ -60,8 +61,9 @@ export function toCard(p: Property, safety?: SafetyBadge | null): PropertyCard {
   };
 }
 
-export function contactChannelsFor(owner: User | null): ContactChannel[] {
-  const m = owner?.owner?.contactMethod ?? "both";
+/** Buttons the listing's contact `method` allows (written with the listing, kept in step with owner settings). */
+export function contactChannelsFor(p: Pick<Property, "contact">): ContactChannel[] {
+  const m = p.contact.method;
   return m === "both" ? ["whatsapp", "call"] : [m];
 }
 
@@ -83,7 +85,9 @@ export function toDetail(
     electricity: p.electricity,
     description: p.description,
     factors: factorAverages(p),
-    contactChannels: contactChannelsFor(owner),
+    contactChannels: contactChannelsFor(p),
+    availableBeds: p.type === "pg" && p.availableBeds != null && p.availableBeds > 0 ? p.availableBeds : null,
+    managedInApp: !!p.unitId,
     owner: {
       name: firstName(owner?.displayName ?? "Owner"),
       ...ownerStats,
@@ -101,6 +105,8 @@ export function toOwnerListing(p: Property, now = new Date()): OwnerListing {
     viewCount: p.viewCount,
     daysLeft: daysLeft(p, now),
     expiresAt: iso(p.expiresAt),
+    managedInApp: !!p.unitId,
+    availableBeds: p.availableBeds,
   };
 }
 
@@ -125,7 +131,10 @@ export function toMe(u: User, savedCount: number): Me {
     phone: u.phone,
     photoUrl: u.photoUrl,
     owner: u.owner ? { ...u.owner, enabledAt: iso(u.owner.enabledAt) } : null,
-    ownerToolsOn: !!u.owner?.enabled,
+    ownerStatus: ownerStatus(u),
+    ownerToolsOn: canList(u),
+    ownerRequest: u.ownerRequest,
+    ownerRequestedAt: iso(u.ownerRequestedAt),
     savedCount,
   };
 }

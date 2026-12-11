@@ -92,23 +92,35 @@ function PersonalDetails({ me }: { me: Me }) {
         {error && <ErrorNote>{error}</ErrorNote>}
       </div>
 
-      <div className={`flex flex-col gap-1 rounded-2xl px-4 py-3.5 ${me.ownerToolsOn ? "bg-ok-bg" : "bg-surface"}`}>
-        <span className={`text-xs font-extrabold tracking-[0.06em] ${me.ownerToolsOn ? "text-ok" : "text-muted-2"}`}>
-          {me.ownerToolsOn ? "OWNER" : "SEEKER"}
+      <div className={`flex flex-col gap-1 rounded-2xl px-4 py-3.5 ${me.ownerToolsOn ? "bg-ok-bg" : me.ownerStatus === "pending" ? "bg-warn-bg" : "bg-surface"}`}>
+        <span className={`text-xs font-extrabold tracking-[0.06em] ${me.ownerToolsOn ? "text-ok" : me.ownerStatus === "pending" ? "text-warn" : "text-muted-2"}`}>
+          {me.ownerToolsOn ? "OWNER" : me.ownerStatus === "pending" ? "OWNER · VERIFICATION PENDING" : "SEEKER"}
         </span>
         <span className="text-[13px] text-muted-2">
-          {me.ownerToolsOn ? "You can list and manage properties, and still browse." : "You can browse, save and contact owners"}
+          {me.ownerToolsOn
+            ? "You can list and manage properties, and still browse."
+            : me.ownerStatus === "pending"
+              ? "We'll call you to verify. Meanwhile you can browse, save and contact owners."
+              : "You can browse, save and contact owners"}
         </span>
       </div>
 
-      {!me.ownerToolsOn && (
+      {!me.ownerToolsOn && me.ownerStatus !== "blocked" && (
         <Link href="/owner/setup" className="flex items-center gap-4 rounded-[20px] border-[1.5px] border-blush-line bg-blush p-4 text-ink hover:text-ink">
           <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-white text-brand">
             <KeyRound aria-hidden className="size-[22px]" />
           </span>
           <span className="flex flex-1 flex-col gap-0.5">
-            <span className="text-base font-extrabold">Own a property?</span>
-            <span className="text-[13px] text-muted-2">Turn on owner tools for this account to list. You&apos;ll keep browsing as before.</span>
+            <span className="text-base font-extrabold">
+              {me.ownerStatus === "pending" ? "Verification pending" : me.ownerStatus === "approved" ? "Owner tools are off" : "Own a property?"}
+            </span>
+            <span className="text-[13px] text-muted-2">
+              {me.ownerStatus === "pending"
+                ? "See or edit the details you sent."
+                : me.ownerStatus === "approved"
+                  ? "Your account is verified. Turn owner tools back on to list."
+                  : "Ask to list on this account. We verify every owner first, and you keep browsing as before."}
+            </span>
           </span>
           <ChevronRight aria-hidden className="size-5 text-brand" />
         </Link>

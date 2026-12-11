@@ -17,16 +17,26 @@ import type {
   ContactEvent,
   DailyViews,
   ID,
+  OwnerRequest,
+  OwnerSettings,
   Property,
   Rating,
-  RatingSummary,
   SavedProperty,
   User,
+  UserRole,
 } from "@/lib/domain/types";
 
 export type NewProperty = Omit<Property, "id">;
 export type PropertyPatch = Partial<Omit<Property, "id" | "ownerId" | "createdAt">>;
-export type UserPatch = Partial<Omit<User, "id" | "createdAt">>;
+/** `role` and the owner request are written only through `saveOwnerRequest`. */
+export type UserPatch = Partial<Omit<User, "id" | "createdAt" | "role" | "ownerRequest" | "ownerRequestedAt">>;
+
+export interface OwnerRequestWrite {
+  request: OwnerRequest;
+  /** Owner settings to turn on (merged over what is stored). */
+  owner: OwnerSettings;
+  at: Date;
+}
 
 export interface UserRepository {
   get(id: ID): Promise<User | null>;
@@ -34,6 +44,13 @@ export interface UserRepository {
   /** Creates the user if missing; returns the stored user either way. */
   createIfMissing(user: User): Promise<User>;
   update(id: ID, patch: UserPatch): Promise<void>;
+  /**
+   * Saves an owner request in one transaction: the request, the phone number
+   * and owner settings (turned on). Only when no role is stored does it also
+   * set role "pending" and the request time, so an approved, pending or
+   * blocked role is never changed. Returns the role stored afterwards.
+   */
+  saveOwnerRequest(id: ID, data: OwnerRequestWrite): Promise<UserRole | null>;
 }
 
 export interface PropertyRepository {
@@ -50,8 +67,12 @@ export interface PropertyRepository {
    * paginate in memory, so returning a superset is always safe.
    */
   findCandidates(filters: SearchFilters, limit: number): Promise<Property[]>;
-  /** Atomic replace of the rating aggregate. */
-  setRatingSummary(id: ID, summary: RatingSummary): Promise<void>;
+  /**
+   * Called after a rating is saved. Adapters that keep the aggregate
+   * themselves recompute it; with Firestore the Worker maintains `rating`
+   * (after the "rating" event), so the live adapter does nothing.
+   */
+  refreshRatingSummary(id: ID): Promise<void>;
 }
 
 export interface RatingRepository {

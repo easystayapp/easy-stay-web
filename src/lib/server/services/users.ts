@@ -1,10 +1,14 @@
-import type { Me, OwnerSettingsUpdate, OwnerToolsRequest, ProfileUpdate } from "@/types/api";
+import type { Me, OwnerSettingsUpdate, ProfileUpdate } from "@/types/api";
 import { DomainError } from "@/lib/domain/errors";
 import { normalizeIndianMobile } from "@/lib/domain/format";
+import { effectiveStatus } from "@/lib/domain/listing";
+import { assertOwnerRequest, ownerStatus } from "@/lib/domain/owner";
 import { CONTACT_METHODS, type OwnerSettings, type User } from "@/lib/domain/types";
 import type { AuthUser } from "../auth";
 import type { Repositories } from "../repositories";
+import { sendEvent, sendListingEvent } from "./events";
 import { toMe } from "./mappers";
+import { assertActive } from "./ops/guard";
 
 /** Accounts already ensured in this process, to skip repeat reads. */
 const synced = new Set<string>();
@@ -20,6 +24,9 @@ export async function ensureUser(repos: Repositories, auth: AuthUser): Promise<v
     email: auth.email,
     phone: null,
     photoUrl: auth.picture,
+    role: null,
+    ownerRequest: null,
+    ownerRequestedAt: null,
     owner: null,
     createdAt: now,
     updatedAt: now,
@@ -33,11 +40,21 @@ export async function getUser(repos: Repositories, auth: AuthUser): Promise<User
   return user;
 }
 
+/**
+ * Listing tools need a role EasyStay approved ("owner" or "admin") and owner
+ * tools turned on. The shared database rules require the same of the app.
+ */
 export async function requireOwner(repos: Repositories, auth: AuthUser): Promise<User & { owner: OwnerSettings }> {
   const user = await getUser(repos, auth);
-  if (!user.owner?.enabled) {
-    throw new DomainError("forbidden", "Turn on owner tools to manage listings.");
+  switch (ownerStatus(user)) {
+    case "blocked":
+      throw new DomainError("forbidden", "Your owner account has been stopped by EasyStay. Contact support to know more.");
+    case "pending":
+      throw new DomainError("forbidden", "Your owner account is waiting for verification. You can list once EasyStay approves it.");
+    case "none":
+      throw new DomainError("forbidden", "Ask to become an owner to list properties.");
   }
+  if (!user.owner?.enabled) throw new DomainError("forbidden", "Turn on owner tools to manage listings.");
   return user as User & { owner: OwnerSettings };
 }
 
@@ -62,13 +79,33 @@ function contactNumber(value: unknown): string {
 }
 
 /**
- * Turns owner tools on with the mobile number seekers should call. Turning
- * them back on may reuse the number already saved.
+ * Keeps the contact on every listing in step with the owner's number and
+ * contact method (`properties/{id}/private/contact` is what seekers read).
  */
-export async function enableOwnerTools(repos: Repositories, auth: AuthUser, body: OwnerToolsRequest): Promise<Me> {
+async function syncListingContacts(repos: Repositories, uid: string, owner: OwnerSettings) {
+  const listings = await repos.properties.listByOwner(uid);
+  await Promise.all(
+    listings
+      .filter((p) => p.contact.phone !== owner.contactPhone || p.contact.method !== owner.contactMethod)
+      .map((p) =>
+        repos.properties.update(p.id, { contact: { ...p.contact, phone: owner.contactPhone, method: owner.contactMethod } }),
+      ),
+  );
+}
+
+/**
+ * Asks to become an owner with name, mobile and property address. EasyStay
+ * calls to verify and then sets the role in the Firebase console. The same
+ * form edits the details while waiting, and turns owner tools back on for
+ * approved owners who switched them off. Never changes an existing role.
+ */
+export async function requestOwnerAccess(repos: Repositories, auth: AuthUser, body: unknown): Promise<Me> {
+  await assertActive(repos, auth);
   const user = await getUser(repos, auth);
-  const phone =
-    body.contactPhone === undefined && user.owner?.contactPhone ? user.owner.contactPhone : contactNumber(body.contactPhone);
+  if (user.role === "blocked") {
+    throw new DomainError("forbidden", "Your owner account has been stopped by EasyStay. Contact support to know more.");
+  }
+  const request = assertOwnerRequest(body);
   const now = new Date();
   const owner: OwnerSettings = {
     contactMethod: "both",
@@ -78,10 +115,16 @@ export async function enableOwnerTools(repos: Repositories, auth: AuthUser, body
     ...user.owner,
     enabled: true,
     enabledAt: user.owner?.enabledAt ?? now,
-    contactPhone: phone,
+    contactPhone: request.phone,
   };
-  if (owner.whatsappPhone === phone) owner.whatsappPhone = null;
-  await repos.users.update(auth.uid, { owner, phone, updatedAt: now });
+  if (owner.whatsappPhone === request.phone) owner.whatsappPhone = null;
+
+  const role = await repos.users.saveOwnerRequest(auth.uid, { request, owner, at: now });
+  // Keep a name that is already saved: people edit it in the app.
+  if (!user.displayName.trim()) await repos.users.update(auth.uid, { displayName: request.name, updatedAt: now });
+  if (user.owner && user.owner.contactPhone !== owner.contactPhone) await syncListingContacts(repos, auth.uid, owner);
+  // The Worker tells the EasyStay admins (it only notifies while approvalNotice is "waiting").
+  if (role === "pending") sendEvent(auth, { type: "owner_request" });
   return getMe(repos, auth);
 }
 
@@ -91,11 +134,10 @@ export async function disableOwnerTools(repos: Repositories, auth: AuthUser): Pr
   if (!user.owner) return getMe(repos, auth);
   const now = new Date();
   const listings = await repos.properties.listByOwner(auth.uid);
-  await Promise.all(
-    listings
-      .filter((p) => p.status === "active" && (!p.expiresAt || p.expiresAt > now))
-      .map((p) => repos.properties.update(p.id, { status: "paused", updatedAt: now })),
-  );
+  // Listings of rooms managed in the app follow the room, not owner tools.
+  const live = listings.filter((p) => !p.unitId && effectiveStatus(p, now) === "active");
+  await Promise.all(live.map((p) => repos.properties.update(p.id, { status: "paused", updatedAt: now })));
+  await Promise.all(live.map((p) => sendListingEvent(repos, auth, p)));
   await repos.users.update(auth.uid, { owner: { ...user.owner, enabled: false }, updatedAt: now });
   return getMe(repos, auth);
 }
@@ -132,5 +174,8 @@ export async function updateOwnerSettings(
     }
   }
   await repos.users.update(auth.uid, { owner: next, phone: next.contactPhone, updatedAt: new Date() });
+  if (next.contactPhone !== user.owner.contactPhone || next.contactMethod !== user.owner.contactMethod) {
+    await syncListingContacts(repos, auth.uid, next);
+  }
   return getMe(repos, auth);
 }

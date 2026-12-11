@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Bath, BadgeCheck, Building2, CalendarClock, CalendarPlus, Car, ChevronLeft, Flag, Heart, Info, MapPin, MessageCircle, Phone, PhoneCall,
+  Bath, BadgeCheck, BedDouble, Building2, CalendarClock, CalendarPlus, Car, ChevronLeft, Flag, Heart, Info, MapPin, MessageCircle, Phone, PhoneCall,
   ShieldCheck, Snowflake, Sofa, User, Users, Utensils, Wallet, Wifi, Zap, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -145,6 +145,7 @@ export function PropertyDetails() {
     [User, `For ${GENDER_LABEL[p.availableFor].toLowerCase()}`],
     [Utensils, p.food ? "Food available" : "No food"],
   ];
+  if (p.availableBeds) chips.push([BedDouble, `${p.availableBeds} bed${p.availableBeds === 1 ? "" : "s"} available`]);
   if (p.electricity) chips.push([Zap, ELECTRICITY_LABEL[p.electricity]]);
   if (p.safetyDetail?.ownerKycVerified) chips.push([BadgeCheck, "Verified owner"]);
 
@@ -170,10 +171,13 @@ export function PropertyDetails() {
   const ownerControls = p.viewerIsOwner && (
     <div className="flex flex-col gap-3 rounded-[20px] border border-blush-line bg-blush p-4">
       <span className="text-sm font-bold text-brand-dark">This is your listing{p.status !== "active" ? ` · ${p.status}` : ""}</span>
+      {p.managedInApp && <span className="text-xs text-muted-2">This listing follows a room you manage in the EasyStay app. Change it there.</span>}
       <div className="flex gap-2">
-        <ButtonLink href={`/my-listings/${p.id}/edit`} variant="primary" size="sm" className="flex-1">
-          Edit
-        </ButtonLink>
+        {!p.managedInApp && (
+          <ButtonLink href={`/my-listings/${p.id}/edit`} variant="primary" size="sm" className="flex-1">
+            Edit
+          </ButtonLink>
+        )}
         <ButtonLink href={`/my-listings/${p.id}/stats`} variant="outline" size="sm" className="flex-1">
           Statistics
         </ButtonLink>

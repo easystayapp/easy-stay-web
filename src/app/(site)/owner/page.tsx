@@ -40,7 +40,9 @@ export default function OwnerLandingPage() {
     { icon: ChartColumn, title: "See who's looking", body: "Track views and enquiries for every listing." },
     { icon: ShieldCheck, title: "You stay in control", body: "Pause, mark as rented or edit whenever you like." },
   ];
-  const STEPS = ["Sign in with Google", "Add your contact number", "Post photos and details"];
+  const STEPS = ["Sign in with Google", "Tell us about you and your property", "Get verified, then post photos and details"];
+  const continueLabel =
+    me?.ownerStatus === "pending" ? "See your verification status" : me?.ownerStatus === "approved" ? "Turn on owner tools" : "Continue: your details";
 
   const cta = (
     <div className="flex flex-col gap-3">
@@ -49,7 +51,7 @@ export default function OwnerLandingPage() {
         <div className="h-[54px] animate-pulse rounded-[14px] bg-surface" />
       ) : user ? (
         <ButtonLink href="/owner/setup" size="lg" block>
-          Continue — add contact number
+          {continueLabel}
         </ButtonLink>
       ) : configured ? (
         <Button variant="neutral" size="lg" block onClick={google} loading={busy} className="border-line-2 shadow-[var(--shadow-card)]">
@@ -145,7 +147,7 @@ export default function OwnerLandingPage() {
         </ol>
         <p className="mt-4 flex gap-2.5 rounded-2xl bg-surface p-4 text-[13px] leading-relaxed text-muted-2">
           <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
-          Listing tools switch on once you add the mobile number seekers should call. You can still browse and contact other owners.
+          We verify every owner before they can list: we call you and ask for proof of ownership on WhatsApp. Meanwhile you can still browse and contact other owners.
         </p>
       </section>
 

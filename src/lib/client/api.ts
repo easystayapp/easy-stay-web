@@ -23,7 +23,7 @@ import type {
   OwnerListingsResponse,
   FeaturedStay,
   OwnerSettingsUpdate,
-  OwnerToolsRequest,
+  OwnerRequestInput,
   ProfileUpdate,
   PropertyDetail,
   PropertyStats,
@@ -149,7 +149,7 @@ export const api = {
   /* account */
   me: () => request<Me>("GET", "/api/me"),
   updateProfile: (body: ProfileUpdate) => request<Me>("PATCH", "/api/me", body),
-  enableOwnerTools: (body: OwnerToolsRequest) => request<Me>("POST", "/api/me/owner-tools", body),
+  requestOwner: (body: OwnerRequestInput) => request<Me>("POST", "/api/me/owner-tools", body),
   disableOwnerTools: () => request<Me>("DELETE", "/api/me/owner-tools"),
   updateOwnerSettings: (body: OwnerSettingsUpdate) => request<Me>("PATCH", "/api/me/owner-settings", body),
 

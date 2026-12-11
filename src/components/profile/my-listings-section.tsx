@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Clock, Eye, LayoutGrid, Plus } from "lucide-react";
+import { Bell, Clock, Eye, LayoutGrid, Plus, Smartphone } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useListingActions } from "@/hooks/use-listing-actions";
@@ -16,6 +16,10 @@ import { firstName, formatRupees } from "@/lib/domain/format";
 import type { ListingStatus } from "@/lib/domain/types";
 
 type FilterKey = "all" | ListingStatus;
+
+/** " · 2 beds available" for a PG room managed in the app. */
+const bedsNote = (l: OwnerListing) =>
+  l.managedInApp && l.type === "pg" && l.availableBeds ? ` · ${l.availableBeds} bed${l.availableBeds === 1 ? "" : "s"} available` : "";
 
 function timeLeft(l: OwnerListing): string {
   if (l.status === "active") return l.daysLeft === 1 ? "1 day" : `${l.daysLeft} days`;
@@ -54,6 +58,15 @@ export function MyListingsSection({ me, embedded = false }: { me: Me; embedded?:
 
   const rowActions = (l: OwnerListing, compact = false) => {
     const sz = compact ? "sm" : "sm";
+    // Follows a room in the app's Manage tab: status and beds move with the room.
+    if (l.managedInApp) {
+      return (
+        <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-2">
+          <Smartphone aria-hidden className="size-4 shrink-0 text-brand" />
+          Manage this in the EasyStay app
+        </span>
+      );
+    }
     switch (l.status) {
       case "active":
         return (
@@ -173,7 +186,7 @@ export function MyListingsSection({ me, embedded = false }: { me: Me; embedded?:
                       <Link href={`/properties/${l.id}`} className="truncate text-[15px] font-bold text-ink">{l.title}</Link>
                       <StatusBadge status={l.status} />
                     </div>
-                    <span className="text-xs text-muted-foreground">{l.locality}, {l.city}</span>
+                    <span className="text-xs text-muted-foreground">{l.locality}, {l.city}{bedsNote(l)}</span>
                     <span className="text-base font-extrabold text-brand">
                       {formatRupees(l.rent)}<span className="text-xs font-semibold text-muted-foreground">/month</span>
                     </span>
@@ -216,7 +229,7 @@ export function MyListingsSection({ me, embedded = false }: { me: Me; embedded?:
                         <PropertyImage src={l.coverUrl} alt={l.title} seed={l.id} className="size-12 shrink-0 rounded-xl" iconSize={18} />
                         <div className="flex flex-col">
                           <Link href={`/properties/${l.id}`} className="text-sm font-bold text-ink hover:text-brand">{l.title}</Link>
-                          <span className="text-xs text-muted-foreground">{l.locality}, {l.city}</span>
+                          <span className="text-xs text-muted-foreground">{l.locality}, {l.city}{bedsNote(l)}</span>
                         </div>
                       </div>
                     </TableCell>

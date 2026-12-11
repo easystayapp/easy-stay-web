@@ -3,7 +3,7 @@
  * works for every backend (`npm run seed` for Firestore; automatic for the
  * in-memory backend).
  */
-import { combinedScore, summarize } from "@/lib/domain/rating";
+import { combinedScore } from "@/lib/domain/rating";
 import { addDays } from "@/lib/domain/time";
 import type {
   Amenity,
@@ -117,6 +117,9 @@ export async function seedDemoData(repos: Repositories, now = new Date()): Promi
     email: "rahul@example.com",
     phone: "+919876543210",
     photoUrl: null,
+    role: "owner",
+    ownerRequest: null,
+    ownerRequestedAt: null,
     owner: {
       enabled: true,
       enabledAt: now,
@@ -144,7 +147,7 @@ export async function seedDemoData(repos: Repositories, now = new Date()): Promi
       location: { city: "Hyderabad", locality: s.locality, address: "", geo: demoGeo(s.locality, i) },
       photos: demoPhotos(s.title),
       availableFor: s.gender,
-      contact: { phone: owner.phone!, whatsapp: null },
+      contact: { phone: owner.phone!, whatsapp: null, method: "both" },
       furnishing: s.furnishing,
       food: s.food,
       amenities: s.amenities,
@@ -157,6 +160,8 @@ export async function seedDemoData(repos: Repositories, now = new Date()): Promi
       availabilityConfirmedAt: null,
       viewCount: 20 + s.publishedDaysAgo * 17,
       ratingSummary: emptySummary(),
+      unitId: null,
+      availableBeds: null,
       createdAt: publishedAt,
       updatedAt: publishedAt,
     });
@@ -181,7 +186,7 @@ export async function seedDemoData(repos: Repositories, now = new Date()): Promi
         }),
       );
     }
-    if (ratings.length) await repos.properties.setRatingSummary(property.id, summarize(ratings));
+    if (ratings.length) await repos.properties.refreshRatingSummary(property.id);
     created.push(property);
   }
   return created;

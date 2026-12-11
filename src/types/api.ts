@@ -15,6 +15,7 @@ import type {
   Verification,
   VerificationKind,
 } from "@/lib/domain/ops";
+import type { OwnerStatus } from "@/lib/domain/owner";
 import type { PropertyInput } from "@/lib/domain/validation";
 import type {
   Amenity,
@@ -26,6 +27,7 @@ import type {
   GeoPoint,
   ListingStatus,
   OwnerNotificationPrefs,
+  OwnerRequest,
   PropertyType,
   RatingFactor,
   RatingRelation,
@@ -105,6 +107,10 @@ export interface PropertyDetail extends PropertyCard {
   description: string;
   factors: Record<RatingFactor, number | null>;
   contactChannels: ContactChannel[];
+  /** "2 beds available" on a PG room managed in the app; null otherwise. */
+  availableBeds: number | null;
+  /** Belongs to a room in the app's Manage tab: its owner edits it in the app. */
+  managedInApp: boolean;
   owner: OwnerProfile;
   viewerIsOwner: boolean;
   expiresAt: string | null;
@@ -192,7 +198,13 @@ export interface Me {
   phone: string | null;
   photoUrl: string | null;
   owner: OwnerSettingsDTO | null;
+  /** Where the person is in becoming an owner (see `lib/domain/owner`). */
+  ownerStatus: OwnerStatus;
+  /** Approved by EasyStay and owner tools on: may list and manage listings. */
   ownerToolsOn: boolean;
+  /** Details sent when asking to become an owner (editable while pending). */
+  ownerRequest: OwnerRequest | null;
+  ownerRequestedAt: string | null;
   savedCount: number;
 }
 
@@ -200,9 +212,12 @@ export interface ProfileUpdate {
   displayName?: string;
 }
 
-/** Turning owner tools on: the number seekers call (optional when re-enabling). */
-export interface OwnerToolsRequest {
-  contactPhone?: string;
+/** Asking to become an owner (also edits the details while pending). Phone: any 10-digit Indian mobile format. */
+export interface OwnerRequestInput {
+  name: string;
+  phone: string;
+  address: string;
+  geo: GeoPoint | null;
 }
 
 export interface OwnerSettingsUpdate {
@@ -218,6 +233,9 @@ export interface OwnerListing extends PropertyCard {
   viewCount: number;
   daysLeft: number | null;
   expiresAt: string | null;
+  /** Belongs to a room in the app's Manage tab: read-only on the website. */
+  managedInApp: boolean;
+  availableBeds: number | null;
 }
 
 export interface ReminderItem {
