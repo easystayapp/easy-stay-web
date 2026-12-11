@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { EmptyState, Segmented, field } from "@/components/admin/ui";
+import { useManage } from "@/components/manage/manage-context";
 import { BedChips, useView } from "@/components/manage/parts";
 import { ListingPill, Screen, Table, Toolbar, floorLabel, rupees, sizeLabel, td } from "@/components/manage/ui";
 import { ButtonLink } from "@/components/ui/button";
@@ -34,12 +35,13 @@ function List({ d }: { d: Dashboard }) {
   const [view, setView] = useView(VIEWS, "all");
   const [building, setBuilding] = useState("");
   const [q, setQ] = useState("");
+  const { isOwner } = useManage();
 
   if (d.units.length === 0) {
     return (
       <EmptyState title="No rooms yet">
         {d.buildings.length === 0 ? "Add a property first, then its rooms." : "Open a property and add its rooms, a floor at a time."}
-        <span className="mt-5 flex justify-center">
+        <span className={d.buildings.length === 0 && !isOwner ? "hidden" : "mt-5 flex justify-center"}>
           <ButtonLink href={d.buildings.length === 0 ? "/manage/properties/new" : `/manage/properties/${d.buildings[0].building.id}`} size="sm">
             {d.buildings.length === 0 ? "Add a property" : `Open ${d.buildings[0].building.name}`}
           </ButtonLink>

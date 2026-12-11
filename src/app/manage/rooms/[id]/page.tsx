@@ -29,10 +29,11 @@ type Open = { kind: "tenant"; bedKey: string; tenancy?: Tenancy } | { kind: "vac
 
 function RoomView({ u }: { u: UnitView }) {
   const router = useRouter();
-  const { repo } = useManage();
+  const { repo, owns } = useManage();
   const { busy, run } = useManageAction();
   const [open, setOpen] = useState<Open>(null);
   const { unit, building } = u;
+  const mine = owns(building);
 
   const remove = async () => {
     if (await run(() => repo.deleteUnit(unit.id), `${unitName(unit)} deleted.`)) router.replace(`/manage/properties/${building.id}`);
@@ -44,7 +45,7 @@ function RoomView({ u }: { u: UnitView }) {
         <Link href={`/manage/properties/${building.id}`} className="flex items-center gap-1.5 text-sm font-bold"><ArrowLeft className="size-4" aria-hidden /> {building.name}</Link>
         <span className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="neutral" onClick={() => setOpen({ kind: "room" })}><Pencil aria-hidden /> Edit room</Button>
-          <ConfirmButton confirmText="Yes, delete it" disabled={busy || !isEmpty(unit)} onConfirm={() => void remove()}>Delete</ConfirmButton>
+          {mine && <ConfirmButton confirmText="Yes, delete it" disabled={busy || !isEmpty(unit)} onConfirm={() => void remove()}>Delete</ConfirmButton>}
         </span>
       </Toolbar>
 
@@ -218,7 +219,7 @@ function Space({ u, s, setOpen }: { u: UnitView; s: SpaceView; setOpen: (o: Open
 
 /** Where the room stands on EasyStay, and the switches for it. */
 function Online({ u }: { u: UnitView }) {
-  const { repo, now } = useManage();
+  const { repo, now, owns } = useManage();
   const { busy, run } = useManageAction();
   const { unit, listing, building } = u;
   const offered = toLetCount(unit);
@@ -252,7 +253,7 @@ function Online({ u }: { u: UnitView }) {
         )}
         {photosShort && !blocked && (
           <p className="rounded-xl bg-warn-bg px-3 py-2 text-xs font-semibold text-warn">
-            The property needs 3 photos before a room can go online. <Link href={`/manage/properties/${building.id}/edit`} className="font-bold">Add photos</Link>
+            The property needs 3 photos before a room can go online. {owns(building) ? <Link href={`/manage/properties/${building.id}/edit`} className="font-bold">Add photos</Link> : "Ask the owner to add them."}
           </p>
         )}
         {!blocked && (

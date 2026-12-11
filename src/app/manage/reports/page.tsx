@@ -30,8 +30,8 @@ export default function Reports() {
 }
 
 function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
-  const { tools, ownerId, now } = useManage();
-  const live = useLive<Expense[]>((onData, onError) => tools.observeExpenses(ownerId, onData, onError), `expenses:${ownerId}`);
+  const { tools, scope, scopeKey, now } = useManage();
+  const live = useLive<Expense[]>((onData, onError) => tools.observeExpenses(scope, onData, onError), `expenses:${scopeKey}`);
   const thisMonth = monthKey(now);
   const thisYear = new Date(now).getFullYear();
   const [span, setSpan] = useState<"month" | "year">("month");

@@ -21,9 +21,9 @@ export default function Notices() {
 }
 
 function Board({ d }: { d: Dashboard }) {
-  const { tools, ownerId, now } = useManage();
+  const { tools, scope, scopeKey, now } = useManage();
   const { busy, run } = useManageAction();
-  const board = useLive<BoardNotice[]>((onData, onError) => tools.observeBoard(ownerId, onData, onError), `board:${ownerId}`);
+  const board = useLive<BoardNotice[]>((onData, onError) => tools.observeBoard(scope, onData, onError), `board:${scopeKey}`);
   const [posting, setPosting] = useState(false);
 
   if (d.buildings.length === 0) {

@@ -34,8 +34,8 @@ export default function Inventory() {
 }
 
 function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
-  const { tools, ownerId, now } = useManage();
-  const live = useLive<InventoryItem[]>((onData, onError) => tools.observeInventory(ownerId, onData, onError), `inventory:${ownerId}`);
+  const { tools, scope, scopeKey, now } = useManage();
+  const live = useLive<InventoryItem[]>((onData, onError) => tools.observeInventory(scope, onData, onError), `inventory:${scopeKey}`);
   const [building, setBuilding] = useState("");
   const [editing, setEditing] = useState<InventoryItem | "new" | null>(null);
   const [servicing, setServicing] = useState<InventoryItem | null>(null);
@@ -96,7 +96,7 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
 }
 
 function Row({ i, d, locked, showPlace = false, onEdit, onService }: { i: InventoryItem; d: Dashboard; locked: boolean; showPlace?: boolean; onEdit: () => void; onService: () => void }) {
-  const { tools, now } = useManage();
+  const { tools, now, owns } = useManage();
   const { busy, run } = useManageAction();
   const next = nextServiceAt(i);
   const b = d.buildings.find((x) => x.building.id === i.buildingId);
@@ -117,7 +117,7 @@ function Row({ i, d, locked, showPlace = false, onEdit, onService }: { i: Invent
       <span className="flex items-center gap-1">
         {next !== null && <Button size="sm" variant="neutral" disabled={locked} onClick={onService}>Serviced</Button>}
         <Button size="icon-sm" variant="ghost" disabled={locked} aria-label={`Edit ${itemTitle(i)}`} onClick={onEdit}><Pencil aria-hidden /></Button>
-        <ConfirmButton confirmText="Yes, delete" disabled={busy} onConfirm={() => void run(() => tools.deleteItem(i.id), "Item deleted.")}>Delete</ConfirmButton>
+        {owns(i) && <ConfirmButton confirmText="Yes, delete" disabled={busy} onConfirm={() => void run(() => tools.deleteItem(i.id), "Item deleted.")}>Delete</ConfirmButton>}
       </span>
     </li>
   );

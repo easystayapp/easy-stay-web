@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  ArrowLeft, Armchair, BadgeCheck, BedDouble, Building2, CalendarClock, ChartNoAxesCombined, ContactRound, DoorOpen, FileDown, IndianRupee, LayoutDashboard, LogOut, Megaphone, Menu,
+  ArrowLeft, Armchair, BadgeCheck, BedDouble, Building2, CalendarClock, ChartNoAxesCombined, ContactRound, DoorOpen, FileDown, IndianRupee, KeyRound, LayoutDashboard, LogOut, Megaphone, Menu,
   MessageSquareWarning, PanelLeftClose, PanelLeftOpen, Pin, Plane, ReceiptIndianRupee, UsersRound, X, Zap, type LucideIcon,
 } from "lucide-react";
 import Image from "next/image";
@@ -16,9 +16,11 @@ import { useAuth } from "@/hooks/use-auth";
 import { complaintWaiting, visitNeedsAnswer } from "@/lib/manage/community";
 import { isActive as staying, monthKey, unpaidMonths } from "@/lib/manage/models";
 import type { Me } from "@/types/api";
+import { CaretakingPanel } from "./caretaking";
 import { ManageProvider, useManage } from "./manage-context";
 
-type NavItem = { href: string; label: string; icon: LucideIcon; premium?: boolean };
+/** `owner`: only for someone with properties of their own (plans, visits and listings aren't a caretaker's). */
+type NavItem = { href: string; label: string; icon: LucideIcon; premium?: boolean; owner?: boolean };
 const SECTIONS: { title?: string; items: NavItem[] }[] = [
   { items: [{ href: "/manage", label: "Overview", icon: LayoutDashboard }] },
   {
@@ -53,11 +55,17 @@ const SECTIONS: { title?: string; items: NavItem[] }[] = [
   {
     title: "Online",
     items: [
-      { href: "/my-listings", label: "My listings", icon: Megaphone },
-      { href: "/manage/visits", label: "Visits & waitlist", icon: CalendarClock },
+      { href: "/my-listings", label: "My listings", icon: Megaphone, owner: true },
+      { href: "/manage/visits", label: "Visits & waitlist", icon: CalendarClock, owner: true },
     ],
   },
-  { title: "Account", items: [{ href: "/manage/plans", label: "Plans", icon: BadgeCheck }] },
+  {
+    title: "Account",
+    items: [
+      { href: "/manage/plans", label: "Plans", icon: BadgeCheck, owner: true },
+      { href: "/manage/caretaking", label: "Caretaker invites", icon: KeyRound },
+    ],
+  },
 ];
 const NAV = SECTIONS.flatMap((s) => s.items);
 const matches = (path: string, href: string) => (href === "/manage" ? path === href : path === href || path.startsWith(`${href}/`));
@@ -79,8 +87,8 @@ const COLLAPSED_KEY = "easystay-manage:sidebar-collapsed";
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 
 /**
- * The owner's property management dashboard, in the admin console's frame: sign-in first,
- * then verified owners only. Everyone else sees where they stand.
+ * The property management dashboard, in the admin console's frame: sign-in first, then verified
+ * owners and the caretakers they invited. Everyone else sees where they stand.
  */
 export function ManageShell({ children }: { children: React.ReactNode }) {
   const { ready, user, me } = useAuth();
@@ -97,18 +105,9 @@ export function ManageShell({ children }: { children: React.ReactNode }) {
         <Gate>
           <LoginPanel step={step} onStep={setStep} onDone={() => setStep("choose")} copy={{ title: "Sign in to manage your properties", subtitle: "Rooms, tenants and rent in one place, in step with the EasyStay app." }} />
         </Gate>
-      ) : !me.ownerToolsOn ? (
-        <Gate>
-          <div className="[&>div]:p-0">
-            <NotOwnerYet me={me} />
-          </div>
-          <Link href="/" className="mt-4 flex items-center justify-center gap-1.5 text-sm font-bold">
-            <ArrowLeft className="size-4" aria-hidden /> Back to EasyStay
-          </Link>
-        </Gate>
       ) : (
-        <ManageProvider ownerId={me.id}>
-          <Frame me={me}>{children}</Frame>
+        <ManageProvider uid={me.id} isOwner={me.ownerToolsOn}>
+          <Admit me={me}>{children}</Admit>
         </ManageProvider>
       )}
     </div>
@@ -120,6 +119,33 @@ const Gate = ({ children }: { children: React.ReactNode }) => (
     <div className="admin-float w-full max-w-md rounded-2xl p-7">{children}</div>
   </main>
 );
+
+/**
+ * Opens the dashboard for an owner, or for someone who looks after at least one place for an owner.
+ * Anyone else sees how to become an owner, and any caretaker invites waiting for their email.
+ */
+function Admit({ me, children }: { me: Me; children: React.ReactNode }) {
+  const { isOwner, caring } = useManage();
+  if (isOwner || (caring && caring.working.length > 0)) return <Frame me={me}>{children}</Frame>;
+  if (!caring) return <PageSpinner label="Opening your dashboard" />;
+  return (
+    <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center gap-4 p-4 py-10">
+      <div>
+        <h1 className="text-xl font-bold tracking-tight">Looking after a place for its owner?</h1>
+        <p className="mt-1 text-sm text-muted-2">Accept the owner’s invite and its rooms, tenants and rent open here.</p>
+      </div>
+      <div>
+        <CaretakingPanel links={false} />
+      </div>
+      <div className="[&>div]:p-0">
+        <NotOwnerYet me={me} />
+      </div>
+      <Link href="/" className="flex items-center justify-center gap-1.5 text-sm font-bold">
+        <ArrowLeft className="size-4" aria-hidden /> Back to EasyStay
+      </Link>
+    </main>
+  );
+}
 
 function Frame({ me, children }: { me: Me; children: React.ReactNode }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -277,18 +303,18 @@ function useBadges(): Record<string, { text: string; urgent: boolean } | undefin
 
 function NavList({ path, compact = false, className = "" }: { path: string; compact?: boolean; className?: string }) {
   const badges = useBadges();
-  const { plan } = useManage();
+  const { premiumLocked, isOwner } = useManage();
   return (
     <nav aria-label="Manage" className={className}>
-      {SECTIONS.map((section) => (
+      {SECTIONS.filter((s) => isOwner || s.items.some((i) => !i.owner)).map((section) => (
         <div key={section.title ?? "home"} className="mb-3 last:mb-0">
           {section.title &&
             (compact ? <hr className="mx-3 mb-2 border-line" /> : <p className="px-3 pb-1.5 text-xs font-semibold text-muted-2">{section.title}</p>)}
           <ul className="space-y-0.5">
-            {section.items.map(({ href, label, icon: Icon, premium }) => {
+            {section.items.filter((i) => isOwner || !i.owner).map(({ href, label, icon: Icon, premium }) => {
               const active = isActive(path, href);
               const badge = badges[href];
-              const locked = premium === true && !plan.premiumOn;
+              const locked = premium === true && premiumLocked;
               return (
                 <li key={href}>
                   <Link
@@ -333,7 +359,8 @@ function NavList({ path, compact = false, className = "" }: { path: string; comp
 
 function AccountChip({ me, compact = false }: { me: Me; compact?: boolean }) {
   const { signOut } = useAuth();
-  const shown = me.displayName || me.email || "Owner";
+  const { isOwner } = useManage();
+  const shown = me.displayName || me.email || (isOwner ? "Owner" : "Caretaker");
   const initial = (
     <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-bold text-white" title={compact ? `Signed in as ${shown}` : undefined} aria-hidden>
       {shown.charAt(0).toUpperCase()}
@@ -364,7 +391,7 @@ function AccountChip({ me, compact = false }: { me: Me; compact?: boolean }) {
       {initial}
       <span className="min-w-0 flex-1 leading-tight">
         <span className="block truncate text-sm font-bold" title={shown}>{shown}</span>
-        <span className="block text-xs text-muted-2">Owner</span>
+        <span className="block text-xs text-muted-2">{isOwner ? "Owner" : "Caretaker"}</span>
       </span>
       {signOutButton}
     </div>

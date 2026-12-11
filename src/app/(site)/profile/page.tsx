@@ -145,6 +145,7 @@ function PersonalDetails({ me }: { me: Me }) {
           <Row href={tabHref("saved")} icon={Heart} label="Saved properties" badge={me.savedCount} />
           <Row href={tabHref("ratings")} icon={Star} label="My ratings" />
           <Row href="/profile/reports" icon={Flag} label="Reports & grievances" hint="Track what you've reported" />
+          {!me.ownerToolsOn && <Row href="/manage" icon={Building2} label="Caretaker of a place?" hint="Accept the owner's invite, then manage its rooms, tenants and rent" />}
           <Row href="/help" icon={LifeBuoy} label="Help & support" />
         </div>
       </div>

@@ -32,8 +32,8 @@ export default function Analytics() {
 }
 
 function Body({ d }: { d: Dashboard }) {
-  const { tools, ownerId, now } = useManage();
-  const live = useLive<Expense[]>((onData, onError) => tools.observeExpenses(ownerId, onData, onError), `expenses:${ownerId}`);
+  const { tools, scope, scopeKey, now } = useManage();
+  const live = useLive<Expense[]>((onData, onError) => tools.observeExpenses(scope, onData, onError), `expenses:${scopeKey}`);
   const [building, setBuilding] = useState("");
   const a = analytics(d, live.data ?? [], now, building || null);
   const year = new Date(now).getFullYear();
@@ -141,7 +141,7 @@ function ChangeTile({ label, c, versus }: { label: string; c: Change; versus: st
 
 /** Each listing as a funnel: seen → contacted → asked to visit → visited → moved in. */
 function Listings({ d, building }: { d: Dashboard; building: string }) {
-  const { visits, tools, now, plan } = useManage();
+  const { visits, tools, now, premiumLocked, owns } = useManage();
   const { busy, run } = useManageAction();
   const units = d.units.filter((u) => u.listing && (!building || u.building.id === building));
   const featured = units.find((u) => u.listing!.featuredUntil > now) ?? null;
@@ -172,8 +172,8 @@ function Listings({ d, building }: { d: Dashboard; building: string }) {
                     {p.name}
                     {isFeatured ? <Pill tone="amber">Featured until {dateIN(p.featuredUntil)}</Pill> : !live ? <Pill>Not online</Pill> : null}
                   </span>
-                  {live && !isFeatured && (
-                    <Button size="sm" variant="neutral" disabled={!plan.premiumOn || busy || featured !== null} title={featured ? "One listing can be featured at a time." : undefined} onClick={() => void run(() => tools.featureListing(p.id), "Featured for 7 days: shown first in its locality.")}>
+                  {live && !isFeatured && owns(p) && (
+                    <Button size="sm" variant="neutral" disabled={premiumLocked || busy || featured !== null} title={featured ? "One listing can be featured at a time." : undefined} onClick={() => void run(() => tools.featureListing(p.id), "Featured for 7 days: shown first in its locality.")}>
                       <Sparkles aria-hidden /> Feature for 7 days
                     </Button>
                   )}

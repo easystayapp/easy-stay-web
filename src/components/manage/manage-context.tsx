@@ -8,22 +8,38 @@ import type { Complaint, Visit } from "@/lib/manage/community";
 import type { RentMonth } from "@/lib/manage/extras";
 import type { Invite } from "@/lib/manage/models";
 import { type Entitlement, type PlanRequest, entitlement } from "@/lib/manage/plans";
-import { type Account, type ManageRepo, WorkerError, type WorkerEvent, createManageRepo } from "@/lib/manage/repo";
+import { type Account, type Caretaking, type ManageRepo, type OwnerData, type Scope, WorkerError, type WorkerEvent, createManageRepo, scopeKey } from "@/lib/manage/repo";
 import { type ToolsRepo, createToolsRepo } from "@/lib/manage/repo-tools";
 import { type Dashboard, joinDashboard } from "@/lib/manage/views";
 
 interface ManageValue {
-  ownerId: string;
+  /** The signed-in person. */
+  uid: string;
+  /** A verified owner with owner tools on. False for someone who only looks after other owners' places. */
+  isOwner: boolean;
+  /** The signed-in person owns this (a building, or anything that names its owner): they may do what only owners can. */
+  owns: (x: { ownerId: string }) => boolean;
+  /** The places they look after for other owners. Null until loaded. */
+  caring: Caretaking | null;
+  /** What the live lists cover: all they own, plus the places they look after. */
+  scope: Scope;
+  /** Changes when `scope` does: part of the key of a live list read for it. */
+  scopeKey: string;
   repo: ManageRepo;
   /** Complaints, the notice board, visits and the premium tools. */
   tools: ToolsRepo;
-  /** The owner's buildings, rooms, tenants and listings, kept current. Null while the first load runs. */
+  /** The buildings, rooms, tenants and listings they manage (their own and the ones they look after), kept current. Null while the first load runs. */
   data: Dashboard | null;
   error: string | null;
   /** The time the data was last joined: what "today" and "this month" mean on screen. */
   now: number;
   /** What the owner's plan unlocks. Until their account has loaded, the free trial is assumed (nothing flashes as locked). */
   plan: Entitlement;
+  /**
+   * The premium tools are locked: an owner without the free trial or a plan. Never for someone who
+   * only looks after other owners' places: there the rules check each owner's plan.
+   */
+  premiumLocked: boolean;
   /** The numbers that go on listings; null until loaded or when the owner hasn't set them. */
   settings: Account["settings"];
   /** The owner's sign-in email, lower case (a caretaker invite can't be their own). */
@@ -80,12 +96,18 @@ const makeTools = () => createToolsRepo(deps());
 /** Before users/{uid} has loaded: the free trial, as for an owner whose trial hasn't started. */
 const trialAssumed = () => entitlement(Date.now(), null, null);
 
-/** Subscribes to everything the signed-in owner manages and offers the repository to change it. */
-export function ManageProvider({ ownerId, children }: { ownerId: string; children: React.ReactNode }) {
+const NOT_CARING: Caretaking = { working: [], paused: [] };
+
+/**
+ * Subscribes to everything the signed-in person manages and offers the repository to change it:
+ * what they own (when `isOwner`) and the buildings other owners asked them to look after.
+ */
+export function ManageProvider({ uid, isOwner, children }: { uid: string; isOwner: boolean; children: React.ReactNode }) {
   const [repo] = useState(makeRepo);
   const [tools] = useState(makeTools);
-  const [state, setState] = useState<{ data: Dashboard | null; error: string | null; now: number }>(() => ({ data: null, error: null, now: Date.now() }));
+  const [state, setState] = useState<{ raw: OwnerData | null; error: string | null; now: number }>(() => ({ raw: null, error: null, now: Date.now() }));
 
+  const [caring, setCaring] = useState<Caretaking | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [assumed] = useState(trialAssumed);
   const [planRequest, setPlanRequest] = useState<PlanRequest | null>(null);
@@ -94,39 +116,60 @@ export function ManageProvider({ ownerId, children }: { ownerId: string; childre
   const [complaints, setComplaints] = useState<Complaint[]>([]);
   const [visits, setVisits] = useState<Visit[]>([]);
 
+  useEffect(() => repo.observeCaretaking(uid, setCaring, () => setCaring((c) => c ?? NOT_CARING)), [repo, uid]);
+
+  // The buildings to load, as text: the effects below start over only when this set changes, not
+  // each time one of the buildings is edited.
+  const working = caring?.working;
+  const caredKey = (working ?? []).map((b) => `${b.id}:${b.ownerId}`).join(",");
+  const scope = useMemo<Scope>(
+    () => ({ owner: isOwner ? uid : null, cared: caredKey === "" ? [] : caredKey.split(",").map((x) => x.split(":")[0]) }),
+    [isOwner, uid, caredKey],
+  );
+
   useEffect(() => {
     const quiet = () => {};
     const stops = [
-      repo.observeAccount(ownerId, setAccount, quiet),
-      repo.observePlanRequest(ownerId, setPlanRequest),
-      repo.observeInvites(ownerId, setInvites, quiet),
-      repo.observeRentToConfirm(ownerId, setRentToConfirm, quiet),
-      tools.observeComplaints(ownerId, setComplaints, quiet),
-      tools.observeVisits(ownerId, setVisits, quiet),
+      repo.observeAccount(uid, setAccount, quiet),
+      repo.observeInvites(scope, setInvites, quiet),
+      repo.observeRentToConfirm(scope, setRentToConfirm, quiet),
+      tools.observeComplaints(scope, setComplaints, quiet),
+      // Plans, visits and the waitlist are the owner's own.
+      ...(isOwner ? [repo.observePlanRequest(uid, setPlanRequest), tools.observeVisits(uid, setVisits, quiet)] : []),
     ];
     return () => stops.forEach((stop) => stop());
-  }, [repo, tools, ownerId]);
+  }, [repo, tools, uid, isOwner, scope]);
 
   useEffect(
     () =>
-      repo.observeOwner(
-        ownerId,
-        (d) => {
-          const now = Date.now();
-          setState({ data: joinDashboard(d.buildings, d.units, d.tenancies, d.listings, now), error: null, now });
-        },
+      repo.observeManaged(
+        isOwner ? uid : null,
+        caredKey === "" ? [] : caredKey.split(",").map((x) => ({ id: x.split(":")[0], ownerId: x.split(":")[1] })),
+        (raw) => setState({ raw, error: null, now: Date.now() }),
         (e) => setState((s) => ({ ...s, error: e.message })),
       ),
-    [repo, ownerId],
+    [repo, uid, isOwner, caredKey],
   );
 
-  const value = useMemo(
-    () => ({
-      ownerId,
+  const { raw, error, now } = state;
+  const data = useMemo(() => (raw ? joinDashboard([...raw.buildings, ...(working ?? [])], raw.units, raw.tenancies, raw.listings, now) : null), [raw, working, now]);
+
+  const value = useMemo(() => {
+    const plan = account?.entitlement ?? assumed;
+    return {
+      uid,
+      isOwner,
+      owns: (x: { ownerId: string }) => isOwner && x.ownerId === uid,
+      caring,
+      scope,
+      scopeKey: scopeKey(scope),
       repo,
       tools,
-      ...state,
-      plan: account?.entitlement ?? assumed,
+      data,
+      error,
+      now,
+      plan,
+      premiumLocked: isOwner && !plan.premiumOn,
       settings: account?.settings ?? null,
       email: firebaseAuth().currentUser?.email?.toLowerCase() ?? null,
       planRequest,
@@ -134,9 +177,8 @@ export function ManageProvider({ ownerId, children }: { ownerId: string; childre
       rentToConfirm,
       complaints,
       visits,
-    }),
-    [ownerId, repo, tools, state, account, assumed, planRequest, invites, rentToConfirm, complaints, visits],
-  );
+    };
+  }, [uid, isOwner, caring, scope, repo, tools, data, error, now, account, assumed, planRequest, invites, rentToConfirm, complaints, visits]);
   return <ManageCtx.Provider value={value}>{children}</ManageCtx.Provider>;
 }
 

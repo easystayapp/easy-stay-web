@@ -9,6 +9,7 @@ import { CardHead, ConfirmButton, EmptyState, Pill } from "@/components/admin/ui
 import { buildingInput } from "@/components/manage/building-form";
 import { useManage, useManageAction } from "@/components/manage/manage-context";
 import { BedChips } from "@/components/manage/parts";
+import { ManagingFor } from "@/components/manage/caretaking";
 import { CaretakersCard, ForTenantsCard } from "@/components/manage/property-extras";
 import { RoomDialog } from "@/components/manage/room-dialog";
 import { AMENITY_LABEL, ELECTRICITY_LABEL, FURNISHING_LABEL, GENDER_LABEL, KIND_LABEL, ListingPill, Screen, Toolbar, floorLabel, rupees, sizeLabel } from "@/components/manage/ui";
@@ -30,8 +31,10 @@ export default function Property() {
 
 function Detail({ b }: { b: BuildingView }) {
   const router = useRouter();
-  const { repo, now } = useManage();
+  const { repo, now, owns } = useManage();
   const { busy, run } = useManageAction();
+  /** Its owner, not a caretaker: only they edit its details, its caretakers and delete it. */
+  const mine = owns(b.building);
   /** The floor rooms are being added to; "any" lets the dialog choose. */
   const [adding, setAdding] = useState<number | "any" | null>(null);
   const { building } = b;
@@ -62,13 +65,13 @@ function Detail({ b }: { b: BuildingView }) {
       <Toolbar>
         <Link href="/manage/properties" className="flex items-center gap-1.5 text-sm font-bold"><ArrowLeft className="size-4" aria-hidden /> All properties</Link>
         <span className="flex flex-wrap gap-2">
-          <ButtonLink href={`/manage/properties/${building.id}/edit`} size="sm" variant="neutral"><Pencil aria-hidden /> Edit details</ButtonLink>
+          {mine && <ButtonLink href={`/manage/properties/${building.id}/edit`} size="sm" variant="neutral"><Pencil aria-hidden /> Edit details</ButtonLink>}
           <Button size="sm" onClick={() => setAdding("any")}><Plus aria-hidden /> Add {nouns}</Button>
         </span>
       </Toolbar>
 
       <section className="admin-card mb-4 rounded-2xl">
-        <CardHead title={building.name} icon={Building2} right={<Pill>{KIND_LABEL[building.kind]}</Pill>} />
+        <CardHead title={building.name} icon={Building2} right={<span className="flex items-center gap-2"><ManagingFor building={building} className="text-xs text-muted-2" /><Pill>{KIND_LABEL[building.kind]}</Pill></span>} />
         <div className="grid gap-4 p-4 md:grid-cols-[minmax(0,1fr)_auto]">
           <div className="min-w-0 space-y-3">
             <p className="text-sm">
@@ -104,7 +107,7 @@ function Detail({ b }: { b: BuildingView }) {
           <p className="mx-4 mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-warn-bg px-4 py-3 text-sm font-semibold text-warn">
             <Camera className="size-4 shrink-0" aria-hidden />
             Rooms can’t go online until this property has 3 photos ({building.photoUrls.length} so far).
-            <Link href={`/manage/properties/${building.id}/edit`} className="font-bold">Add photos</Link>
+            {mine ? <Link href={`/manage/properties/${building.id}/edit`} className="font-bold">Add photos</Link> : <span className="font-medium">Ask the owner to add them.</span>}
           </p>
         )}
       </section>
@@ -164,9 +167,9 @@ function Detail({ b }: { b: BuildingView }) {
       )}
 
       <ForTenantsCard key={`tenants-${building.id}`} building={building} />
-      <CaretakersCard building={building} />
+      {mine && <CaretakersCard building={building} />}
 
-      <section className="admin-card mb-4 rounded-2xl">
+      {mine && <section className="admin-card mb-4 rounded-2xl">
         <CardHead title="Settings" icon={Settings2} />
         <div className="divide-y divide-ink/[0.07]">
           <label className="flex items-start justify-between gap-4 px-5 py-4">
@@ -190,7 +193,7 @@ function Detail({ b }: { b: BuildingView }) {
             <ConfirmButton confirmText="Yes, delete it" disabled={busy || s.occupied > 0} onConfirm={() => void remove()}>Delete property</ConfirmButton>
           </div>
         </div>
-      </section>
+      </section>}
 
       {adding !== null && <RoomDialog building={building} floor={adding === "any" ? undefined : adding} addedOnFloor={addedOnFloor} onClose={() => setAdding(null)} />}
     </>

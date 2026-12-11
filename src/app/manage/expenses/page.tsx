@@ -33,9 +33,9 @@ export default function Expenses() {
 }
 
 function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
-  const { tools, ownerId, now } = useManage();
+  const { tools, scope, scopeKey, now } = useManage();
   const { busy, run } = useManageAction();
-  const live = useLive<Expense[]>((onData, onError) => tools.observeExpenses(ownerId, onData, onError), `expenses:${ownerId}`);
+  const live = useLive<Expense[]>((onData, onError) => tools.observeExpenses(scope, onData, onError), `expenses:${scopeKey}`);
   const [period, setPeriod] = useState<Period>("month");
   const [building, setBuilding] = useState("");
   const [editing, setEditing] = useState<Expense | "new" | null>(null);

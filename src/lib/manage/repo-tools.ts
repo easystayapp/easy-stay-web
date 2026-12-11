@@ -67,7 +67,7 @@ import {
   tenantDocToFirestore,
   tenantsDuring,
 } from "./premium";
-import { type ManageRepoDeps, WorkerError, network } from "./repo";
+import { type ManageRepoDeps, type Scope, WorkerError, mergeLive, network } from "./repo";
 
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** "Dec 2026" for "202612". */
@@ -89,14 +89,34 @@ export function createToolsRepo({ db, uid, now, event, call }: ManageRepoDeps) {
   }
 
   /** Everything of one collection that names `owner` (or one building), kept current. */
-  function watch<T>(name: keyof typeof COLLECTIONS, field: "ownerId" | "buildingId", value: string, from: (id: string, d: Doc) => T | null, onData: (all: T[]) => void, onError: (e: Error) => void): Unsubscribe {
-    return onSnapshot(query(col(name), where(field, "==", value)), (s) => onData(s.docs.flatMap((x) => from(x.id, x.data()) ?? [])), onError);
+  function watch<T>(name: keyof typeof COLLECTIONS, field: "ownerId" | "buildingId", value: string, from: (id: string, d: Doc) => T | null, onData: (all: T[]) => void, onError: (e: Error) => void, ...more: ReturnType<typeof where>[]): Unsubscribe {
+    return onSnapshot(query(col(name), where(field, "==", value), ...more), (s) => onData(s.docs.flatMap((x) => from(x.id, x.data()) ?? [])), onError);
   }
 
-  /** The premium tools are the owner's while their free trial or a plan runs (the rules check the same). */
+  /**
+   * One list for everything the person manages: what they own, and the same for each building they
+   * look after for another owner (`more` narrows only those: what a caretaker may not see).
+   */
+  function watchScope<T>(name: keyof typeof COLLECTIONS, scope: Scope, from: (id: string, d: Doc) => T | null, onData: (all: T[]) => void, onError: (e: Error) => void, ...more: ReturnType<typeof where>[]): Unsubscribe {
+    const owner = scope.owner;
+    return mergeLive<T>(
+      [
+        ...(owner ? [(ok: (all: T[]) => void, fail: (e: Error) => void) => watch(name, "ownerId", owner, from, ok, fail)] : []),
+        ...scope.cared.map((id) => (ok: (all: T[]) => void, fail: (e: Error) => void) => watch(name, "buildingId", id, from, ok, fail, ...more)),
+      ],
+      onData,
+      onError,
+    );
+  }
+
+  /**
+   * The premium tools work while the building owner's free trial or a plan runs. An owner's own
+   * plan is checked here; a caretaker can't read the owner's account, so for them the rules decide
+   * (they check the same thing) and a refusal says the owner's plan may have ended.
+   */
   async function premium(b: Pick<Building, "ownerId">): Promise<string> {
     const id = me();
-    if (b.ownerId !== id) throw new ManageError("ownerToolsOff");
+    if (b.ownerId !== id) return id;
     const on = entitlementFromUser((await network(getDoc(ref("users", id)))).data() ?? {}, now()).premiumOn;
     if (!on) throw new ManageError("planRequired");
     return id;
@@ -104,7 +124,8 @@ export function createToolsRepo({ db, uid, now, event, call }: ManageRepoDeps) {
 
   // ───────────── Complaints ─────────────
 
-  const observeComplaints = (owner: string, onData: (all: Complaint[]) => void, onError: (e: Error) => void) => watch("complaints", "ownerId", owner, complaintFromFirestore, onData, onError);
+  /** A caretaker sees the complaints of their buildings, except those about a caretaker. */
+  const observeComplaints = (scope: Scope, onData: (all: Complaint[]) => void, onError: (e: Error) => void) => watchScope("complaints", scope, complaintFromFirestore, onData, onError, where("about", "==", "ROOM"));
 
   /** A complaint's thread, oldest first. */
   function observeMessages(complaintId: string, onData: (all: ComplaintMessage[]) => void, onError: (e: Error) => void): Unsubscribe {
@@ -138,7 +159,7 @@ export function createToolsRepo({ db, uid, now, event, call }: ManageRepoDeps) {
 
   // ───────────── Notice board ─────────────
 
-  const observeBoard = (owner: string, onData: (all: BoardNotice[]) => void, onError: (e: Error) => void) => watch("notices", "ownerId", owner, boardNoticeFromFirestore, onData, onError);
+  const observeBoard = (scope: Scope, onData: (all: BoardNotice[]) => void, onError: (e: Error) => void) => watchScope("notices", scope, boardNoticeFromFirestore, onData, onError);
 
   /** Shown to the building's tenants until the end of `until` (from today up to 60 days ahead). */
   async function postNotice(b: Pick<Building, "id" | "ownerId">, text: string, pinned: boolean, until: Date): Promise<BoardNotice> {
@@ -202,7 +223,7 @@ export function createToolsRepo({ db, uid, now, event, call }: ManageRepoDeps) {
 
   // ───────────── Expenses ─────────────
 
-  const observeExpenses = (owner: string, onData: (all: Expense[]) => void, onError: (e: Error) => void) => watch("expenses", "ownerId", owner, expenseFromFirestore, onData, onError);
+  const observeExpenses = (scope: Scope, onData: (all: Expense[]) => void, onError: (e: Error) => void) => watchScope("expenses", scope, expenseFromFirestore, onData, onError);
 
   /** Adds an expense of `b`, or changes `existing`. */
   async function saveExpense(b: Building, x: ExpenseInput, existing?: Expense): Promise<Expense> {
@@ -231,8 +252,8 @@ export function createToolsRepo({ db, uid, now, event, call }: ManageRepoDeps) {
 
   // ───────────── Electricity ─────────────
 
-  const observeMeterReadings = (owner: string, onData: (all: MeterReading[]) => void, onError: (e: Error) => void) =>
-    watch("meterReadings", "ownerId", owner, (_id, d) => meterReadingFromFirestore(d), onData, onError);
+  const observeMeterReadings = (scope: Scope, onData: (all: MeterReading[]) => void, onError: (e: Error) => void) =>
+    watchScope("meterReadings", scope, (_id, d) => meterReadingFromFirestore(d), onData, onError);
 
   /** The price per unit, e.g. "8.5" → 850 paise. */
   async function setElectricityRate(b: Building, rupees: string): Promise<void> {
@@ -286,7 +307,7 @@ export function createToolsRepo({ db, uid, now, event, call }: ManageRepoDeps) {
 
   // ───────────── Staff ─────────────
 
-  const observeStaff = (owner: string, onData: (all: Staff[]) => void, onError: (e: Error) => void) => watch("staff", "ownerId", owner, staffFromFirestore, onData, onError);
+  const observeStaff = (scope: Scope, onData: (all: Staff[]) => void, onError: (e: Error) => void) => watchScope("staff", scope, staffFromFirestore, onData, onError);
   const writeStaff = (s: Staff, who: string) => network(setDoc(ref("staff", s.id), staffToFirestore(s, who)));
   const writeExpense = (e: Expense) => network(setDoc(ref("expenses", e.id), expenseToFirestore(e)));
 
@@ -368,7 +389,7 @@ export function createToolsRepo({ db, uid, now, event, call }: ManageRepoDeps) {
 
   // ───────────── Inventory ─────────────
 
-  const observeInventory = (owner: string, onData: (all: InventoryItem[]) => void, onError: (e: Error) => void) => watch("inventory", "ownerId", owner, inventoryFromFirestore, onData, onError);
+  const observeInventory = (scope: Scope, onData: (all: InventoryItem[]) => void, onError: (e: Error) => void) => watchScope("inventory", scope, inventoryFromFirestore, onData, onError);
   /** Merged, so the Worker's remindedFor stays. */
   const writeItem = (i: InventoryItem, who: string) => network(setDoc(ref("inventory", i.id), inventoryToFirestore(i, who), { merge: true }));
 
@@ -409,7 +430,7 @@ export function createToolsRepo({ db, uid, now, event, call }: ManageRepoDeps) {
 
   // ───────────── Tenant documents ─────────────
 
-  const observeTenantDocs = (owner: string, onData: (all: TenantDoc[]) => void, onError: (e: Error) => void) => watch("tenantDocs", "ownerId", owner, tenantDocFromFirestore, onData, onError);
+  const observeTenantDocs = (scope: Scope, onData: (all: TenantDoc[]) => void, onError: (e: Error) => void) => watchScope("tenantDocs", scope, tenantDocFromFirestore, onData, onError);
 
   /**
    * Records a document of tenant `t`, kept with their consent. `fileKey` is the picture already
@@ -439,10 +460,13 @@ export function createToolsRepo({ db, uid, now, event, call }: ManageRepoDeps) {
     return d;
   }
 
-  /** Removes the record and, through the Worker, its file. */
+  /**
+   * Removes the record and, through the Worker, its file. A caretaker always asks the Worker: the
+   * rules let only the owner delete a record directly.
+   */
   async function deleteTenantDoc(d: TenantDoc): Promise<void> {
-    me();
-    if (d.fileKey === null) return network(deleteDoc(ref("tenantDocs", d.id)));
+    const who = me();
+    if (d.fileKey === null && d.ownerId === who) return network(deleteDoc(ref("tenantDocs", d.id)));
     try {
       await call("doc_delete", { id: d.id });
     } catch (e) {

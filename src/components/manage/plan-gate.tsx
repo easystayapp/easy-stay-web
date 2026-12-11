@@ -28,8 +28,7 @@ export const PlanLocked = ({ feature, team = false, records = true }: { feature:
  * reports, the agreement) are worked out from the owner's records and show only the lock, as in the app.
  */
 export function PremiumScreen({ title, description, worksOnlyWithPlan = false, children }: { title: string; description?: string; worksOnlyWithPlan?: boolean; children: (d: Dashboard, locked: boolean) => React.ReactNode }) {
-  const { plan } = useManage();
-  const locked = !plan.premiumOn;
+  const { premiumLocked: locked } = useManage();
   return (
     <Screen title={title} description={description}>
       {(d) => (
@@ -44,8 +43,8 @@ export function PremiumScreen({ title, description, worksOnlyWithPlan = false, c
 
 /** In the last 30 days of the free premium: when it ends, and what to do. */
 export function TrialBanner() {
-  const { plan } = useManage();
-  if (!plan.trialEnding) return null;
+  const { plan, isOwner } = useManage();
+  if (!isOwner || !plan.trialEnding) return null;
   return (
     <section className="admin-card mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border-star/30 bg-warn-bg px-5 py-4">
       <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-warn" aria-hidden>

@@ -13,7 +13,7 @@ import { AppLinkCard, DepositCard, RemindersCard, StayPhotosCard } from "@/compo
 import { END_REASON_LABEL, RentPill, RoomLink, Screen, Toolbar, dateIN, monthShort, ordinal, phoneHref, rupees } from "@/components/manage/ui";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { formatPhone } from "@/lib/domain/format";
-import { type Tenancy, dueFor, isActive, isPaid, payState, rentDueDay, spaceTitle, tenancyMonths } from "@/lib/manage/models";
+import { type Tenancy, dueFor, isActive, isPaid, paidByOther, payState, rentDueDay, spaceTitle, tenancyMonths } from "@/lib/manage/models";
 import { type UnitView, findUnit } from "@/lib/manage/views";
 
 export default function Tenant() {
@@ -29,7 +29,7 @@ export default function Tenant() {
 }
 
 function Detail({ t, u }: { t: Tenancy; u: UnitView | null }) {
-  const { now, plan } = useManage();
+  const { now, premiumLocked } = useManage();
   const [open, setOpen] = useState<"edit" | "vacate" | "notice" | null>(null);
   const staying = isActive(t);
   const months = tenancyMonths(t, now);
@@ -90,6 +90,7 @@ function Detail({ t, u }: { t: Tenancy; u: UnitView | null }) {
                       <span className="ml-2 tabular-nums text-muted-2">{rupees(paid ? t.payments[m] : dueFor(t, m))}</span>
                       {power > 0 && <span className="ml-2 text-xs text-muted-2">incl. {rupees(power)} electricity</span>}
                       {paid && t.paidOn[m] !== undefined && <span className="ml-2 text-xs text-muted-2">on {dateIN(t.paidOn[m])}</span>}
+                      {paid && paidByOther(t, m) && <span className="ml-2 text-xs text-muted-2">marked by {u?.building.caretakers[paidByOther(t, m)!] ? `${u.building.caretakers[paidByOther(t, m)!]} (caretaker)` : "a caretaker"}</span>}
                     </span>
                     <span className="flex items-center gap-2">
                       {staying || paid ? <Pill tone={state === "pending" ? "red" : state === "late" ? "amber" : "green"}>{state === "pending" ? "Unpaid" : state === "late" ? "Paid late" : state === "onTime" ? "Paid on time" : "Paid"}</Pill> : <Pill>Not paid</Pill>}
@@ -111,7 +112,7 @@ function Detail({ t, u }: { t: Tenancy; u: UnitView | null }) {
           <DepositCard t={t} />
           {staying && (
             <section className="admin-card rounded-2xl">
-              <CardHead title="Rent agreement" icon={FileSignature} right={!plan.premiumOn ? <Pill>Premium</Pill> : undefined} />
+              <CardHead title="Rent agreement" icon={FileSignature} right={premiumLocked ? <Pill>Premium</Pill> : undefined} />
               <div className="space-y-3 p-4 text-sm">
                 <p className="text-muted-2">Fill in the terms and print an agreement for you and {t.name} to sign.</p>
                 <ButtonLink href={`/manage/agreement/${t.id}`} size="sm" variant="neutral">Make the agreement</ButtonLink>

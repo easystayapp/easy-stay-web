@@ -15,7 +15,7 @@ import type { RentMonth } from "./extras";
 import { DAY_MS, type Invite, monthKey, previousMonth } from "./models";
 import type { PlanRequest } from "./plans";
 import type { Expense, InventoryItem, MeterReading, Staff, TenantDoc } from "./premium";
-import { type Account, type BuildingInput, WorkerError, type WorkerEvent, createManageRepo } from "./repo";
+import { type Account, type BuildingInput, WorkerError, type WorkerEvent, createManageRepo, ownerScope } from "./repo";
 import { createToolsRepo } from "./repo-tools";
 
 const PROJECT = "demo-easystay";
@@ -182,7 +182,7 @@ describe("tenants", () => {
     expect(invite.code).toMatch(/^\d{6}$/);
     expect(await read(`invites/${invite.code}`)).toEqual({ ownerId: owner, tenancyId: bina.id, buildingId, createdAt: invite.createdAt, expiresAt: invite.createdAt + 7 * DAY_MS });
     expect(await repo.inviteTenant(bina, invite)).toBe(invite);
-    const all = await first<Invite[]>((onData, onError) => repo.observeInvites(owner, onData, onError));
+    const all = await first<Invite[]>((onData, onError) => repo.observeInvites(ownerScope(owner), onData, onError));
     expect(all.map((i) => i.code)).toEqual([invite.code]);
     await repo.deleteInvite(invite.code);
     expect(await read(`invites/${invite.code}`)).toBeUndefined();
@@ -229,7 +229,7 @@ describe("tenants", () => {
     const report = (m: string, sentAt: number) => admin.doc(`rentMonths/${asha.id}_${m}`).set({ tenancyId: asha.id, buildingId, ownerId: owner, tenantUid: TENANT_UID, month: m, amount: 9000, status: "SENT", utr: "123456789012", sentAt });
     await report(month, 2);
     await report(before, 1);
-    const waiting = await first<RentMonth[]>((onData, onError) => repo.observeRentToConfirm(owner, onData, onError));
+    const waiting = await first<RentMonth[]>((onData, onError) => repo.observeRentToConfirm(ownerScope(owner), onData, onError));
     expect(waiting.map((r) => r.month)).toEqual([before, month]); // oldest report first
 
     events.length = 0;
@@ -255,7 +255,7 @@ describe("complaints and the notice board", () => {
     const asha = await tenancyOf("A");
     // The tenant's app raises it.
     await admin.doc("complaints/c1").set({ ownerId: owner, buildingId, unitId: asha.unitId, tenancyId: asha.id, raisedBy: TENANT_UID, category: "PLUMBING", about: "ROOM", text: "Tap is leaking", photos: [], status: "OPEN", createdAt: 1, updatedAt: 1, resolvedAt: null, lastBy: "TENANT", lastEvent: "CREATED" });
-    const [c] = await first<Complaint[]>((onData, onError) => tools.observeComplaints(owner, onData, onError));
+    const [c] = await first<Complaint[]>((onData, onError) => tools.observeComplaints(ownerScope(owner), onData, onError));
     expect(c).toMatchObject({ id: "c1", category: "PLUMBING", status: "OPEN", lastByOwner: false });
 
     events.length = 0;
@@ -295,7 +295,7 @@ describe("complaints and the notice board", () => {
     expect(await read(`notices/${n.id}`)).toEqual({ ownerId: owner, buildingId, text: "Water cut tomorrow 10–2", pinned: false, createdAt: n.createdAt, expiresAt: new Date(until.getFullYear(), until.getMonth(), until.getDate() + 1).getTime() - 1 });
     expect(events).toEqual([{ type: "notice", id: n.id }]);
     await tools.setNoticePinned(n, true);
-    const board = await first<BoardNotice[]>((onData, onError) => tools.observeBoard(owner, onData, onError));
+    const board = await first<BoardNotice[]>((onData, onError) => tools.observeBoard(ownerScope(owner), onData, onError));
     expect(board).toMatchObject([{ id: n.id, pinned: true }]);
     await expect(tools.postNotice(b, "", false, until)).rejects.toThrow(/notice/);
     await expect(tools.postNotice(b, "Too far", false, new Date(Date.now() + 70 * DAY_MS))).rejects.toThrow(/60 days/);
@@ -354,7 +354,7 @@ describe("premium tools", () => {
     expect(await read(`expenses/${e.id}`)).toMatchObject({ category: "WATER", amount: 900, createdAt: e.createdAt });
     await expect(tools.saveExpense(b, { unitId: null, category: "WATER", amount: 0, date: new Date(), note: "" })).rejects.toThrow(/amount/);
     await expect(tools.saveExpense(b, { unitId: null, category: "WATER", amount: 5, date: new Date(Date.now() + 2 * DAY_MS), note: "" })).rejects.toThrow(/future/);
-    expect(await first<Expense[]>((onData, onError) => tools.observeExpenses(owner, onData, onError))).toHaveLength(1);
+    expect(await first<Expense[]>((onData, onError) => tools.observeExpenses(ownerScope(owner), onData, onError))).toHaveLength(1);
     await tools.deleteExpense(e.id);
     expect(await read(`expenses/${e.id}`)).toBeUndefined();
   });
@@ -372,9 +372,11 @@ describe("premium tools", () => {
 
     const [asha, bina] = [await tenancyOf("A"), await tenancyOf("B")];
     const r = await tools.saveMeterReading(b, unit.id, month, { previous: 100, reading: 181, tenancies });
-    expect(r.shares).toEqual({ [asha.id]: 345, [bina.id]: 344 }); // 81 units × ₹8.50 = ₹688.50 → ₹689
+    // 81 units × ₹8.50 = ₹688.50 → ₹689. They joined the same day, so either may carry the odd rupee.
+    expect(Object.keys(r.shares).sort()).toEqual([asha.id, bina.id].sort());
+    expect(Object.values(r.shares).sort()).toEqual([344, 345]);
     expect(await read(`meterReadings/${unit.id}_${month}`)).toMatchObject({ ownerId: owner, previous: 100, reading: 181, rate: 850, updatedBy: owner, photo: null });
-    expect((await read(`tenancies/${asha.id}`))?.electricity).toEqual({ [month]: 345 });
+    expect((await read(`tenancies/${asha.id}`))?.electricity).toEqual({ [month]: r.shares[asha.id] });
 
     // Corrected within 24 hours: the first save's time stays.
     const fixed = await tools.saveMeterReading(b, unit.id, month, { previous: 100, reading: 180, tenancies, existing: r });
@@ -388,7 +390,7 @@ describe("premium tools", () => {
     await tools.saveMeterReading(b, unit.id, next, { previous: 180, reading: 260, tenancies, before: fixed });
     await expect(tools.saveMeterReading(b, unit.id, month, { previous: 100, reading: 185, tenancies, existing: fixed, after: {} as MeterReading })).rejects.toThrow(/locked/);
     await expect(setDoc(doc(db, "meterReadings", `${unit.id}_${month}`), { ownerId: owner, buildingId, unitId: unit.id, month, previous: 100, reading: 185, rate: 850, shares: {}, updatedBy: owner, at: Date.now(), photo: null, createdAt: fixed.createdAt })).rejects.toMatchObject({ code: "permission-denied" });
-    expect(await first<MeterReading[]>((onData, onError) => tools.observeMeterReadings(owner, onData, onError))).toHaveLength(2);
+    expect(await first<MeterReading[]>((onData, onError) => tools.observeMeterReadings(ownerScope(owner), onData, onError))).toHaveLength(2);
   });
 
   test("staff: salary, an advance recovered from the next payment, and both go to expenses", async () => {
@@ -397,7 +399,7 @@ describe("premium tools", () => {
     let s = await tools.saveStaff(b, { name: " Ravi ", role: "COOK", phone: "", salary: 12000, joinedAt: new Date(Date.now() - 40 * DAY_MS) });
     expect(await read(`staff/${s.id}`)).toMatchObject({ name: "Ravi", role: "COOK", salary: 12000, leftAt: null, advances: [], paid: {}, createdBy: owner, updatedBy: owner });
     await expect(tools.saveStaff(b, { name: "", role: "COOK", phone: "", salary: 1, joinedAt: new Date() })).rejects.toThrow(/name/);
-    const staff = async () => (await first<Staff[]>((onData, onError) => tools.observeStaff(owner, onData, onError))).find((x) => x.id === s.id)!;
+    const staff = async () => (await first<Staff[]>((onData, onError) => tools.observeStaff(ownerScope(owner), onData, onError))).find((x) => x.id === s.id)!;
 
     await tools.addAdvance(s, 5000, "Festival");
     s = await staff();
@@ -416,7 +418,7 @@ describe("premium tools", () => {
     await tools.deleteStaff(s.id);
     expect(await read(`staff/${s.id}`)).toBeUndefined();
     // The advance stays in expenses.
-    expect((await first<Expense[]>((onData, onError) => tools.observeExpenses(owner, onData, onError))).map((e) => e.note)).toEqual(["Ravi · advance"]);
+    expect((await first<Expense[]>((onData, onError) => tools.observeExpenses(ownerScope(owner), onData, onError))).map((e) => e.note)).toEqual(["Ravi · advance"]);
   });
 
   test("inventory: a serviced item moves its next service and can add the cost to expenses", async () => {
@@ -431,9 +433,9 @@ describe("premium tools", () => {
     const saved = await read(`inventory/${i.id}`);
     expect(saved).toMatchObject({ remindedFor: 123 });
     expect(saved?.nextServiceAt).toBe(saved?.lastServiceAt + 90 * DAY_MS);
-    const all = await first<InventoryItem[]>((onData, onError) => tools.observeInventory(owner, onData, onError));
+    const all = await first<InventoryItem[]>((onData, onError) => tools.observeInventory(ownerScope(owner), onData, onError));
     expect(all).toHaveLength(1);
-    expect((await first<Expense[]>((onData, onError) => tools.observeExpenses(owner, onData, onError))).map((e) => `${e.category} ${e.amount} ${e.note}`).sort()).toEqual(["MAINTENANCE 800 AC service", "SALARIES 5000 Ravi · advance"]);
+    expect((await first<Expense[]>((onData, onError) => tools.observeExpenses(ownerScope(owner), onData, onError))).map((e) => `${e.category} ${e.amount} ${e.note}`).sort()).toEqual(["MAINTENANCE 800 AC service", "SALARIES 5000 Ravi · advance"]);
     await tools.deleteItem(i.id);
   });
 
@@ -450,7 +452,7 @@ describe("premium tools", () => {
     expect(await read(`tenantDocs/${pan.id}`)).toMatchObject({ idKind: "PAN", fileKey: key, idLast4: null });
     // A file in someone else's folder is refused by the rules.
     await expect(tools.addTenantDoc(asha, b, { type: "AGREEMENT", idKind: null, idLast4: "", hasFile: true, note: "", consent: true }, `docs/${other}/x.jpg`)).rejects.toThrow(/refused/);
-    expect(await first<TenantDoc[]>((onData, onError) => tools.observeTenantDocs(owner, onData, onError))).toHaveLength(2);
+    expect(await first<TenantDoc[]>((onData, onError) => tools.observeTenantDocs(ownerScope(owner), onData, onError))).toHaveLength(2);
 
     await tools.deleteTenantDoc(aadhaar);
     expect(await read(`tenantDocs/${aadhaar.id}`)).toBeUndefined();

@@ -22,29 +22,33 @@ const Row = ({ title, children, action }: { title: string; children: React.React
 
 /** What the building's tenants see in the app: where to pay, the Wi-Fi and house rules, the menu. */
 export function ForTenantsCard({ building }: { building: Building }) {
-  const { repo } = useManage();
+  const { repo, owns } = useManage();
+  /** Where rent goes is the owner's alone; a caretaker doesn't see or change it. */
+  const mine = owns(building);
   const [upi, setUpi] = useState<string | null | undefined>(undefined);
   const [house, setHouse] = useState<HouseInfo | undefined>(undefined);
   const [open, setOpen] = useState<"upi" | "house" | null>(null);
 
   useEffect(() => {
     let stale = false;
-    void repo.upiId(building.id).then((v) => !stale && setUpi(v), () => !stale && setUpi(null));
+    if (mine) void repo.upiId(building.id).then((v) => !stale && setUpi(v), () => !stale && setUpi(null));
     void repo.houseInfo(building.id).then((v) => !stale && setHouse(v), () => !stale && setHouse(EMPTY_HOUSE));
     return () => {
       stale = true;
     };
-  }, [repo, building.id]);
+  }, [repo, building.id, mine]);
 
   const houseFacts = house ? [house.wifiName && "Wi-Fi", house.gateTime && "gate time", house.rules && "house rules", house.contacts.length > 0 && `${house.contacts.length} ${house.contacts.length === 1 ? "number" : "numbers"}`].filter(Boolean) : [];
 
   return (
     <section className="admin-card mb-4 rounded-2xl">
-      <CardHead title="For your tenants" icon={Wifi} right={<span className="text-xs text-muted-2">Shown in the EasyStay app</span>} />
+      <CardHead title={mine ? "For your tenants" : "For the tenants"} icon={Wifi} right={<span className="text-xs text-muted-2">Shown in the EasyStay app</span>} />
       <div className="divide-y divide-ink/[0.07]">
-        <Row title="UPI ID for rent" action={<Button size="sm" variant="neutral" disabled={upi === undefined} onClick={() => setOpen("upi")}>{upi ? "Change" : "Add UPI ID"}</Button>}>
-          {upi === undefined ? "Loading…" : upi ? <><span className="font-semibold text-ink">{upi}</span>. Tenants on the app see “Pay rent” and report each payment for you to confirm.</> : "Not set. Add it and tenants on the app can pay rent by UPI straight to you."}
-        </Row>
+        {mine && (
+          <Row title="UPI ID for rent" action={<Button size="sm" variant="neutral" disabled={upi === undefined} onClick={() => setOpen("upi")}>{upi ? "Change" : "Add UPI ID"}</Button>}>
+            {upi === undefined ? "Loading…" : upi ? <><span className="font-semibold text-ink">{upi}</span>. Tenants on the app see “Pay rent” and report each payment for you to confirm.</> : "Not set. Add it and tenants on the app can pay rent by UPI straight to you."}
+          </Row>
+        )}
         <Row title="House info" action={<Button size="sm" variant="neutral" disabled={house === undefined} onClick={() => setOpen("house")}>{houseFacts.length ? "Edit" : "Add house info"}</Button>}>
           {house === undefined ? "Loading…" : houseFacts.length ? `Tenants living here see the ${houseFacts.join(", ")}.` : "Wi-Fi name and password, gate time, house rules and important numbers, for tenants living here now."}
         </Row>
@@ -168,7 +172,7 @@ export function CaretakersCard({ building }: { building: Building }) {
 
   const invite = async () => {
     if (e === "" || problem) return;
-    if (await run(() => repo.inviteCaretaker(building, e, email), `${e} invited. They accept it in the EasyStay app, signed in with that email.`)) setValue("");
+    if (await run(() => repo.inviteCaretaker(building, e, email), `${e} invited. They accept it in the EasyStay app or under Caretaker invites here, signed in with that email.`)) setValue("");
   };
 
   return (
@@ -215,7 +219,7 @@ export function CaretakersCard({ building }: { building: Building }) {
           <label className="min-w-0 flex-1 basis-64">
             <span className="sr-only">Caretaker’s email</span>
             <input className={field} type="email" autoComplete="off" placeholder="Caretaker’s email address" disabled={!plan.teamOn || full} value={value} aria-invalid={problem ? true : undefined} onChange={(ev) => setValue(ev.target.value)} />
-            <span className="mt-1 block text-xs text-muted-2">{problem ?? (full ? `Up to ${MAX_CARETAKER_INVITES} invites can wait at a time.` : "The email they sign in to the EasyStay app with.")}</span>
+            <span className="mt-1 block text-xs text-muted-2">{problem ?? (full ? `Up to ${MAX_CARETAKER_INVITES} invites can wait at a time.` : "The email they sign in to EasyStay with.")}</span>
           </label>
           <Button type="submit" size="sm" loading={busy} disabled={!plan.teamOn || full || e === "" || problem !== null}><KeyRound aria-hidden /> Invite</Button>
         </form>

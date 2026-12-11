@@ -31,8 +31,8 @@ export default function Electricity() {
 }
 
 function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
-  const { tools, ownerId, now } = useManage();
-  const live = useLive<MeterReading[]>((onData, onError) => tools.observeMeterReadings(ownerId, onData, onError), `meters:${ownerId}`);
+  const { tools, scope, scopeKey, now } = useManage();
+  const live = useLive<MeterReading[]>((onData, onError) => tools.observeMeterReadings(scope, onData, onError), `meters:${scopeKey}`);
   const thisMonth = monthKey(now);
   const [buildingId, setBuildingId] = useState(d.buildings[0].building.id);
   const [month, setMonth] = useState(thisMonth);
@@ -129,12 +129,23 @@ function Action({ r, locked, after, onClick }: { r: MeterReading | null; locked:
 }
 
 function RateCard({ building, locked }: { building: Building; locked: boolean }) {
-  const { tools } = useManage();
+  const { tools, owns } = useManage();
   const { busy, run } = useManageAction();
   const [text, setText] = useState<string | null>(null);
   const shown = text ?? (building.electricityRate > 0 ? String(building.electricityRate / 100) : "");
   const paise = parseRate(shown);
   const changed = paise !== null && paise !== building.electricityRate;
+  // The price is the owner's to set; a caretaker enters readings at it.
+  if (!owns(building)) {
+    return (
+      <section className="admin-card mb-4 rounded-2xl p-4 text-sm">
+        <span className="block font-bold">Price of one unit at {building.name}</span>
+        <span className="block text-muted-2">
+          {building.electricityRate > 0 ? `${rateLabel(building.electricityRate)} a unit, set by the owner.` : `Not set yet. Ask ${building.ownerName || "the owner"} to set it before you enter readings.`}
+        </span>
+      </section>
+    );
+  }
   return (
     <section className="admin-card mb-4 rounded-2xl p-4">
       <form

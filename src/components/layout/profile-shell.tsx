@@ -26,7 +26,11 @@ export function ProfileShell({ me, active, children }: { me: Me; active: Profile
           { tab: "notifications" as const, href: tabHref("notifications"), label: "Notifications" },
           { tab: null, href: "/owner/verification", label: "Verification & safety" },
         ]
-      : [{ tab: null, href: "/owner/setup", label: "Own a property?" }]),
+      : [
+          { tab: null, href: "/owner/setup", label: "Own a property?" },
+          // Someone who looks after a place for its owner manages it there, and accepts the invite there.
+          { tab: null, href: "/manage", label: "Caretaker of a place?" },
+        ]),
     { tab: "saved", href: tabHref("saved"), label: "Saved properties" },
     { tab: "ratings", href: tabHref("ratings"), label: "My ratings" },
     { tab: null, href: "/profile/reports", label: "Reports & grievances" },

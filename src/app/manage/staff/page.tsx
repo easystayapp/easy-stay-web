@@ -30,8 +30,8 @@ export default function StaffPage() {
 }
 
 function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
-  const { tools, ownerId } = useManage();
-  const live = useLive<Staff[]>((onData, onError) => tools.observeStaff(ownerId, onData, onError), `staff:${ownerId}`);
+  const { tools, scope, scopeKey } = useManage();
+  const live = useLive<Staff[]>((onData, onError) => tools.observeStaff(scope, onData, onError), `staff:${scopeKey}`);
   const [building, setBuilding] = useState("");
   const [editing, setEditing] = useState<Staff | "new" | null>(null);
   const [advance, setAdvance] = useState<Staff | null>(null);
@@ -65,7 +65,7 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
 }
 
 function StaffCard({ s, place, locked, onEdit, onAdvance }: { s: Staff; place: string; locked: boolean; onEdit: () => void; onAdvance: () => void }) {
-  const { tools, now } = useManage();
+  const { tools, now, owns } = useManage();
   const { busy, run } = useManageAction();
   const months = staffMonths(s, now, 6);
   const due = advanceDue(s);
@@ -129,7 +129,7 @@ function StaffCard({ s, place, locked, onEdit, onAdvance }: { s: Staff; place: s
         <Button size="sm" variant="ghost" disabled={locked || busy} onClick={() => void run(() => tools.setStaffLeft(s, working ? new Date(now) : null), working ? `${s.name} marked as left today.` : `${s.name} is back.`)}>
           {working ? "Stopped working" : "Back at work"}
         </Button>
-        <ConfirmButton confirmText="Yes, delete" disabled={busy} onConfirm={() => void run(() => tools.deleteStaff(s.id), "Deleted. Their salaries stay under Expenses.")}>Delete</ConfirmButton>
+        {owns(s) && <ConfirmButton confirmText="Yes, delete" disabled={busy} onConfirm={() => void run(() => tools.deleteStaff(s.id), "Deleted. Their salaries stay under Expenses.")}>Delete</ConfirmButton>}
       </footer>
     </section>
   );

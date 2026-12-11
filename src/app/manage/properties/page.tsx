@@ -4,6 +4,7 @@
 import { Building2, Plus } from "lucide-react";
 import Link from "next/link";
 import { EmptyState, Pill } from "@/components/admin/ui";
+import { ManagingFor } from "@/components/manage/caretaking";
 import { useManage } from "@/components/manage/manage-context";
 import { Occupancy } from "@/components/manage/parts";
 import { GENDER_LABEL, KIND_LABEL, Screen, Toolbar, rupees } from "@/components/manage/ui";
@@ -19,22 +20,24 @@ export default function Properties() {
 }
 
 function List({ d }: { d: Dashboard }) {
-  const { now } = useManage();
+  const { now, isOwner } = useManage();
   if (d.buildings.length === 0) {
-    return (
+    return isOwner ? (
       <EmptyState title="No properties yet">
         Add the PG or building first; rooms, beds and tenants go inside it.
         <span className="mt-5 flex justify-center">
           <ButtonLink href="/manage/properties/new" size="sm"><Plus aria-hidden /> Add a property</ButtonLink>
         </span>
       </EmptyState>
+    ) : (
+      <EmptyState title="No properties to manage">The places you look after show here once their owner’s invite is accepted.</EmptyState>
     );
   }
   return (
     <>
       <Toolbar>
         <p className="text-sm text-muted-2">{d.buildings.length} {d.buildings.length === 1 ? "property" : "properties"}, {d.units.length} rooms and flats</p>
-        <ButtonLink href="/manage/properties/new" size="sm"><Plus aria-hidden /> Add property</ButtonLink>
+        {isOwner && <ButtonLink href="/manage/properties/new" size="sm"><Plus aria-hidden /> Add property</ButtonLink>}
       </Toolbar>
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {d.buildings.map((b) => {
@@ -58,6 +61,7 @@ function List({ d }: { d: Dashboard }) {
                   <span className="min-w-0">
                     <span className="block truncate text-base font-bold">{building.name}</span>
                     <span className="block truncate text-xs text-muted-2">{building.location.locality}, {building.location.city} · {GENDER_LABEL[building.gender]}</span>
+                    <ManagingFor building={building} className="mt-0.5 block truncate text-xs font-semibold text-brand-dark" />
                   </span>
                   <span className="flex flex-wrap items-center justify-between gap-2">
                     <Occupancy occupied={s.occupied} spaces={s.spaces} />

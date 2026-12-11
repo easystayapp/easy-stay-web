@@ -3,6 +3,7 @@
 import { CalendarClock, Hourglass } from "lucide-react";
 import { useState } from "react";
 import { CardHead, ConfirmButton, Field, Pill, Segmented, field } from "@/components/admin/ui";
+import { OwnerOnly } from "@/components/manage/caretaking";
 import { useLive, useManage, useManageAction } from "@/components/manage/manage-context";
 import { useView } from "@/components/manage/parts";
 import { Screen, Toolbar, dateIN, fromDateInput, phoneHref, toDateInput } from "@/components/manage/ui";
@@ -24,18 +25,19 @@ const VIEWS = ["upcoming", "past"] as const;
 const weekday = (ms: number) => new Date(ms).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
 
 export default function Visits() {
+  const { isOwner } = useManage();
   return (
     <Screen title="Visits & waitlist" description="People who asked to see a place, and people waiting for a space.">
-      {(d) => <Body d={d} />}
+      {(d) => (isOwner ? <Body d={d} /> : <OwnerOnly title="Visits reach the owner">Visit requests and the waitlist go to the owner of each place, who answers them.</OwnerOnly>)}
     </Screen>
   );
 }
 
 function Body({ d }: { d: Dashboard }) {
-  const { visits, tools, ownerId, now } = useManage();
+  const { visits, tools, uid, now } = useManage();
   const [view, setView] = useView(VIEWS, "upcoming");
   const [suggest, setSuggest] = useState<Visit | null>(null);
-  const waiting = useLive<WaitlistEntry[]>((onData, onError) => tools.observeWaitlist(ownerId, onData, onError), `waitlist:${ownerId}`);
+  const waiting = useLive<WaitlistEntry[]>((onData, onError) => tools.observeWaitlist(uid, onData, onError), `waitlist:${uid}`);
   const listings = new Map(d.units.flatMap((u) => (u.listing ? [[u.listing.id, u.listing] as const] : [])));
   const all = visitsNewestFirst(visits);
   const upcoming = all.filter((v) => visitIsOpen(v) && visitEndsAt(v) > now).sort((a, b) => Number(visitNeedsAnswer(b, now)) - Number(visitNeedsAnswer(a, now)) || a.date - b.date);

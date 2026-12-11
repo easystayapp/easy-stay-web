@@ -13,12 +13,12 @@ import { dateIN, rupees } from "./ui";
 
 /** Rent that tenants say they paid by UPI: check the bank account, then answer. */
 export function RentToConfirmCard({ d }: { d: Dashboard }) {
-  const { rentToConfirm } = useManage();
+  const { rentToConfirm, isOwner } = useManage();
   if (rentToConfirm.length === 0) return null;
   return (
     <section className="admin-card mb-4 rounded-2xl border-coral/30">
       <CardHead title="Reported paid by UPI" icon={IndianRupee} right={<span className="text-xs text-muted-2">{rentToConfirm.length} to check</span>} />
-      <p className="px-4 pt-3 text-xs text-muted-2">The money goes straight to your UPI ID. Check your bank or UPI app for the reference, then answer. EasyStay never holds the money.</p>
+      <p className="px-4 pt-3 text-xs text-muted-2">{isOwner ? "The money goes straight to your UPI ID. Check your bank or UPI app for the reference, then answer." : "The money goes straight to the owner’s UPI ID. Answer once the owner has seen the reference in their bank or UPI app."} EasyStay never holds the money.</p>
       <ul className="divide-y divide-ink/[0.07] text-sm">
         {rentToConfirm.map((r) => <Row key={r.id} r={r} d={d} />)}
       </ul>

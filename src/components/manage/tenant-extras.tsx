@@ -221,7 +221,7 @@ export function StayPhotosCard({ t }: { t: Tenancy }) {
 }
 
 function Stage({ t, stage, title, photos }: { t: Tenancy; stage: "IN" | "OUT"; title: string; photos: StayPhoto[] }) {
-  const { tools, ownerId } = useManage();
+  const { tools, uid } = useManage();
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(0);
@@ -270,7 +270,7 @@ function Stage({ t, stage, title, photos }: { t: Tenancy; stage: "IN" | "OUT"; t
               <img src={p.url} alt={`${title} photo by ${p.byTenant ? "the tenant" : "you"}, ${dateIN(p.at)}`} loading="lazy" className="size-full object-cover" />
             </a>
             <span className="absolute inset-x-0 bottom-0 bg-ink/65 px-1.5 py-0.5 text-[10px] font-semibold text-white">{p.byTenant ? "Tenant" : "You"} · {dateIN(p.at)}</span>
-            {p.uid === ownerId && (
+            {p.uid === uid && (
               <button type="button" disabled={removing === p.url} onClick={() => void remove(p)} className="absolute top-1 right-1 flex size-6 items-center justify-center rounded-full bg-white/90 text-ink focus-visible:outline-2 focus-visible:outline-brand">
                 {removing === p.url ? <Spinner className="size-3" aria-hidden /> : <Trash2 className="size-3" aria-hidden />}
                 <span className="sr-only">Remove this photo</span>

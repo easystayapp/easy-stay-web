@@ -4,6 +4,7 @@ import { BedDouble, Building2, DoorOpen, IndianRupee, Plus, UsersRound } from "l
 import Link from "next/link";
 import { type Stat, StatGrid } from "@/components/admin/overview/stat-cards";
 import { CardHead, EmptyState } from "@/components/admin/ui";
+import { ManagingFor } from "@/components/manage/caretaking";
 import { useManage } from "@/components/manage/manage-context";
 import { AttentionTiles, Occupancy, PaidButton } from "@/components/manage/parts";
 import { TrialBanner } from "@/components/manage/plan-gate";
@@ -25,9 +26,11 @@ export default function ManageOverview() {
 }
 
 function Overview({ d }: { d: Dashboard }) {
-  const { now, rentToConfirm, complaints, visits } = useManage();
+  const { now, rentToConfirm, complaints, visits, isOwner } = useManage();
   if (d.buildings.length === 0) {
-    return (
+    return !isOwner ? (
+      <EmptyState title="No properties to manage">The places you look after show here once their owner’s invite is accepted.</EmptyState>
+    ) : (
       <EmptyState title="Add your first property">
         Start with the PG or building, then add its rooms and tenants. Rent, move-outs and To-Let listings follow from there.
         <span className="mt-5 flex justify-center">
@@ -99,7 +102,7 @@ function Overview({ d }: { d: Dashboard }) {
       <StatGrid stats={stats} />
       <AttentionTiles
         tiles={[
-          { key: "upi", count: rentToConfirm.length, label: "Rent reported paid by UPI", hint: "Check your bank for the reference, then mark it received or not.", href: "/manage/rent", urgent: true },
+          { key: "upi", count: rentToConfirm.length, label: "Rent reported paid by UPI", hint: isOwner ? "Check your bank for the reference, then mark it received or not." : "Once the owner has seen the money arrive, mark it received or not.", href: "/manage/rent", urgent: true },
           { key: "complaints", count: complaints.filter(complaintWaiting).length, label: "Complaints waiting for you", hint: "A tenant raised one or wrote back. Reply, or mark it resolved.", href: "/manage/complaints", urgent: true },
           { key: "visits", count: visits.filter((v) => visitNeedsAnswer(v, now)).length, label: "Visit requests to answer", hint: "Someone asked to see a place. Accept, or suggest another time.", href: "/manage/visits", urgent: true },
           { key: "overdue", count: a.overdueRent, label: "Rent overdue", hint: "Past the due day, or unpaid from an earlier month.", href: "/manage/tenants?view=due", urgent: true },
@@ -113,7 +116,7 @@ function Overview({ d }: { d: Dashboard }) {
 
       <div className="grid items-start gap-4 lg:grid-cols-3">
         <section className="admin-card rounded-2xl lg:col-span-2">
-          <CardHead title="Properties" icon={Building2} right={<Link href="/manage/properties/new" className="text-sm font-bold">Add property</Link>} />
+          <CardHead title="Properties" icon={Building2} right={isOwner ? <Link href="/manage/properties/new" className="text-sm font-bold">Add property</Link> : undefined} />
           <ul className="divide-y divide-ink/[0.07]">
             {d.buildings.map((b) => {
               const s = buildingStats(b, now);
@@ -125,6 +128,7 @@ function Overview({ d }: { d: Dashboard }) {
                       <span className="block truncate text-xs text-muted-2">
                         {KIND_LABEL[b.building.kind]} · {b.building.location.locality} · {s.units} {b.building.kind === "FLATS" ? "units" : s.units === 1 ? "room" : "rooms"}
                       </span>
+                      <ManagingFor building={b.building} className="block truncate text-xs font-semibold text-brand-dark" />
                     </span>
                     <Occupancy occupied={s.occupied} spaces={s.spaces} />
                     <span className="text-xs whitespace-nowrap sm:w-36 sm:text-right">

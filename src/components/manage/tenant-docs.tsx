@@ -19,13 +19,12 @@ const docTitle = (d: TenantDoc) => (d.type === "ID_PROOF" && d.idKind ? ID_LABEL
 
 /** A tenant's ID proof, agreement and photos, kept with their consent and opened only by the owner's side. */
 export function TenantDocsCard({ t, building }: { t: Tenancy; building: Building }) {
-  const { tools, ownerId, plan } = useManage();
+  const { tools, scope, scopeKey, premiumLocked: locked, owns } = useManage();
   const { busy, run } = useManageAction();
-  const all = useLive<TenantDoc[]>((onData, onError) => tools.observeTenantDocs(ownerId, onData, onError), `docs:${ownerId}`);
+  const all = useLive<TenantDoc[]>((onData, onError) => tools.observeTenantDocs(scope, onData, onError), `docs:${scopeKey}`);
   const docs = (all.data ?? []).filter((d) => d.tenancyId === t.id).sort((a, b) => b.createdAt - a.createdAt);
   const [adding, setAdding] = useState(false);
   const [viewing, setViewing] = useState<TenantDoc | null>(null);
-  const locked = !plan.premiumOn;
 
   return (
     <section className="admin-card rounded-2xl">
@@ -40,7 +39,7 @@ export function TenantDocsCard({ t, building }: { t: Tenancy; building: Building
       ) : all.data === null ? (
         <p className="p-4 text-sm text-muted-2">Loading…</p>
       ) : docs.length === 0 ? (
-        <p className="p-4 text-sm text-muted-2">Nothing kept yet. ID proofs and agreements are private: only you and your caretakers can open them. For Aadhaar only the last 4 digits are kept, never a picture.</p>
+        <p className="p-4 text-sm text-muted-2">Nothing kept yet. ID proofs and agreements are private: only {owns(building) ? "you and your caretakers" : "the owner and the caretakers"} can open them. For Aadhaar only the last 4 digits are kept, never a picture.</p>
       ) : (
         <ul className="divide-y divide-ink/[0.07] text-sm">
           {docs.map((d) => (

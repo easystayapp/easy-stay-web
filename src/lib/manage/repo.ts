@@ -7,6 +7,7 @@
  * the browser and, in tests, against the emulator with the real rules.
  */
 import {
+  FieldPath,
   type Firestore,
   type Unsubscribe,
   arrayUnion,
@@ -143,6 +144,65 @@ export interface OwnerData {
   listings: Listing[];
 }
 
+/**
+ * What the signed-in person manages: everything they own (`owner`; null unless they are a verified
+ * owner) and the buildings they look after for other owners as a caretaker (`cared`, building ids).
+ */
+export interface Scope {
+  owner: string | null;
+  cared: string[];
+}
+export const ownerScope = (owner: string): Scope => ({ owner, cared: [] });
+/** Changes exactly when what the scope covers changes: the key of a live list read for it. */
+export const scopeKey = (s: Scope) => `${s.owner ?? ""}|${s.cared.join(",")}`;
+
+/** The buildings someone looks after for other owners. */
+export interface Caretaking {
+  /** The owner's free trial or Multi-user plan runs: these can be managed. */
+  working: Building[];
+  /** The owner's plan lapsed: listed, but nothing in them can be read or changed for now. */
+  paused: Building[];
+}
+
+/** A place an owner invited the signed-in person (by their email) to look after. */
+export interface CaretakerInvite {
+  buildingId: string;
+  name: string;
+  area: string;
+  ownerName: string;
+}
+
+type Live<T> = (onData: (all: T[]) => void, onError: (e: Error) => void) => Unsubscribe;
+
+/**
+ * Several live lists as one: calls back once every part has answered, then on each change. A part
+ * that fails (a place whose owner's plan just lapsed) counts as empty, so the rest still shows.
+ */
+export function mergeLive<T>(parts: Live<T>[], onData: (all: T[]) => void, onError: (e: Error) => void): Unsubscribe {
+  if (parts.length === 0) {
+    onData([]);
+    return () => {};
+  }
+  const got: (T[] | undefined)[] = parts.map(() => undefined);
+  const emit = () => {
+    if (got.every((g) => g !== undefined)) onData(got.flatMap((g) => g ?? []));
+  };
+  const stops = parts.map((part, i) =>
+    part(
+      (all) => {
+        got[i] = all;
+        emit();
+      },
+      (e) => {
+        got[i] = [];
+        onError(e);
+        emit();
+      },
+    ),
+  );
+  return () => stops.forEach((stop) => stop());
+}
+
 export interface ManageRepoDeps {
   db: Firestore;
   /** The signed-in person; every tenancy write records them as updatedBy (the rules check it). */
@@ -189,7 +249,7 @@ export async function network<T>(work: Promise<T>): Promise<T> {
   } catch (e) {
     const code = (e as { code?: string }).code?.replace(/^firestore\//, "");
     if (code && NETWORK_CODES.has(code)) throw new ManageError("network");
-    if (code === "permission-denied") throw new ManageError("ownerToolsOff", "EasyStay refused this change. Check that your owner account is verified, then try again.");
+    if (code === "permission-denied") throw new ManageError("ownerToolsOff", "EasyStay refused this change. Your access to this property may have changed, or the plan it needs has ended.");
     throw e;
   } finally {
     clearTimeout(timer);
@@ -231,28 +291,118 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
 
   // ───────────── Reading ─────────────
 
-  /** The owner's buildings, units, tenancies and listings, kept current. Calls back once all four have loaded. */
-  function observeOwner(owner: string, onData: (d: OwnerData) => void, onError: (e: Error) => void): Unsubscribe {
+  /** Everything in one collection that names `value` in `field`, kept current. */
+  const live =
+    <T,>(name: keyof typeof COLLECTIONS, field: "ownerId" | "buildingId", value: string, map: (id: string, d: Doc) => T | null, ...more: ReturnType<typeof where>[]): Live<T> =>
+    (onData, onError) =>
+      onSnapshot(query(col(name), where(field, "==", value), ...more), (s) => onData(s.docs.flatMap((x) => map(x.id, x.data()) ?? [])), onError);
+
+  /** One list for a scope: what the owner owns, plus the same for each building they look after. */
+  const scoped = <T,>(scope: Scope, name: keyof typeof COLLECTIONS, map: (id: string, d: Doc) => T | null, ...more: ReturnType<typeof where>[]): Live<T>[] => [
+    ...(scope.owner ? [live(name, "ownerId", scope.owner, map, ...more)] : []),
+    ...scope.cared.map((id) => live(name, "buildingId", id, map, ...more)),
+  ];
+
+  /**
+   * The buildings, units, tenancies and listings the person manages, kept current: all that `owner`
+   * owns (null: not an owner) and the rooms and tenants of the buildings in `cared`, which they
+   * look after for someone else. Calls back once all four have loaded. The cared buildings
+   * themselves come from observeCaretaking; `buildings` here holds the owner's own.
+   */
+  function observeManaged(owner: string | null, cared: Pick<Building, "id" | "ownerId">[], onData: (d: OwnerData) => void, onError: (e: Error) => void): Unsubscribe {
     const state: Partial<OwnerData> = {};
+    const scope: Scope = { owner, cared: cared.map((b) => b.id) };
+    const caredIds = new Set(scope.cared);
     const emit = () => {
-      if (state.buildings && state.units && state.tenancies && state.listings) onData(state as OwnerData);
+      const { buildings, units, tenancies, listings } = state;
+      if (!buildings || !units || !tenancies || !listings) return;
+      // The other owners' listings are public; only those of rooms in the cared buildings belong here.
+      const rooms = new Set(units.filter((u) => caredIds.has(u.buildingId)).map((u) => u.id));
+      onData({ buildings, units, tenancies, listings: listings.filter((p) => p.ownerId === owner || (p.unitId !== null && rooms.has(p.unitId))) });
     };
-    const watch = <K extends keyof OwnerData>(key: K, name: keyof typeof COLLECTIONS, map: (id: string, d: Doc) => OwnerData[K][number] | null) =>
-      onSnapshot(
-        query(col(name), where("ownerId", "==", owner)),
-        (s) => {
-          state[key] = s.docs.flatMap((x) => map(x.id, x.data()) ?? []) as OwnerData[K];
+    const keep = <K extends keyof OwnerData>(key: K, parts: Live<OwnerData[K][number]>[]) =>
+      mergeLive(
+        parts,
+        (all) => {
+          state[key] = all as OwnerData[K];
           emit();
         },
         onError,
       );
+    const listing = (id: string, d: Doc) => listingFromFirestore(id, d, now());
+    const owners = [...new Set([...(owner ? [owner] : []), ...cared.map((b) => b.ownerId)])];
     const stops = [
-      watch("buildings", "buildings", buildingFromFirestore),
-      watch("units", "units", unitFromFirestore),
-      watch("tenancies", "tenancies", tenancyFromFirestore),
-      watch("listings", "properties", (id, d) => listingFromFirestore(id, d, now())),
+      keep("buildings", owner ? [live("buildings", "ownerId", owner, buildingFromFirestore)] : []),
+      keep("units", scoped(scope, "units", unitFromFirestore)),
+      keep("tenancies", scoped(scope, "tenancies", tenancyFromFirestore)),
+      keep("listings", owners.map((o) => live("properties", "ownerId", o, listing))),
     ];
     return () => stops.forEach((stop) => stop());
+  }
+
+  const observeOwner = (owner: string, onData: (d: OwnerData) => void, onError: (e: Error) => void) => observeManaged(owner, [], onData, onError);
+
+  /**
+   * The buildings `uid` looks after for other owners, kept current. A caretaker works while the
+   * owner's free trial or Multi-user plan lasts (teamUntil, which the rules check too); when that
+   * time passes the building moves to `paused` without waiting for another change.
+   */
+  function observeCaretaking(uid: string, onData: (c: Caretaking) => void, onError: (e: Error) => void): Unsubscribe {
+    let all: Building[] = [];
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const emit = () => {
+      clearTimeout(timer);
+      const at = now();
+      const working = all.filter((b) => b.teamUntil > at);
+      onData({ working, paused: all.filter((b) => b.teamUntil <= at) });
+      const next = Math.min(...working.map((b) => b.teamUntil));
+      // setTimeout holds about 24 days at most; a later end is picked up by the next change.
+      if (Number.isFinite(next) && next - at < 2_000_000_000) timer = setTimeout(emit, next - at + 1000);
+    };
+    const stop = onSnapshot(
+      query(col("buildings"), where(new FieldPath("members", uid), "==", "caretaker")),
+      (s) => {
+        all = s.docs.flatMap((x) => buildingFromFirestore(x.id, x.data()) ?? []).filter((b) => b.ownerId !== uid).sort((a, b) => a.createdAt - b.createdAt);
+        emit();
+      },
+      onError,
+    );
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
+  }
+
+  /** Places owners invited the signed-in person to look after, by the email they sign in with. */
+  async function caretakerInvites(): Promise<CaretakerInvite[]> {
+    me();
+    try {
+      const r = await call("caretaker_invites");
+      const text = (v: unknown) => (typeof v === "string" ? v : "");
+      return (Array.isArray(r.invites) ? r.invites : []).flatMap((i: unknown) => {
+        const d = (typeof i === "object" && i !== null ? i : {}) as Record<string, unknown>;
+        return text(d.buildingId) === "" ? [] : [{ buildingId: text(d.buildingId), name: text(d.name), area: text(d.area), ownerName: text(d.ownerName) }];
+      });
+    } catch (e) {
+      // No verified email on this sign-in: nobody could have invited it.
+      if (e instanceof WorkerError && e.code === "no_email") return [];
+      throw new ManageError("network");
+    }
+  }
+
+  /** Accepts an invite: the Worker lists the person as the building's caretaker. */
+  async function acceptCaretaker(buildingId: string): Promise<void> {
+    me();
+    try {
+      await call("caretaker_accept", { id: buildingId });
+    } catch (e) {
+      const code = e instanceof WorkerError ? e.code : "";
+      if (code === "no_invite" || code === "no_email") throw new ManageError("notFound", "This invite is no longer open. Ask the owner to invite the email you sign in with.");
+      if (code === "tenant_here") throw new ManageError("invalid", "You live here as a tenant, so you can’t also be this place’s caretaker. Ask the owner if this is a mistake.");
+      if (code === "own_building") throw new ManageError("invalid", "This is your own property.");
+      if (code === "busy") throw new ManageError("invalid", "Couldn’t accept just now. Please try again.");
+      throw new ManageError("network");
+    }
   }
 
   /** The same four collections read once from the server (not the local cache). */
@@ -488,7 +638,8 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
    */
   async function reportedRent(t: Tenancy, month: string): Promise<{ id: string; amount: number } | null> {
     const s = await network(
-      getDocs(query(col("rentMonths"), where("ownerId", "==", t.ownerId), where("tenancyId", "==", t.id), where("status", "==", "SENT"))),
+      // The building is named so that a caretaker may ask too (the rules need it to tell whose it is).
+      getDocs(query(col("rentMonths"), where("ownerId", "==", t.ownerId), where("buildingId", "==", t.buildingId), where("tenancyId", "==", t.id), where("status", "==", "SENT"))),
     );
     const hit = s.docs.find((x) => x.data().month === month);
     return hit ? { id: hit.id, amount: typeof hit.data().amount === "number" ? hit.data().amount : dueFor(t, month) } : null;
@@ -655,9 +806,7 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
 
   // ───────────── Invite codes ─────────────
 
-  function observeInvites(owner: string, onData: (all: Invite[]) => void, onError: (e: Error) => void): Unsubscribe {
-    return onSnapshot(query(col("invites"), where("ownerId", "==", owner)), (s) => onData(s.docs.map((x) => inviteFromFirestore(x.id, x.data()))), onError);
-  }
+  const observeInvites = (scope: Scope, onData: (all: Invite[]) => void, onError: (e: Error) => void) => mergeLive(scoped(scope, "invites", inviteFromFirestore), onData, onError);
 
   /**
    * A code for `t` to enter under My Stay in the app: `open` when there is one, otherwise a new
@@ -727,13 +876,8 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
   // ───────────── Rent reported by UPI ─────────────
 
   /** Payments tenants reported ("I've paid" + UTR) that the owner hasn't answered, oldest first. */
-  function observeRentToConfirm(owner: string, onData: (all: RentMonth[]) => void, onError: (e: Error) => void): Unsubscribe {
-    return onSnapshot(
-      query(col("rentMonths"), where("ownerId", "==", owner), where("status", "==", "SENT")),
-      (s) => onData(s.docs.flatMap((x) => rentMonthFromFirestore(x.id, x.data()) ?? []).sort((a, b) => a.sentAt - b.sentAt)),
-      onError,
-    );
-  }
+  const observeRentToConfirm = (scope: Scope, onData: (all: RentMonth[]) => void, onError: (e: Error) => void) =>
+    mergeLive(scoped(scope, "rentMonths", rentMonthFromFirestore, where("status", "==", "SENT")), (all) => onData(all.sort((a, b) => a.sentAt - b.sentAt)), onError);
 
   /**
    * Paid: the money is in the owner's account (also recorded in the tenancy's payments).
@@ -782,6 +926,10 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
     observeRentToConfirm,
     answerRent,
     observeOwner,
+    observeManaged,
+    observeCaretaking,
+    caretakerInvites,
+    acceptCaretaker,
     loadOwner,
     saveBuilding,
     deleteBuilding,

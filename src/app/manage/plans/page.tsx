@@ -2,6 +2,7 @@
 
 import { BadgeCheck, Check, PhoneCall } from "lucide-react";
 import { CardHead, Pill } from "@/components/admin/ui";
+import { OwnerOnly } from "@/components/manage/caretaking";
 import { useManage, useManageAction } from "@/components/manage/manage-context";
 import { Screen, dateIN, rupees } from "@/components/manage/ui";
 import { Button } from "@/components/ui/button";
@@ -15,9 +16,10 @@ const INCLUDES: Record<PlanOffer["tier"], string[]> = {
 };
 
 export default function Plans() {
+  const { isOwner } = useManage();
   return (
     <Screen title="Plans" description="What your account has now, and how to keep the premium tools.">
-      {() => <Body />}
+      {() => (isOwner ? <Body /> : <OwnerOnly title="Plans are the owner’s">The owner of each place you look after chooses its plan. Your access follows theirs.</OwnerOnly>)}
     </Screen>
   );
 }
