@@ -8,7 +8,7 @@ import { DialogActions, useFormCheck } from "@/components/manage/dialog-form";
 import { useLive, useManage, useManageAction } from "@/components/manage/manage-context";
 import { PremiumScreen } from "@/components/manage/plan-gate";
 import { BuildingSelect, EXPENSE_LABEL, Figure, LiveNote } from "@/components/manage/premium-ui";
-import { Problem, RowButtons, RupeeField, Table, Toolbar, buildingOptions, dateIN, fromDateInput, rupees, td, toDateInput } from "@/components/manage/ui";
+import { Problem, RupeeField, Table, Toolbar, buildingOptions, dateIN, fromDateInput, rupees, td, toDateInput } from "@/components/manage/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { monthKey, monthLabel, previousMonth, unitName } from "@/lib/manage/models";
@@ -68,43 +68,58 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
   return (
     <>
       <Toolbar>
-        <Segmented label="Period" options={PERIODS} value={period} onChange={setPeriod} />
-        <span className="flex flex-wrap items-center gap-2">
-          <BuildingSelect d={d} value={building} onChange={setBuilding} />
-          <Button size="sm" disabled={locked} onClick={() => setEditing("new")}><Plus aria-hidden /> Add expense</Button>
+        {/* Six periods don't fit across a phone: there they are a dropdown. */}
+        <span className="max-md:hidden"><Segmented label="Period" options={PERIODS} value={period} onChange={setPeriod} /></span>
+        {/* On a phone: period and property side by side, the button under them (beside the period when there is one property). */}
+        <span className="grid w-full grid-cols-2 items-center gap-2 md:flex md:w-auto">
+          <span className="min-w-0 md:hidden"><Select aria-label="Period" value={period} onChange={(v) => setPeriod(v as Period)} options={PERIODS} /></span>
+          <span className="min-w-0 empty:hidden"><BuildingSelect d={d} value={building} onChange={setBuilding} /></span>
+          <Button size="sm" className="justify-self-start" disabled={locked} onClick={() => setEditing("new")}><Plus aria-hidden /> Add expense</Button>
         </span>
       </Toolbar>
       <LiveNote live={live} what="the expenses" />
 
-      <section className="admin-card mb-4 rounded-2xl p-5">
-        <dl className="grid gap-4 sm:grid-cols-3">
-          <Figure label="Rent received" value={rupees(s.income)} hint={title} tone="ok" />
-          <Figure label="Spent" value={rupees(s.spent)} hint={`${s.expenses.length} ${s.expenses.length === 1 ? "expense" : "expenses"}`} />
-          <Figure label={s.profit < 0 ? "Loss" : "Profit"} value={rupees(Math.abs(s.profit))} hint="rent received minus expenses" tone={s.profit < 0 ? "brand" : "ink"} />
+      <section className="admin-card @container mb-4 rounded-2xl p-5">
+        <h2 className="mb-4 text-sm font-bold">{title}</h2>
+        {/* Two across on a phone, the result under them; three across from a tablet up. */}
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
+          <Figure compact label="Rent received" value={rupees(s.income)} hint={building ? "at this property" : "at all properties"} tone="ok" />
+          <Figure compact label="Spent" value={rupees(s.spent)} hint={`${s.expenses.length} ${s.expenses.length === 1 ? "expense" : "expenses"}`} />
+          <Figure compact label={s.profit < 0 ? "Loss" : "Profit"} value={rupees(Math.abs(s.profit))} hint="rent received minus expenses" tone={s.profit < 0 ? "brand" : "ink"} />
         </dl>
         {categories.length > 0 && (
-          <ul className="mt-5 space-y-2 text-sm">
-            {categories.map((c) => (
-              <li key={c} className="flex items-center gap-3">
-                <span className="w-28 shrink-0 text-muted-2">{EXPENSE_LABEL[c]}</span>
-                <span className="h-2 flex-1 overflow-hidden rounded-full bg-ink/[0.08]" aria-hidden>
-                  <span className="block h-full rounded-full bg-coral" style={{ width: `${Math.round(((s.byCategory[c] ?? 0) / s.spent) * 100)}%` }} />
-                </span>
-                <span className="w-24 shrink-0 text-right font-semibold tabular-nums">{rupees(s.byCategory[c] ?? 0)}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="mt-5 border-t border-ink/[0.07] pt-4">
+            <h3 className="mb-3 text-xs font-bold text-muted-2">Where the money went</h3>
+            {/* Biggest first, down the first column and then the second. */}
+            <ul className="grid gap-x-8 gap-y-2.5 text-sm @[44rem]:grid-flow-col @[44rem]:grid-cols-2 @[44rem]:grid-rows-[repeat(var(--rows),auto)]" style={{ "--rows": Math.ceil(categories.length / 2) } as React.CSSProperties}>
+              {categories.map((c) => {
+                const share = Math.round(((s.byCategory[c] ?? 0) / s.spent) * 100);
+                return (
+                  <li key={c} className="grid grid-cols-[6.5rem_minmax(0,1fr)_auto] items-center gap-3">
+                    <span className="truncate text-muted-2">{EXPENSE_LABEL[c]}</span>
+                    <span className="h-2 overflow-hidden rounded-full bg-ink/[0.08]" aria-hidden>
+                      <span className="block h-full rounded-full bg-coral" style={{ width: `${Math.max(share, 2)}%` }} />
+                    </span>
+                    <span className="text-right whitespace-nowrap tabular-nums">
+                      <span className="font-semibold">{rupees(s.byCategory[c] ?? 0)}</span>
+                      <span className="ml-1.5 inline-block w-9 text-xs text-muted-2">{share}%</span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         )}
       </section>
 
       <section className="admin-card rounded-2xl">
-        <CardHead title="Expenses" icon={ReceiptIndianRupee} right={<span className="text-xs text-muted-2">{title}</span>} />
+        <CardHead title="Expenses" icon={ReceiptIndianRupee} right={<span className="text-xs text-muted-2">{s.expenses.length > 0 ? `${s.expenses.length} ${s.expenses.length === 1 ? "entry" : "entries"}` : title}</span>} />
         {s.expenses.length === 0 ? (
           <p className="px-5 py-8 text-center text-sm text-muted-2">{live.data === null ? "Loading…" : "Nothing recorded for this period. Salaries you pay under Staff and services under Inventory are added here for you."}</p>
         ) : (
-          <>
-            <div className="hidden md:block">
-              <Table head={["Day", "What", "Where", "Amount", "Actions"]} min="44rem">
+          <div className="@container">
+            <div className="hidden @[40rem]:block">
+              <Table head={["Day", "What", "Where", "Amount", "Actions"]} min="40rem">
                 {s.expenses.map((e) => (
                   <tr key={e.id}>
                     <td className={`${td("first")} whitespace-nowrap`}>{dateIN(e.date)}</td>
@@ -112,36 +127,37 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
                       <span className="block font-semibold">{EXPENSE_LABEL[e.category]}</span>
                       {e.note && <span className="block text-xs text-muted-2">{e.note}</span>}
                     </td>
-                    <td className={td()}>{where(e)}</td>
+                    <td className={`${td()} text-muted-2`}>{where(e)}</td>
                     <td className={`${td()} font-semibold whitespace-nowrap tabular-nums`}>{rupees(e.amount)}</td>
                     <td className={td("last")}>
-                      <RowButtons>
+                      <span className="flex items-center justify-end gap-1.5 whitespace-nowrap">
                         <Button size="xs" variant="neutral" disabled={locked} onClick={() => setEditing(e)}>Edit</Button>
                         <ConfirmButton size="xs" confirmText="Yes, delete" disabled={busy} onConfirm={() => void run(() => tools.deleteExpense(e.id), "Expense deleted.")}>Delete</ConfirmButton>
-                      </RowButtons>
+                      </span>
                     </td>
                   </tr>
                 ))}
               </Table>
             </div>
-            <ul className="divide-y divide-ink/[0.07] md:hidden">
+            <ul className="divide-y divide-ink/[0.07] @[40rem]:hidden">
               {s.expenses.map((e) => (
-                <li key={e.id} className="space-y-2 px-4 py-3 text-sm">
+                <li key={e.id} className="px-4 py-3 text-sm">
                   <div className="flex items-start justify-between gap-3">
                     <span className="min-w-0">
                       <span className="block font-semibold">{EXPENSE_LABEL[e.category]}</span>
-                      <span className="block text-xs text-muted-2">{[dateIN(e.date), where(e), e.note].filter(Boolean).join(" · ")}</span>
+                      {e.note && <span className="block">{e.note}</span>}
+                      <span className="block text-xs text-muted-2">{dateIN(e.date)} · {where(e)}</span>
                     </span>
                     <span className="font-semibold whitespace-nowrap tabular-nums">{rupees(e.amount)}</span>
                   </div>
-                  <div className="flex justify-end gap-2">
-                    <Button size="sm" variant="ghost" disabled={locked} onClick={() => setEditing(e)}>Edit</Button>
-                    <ConfirmButton confirmText="Yes, delete" disabled={busy} onConfirm={() => void run(() => tools.deleteExpense(e.id), "Expense deleted.")}>Delete</ConfirmButton>
+                  <div className="mt-2.5 flex gap-1.5">
+                    <Button size="xs" variant="neutral" disabled={locked} onClick={() => setEditing(e)}>Edit</Button>
+                    <ConfirmButton size="xs" confirmText="Yes, delete" disabled={busy} onConfirm={() => void run(() => tools.deleteExpense(e.id), "Expense deleted.")}>Delete</ConfirmButton>
                   </div>
                 </li>
               ))}
             </ul>
-          </>
+          </div>
         )}
       </section>
 

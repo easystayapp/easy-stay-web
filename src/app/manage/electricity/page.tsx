@@ -43,53 +43,76 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
   const at = (unitId: string, m: string) => byId.get(meterId(unitId, m)) ?? null;
   const rows = b.units.map((u) => ({ u, r: at(u.unit.id, month), tenants: tenantsDuring(d.tenancies, u.unit.id, month) }));
   const total = rows.reduce((sum, x) => sum + (x.r ? meterCost(x.r) : 0), 0);
+  const read = rows.filter((x) => x.r !== null).length;
   const open = entering ? (b.units.find((u) => u.unit.id === entering) ?? null) : null;
 
   return (
     <>
       <Toolbar>
-        <MonthStepper month={month} onChange={setMonth} max={thisMonth} />
-        <BuildingSelect d={d} value={b.building.id} onChange={setBuildingId} all={false} />
+        <MonthStepper className="max-sm:w-full" month={month} onChange={setMonth} max={thisMonth} />
+        <span className="w-full empty:hidden sm:w-auto"><BuildingSelect d={d} value={b.building.id} onChange={setBuildingId} all={false} /></span>
       </Toolbar>
       <LiveNote live={live} what="the meter readings" />
 
-      <RateCard building={b.building} locked={locked} />
+      {/* The price and how far this month's readings have got, side by side where there is room. */}
+      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+        <RateCard building={b.building} locked={locked} />
+        {rows.length > 0 && (
+          <section className="admin-card rounded-2xl p-4">
+            <span className="flex items-baseline justify-between gap-3">
+              <span className="text-xs font-bold text-ink">Meters read for {monthLabel(month)}</span>
+              <span className="text-xs text-muted-2 tabular-nums">{rupees(total)} billed</span>
+            </span>
+            <span className="mt-1 block text-[1.75rem] leading-tight font-bold tracking-tight tabular-nums">
+              {read} <span className="text-base font-semibold tracking-normal text-muted-2">of {rows.length} {rows.length === 1 ? "room" : "rooms"}</span>
+            </span>
+            <span className="mt-2 block h-2 overflow-hidden rounded-full bg-ink/[0.08]" role="progressbar" aria-label="Meters read" aria-valuemin={0} aria-valuemax={rows.length} aria-valuenow={read}>
+              <span className="block h-full rounded-full bg-ok" style={{ width: `${(read / rows.length) * 100}%` }} />
+            </span>
+            <span className="mt-2 block text-xs text-muted-2">
+              {read === rows.length ? "Every room is read for this month." : `${rows.length - read} still to read. Each bill is split between the room’s tenants and added to their rent.`}
+            </span>
+          </section>
+        )}
+      </div>
 
       <section className="admin-card rounded-2xl">
-        <CardHead title={`Meters, ${monthLabel(month)}`} icon={Zap} right={<span className="text-xs text-muted-2">{rupees(total)} billed</span>} />
+        <CardHead title={`Meters, ${monthLabel(month)}`} icon={Zap} right={b.units.length === 0 ? <span className="text-xs text-muted-2">{rupees(total)} billed</span> : undefined} />
         {b.units.length === 0 ? (
           <p className="px-5 py-8 text-center text-sm text-muted-2">This property has no rooms yet.</p>
         ) : (
-          <>
-            <div className="hidden md:block">
-              <Table head={["Room", "Previous", "Reading", "Units", "Bill", "Split between", "Actions"]} min="52rem">
+          <div className="@container">
+            <div className="hidden @[40rem]:block">
+              <Table head={["Room", "Meter", "Bill", "Split between", "Actions"]} min="40rem">
                 {rows.map(({ u, r, tenants }) => (
                   <tr key={u.unit.id}>
                     <td className={`${td("first")} font-semibold whitespace-nowrap`}>{unitName(u.unit)}</td>
-                    <td className={`${td()} tabular-nums`}>{r ? r.previous : (at(u.unit.id, previousMonth(month))?.reading ?? "–")}</td>
-                    <td className={`${td()} tabular-nums`}>{r ? r.reading : "–"}</td>
-                    <td className={`${td()} tabular-nums`}>{r ? meterUnits(r) : "–"}</td>
-                    <td className={`${td()} font-semibold whitespace-nowrap tabular-nums`}>{r ? rupees(meterCost(r)) : "–"}</td>
+                    <td className={`${td()} whitespace-nowrap`}><Meter r={r} last={at(u.unit.id, previousMonth(month))} /></td>
+                    <td className={`${td()} font-semibold whitespace-nowrap tabular-nums`}>{r ? rupees(meterCost(r)) : <span className="font-normal text-muted-2">–</span>}</td>
                     <td className={td()}><Split r={r} tenants={tenants} /></td>
-                    <td className={`${td("last")} text-right`}><Action size="xs" r={r} locked={locked} after={at(u.unit.id, nextMonth(month)) !== null} onClick={() => setEntering(u.unit.id)} /></td>
+                    <td className={`${td("last")} text-right`}><Action r={r} locked={locked} after={at(u.unit.id, nextMonth(month)) !== null} onClick={() => setEntering(u.unit.id)} /></td>
                   </tr>
                 ))}
               </Table>
             </div>
-            <ul className="divide-y divide-ink/[0.07] md:hidden">
+            <ul className="divide-y divide-ink/[0.07] @[40rem]:hidden">
               {rows.map(({ u, r, tenants }) => (
-                <li key={u.unit.id} className="space-y-2 px-4 py-3 text-sm">
+                <li key={u.unit.id} className="px-4 py-3 text-sm">
                   <div className="flex items-start justify-between gap-3">
-                    <span className="font-semibold">{unitName(u.unit)}</span>
-                    <span className="font-semibold tabular-nums">{r ? rupees(meterCost(r)) : "No reading"}</span>
+                    <span className="min-w-0">
+                      <span className="block font-semibold">{unitName(u.unit)}</span>
+                      <Split r={r} tenants={tenants} />
+                    </span>
+                    <span className="shrink-0 text-right">
+                      {r ? <span className="block font-semibold tabular-nums">{rupees(meterCost(r))}</span> : <span className="block text-xs font-semibold text-muted-2">Not read yet</span>}
+                    </span>
                   </div>
-                  {r && <p className="text-xs text-muted-2 tabular-nums">{r.previous} to {r.reading} · {meterUnits(r)} units at {rateLabel(r.rate)}</p>}
-                  <Split r={r} tenants={tenants} />
-                  <div className="flex justify-end"><Action r={r} locked={locked} after={at(u.unit.id, nextMonth(month)) !== null} onClick={() => setEntering(u.unit.id)} /></div>
+                  <span className="mt-1 block text-xs"><Meter r={r} last={at(u.unit.id, previousMonth(month))} inline /></span>
+                  <div className="mt-2.5 flex"><Action r={r} locked={locked} after={at(u.unit.id, nextMonth(month)) !== null} onClick={() => setEntering(u.unit.id)} /></div>
                 </li>
               ))}
             </ul>
-          </>
+          </div>
         )}
       </section>
 
@@ -110,6 +133,19 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
   );
 }
 
+/** Last month's reading to this month's, and the units between; or what the meter last showed. */
+function Meter({ r, last, inline = false }: { r: MeterReading | null; last: MeterReading | null; inline?: boolean }) {
+  if (r) {
+    return (
+      <span className={inline ? "text-muted-2 tabular-nums" : "tabular-nums"}>
+        {r.previous} → {r.reading}
+        <span className={inline ? "" : "block text-xs text-muted-2"}>{inline ? " · " : ""}{meterUnits(r)} units at {rateLabel(r.rate)}</span>
+      </span>
+    );
+  }
+  return <span className="text-xs text-muted-2 tabular-nums">{last ? `Last reading ${last.reading}` : "No earlier reading"}</span>;
+}
+
 function Split({ r, tenants }: { r: MeterReading | null; tenants: { id: string; name: string }[] }) {
   if (r) {
     const shares = Object.entries(r.shares);
@@ -123,10 +159,10 @@ function Split({ r, tenants }: { r: MeterReading | null; tenants: { id: string; 
   return <span className="text-xs text-muted-2">{tenants.length === 0 ? "Empty this month" : tenants.map((t) => t.name).join(", ")}</span>;
 }
 
-function Action({ r, locked, after, onClick, size = "sm" }: { r: MeterReading | null; locked: boolean; after: boolean; onClick: () => void; size?: "sm" | "xs" }) {
+function Action({ r, locked, after, onClick }: { r: MeterReading | null; locked: boolean; after: boolean; onClick: () => void }) {
   const { now } = useManage();
   if (r && (meterLocked(r, now) || after)) return <Pill>Locked</Pill>;
-  return <Button size={size} variant={r ? (size === "xs" ? "neutral" : "ghost") : size === "xs" ? "soft" : "neutral"} disabled={locked} onClick={onClick}>{r ? "Correct" : "Enter reading"}</Button>;
+  return <Button size="xs" variant={r ? "neutral" : "soft"} disabled={locked} onClick={onClick}>{r ? "Correct" : "Enter reading"}</Button>;
 }
 
 function RateCard({ building, locked }: { building: Building; locked: boolean }) {
@@ -140,7 +176,7 @@ function RateCard({ building, locked }: { building: Building; locked: boolean })
   // The price is the owner's to set; a caretaker enters readings at it.
   if (!owns(building)) {
     return (
-      <section className="admin-card mb-4 rounded-2xl p-4 text-sm">
+      <section className="admin-card rounded-2xl p-4 text-sm">
         <span className="block font-bold">Price of one unit at {building.name}</span>
         <span className="block text-muted-2">
           {building.electricityRate > 0 ? `${rateLabel(building.electricityRate)} a unit, set by the owner.` : `Not set yet. Ask ${building.ownerName || "the owner"} to set it before you enter readings.`}
@@ -153,7 +189,7 @@ function RateCard({ building, locked }: { building: Building; locked: boolean })
   const problem = typed && paise === null ? "Enter a price up to ₹100, like 8.50." : checked && !typed ? "Enter the price of one unit." : undefined;
   const unset = building.electricityRate <= 0;
   return (
-    <section className="admin-card mb-4 rounded-2xl p-4">
+    <section className="admin-card rounded-2xl p-4">
       <form
         ref={form}
         noValidate

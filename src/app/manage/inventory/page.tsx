@@ -1,14 +1,14 @@
 "use client";
 
-import { Armchair, Pencil, Plus, Wrench } from "lucide-react";
-import { useState } from "react";
+import { Armchair, Plus, Wrench } from "lucide-react";
+import { Fragment, useState } from "react";
 import { Select } from "@/components/admin/select";
 import { CardHead, ConfirmButton, EmptyState, Field, Pill, field } from "@/components/admin/ui";
 import { DialogActions, Stepper, useFormCheck } from "@/components/manage/dialog-form";
 import { useLive, useManage, useManageAction } from "@/components/manage/manage-context";
 import { PremiumScreen } from "@/components/manage/plan-gate";
 import { BuildingSelect, ITEM_LABEL, LiveNote } from "@/components/manage/premium-ui";
-import { Problem, RowButtons, RupeeField, Table, Toolbar, buildingOptions, dateIN, fromDateInput, rupees, td, toDateInput } from "@/components/manage/ui";
+import { Problem, RupeeField, Table, Toolbar, buildingOptions, dateIN, fromDateInput, rupees, td, toDateInput } from "@/components/manage/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { DAY_MS, unitName } from "@/lib/manage/models";
@@ -17,6 +17,41 @@ import type { BuildingView, Dashboard } from "@/lib/manage/views";
 
 const INTERVAL_LABEL: Record<number, string> = { 0: "No service needed", 90: "Every 3 months", 182: "Every 6 months", 365: "Once a year" };
 const itemTitle = (i: InventoryItem) => `${ITEM_LABEL[i.kind]}${i.name ? ` · ${i.name}` : ""}`;
+const intervalOf = (i: InventoryItem) => INTERVAL_LABEL[i.serviceEveryDays] ?? `Every ${i.serviceEveryDays} days`;
+
+/** The kind in bold with how many, the make or note underneath. */
+function ItemName({ i, place }: { i: InventoryItem; place?: string }) {
+  return (
+    <span className="block min-w-0">
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
+        {ITEM_LABEL[i.kind]}
+        {i.count > 1 && <Pill>× {i.count}</Pill>}
+      </span>
+      {i.name && <span className="block text-xs text-muted-2">{i.name}</span>}
+      {place && <span className="block text-xs text-muted-2">{place}</span>}
+    </span>
+  );
+}
+
+/** "Overdue" or "In 10 days", only when a service is due within two weeks. */
+function DuePill({ i, now }: { i: InventoryItem; now: number }) {
+  const next = nextServiceAt(i);
+  if (next === null || !serviceDueWithin(i, now, 14)) return null;
+  return next <= now ? <Pill tone="red">Overdue</Pill> : <Pill tone="amber">In {Math.max(1, Math.ceil((next - now) / DAY_MS))} days</Pill>;
+}
+
+/** Serviced (when it has a schedule), Edit and Delete, the same on the table and the lists. */
+function ItemActions({ i, locked, onEdit, onService }: { i: InventoryItem; locked: boolean; onEdit: () => void; onService: () => void }) {
+  const { tools, owns } = useManage();
+  const { busy, run } = useManageAction();
+  return (
+    <>
+      {nextServiceAt(i) !== null && <Button size="xs" variant="soft" disabled={locked} onClick={onService}>Serviced</Button>}
+      <Button size="xs" variant="neutral" disabled={locked} aria-label={`Edit ${itemTitle(i)}`} onClick={onEdit}>Edit</Button>
+      {owns(i) && <ConfirmButton size="xs" confirmText="Yes, delete" disabled={busy} onConfirm={() => void run(() => tools.deleteItem(i.id), "Item deleted.")}>Delete</ConfirmButton>}
+    </>
+  );
+}
 
 export default function Inventory() {
   return (
@@ -51,14 +86,22 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
     return (bi < 0 ? 9999 : bi) * 10000 + ui + 1;
   };
   const sorted = [...all].sort((a, b) => placeKey(a) - placeKey(b) || itemTitle(a).localeCompare(itemTitle(b)));
+  const placeOf = (i: InventoryItem) => {
+    const b = d.buildings.find((x) => x.building.id === i.buildingId);
+    const u = i.unitId ? b?.units.find((x) => x.unit.id === i.unitId) : null;
+    return `${b?.building.name ?? "Property removed"} · ${u ? unitName(u.unit) : "Whole property"}`;
+  };
 
   return (
     <>
       <Toolbar>
-        <p className="text-sm text-muted-2">{all.reduce((n, i) => n + i.count, 0)} things in {new Set(all.map((i) => i.unitId ?? i.buildingId)).size} places</p>
-        <span className="flex flex-wrap items-center gap-2">
-          <BuildingSelect d={d} value={building} onChange={setBuilding} />
-          <Button size="sm" disabled={locked} onClick={() => setEditing("new")}><Plus aria-hidden /> Add item</Button>
+        <p className="text-sm text-muted-2">
+          {all.reduce((n, i) => n + i.count, 0)} things in {new Set(all.map((i) => i.unitId ?? i.buildingId)).size} places
+          {due.length > 0 && <> · <span className="font-semibold text-brand">{due.length === 1 ? "1 service due" : `${due.length} services due`}</span></>}
+        </p>
+        <span className="flex w-full items-center gap-2 sm:w-auto">
+          <span className="min-w-0 flex-1 empty:hidden sm:flex-none"><BuildingSelect d={d} value={building} onChange={setBuilding} /></span>
+          <Button size="sm" className="shrink-0" disabled={locked} onClick={() => setEditing("new")}><Plus aria-hidden /> Add item</Button>
         </span>
       </Toolbar>
       <LiveNote live={live} what="the inventory" />
@@ -69,17 +112,27 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
       <div className="hidden space-y-4 @[42rem]:block">
         {due.length > 0 && (
           <section className="admin-card overflow-hidden rounded-2xl border-star/30">
-            <CardHead title="Service due" icon={Wrench} right={<span className="text-xs text-muted-2">{due.length}</span>} />
-            <Table head={["Item", "Where", "Service", "Next service", "Actions"]} min="42rem">
-              {due.map((i) => <ItemRow key={i.id} i={i} d={d} locked={locked} onEdit={() => setEditing(i)} onService={() => setServicing(i)} />)}
+            <CardHead title="Service due" icon={Wrench} tint="#b45309" right={<span className="text-xs text-muted-2">in the next two weeks</span>} />
+            <Table head={["Item", "Next service", "Actions"]} min="36rem">
+              {due.map((i) => <ItemRow key={i.id} i={i} place={placeOf(i)} locked={locked} onEdit={() => setEditing(i)} onService={() => setServicing(i)} />)}
             </Table>
           </section>
         )}
         {all.length > 0 && (
           <section className="admin-card overflow-hidden rounded-2xl">
             <CardHead title="Everything listed" icon={Armchair} right={<span className="text-xs text-muted-2">{all.length} {all.length === 1 ? "entry" : "entries"}</span>} />
-            <Table head={["Item", "Where", "Service", "Next service", "Actions"]} min="42rem">
-              {sorted.map((i) => <ItemRow key={i.id} i={i} d={d} locked={locked} onEdit={() => setEditing(i)} onService={() => setServicing(i)} />)}
+            {/* Property by property, room by room, under a heading row each, as on a phone. */}
+            <Table head={["Item", "Next service", "Actions"]} min="36rem">
+              {sorted.map((i, n) => (
+                <Fragment key={i.id}>
+                  {(n === 0 || placeOf(sorted[n - 1]) !== placeOf(i)) && (
+                    <tr>
+                      <th colSpan={3} scope="colgroup" className="bg-ink/[0.025] py-1.5 pr-5 pl-5 text-left text-xs font-bold text-muted-2">{placeOf(i)}</th>
+                    </tr>
+                  )}
+                  <ItemRow i={i} locked={locked} onEdit={() => setEditing(i)} onService={() => setServicing(i)} />
+                </Fragment>
+              ))}
             </Table>
           </section>
         )}
@@ -88,7 +141,7 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
       <div className="@[42rem]:hidden">
       {due.length > 0 && (
         <section className="admin-card mb-4 rounded-2xl border-star/30">
-          <CardHead title="Service due" icon={Wrench} right={<span className="text-xs text-muted-2">{due.length}</span>} />
+          <CardHead title="Service due" icon={Wrench} tint="#b45309" right={<span className="text-xs text-muted-2">in the next two weeks</span>} />
           <ul className="divide-y divide-ink/[0.07] text-sm">
             {due.map((i) => <Row key={i.id} i={i} d={d} locked={locked} showPlace onEdit={() => setEditing(i)} onService={() => setServicing(i)} />)}
           </ul>
@@ -129,73 +182,51 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
 }
 
 function Row({ i, d, locked, showPlace = false, onEdit, onService }: { i: InventoryItem; d: Dashboard; locked: boolean; showPlace?: boolean; onEdit: () => void; onService: () => void }) {
-  const { tools, now, owns } = useManage();
-  const { busy, run } = useManageAction();
+  const { now } = useManage();
   const next = nextServiceAt(i);
   const b = d.buildings.find((x) => x.building.id === i.buildingId);
   const u = i.unitId ? b?.units.find((x) => x.unit.id === i.unitId) : null;
-  const overdue = next !== null && next <= now;
+  const place = showPlace ? [b?.building.name ?? "Property removed", u ? unitName(u.unit) : "Whole property"].join(", ") : undefined;
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-      <span className="min-w-0">
-        <span className="flex flex-wrap items-center gap-2 font-semibold">
-          {itemTitle(i)}
-          {i.count > 1 && <Pill>× {i.count}</Pill>}
-          {next !== null && serviceDueWithin(i, now, 14) && <Pill tone={overdue ? "red" : "amber"}>{overdue ? "Service overdue" : `Service in ${Math.max(1, Math.ceil((next - now) / DAY_MS))} days`}</Pill>}
-        </span>
-        <span className="block text-xs text-muted-2">
-          {[showPlace ? [b?.building.name, u ? unitName(u.unit) : null].filter(Boolean).join(", ") : null, next === null ? "No service reminders" : `${INTERVAL_LABEL[i.serviceEveryDays] ?? `Every ${i.serviceEveryDays} days`} · next ${dateIN(next)}`, i.lastServiceAt ? `last ${dateIN(i.lastServiceAt)}` : null].filter(Boolean).join(" · ")}
-        </span>
+    <li className="px-4 py-3">
+      <span className="flex items-start justify-between gap-3">
+        <ItemName i={i} place={place} />
+        <span className="shrink-0"><DuePill i={i} now={now} /></span>
       </span>
-      <span className="flex items-center gap-1">
-        {next !== null && <Button size="sm" variant="neutral" disabled={locked} onClick={onService}>Serviced</Button>}
-        <Button size="icon-sm" variant="ghost" disabled={locked} aria-label={`Edit ${itemTitle(i)}`} onClick={onEdit}><Pencil aria-hidden /></Button>
-        {owns(i) && <ConfirmButton confirmText="Yes, delete" disabled={busy} onConfirm={() => void run(() => tools.deleteItem(i.id), "Item deleted.")}>Delete</ConfirmButton>}
+      <span className="mt-1 block text-xs text-muted-2">
+        {next === null ? "No service reminders" : [`Next service ${dateIN(next)}`, intervalOf(i).toLowerCase(), i.lastServiceAt ? `last ${dateIN(i.lastServiceAt)}` : null].filter(Boolean).join(" · ")}
+      </span>
+      <span className="mt-2.5 flex flex-wrap items-center gap-1.5">
+        <ItemActions i={i} locked={locked} onEdit={onEdit} onService={onService} />
       </span>
     </li>
   );
 }
 
 /** One entry as a table row. */
-function ItemRow({ i, d, locked, onEdit, onService }: { i: InventoryItem; d: Dashboard; locked: boolean; onEdit: () => void; onService: () => void }) {
-  const { tools, now, owns } = useManage();
-  const { busy, run } = useManageAction();
+function ItemRow({ i, place, locked, onEdit, onService }: { i: InventoryItem; place?: string; locked: boolean; onEdit: () => void; onService: () => void }) {
+  const { now } = useManage();
   const next = nextServiceAt(i);
-  const b = d.buildings.find((x) => x.building.id === i.buildingId);
-  const u = i.unitId ? b?.units.find((x) => x.unit.id === i.unitId) : null;
-  const overdue = next !== null && next <= now;
   return (
     <tr>
-      <td className={td("first")}>
-        <span className="flex flex-wrap items-center gap-2 font-semibold">
-          {itemTitle(i)}
-          {i.count > 1 && <Pill>× {i.count}</Pill>}
-        </span>
-      </td>
-      <td className={td()}>
-        {b?.building.name ?? "Property removed"}
-        <span className="block text-xs text-muted-2">{u ? unitName(u.unit) : "Whole property"}</span>
-      </td>
-      <td className={td()}>{next === null ? <span className="text-muted-2">No reminders</span> : (INTERVAL_LABEL[i.serviceEveryDays] ?? `Every ${i.serviceEveryDays} days`)}</td>
+      <td className={td("first")}><ItemName i={i} place={place} /></td>
       <td className={td()}>
         {next === null ? (
-          <span className="text-muted-2">—</span>
+          <span className="text-muted-2">No reminders</span>
         ) : (
           <>
             <span className="flex flex-wrap items-center gap-2 whitespace-nowrap">
               {dateIN(next)}
-              {serviceDueWithin(i, now, 14) && <Pill tone={overdue ? "red" : "amber"}>{overdue ? "Overdue" : `In ${Math.max(1, Math.ceil((next - now) / DAY_MS))} days`}</Pill>}
+              <DuePill i={i} now={now} />
             </span>
-            {i.lastServiceAt && <span className="block text-xs text-muted-2">last {dateIN(i.lastServiceAt)}</span>}
+            <span className="block text-xs text-muted-2">{[intervalOf(i), i.lastServiceAt ? `last ${dateIN(i.lastServiceAt)}` : null].filter(Boolean).join(" · ")}</span>
           </>
         )}
       </td>
       <td className={td("last")}>
-        <RowButtons>
-          {next !== null && <Button size="xs" variant="soft" disabled={locked} onClick={onService}>Serviced</Button>}
-          <Button size="xs" variant="neutral" disabled={locked} onClick={onEdit}>Edit</Button>
-          {owns(i) && <ConfirmButton size="xs" confirmText="Yes, delete" disabled={busy} onConfirm={() => void run(() => tools.deleteItem(i.id), "Item deleted.")}>Delete</ConfirmButton>}
-        </RowButtons>
+        <span className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+          <ItemActions i={i} locked={locked} onEdit={onEdit} onService={onService} />
+        </span>
       </td>
     </tr>
   );

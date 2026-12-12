@@ -8,7 +8,7 @@ import { DialogActions, useFormCheck } from "@/components/manage/dialog-form";
 import { useLive, useManage, useManageAction } from "@/components/manage/manage-context";
 import { PremiumScreen } from "@/components/manage/plan-gate";
 import { BuildingSelect, LiveNote, ROLE_LABEL } from "@/components/manage/premium-ui";
-import { Problem, RowButtons, RupeeField, Table, Toolbar, buildingOptions, dateIN, fromDateInput, monthShort, phoneHref, rupees, td, toDateInput } from "@/components/manage/ui";
+import { Problem, RupeeField, Table, Toolbar, buildingOptions, dateIN, fromDateInput, monthShort, phoneHref, rupees, td, toDateInput } from "@/components/manage/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { MAX_SALARY, STAFF_ROLES, type Staff, type StaffRole, advanceDue, salaryPayment, staffInputValid, staffMonths } from "@/lib/manage/premium";
@@ -32,7 +32,7 @@ export default function StaffPage() {
 }
 
 function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
-  const { tools, scope, scopeKey } = useManage();
+  const { tools, scope, scopeKey, now } = useManage();
   const live = useLive<Staff[]>((onData, onError) => tools.observeStaff(scope, onData, onError), `staff:${scopeKey}`);
   const [building, setBuilding] = useState("");
   const [editing, setEditing] = useState<Staff | "new" | null>(null);
@@ -40,7 +40,9 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
   // By id, so the open history follows the live data as months are marked paid.
   const [historyId, setHistoryId] = useState<string | null>(null);
   const all = (live.data ?? []).filter((s) => !building || s.buildingId === building).sort((a, b) => Number(a.leftAt !== null) - Number(b.leftAt !== null) || a.name.localeCompare(b.name));
-  const monthly = all.filter((s) => s.leftAt === null).reduce((sum, s) => sum + s.salary, 0);
+  const working = all.filter((s) => s.leftAt === null);
+  const monthly = working.reduce((sum, s) => sum + s.salary, 0);
+  const owed = all.reduce((n, s) => n + staffMonths(s, now, 6).filter((m) => !s.paid[m]).length, 0);
   const placeOf = (s: Staff) => d.buildings.find((b) => b.building.id === s.buildingId)?.building.name ?? "Property removed";
   const history = all.find((s) => s.id === historyId) ?? null;
 
@@ -48,30 +50,31 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
     <>
       <Toolbar>
         <p className="text-sm text-muted-2">
-          {all.filter((s) => s.leftAt === null).length} working · <span className="font-semibold text-ink tabular-nums">{rupees(monthly)}</span> a month in salaries
+          {working.length} working · <span className="font-semibold text-ink tabular-nums">{rupees(monthly)}</span> a month in salaries
+          {owed > 0 && <> · <span className="font-semibold text-brand">{owed === 1 ? "1 salary unpaid" : `${owed} salaries unpaid`}</span></>}
         </p>
-        <span className="flex flex-wrap items-center gap-2">
-          <BuildingSelect d={d} value={building} onChange={setBuilding} />
-          <Button size="sm" disabled={locked} onClick={() => setEditing("new")}><Plus aria-hidden /> Add staff</Button>
+        <span className="flex w-full items-center gap-2 sm:w-auto">
+          <span className="min-w-0 flex-1 empty:hidden sm:flex-none"><BuildingSelect d={d} value={building} onChange={setBuilding} /></span>
+          <Button size="sm" className="shrink-0" disabled={locked} onClick={() => setEditing("new")}><Plus aria-hidden /> Add staff</Button>
         </span>
       </Toolbar>
       <LiveNote live={live} what="your staff" />
       {live.data !== null && all.length === 0 && <EmptyState title="No staff yet">Add the people who work at your property. Each salary you mark paid also shows under Expenses.</EmptyState>}
 
-      {/* A table where there is room for one; a card per person on a phone or a narrow column. */}
+      {/* A table where there is room for one; cards, two side by side where they fit, on a phone or a narrow column. */}
       <div className="@container">
         {all.length > 0 && (
-          <section className="admin-card hidden overflow-hidden rounded-2xl @[42rem]:block">
-            <Table head={["Name", "Property", "Salary", "Salary due", "Actions"]} min="42rem">
+          <section className="admin-card hidden overflow-hidden rounded-2xl @[60rem]:block">
+            <Table head={["Name", "Property", "Salary", "Salary due", "Actions"]} min="60rem">
               {all.map((s) => (
                 <StaffRow key={s.id} s={s} locked={locked} place={placeOf(s)} onEdit={() => setEditing(s)} onAdvance={() => setAdvance(s)} onHistory={() => setHistoryId(s.id)} />
               ))}
             </Table>
           </section>
         )}
-        <div className="grid gap-4 @[42rem]:hidden">
+        <div className="grid items-start gap-4 @[36rem]:grid-cols-2 @[60rem]:hidden">
           {all.map((s) => (
-            <StaffCard key={s.id} s={s} locked={locked} place={placeOf(s)} onEdit={() => setEditing(s)} onAdvance={() => setAdvance(s)} />
+            <StaffCard key={s.id} s={s} locked={locked} place={placeOf(s)} onEdit={() => setEditing(s)} onAdvance={() => setAdvance(s)} onHistory={() => setHistoryId(s.id)} />
           ))}
         </div>
       </div>
@@ -85,7 +88,7 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
 
 /** One person as a table row: who, where, the salary, what is owed, and everything that can be done. */
 function StaffRow({ s, place, locked, onEdit, onAdvance, onHistory }: { s: Staff; place: string; locked: boolean; onEdit: () => void; onAdvance: () => void; onHistory: () => void }) {
-  const { tools, now, owns } = useManage();
+  const { tools, now } = useManage();
   const { busy, run } = useManageAction();
   const unpaid = staffMonths(s, now, 6).filter((m) => !s.paid[m]);
   const oldest = unpaid.reduce<string | null>((a, m) => (a === null || m < a ? m : a), null);
@@ -99,7 +102,7 @@ function StaffRow({ s, place, locked, onEdit, onAdvance, onHistory }: { s: Staff
           <Pill>{ROLE_LABEL[s.role]}</Pill>
           {!working && <Pill tone="amber">Left {dateIN(s.leftAt!)}</Pill>}
         </span>
-        {s.phone ? <a href={phoneHref(s.phone)} className="text-xs font-semibold whitespace-nowrap">{s.phone}</a> : <span className="text-xs text-muted-2">No phone</span>}
+        {s.phone ? <a href={phoneHref(s.phone)} className="block text-xs font-semibold whitespace-nowrap">{s.phone}</a> : <span className="block text-xs text-muted-2">No phone</span>}
       </td>
       <td className={td()}>
         {place}
@@ -111,9 +114,9 @@ function StaffRow({ s, place, locked, onEdit, onAdvance, onHistory }: { s: Staff
       </td>
       <td className={td()}>
         {oldest === null ? (
-          <Pill tone="green">Paid up</Pill>
+          <Pill tone="green">{working ? "Paid up" : "Nothing owed"}</Pill>
         ) : (
-          <span className="flex flex-wrap items-center gap-2">
+          <span className="flex items-center gap-2 whitespace-nowrap">
             <Pill tone={unpaid.length > 1 ? "red" : "amber"}>{unpaid.length > 1 ? `${unpaid.length} months unpaid` : `${monthShort(oldest)} unpaid`}</Pill>
             <Button size="xs" variant="soft" disabled={locked} loading={busy} onClick={() => void run(() => tools.paySalary(s, oldest), `${monthShort(oldest)} salary marked paid.`)}>
               Mark {monthShort(oldest).split(" ")[0]} paid
@@ -122,17 +125,33 @@ function StaffRow({ s, place, locked, onEdit, onAdvance, onHistory }: { s: Staff
         )}
       </td>
       <td className={td("last")}>
-        <RowButtons>
-          <Button size="xs" variant="neutral" onClick={onHistory}>History</Button>
-          <Button size="xs" variant="neutral" disabled={locked} onClick={onAdvance}>Advance</Button>
-          <Button size="xs" variant="neutral" disabled={locked} onClick={onEdit}>Edit</Button>
-          <Button size="xs" variant="neutral" disabled={locked || busy} onClick={() => void run(() => tools.setStaffLeft(s, working ? new Date(now) : null), working ? `${s.name} marked as left today.` : `${s.name} is back.`)}>
-            {working ? "Stopped working" : "Back at work"}
-          </Button>
-          {owns(s) && <ConfirmButton size="xs" confirmText="Yes, delete" disabled={busy} onConfirm={() => void run(() => tools.deleteStaff(s.id), "Deleted. Their salaries stay under Expenses.")}>Delete</ConfirmButton>}
-        </RowButtons>
+        <span className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+          <StaffActions s={s} locked={locked} onEdit={onEdit} onAdvance={onAdvance} onHistory={onHistory} />
+        </span>
       </td>
     </tr>
+  );
+}
+
+/** What can be done for one person, the same in the table and on the cards: history first, delete last (on a card, apart at the end). */
+function StaffActions({ s, locked, onEdit, onAdvance, onHistory, card = false }: { s: Staff; locked: boolean; onEdit: () => void; onAdvance: () => void; onHistory: () => void; card?: boolean }) {
+  const { tools, now, owns } = useManage();
+  const { busy, run } = useManageAction();
+  const working = s.leftAt === null;
+  return (
+    <>
+      <Button size="xs" variant="neutral" onClick={onHistory}>Salary history</Button>
+      {working && <Button size="xs" variant="neutral" disabled={locked} onClick={onAdvance}>Advance</Button>}
+      <Button size="xs" variant="neutral" disabled={locked} onClick={onEdit}>Edit</Button>
+      <Button size="xs" variant="neutral" disabled={locked || busy} onClick={() => void run(() => tools.setStaffLeft(s, working ? new Date(now) : null), working ? `${s.name} marked as left today.` : `${s.name} is back at work.`)}>
+        {working ? "Mark as left" : "Back at work"}
+      </Button>
+      {owns(s) && (
+        <span className={card ? "ml-auto flex" : "flex"}>
+          <ConfirmButton size="xs" confirmText="Yes, delete" disabled={busy} onConfirm={() => void run(() => tools.deleteStaff(s.id), "Deleted. Their salaries stay under Expenses.")}>Delete</ConfirmButton>
+        </span>
+      )}
+    </>
   );
 }
 
@@ -175,72 +194,67 @@ function HistoryDialog({ s, locked, onClose }: { s: Staff; locked: boolean; onCl
   );
 }
 
-function StaffCard({ s, place, locked, onEdit, onAdvance }: { s: Staff; place: string; locked: boolean; onEdit: () => void; onAdvance: () => void }) {
-  const { tools, now, owns } = useManage();
+/** One person on a phone or a narrow column: who, the salary, only the months still unpaid, then the actions. */
+function StaffCard({ s, place, locked, onEdit, onAdvance, onHistory }: { s: Staff; place: string; locked: boolean; onEdit: () => void; onAdvance: () => void; onHistory: () => void }) {
+  const { tools, now } = useManage();
   const { busy, run } = useManageAction();
   const months = staffMonths(s, now, 6);
+  const unpaid = months.filter((m) => !s.paid[m]).reverse();
+  const last = months.find((m) => s.paid[m]);
   const due = advanceDue(s);
   const next = salaryPayment(s, now);
   const working = s.leftAt === null;
 
   return (
-    <section className="admin-card rounded-2xl">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-ink/[0.07] px-4 py-3">
+    <section className="admin-card overflow-hidden rounded-2xl">
+      <header className="flex items-start justify-between gap-3 px-4 pt-4 pb-3">
         <span className="flex min-w-0 items-start gap-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface text-ink" aria-hidden><ContactRound className="size-4" /></span>
           <span className="min-w-0">
-            <span className="flex flex-wrap items-center gap-2 font-bold">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-bold">
               {s.name}
               <Pill>{ROLE_LABEL[s.role]}</Pill>
               {!working && <Pill tone="amber">Left {dateIN(s.leftAt!)}</Pill>}
             </span>
-            <span className="block text-xs text-muted-2">
-              {place} · since {dateIN(s.joinedAt)}
-              {s.phone && <> · <a href={phoneHref(s.phone)} className="font-semibold">{s.phone}</a></>}
-            </span>
+            <span className="mt-0.5 block text-xs text-muted-2">{place} · since {dateIN(s.joinedAt)}</span>
+            {s.phone ? <a href={phoneHref(s.phone)} className="block text-xs font-semibold whitespace-nowrap">{s.phone}</a> : <span className="block text-xs text-muted-2">No phone</span>}
           </span>
         </span>
-        <span className="text-right">
+        <span className="shrink-0 text-right">
           <span className="block font-bold tabular-nums">{rupees(s.salary)}</span>
           <span className="block text-xs text-muted-2">a month</span>
         </span>
       </header>
 
       {due > 0 && (
-        <p className="border-b border-ink/[0.07] bg-warn-bg px-4 py-2 text-xs text-warn">
-          Advance still to recover: <strong className="tabular-nums">{rupees(due)}</strong>. The next salary pays {rupees(next.amount)} in hand.
+        <p className="mx-4 mb-3 rounded-xl bg-warn-bg px-3 py-2 text-xs text-warn">
+          <strong className="tabular-nums">{rupees(due)}</strong> advance still to recover. The next salary pays {rupees(next.amount)} in hand.
         </p>
       )}
 
-      <ul className="divide-y divide-ink/[0.07] text-sm">
-        {months.map((m) => {
-          const p = s.paid[m];
-          return (
-            <li key={m} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
-              <span>
-                <span className="font-semibold">{monthShort(m)}</span>
-                {p && <span className="ml-2 text-xs text-muted-2">{rupees(p.amount)} paid {dateIN(p.at)}{p.recovered > 0 ? ` · ${rupees(p.recovered)} of advance recovered` : ""}</span>}
-              </span>
-              {p ? (
-                <span className="flex items-center gap-2">
-                  <Pill tone="green">Paid</Pill>
-                  <Button size="xs" variant="neutral" disabled={locked || busy} onClick={() => void run(() => tools.unpaySalary(s, m), "Payment taken back.")}>Undo</Button>
+      <div className="border-t border-ink/[0.07] text-sm">
+        {unpaid.length === 0 ? (
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3">
+            <Pill tone="green">{working ? "Paid up" : "Nothing owed"}</Pill>
+            {last && <span className="text-xs text-muted-2">{monthShort(last)}: {rupees(s.paid[last]!.amount)} paid {dateIN(s.paid[last]!.at)}</span>}
+          </p>
+        ) : (
+          <ul className="divide-y divide-ink/[0.07]">
+            {unpaid.map((m) => (
+              <li key={m} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                <span className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span className="font-semibold">{monthShort(m)}</span>
+                  <Pill tone="amber">Not paid</Pill>
                 </span>
-              ) : (
-                <Button size="sm" variant="neutral" disabled={locked} loading={busy} onClick={() => void run(() => tools.paySalary(s, m), `${monthShort(m)} salary marked paid.`)}>Mark paid</Button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+                <Button size="xs" variant="soft" className="shrink-0" disabled={locked} loading={busy} onClick={() => void run(() => tools.paySalary(s, m), `${monthShort(m)} salary marked paid.`)}>Mark paid</Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
-      <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-ink/[0.07] px-4 py-3">
-        <Button size="sm" variant="ghost" disabled={locked} onClick={onAdvance}>Give an advance</Button>
-        <Button size="sm" variant="ghost" disabled={locked} onClick={onEdit}>Edit</Button>
-        <Button size="sm" variant="ghost" disabled={locked || busy} onClick={() => void run(() => tools.setStaffLeft(s, working ? new Date(now) : null), working ? `${s.name} marked as left today.` : `${s.name} is back.`)}>
-          {working ? "Stopped working" : "Back at work"}
-        </Button>
-        {owns(s) && <ConfirmButton confirmText="Yes, delete" disabled={busy} onConfirm={() => void run(() => tools.deleteStaff(s.id), "Deleted. Their salaries stay under Expenses.")}>Delete</ConfirmButton>}
+      <footer className="flex flex-wrap items-center gap-1.5 border-t border-ink/[0.07] bg-ink/[0.02] px-4 py-3">
+        <StaffActions card s={s} locked={locked} onEdit={onEdit} onAdvance={onAdvance} onHistory={onHistory} />
       </footer>
     </section>
   );

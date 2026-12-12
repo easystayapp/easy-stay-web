@@ -6,13 +6,18 @@ import { Select } from "@/components/admin/select";
 import { CardHead, ConfirmButton, EmptyState, Field, Pill, field } from "@/components/admin/ui";
 import { DialogActions, useFormCheck } from "@/components/manage/dialog-form";
 import { useLive, useManage, useManageAction } from "@/components/manage/manage-context";
-import { Problem, RowButtons, Screen, Table, Toolbar, buildingOptions, dateIN, fromDateInput, td, toDateInput } from "@/components/manage/ui";
+import { Problem, Screen, Toolbar, buildingOptions, dateIN, fromDateInput, toDateInput } from "@/components/manage/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { type BoardNotice, DEFAULT_BOARD_DAYS, MAX_BOARD_DAYS, MAX_BOARD_TEXT, boardExpiry, liveBoard } from "@/lib/manage/community";
 import { DAY_MS } from "@/lib/manage/models";
 import type { Dashboard } from "@/lib/manage/views";
+
+const startOfDay = (ms: number) => {
+  const d = new Date(ms);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+};
 
 export default function Notices() {
   return (
@@ -41,69 +46,52 @@ function Board({ d }: { d: Dashboard }) {
   return (
     <>
       <Toolbar>
-        <p className="text-sm text-muted-2">Tenants on the EasyStay app see these under My Stay and get a notification.</p>
+        <p className="text-sm text-muted-2">
+          {live.length > 0 && <><span className="font-semibold text-ink">{live.length === 1 ? "1 notice" : `${live.length} notices`}</span> on the board. </>}
+          Tenants on the EasyStay app see them under My Stay and get a notification.
+        </p>
         <Button size="sm" onClick={() => setPosting(true)}><Plus aria-hidden /> Post a notice</Button>
       </Toolbar>
       {board.error && <p role="alert" className="mb-4 text-sm font-semibold text-brand-dark">Couldn’t load the notice board: {board.error}</p>}
       {board.data !== null && live.length === 0 && <EmptyState title="Nothing on the board">Post a notice and it shows to the property’s tenants until the day you pick.</EmptyState>}
-      <div className="@container">
-        {live.length > 0 && (
-          <section className="admin-card hidden overflow-hidden rounded-2xl @[42rem]:block">
-            <Table head={["Notice", "Property", "Posted", "Shows until", "Actions"]} min="42rem">
-              {d.buildings.flatMap(({ building }) =>
-                live.filter((n) => n.buildingId === building.id).map((n) => (
-                  <tr key={n.id}>
-                    <td className={`${td("first")} max-w-md`}>
-                      <span className="block whitespace-pre-wrap">{n.text}</span>
-                      {n.pinned && <span className="mt-1 block"><Pill tone="blue">Pinned</Pill></span>}
-                    </td>
-                    <td className={td()}>{building.name}</td>
-                    <td className={`${td()} whitespace-nowrap`}>{dateIN(n.createdAt)}</td>
-                    <td className={`${td()} whitespace-nowrap`}>{dateIN(n.expiresAt)}</td>
-                    <td className={td("last")}>
-                      <RowButtons>
-                        <Button size="xs" variant="neutral" disabled={busy} onClick={() => void run(() => tools.setNoticePinned(n, !n.pinned), n.pinned ? "Unpinned." : "Pinned to the top.")}>
-                          {n.pinned ? "Unpin" : "Pin"}
-                        </Button>
-                        <ConfirmButton size="xs" confirmText="Yes, remove" disabled={busy} onConfirm={() => void run(() => tools.deleteNotice(n), "Notice removed.")}>Remove</ConfirmButton>
-                      </RowButtons>
-                    </td>
-                  </tr>
-                )),
-              )}
-            </Table>
-          </section>
-        )}
-        <div className="space-y-4 @[42rem]:hidden">
+
+      {/* Each property's board, its notices as cards: pinned first, then the newest. */}
+      <div className="space-y-4">
         {d.buildings.map(({ building }) => {
           const notices = live.filter((n) => n.buildingId === building.id);
           if (notices.length === 0) return null;
           return (
-            <section key={building.id} className="admin-card rounded-2xl">
-              <CardHead title={building.name} icon={Pin} right={<span className="text-xs text-muted-2">{notices.length}</span>} />
-              <ul className="divide-y divide-ink/[0.07] text-sm">
-                {notices.map((n) => (
-                  <li key={n.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
-                    <span className="min-w-0 flex-1">
-                      <span className="block whitespace-pre-wrap">{n.text}</span>
-                      <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-2">
-                        {n.pinned && <Pill tone="blue">Pinned</Pill>}
-                        Posted {dateIN(n.createdAt)} · shows until {dateIN(n.expiresAt)}
+            <section key={building.id} className="admin-card @container rounded-2xl">
+              <CardHead title={building.name} icon={Pin} right={<span className="text-xs text-muted-2">{notices.length === 1 ? "1 notice" : `${notices.length} notices`}</span>} />
+              <ul className="grid gap-3 p-4 @[40rem]:grid-cols-2 @[66rem]:grid-cols-3">
+                {notices.map((n) => {
+                  // Whole days from today to the last day it shows (it ends at that day's midnight).
+                  const left = Math.round((startOfDay(n.expiresAt - 1) - startOfDay(now)) / DAY_MS);
+                  return (
+                    <li key={n.id} className={`flex flex-col rounded-xl border p-4 text-sm ${n.pinned ? "border-info/30 bg-info-bg/50" : "border-ink/[0.08] bg-white/60"}`}>
+                      {n.pinned && (
+                        <span className="mb-2 flex items-center gap-1.5 text-xs font-bold text-info">
+                          <Pin className="size-3.5" aria-hidden /> Pinned to the top
+                        </span>
+                      )}
+                      <p className="flex-1 whitespace-pre-wrap">{n.text}</p>
+                      <span className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-2">
+                        Posted {dateIN(n.createdAt)} · until {dateIN(n.expiresAt)}
+                        {left <= 2 && <Pill tone="amber">{left <= 0 ? "Last day today" : left === 1 ? "Ends tomorrow" : "Ends in 2 days"}</Pill>}
                       </span>
-                    </span>
-                    <span className="flex items-center gap-2">
-                      <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => tools.setNoticePinned(n, !n.pinned), n.pinned ? "Unpinned." : "Pinned to the top.")}>
-                        {n.pinned ? <PinOff aria-hidden /> : <Pin aria-hidden />} {n.pinned ? "Unpin" : "Pin"}
-                      </Button>
-                      <ConfirmButton confirmText="Yes, remove" disabled={busy} onConfirm={() => void run(() => tools.deleteNotice(n), "Notice removed.")}>Remove</ConfirmButton>
-                    </span>
-                  </li>
-                ))}
+                      <span className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-ink/[0.07] pt-3">
+                        <Button size="xs" variant="neutral" disabled={busy} onClick={() => void run(() => tools.setNoticePinned(n, !n.pinned), n.pinned ? "Unpinned." : "Pinned to the top.")}>
+                          {n.pinned ? <PinOff aria-hidden /> : <Pin aria-hidden />} {n.pinned ? "Unpin" : "Pin"}
+                        </Button>
+                        <ConfirmButton size="xs" confirmText="Yes, remove" disabled={busy} onConfirm={() => void run(() => tools.deleteNotice(n), "Notice removed.")}>Remove</ConfirmButton>
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           );
         })}
-        </div>
       </div>
       {posting && <PostDialog d={d} onClose={() => setPosting(false)} />}
     </>

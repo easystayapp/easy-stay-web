@@ -111,8 +111,16 @@ export function RemindAllButton({ pending }: { pending?: number }) {
     });
   const earlier = pending !== undefined && owing !== pending;
   return (
-    <Button size="sm" variant="neutral" loading={busy} title={earlier ? "Everyone with unpaid rent, earlier months included." : undefined} onClick={() => void go()}>
-      <BellRing aria-hidden /> {earlier ? `Remind all ${owing} who owe` : "Remind all"}
+    <Button
+      size="sm"
+      variant="neutral"
+      loading={busy}
+      title={earlier ? `Remind all ${owing} who owe: everyone with unpaid rent, earlier months included.` : undefined}
+      aria-label={earlier ? `Remind all ${owing} who owe, earlier months included` : undefined}
+      onClick={() => void go()}
+    >
+      {/* Kept short so the card's title stays on one line on a phone. */}
+      <BellRing aria-hidden /> {earlier ? `Remind all · ${owing}` : "Remind all"}
     </Button>
   );
 }

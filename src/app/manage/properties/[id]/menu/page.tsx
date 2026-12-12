@@ -3,7 +3,7 @@
 import { ArrowLeft, Copy, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CardHead, EmptyState, field } from "@/components/admin/ui";
 import { FoodPhotosCard } from "@/components/manage/food-photos";
 import { useManage, useManageAction } from "@/components/manage/manage-context";
@@ -34,6 +34,13 @@ function Editor({ building }: { building: Building }) {
   const { busy, run } = useManageAction();
   const [menu, setMenu] = useState<FoodMenuDoc>(building.foodMenu);
   const [day, setDay] = useState<string>(() => menuDayOf(now));
+  // On a phone the day row scrolls sideways: keep the chosen day (today, at first) in view, without moving the page.
+  const days = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = days.current;
+    const on = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (row && on && row.scrollWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+  }, [day]);
   const back = `/manage/properties/${building.id}`;
 
   const save = async () => {
@@ -54,7 +61,7 @@ function Editor({ building }: { building: Building }) {
         <Button size="sm" loading={busy} onClick={() => void save()}>Save menu</Button>
       </Toolbar>
 
-      <div role="group" aria-label="Day" className="admin-card mb-4 inline-flex max-w-full overflow-x-auto rounded-full p-1">
+      <div ref={days} role="group" aria-label="Day" className="admin-card relative mb-4 inline-flex max-w-full overflow-x-auto rounded-full p-1">
         {MENU_DAYS.map((d) => {
           const filled = Object.keys(menu[d] ?? {}).length;
           return (

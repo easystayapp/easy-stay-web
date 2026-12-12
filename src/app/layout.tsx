@@ -55,7 +55,7 @@ async function loadCatalog(): Promise<Catalog> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const catalog = await loadCatalog();
   return (
-    <html lang="en-IN" className={`${jakarta.variable} font-sans`}>
+    <html lang="en-IN" data-scroll-behavior="smooth" className={`${jakarta.variable} font-sans`}>
       <body>
         <Providers catalog={catalog}>{children}</Providers>
       </body>
