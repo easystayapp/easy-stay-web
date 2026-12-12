@@ -9,8 +9,12 @@ import type { AuthUser } from "../auth";
 import { workerUrl } from "./events";
 import { MAX_PHOTO_BYTES, PHOTO_TYPES } from "./media";
 
-/** Worker folders the Manage dashboard uploads to (each has one folder per user). */
-const FOLDERS = new Set(["stays", "meters", "docs"]);
+/**
+ * Worker folders the browser uploads to (each has one folder per user): the Manage dashboard's
+ * stay photos, meter photos, tenant documents and food photos ("properties", the owner's own photo
+ * folder), and a tenant's payment screenshots and complaint photos from My Stay.
+ */
+const FOLDERS = new Set(["stays", "meters", "docs", "properties", "payments", "complaints"]);
 const offline = () => new DomainError("conflict", "Couldn’t reach EasyStay. Check your connection and try again.");
 
 /** Uploads one picture into the caller's own folder. Returns its address and storage key. */

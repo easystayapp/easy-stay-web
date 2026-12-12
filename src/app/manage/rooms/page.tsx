@@ -31,6 +31,22 @@ export default function Rooms() {
 }
 
 const roomName = (u: UnitView) => `${u.unit.type === "FLAT" ? "Flat" : "Room"} ${u.unit.number}`;
+const tenantsOf = (u: UnitView) => u.spaces.flatMap((s) => (s.tenancy ? [s.tenancy.name] : [])).join(", ");
+/** A room that was never put online needs no pill of its own: most full rooms are like that. */
+const OnlineState = ({ u }: { u: UnitView }) => (u.listing ? <ListingPill listing={u.listing} /> : <span className="text-xs text-muted-2">Not online</span>);
+
+/** What the colours of the bed squares mean. */
+const BedKey = () => (
+  <p className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-muted-2">
+    <span>Each square is a bed:</span>
+    {([["bg-ok-bg ring-ok/30", "taken"], ["bg-info-bg ring-info/30", "free, online"], ["bg-ink/[0.06] ring-ink/15", "free, not online"]] as const).map(([c, label]) => (
+      <span key={label} className="flex items-center gap-1.5">
+        <span className={`size-3 rounded-[4px] ring-1 ${c}`} aria-hidden />
+        {label}
+      </span>
+    ))}
+  </p>
+);
 
 function List({ d }: { d: Dashboard }) {
   const [view, setView] = useView(VIEWS, "all");
@@ -53,65 +69,71 @@ function List({ d }: { d: Dashboard }) {
 
   const inScope = d.units.filter((u) => !building || u.building.id === building);
   const needle = q.trim().toLowerCase();
+  // A filter with nothing in it is left out, unless it is the one showing.
+  const views = VIEWS.filter((v) => v === "all" || v === view || inScope.some(TEST[v]));
   const rows = inScope.filter((u) => TEST[view](u) && (!needle || `${u.unit.number} ${u.building.name} ${u.spaces.map((s) => s.tenancy?.name ?? "").join(" ")}`.toLowerCase().includes(needle)));
 
   return (
     <>
       <Toolbar>
-        <Segmented label="Show" options={VIEWS.map((v) => [v, `${LABEL[v]} ${inScope.filter(TEST[v]).length}`] as const)} value={view} onChange={setView} />
+        <Segmented label="Show" options={views.map((v) => [v, `${LABEL[v]} ${inScope.filter(TEST[v]).length}`] as const)} value={view} onChange={setView} />
         <span className="flex w-full flex-wrap gap-2 sm:w-auto">
           {d.buildings.length > 1 && (
             <Select aria-label="Property" className="sm:w-48" value={building} onChange={setBuilding} options={[["", "All properties"], ...buildingOptions(d)]} />
           )}
-          <input type="search" aria-label="Search rooms" placeholder="Room number or tenant" className={`${field} sm:w-56`} value={q} onChange={(e) => setQ(e.target.value)} />
+          <input type="search" aria-label="Search rooms" placeholder="Room or tenant" className={`${field} sm:w-56`} value={q} onChange={(e) => setQ(e.target.value)} />
         </span>
       </Toolbar>
 
+      {rows.some((u) => isPg(u.unit)) && <BedKey />}
       {rows.length === 0 ? (
         <EmptyState title="No rooms match">{view === "all" ? "Try a different search." : `Nothing under “${LABEL[view]}” right now.`}</EmptyState>
       ) : (
-        <section className="admin-card rounded-2xl">
-          <div className="hidden md:block">
-            <Table head={["Room", "Floor", "Size", "Rent", "Beds", "Online", "Actions"]} min="50rem">
+        <section className="admin-card @container rounded-2xl">
+          <div className="hidden @[42rem]:block">
+            <Table head={["Room", "Rent", "Beds and tenants", "Online", "Actions"]} min="42rem">
               {rows.map((u) => (
                 <tr key={u.unit.id}>
                   <td className={td("first")}>
-                    <Link href={`/manage/rooms/${u.unit.id}`} className="font-bold">{roomName(u)}</Link>
+                    <Link href={`/manage/rooms/${u.unit.id}`} className="font-bold text-ink hover:text-brand-dark">{roomName(u)}</Link>
                     <span className="block text-xs text-muted-2">{u.building.name}</span>
+                    <span className="block text-xs text-muted-2">{floorLabel(u.unit.floor)} · {sizeLabel(u.unit.size)}</span>
                   </td>
-                  <td className={`${td()} whitespace-nowrap`}>{floorLabel(u.unit.floor)}</td>
-                  <td className={`${td()} whitespace-nowrap`}>{sizeLabel(u.unit.size)}</td>
                   <td className={`${td()} whitespace-nowrap tabular-nums`}>
-                    <span className="font-semibold">{rupees(u.unit.rent)}</span>
-                    {isPg(u.unit) && <span className="text-xs text-muted-2"> a bed</span>}
+                    <span className="block font-semibold">{rupees(u.unit.rent)}</span>
+                    <span className="block text-xs text-muted-2">{isPg(u.unit) ? "a bed" : "a month"}</span>
                   </td>
                   <td className={td()}>
                     <BedChips u={u} />
-                    <span className="mt-1 block text-xs text-muted-2">{u.spaces.filter((s) => s.tenancy).map((s) => s.tenancy?.name).join(", ")}</span>
+                    <span className="mt-1 block text-xs text-muted-2">{tenantsOf(u) || "Nobody yet"}</span>
                   </td>
-                  <td className={td()}><ListingPill listing={u.listing} /></td>
+                  <td className={`${td()} whitespace-nowrap`}><OnlineState u={u} /></td>
                   <td className={td("last")}>
-                    <RowButtons><ButtonLink href={`/manage/rooms/${u.unit.id}`} size="xs" variant="neutral">Open</ButtonLink></RowButtons>
+                    <RowButtons><ButtonLink href={`/manage/rooms/${u.unit.id}`} size="xs" variant="soft">Open</ButtonLink></RowButtons>
                   </td>
                 </tr>
               ))}
             </Table>
           </div>
-          <ul className="divide-y divide-ink/[0.07] md:hidden">
+          <ul className="divide-y divide-ink/[0.07] @[42rem]:hidden">
             {rows.map((u) => (
               <li key={u.unit.id}>
-                <Link href={`/manage/rooms/${u.unit.id}`} className="block space-y-2 px-4 py-3 text-sm text-ink no-underline hover:text-ink">
+                <Link href={`/manage/rooms/${u.unit.id}`} className="block space-y-2 px-4 py-3 text-sm text-ink no-underline hover:bg-white/50 hover:text-ink">
                   <span className="flex items-start justify-between gap-3">
                     <span className="min-w-0">
                       <span className="block font-bold">{roomName(u)}</span>
                       <span className="block truncate text-xs text-muted-2">{u.building.name} · {floorLabel(u.unit.floor)} · {sizeLabel(u.unit.size)}</span>
                     </span>
-                    <span className="font-semibold whitespace-nowrap tabular-nums">{rupees(u.unit.rent)}</span>
+                    <span className="text-right whitespace-nowrap">
+                      <span className="block font-semibold tabular-nums">{rupees(u.unit.rent)}</span>
+                      <span className="block text-xs text-muted-2">{isPg(u.unit) ? "a bed" : "a month"}</span>
+                    </span>
                   </span>
                   <span className="flex flex-wrap items-center justify-between gap-2">
                     <BedChips u={u} />
-                    <ListingPill listing={u.listing} />
+                    <OnlineState u={u} />
                   </span>
+                  <span className="block truncate text-xs text-muted-2">{tenantsOf(u) || "Nobody yet"}</span>
                 </Link>
               </li>
             ))}

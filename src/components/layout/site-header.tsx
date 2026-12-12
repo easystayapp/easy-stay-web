@@ -4,6 +4,7 @@ import { Heart, Plus } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useStay } from "@/components/stay/stay-provider";
 import { useAuth } from "@/hooks/use-auth";
 import { ButtonLink } from "@/components/ui/button";
 import { NotificationBell } from "@/components/layout/notification-bell";
@@ -26,6 +27,9 @@ export function SiteHeader() {
   const pathname = usePathname();
   const { ready, user, me } = useAuth();
   const ownerOn = !!me?.ownerToolsOn;
+  const { stay, living, loading: stayLoading } = useStay();
+  // Someone living in a place as a tenant isn't asked to list a property (and not while we don't know yet).
+  const offerListing = !ownerOn && !living && !(user && stayLoading);
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
@@ -43,6 +47,17 @@ export function SiteHeader() {
           {ownerOn && (
             <Link href="/manage" className={navLink(false)}>
               Manage properties
+            </Link>
+          )}
+          {/* For tenants; an owner sees it only while they are someone's tenant. */}
+          {user && (stay !== null || !ownerOn) && (
+            <Link href="/my-stay" aria-current={pathname === "/my-stay" ? "page" : undefined} className={navLink(pathname === "/my-stay")}>
+              My Stay
+            </Link>
+          )}
+          {living && (
+            <Link href="/my-stay/rent" aria-current={pathname === "/my-stay/rent" ? "page" : undefined} className={navLink(pathname === "/my-stay/rent")}>
+              Rent
             </Link>
           )}
         </nav>
@@ -89,7 +104,7 @@ export function SiteHeader() {
             </ButtonLink>
           )}
           {/* Primary call to action: owners already have "My listings" and their own Add property button */}
-          {!ownerOn && (
+          {offerListing && (
             <ButtonLink
               href="/owner"
               size="sm"

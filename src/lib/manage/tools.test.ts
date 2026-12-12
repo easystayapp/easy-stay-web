@@ -75,6 +75,7 @@ const building = (over: Partial<Building> = {}): Building => ({
   createdAt: 1,
   showWhenFull: false,
   foodMenu: {},
+  foodPhotos: {},
   caretakers: {},
   caretakerEmails: [],
   ownerContact: null,
@@ -111,6 +112,7 @@ const tenancy = (over: Partial<Tenancy> = {}): Tenancy => ({
   moveOutPhotos: [],
   electricity: {},
   rentLog: [],
+  payNotes: {},
   ...over,
 });
 const expense = (over: Partial<Expense> = {}): Expense => ({ id: "e1", ownerId: "o1", buildingId: "b1", unitId: null, category: "REPAIRS", amount: 1200, date: at(2026, 12, 2), note: "", createdBy: "o1", createdAt: at(2026, 12, 2), updatedBy: "o1", ...over });

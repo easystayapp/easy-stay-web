@@ -221,8 +221,8 @@ export function useLive<T>(subscribe: (onData: (v: T) => void, onError: (e: Erro
   return state.key === key ? { data: state.data, error: state.error } : { data: null, error: null };
 }
 
-/** Sends one picture to the Worker's folder of the signed-in owner (stays, meters or docs). */
-export async function uploadWorkerFile(folder: "stays" | "meters" | "docs", file: File): Promise<{ url: string; key: string }> {
+/** Sends one picture to the Worker's folder of the signed-in owner (stays, meters, docs, or "properties" for food photos). */
+export async function uploadWorkerFile(folder: "stays" | "meters" | "docs" | "properties", file: File): Promise<{ url: string; key: string }> {
   const token = await firebaseAuth().currentUser?.getIdToken();
   if (!token) throw new Error("Please sign in again.");
   const form = new FormData();

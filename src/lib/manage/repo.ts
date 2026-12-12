@@ -89,6 +89,8 @@ import {
   INVITE_DAYS,
   type Invite,
   type Listing,
+  MAX_PAY_NOTE,
+  MAX_TENANTS_PER_BUILDING,
   ManageError,
   type MoveOutNotice,
   type PropertyTypeCode,
@@ -102,10 +104,13 @@ import {
   dueFor,
   isEmpty,
   isFull,
+  TENANT_LIMIT_MESSAGE,
   tenantInputValid,
+  tenantsInBuilding,
   toLetCount,
 } from "./models";
 import { type Entitlement, type PlanRequest, type PlanTier, entitlementFromUser } from "./plans";
+import { type FoodPhotos, foodPhotosToFirestore } from "@/lib/stay/food";
 
 /** What the owner fills in for a building. Photos are already-uploaded URLs. */
 export interface BuildingInput {
@@ -488,6 +493,7 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
       createdAt: existing?.createdAt ?? now(),
       showWhenFull: extra.showWhenFull ?? existing?.showWhenFull ?? false,
       foodMenu: existing?.foodMenu ?? {},
+      foodPhotos: existing?.foodPhotos ?? {},
       caretakers: existing?.caretakers ?? {},
       caretakerEmails: existing?.caretakerEmails ?? [],
       ownerContact: existing?.ownerContact ?? null,
@@ -621,6 +627,21 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
 
   // ───────────── Tenants ─────────────
 
+  /**
+   * Adds a tenant to a vacant space, unless the property already holds the most it can
+   * (MAX_TENANTS_PER_BUILDING current tenants). Counted just before the write: two people adding
+   * the hundredth at the same moment could both get through, which the limit can live with.
+   */
+  async function addTenantTo(unitId: string, bedKey: string, input: TenantInput): Promise<void> {
+    me();
+    const snap = await network(getDoc(ref("units", unitId)));
+    const unit = snap.exists() ? unitFromFirestore(unitId, snap.data()) : null;
+    if (!unit) throw new ManageError("notFound");
+    const units = await ownerUnits(unit.ownerId, unit.buildingId);
+    if (tenantsInBuilding(units, unit.buildingId) >= MAX_TENANTS_PER_BUILDING) throw new ManageError("invalid", TENANT_LIMIT_MESSAGE);
+    await run(unitId, addTenant(unitId, bedKey, input, newId(), now()));
+  }
+
   /** Payments are written separately, so editing details can't undo one made on another device. */
   async function updateTenant(t: Tenancy, input: TenantInput): Promise<void> {
     if (!tenantInputValid(input)) throw new ManageError("invalid");
@@ -661,6 +682,8 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
         [`paidOn.${month}`]: at,
         [`paidBy.${month}`]: who,
         rentLog: arrayUnion(rentChangeToFirestore({ month, paid: true, amount: reported.amount, by: who, at })),
+        // An earlier "Not received" reason no longer applies.
+        [`payNotes.${month}`]: deleteField(),
         updatedBy: who,
       });
       await network(batch.commit());
@@ -675,6 +698,8 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
         [`paidBy.${month}`]: amount === null ? deleteField() : who,
         // Kept for good: Undo no longer erases that the month was marked paid.
         rentLog: arrayUnion(rentChangeToFirestore({ month, paid, amount, by: who, at })),
+        // Marked paid another way (cash): an earlier "Not received" reason no longer applies.
+        ...(paid ? { [`payNotes.${month}`]: deleteField() } : {}),
         ...by(),
       }),
     );
@@ -775,6 +800,15 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
       const p = u.listingId ? listings.get(u.listingId) : undefined;
       if (p) await updateListingDetails(describeListing(p, u, updated));
     }
+  }
+
+  /**
+   * Photos of what was served (buildings.foodPhotos, the last week by day and meal), which tenants
+   * living there see beside the menu. Under the shared rules only the owner can write the field.
+   */
+  async function saveFoodPhotos(b: Building, photos: FoodPhotos): Promise<void> {
+    me();
+    await network(updateDoc(ref("buildings", b.id), { foodPhotos: foodPhotosToFirestore(photos) }));
   }
 
   /** Invites `email` to manage `b`. They sign in to the app with that email and accept there. */
@@ -881,11 +915,16 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
 
   /**
    * Paid: the money is in the owner's account (also recorded in the tenancy's payments).
-   * Not received: the tenant is told and can report again.
+   * Not received: the tenant is told and can report again. `note` says why (optional, up to 200
+   * characters): it is kept on the tenancy (payNotes.<month>), where the tenant reads it in My
+   * Stay; an answer without one clears the note of an earlier try. The shared rules allow only
+   * status, markedAt and markedBy on rentMonths itself.
    */
-  async function answerRent(rent: RentMonth, received: boolean): Promise<void> {
+  async function answerRent(rent: RentMonth, received: boolean, note = ""): Promise<void> {
     const who = me();
     const at = now();
+    const why = note.trim();
+    if (why.length > MAX_PAY_NOTE) throw new ManageError("invalid", `Keep the reason to ${MAX_PAY_NOTE} characters.`);
     const batch = writeBatch(db);
     batch.update(ref("rentMonths", rent.id), { status: received ? "PAID" : "NOT_RECEIVED", markedAt: at, markedBy: who });
     if (received) {
@@ -894,6 +933,12 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
         [`paidOn.${rent.month}`]: at,
         [`paidBy.${rent.month}`]: who,
         rentLog: arrayUnion(rentChangeToFirestore({ month: rent.month, paid: true, amount: rent.amount, by: who, at })),
+        [`payNotes.${rent.month}`]: deleteField(),
+        updatedBy: who,
+      });
+    } else {
+      batch.update(ref("tenancies", rent.tenancyId), {
+        [`payNotes.${rent.month}`]: why === "" ? deleteField() : { text: why, by: who, at },
         updatedBy: who,
       });
     }
@@ -913,6 +958,7 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
     upiId,
     saveUpiId,
     saveFoodMenu,
+    saveFoodPhotos,
     inviteCaretaker,
     cancelCaretakerInvite,
     removeCaretaker,
@@ -941,7 +987,7 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
     makeToLet: (unitId: string, bedKey?: string) => run(unitId, makeToLet(bedKey)),
     stopToLet: (unitId: string, bedKey?: string) => run(unitId, stopToLet(bedKey)),
     relist: (unitId: string) => run(unitId, relist()),
-    addTenant: (unitId: string, bedKey: string, input: TenantInput) => run(unitId, addTenant(unitId, bedKey, input, newId(), now())),
+    addTenant: addTenantTo,
     updateTenant,
     vacate: (t: Tenancy, opts: { toLet: boolean; reason?: EndReason | null }) => run(t.unitId, vacate(t, opts.toLet, opts.reason)),
     freeMissingSpace: (unitId: string, bedKey: string, tenancyId: string) => run(unitId, freeMissingSpace(bedKey, tenancyId)),

@@ -7,6 +7,8 @@
  * device's time zone, as in the app.
  */
 
+import type { FoodPhotos } from "@/lib/stay/food";
+
 export const DAY_MS = 86_400_000;
 /** A listing is shown for 15 days. */
 export const LISTING_DAYS = 15;
@@ -78,6 +80,8 @@ export interface Building {
   /** "Keep showing when full": a full room stays online marked Full. */
   showWhenFull: boolean;
   foodMenu: FoodMenuDoc;
+  /** Photos of what was served, by day ("20261212") and meal, for the last week (see stay/food.ts). */
+  foodPhotos: FoodPhotos;
   /** uid → name of the people who manage it for the owner (members: the Worker adds them). */
   caretakers: Record<string, string>;
   /** Invited by email, not accepted yet. */
@@ -143,6 +147,16 @@ const bedList = (u: Pick<Unit, "beds">) => Object.values(u.beds);
 export const toLetCount = (u: Pick<Unit, "beds">) => bedList(u).filter((b) => b.toLet).length;
 export const isFull = (u: Pick<Unit, "beds">) => bedList(u).every(occupied);
 export const isEmpty = (u: Pick<Unit, "beds">) => !bedList(u).some(occupied);
+
+/** The most current tenants one property holds on EasyStay. The web refuses more; the phone app doesn't check. */
+export const MAX_TENANTS_PER_BUILDING = 100;
+/** The current tenants of a building: the occupied spaces of its units, among `units`. */
+export const tenantsInBuilding = (units: Pick<Unit, "buildingId" | "beds">[], buildingId: string) =>
+  units.reduce((n, u) => (u.buildingId === buildingId ? n + bedList(u).filter(occupied).length : n), 0);
+export const TENANT_LIMIT_MESSAGE = `This property already has ${MAX_TENANTS_PER_BUILDING} tenants, the most one property can hold on EasyStay.`;
+
+/** The most a month's rent or a deposit can be: ₹10,00,000, as on a marketplace listing. */
+export const MAX_RENT = 1_000_000;
 
 /** When the first offered space is free: null when one is free now (or none is offered). */
 export function unitAvailableFrom(u: Pick<Unit, "beds">): number | null {
@@ -300,7 +314,20 @@ export interface Tenancy {
   electricity: Record<string, number>;
   /** Every Mark paid / Undo, oldest first. Only ever added to. */
   rentLog: RentChange[];
+  /**
+   * Why the owner couldn't accept the tenant's "I've paid" for a month ("Not received"), by month
+   * key. Shown to the tenant in My Stay while that month still reads Not received.
+   */
+  payNotes: Record<string, PayNote>;
 }
+
+/** The owner's (or a caretaker's) comment with "Not received". */
+export interface PayNote {
+  text: string;
+  by: string;
+  at: number;
+}
+export const MAX_PAY_NOTE = 200;
 
 export const isActive = (t: Pick<Tenancy, "leftAt">) => t.leftAt === null;
 export const isLinked = (t: Pick<Tenancy, "linkedUid">) => t.linkedUid !== null;

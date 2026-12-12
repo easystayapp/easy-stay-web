@@ -9,8 +9,10 @@ import { PhotoUploader } from "@/components/owner/photo-uploader";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useCatalog } from "@/hooks/use-catalog";
+import { useToast } from "@/hooks/use-toast";
 import { MIN_PHOTOS } from "@/lib/domain/catalog";
 import type { Photo } from "@/lib/domain/types";
+import { UPI_ID_PATTERN } from "@/lib/manage/extras";
 import {
   AMENITY_CODES,
   type Building,
@@ -72,14 +74,34 @@ const ADDRESS_FIELDS = ["city", "locality", "houseNumber", "pinCode"] as const;
  */
 export function BuildingForm({ existing }: { existing: Building | null }) {
   const router = useRouter();
-  const { repo } = useManage();
+  const { repo, isOwner, owns } = useManage();
   const { busy, run } = useManageAction();
+  const toast = useToast();
   const { cities } = useCatalog();
   const [kind, setKind] = useState<BuildingKind>(existing?.kind ?? "PG");
   const [d, setD] = useState<BuildingInput>(() => (existing ? buildingInput(existing) : blank));
   // The uploader tracks photos by storage path; photos saved earlier only have their URL.
   const [photos, setPhotos] = useState<Photo[]>(() => (existing?.photoUrls ?? []).map((url) => ({ url, path: url })));
   const [floors, setFloors] = useState(() => existing?.floors ?? []);
+  // Where rent goes is the owner's alone: a caretaker never sees the field (the rules refuse them).
+  const mine = existing ? owns(existing) : isOwner;
+  const [upi, setUpi] = useState("");
+  /** The UPI ID as saved (buildings/{id}/private/payment); undefined while it loads for an edit. */
+  const [savedUpi, setSavedUpi] = useState<string | null | undefined>(existing ? undefined : null);
+  const existingId = existing?.id;
+  useEffect(() => {
+    if (!existingId || !mine) return;
+    let stale = false;
+    const loaded = (v: string | null) => {
+      if (stale) return;
+      setSavedUpi(v);
+      setUpi(v ?? "");
+    };
+    void repo.upiId(existingId).then(loaded, () => loaded(null));
+    return () => {
+      stale = true;
+    };
+  }, [repo, existingId, mine]);
   const [checked, setChecked] = useState(false);
   // Counts failed saves: each one moves focus to the first field that needs fixing.
   const [attempt, setAttempt] = useState(0);
@@ -96,6 +118,8 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
   const needed = buildingInputErrors(d);
   const errors = checked ? needed : {};
   const flats = kind === "FLATS";
+  const upiValue = upi.trim();
+  const upiBad = mine && upiValue !== "" && !UPI_ID_PATTERN.test(upiValue);
 
   const city = cities.find((c) => c.name === d.location.city);
   const cityOptions = d.location.city && !city ? [{ name: d.location.city, label: d.location.city }, ...cities] : cities;
@@ -110,15 +134,26 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
   const save = async () => {
     setChecked(true);
     const input = { ...d, photoUrls: photos.map((p) => p.url) };
-    if (Object.keys(buildingInputErrors(input)).length > 0) {
+    if (Object.keys(buildingInputErrors(input)).length > 0 || upiBad) {
       setAttempt((n) => n + 1);
       return;
     }
     let id = existing?.id;
+    // Why the UPI ID wasn't saved; empty when it was, or when it didn't change.
+    let upiProblem = "";
     const ok = await run(async () => {
       id = await repo.saveBuilding(input, kind, existing, { floors });
-    }, existing ? "Property saved." : "Property added. Now add its rooms.");
-    if (ok && id) router.push(`/manage/properties/${id}`);
+      // The building is saved by now: a UPI ID that fails must not read as "nothing was saved".
+      if (mine && savedUpi !== undefined && upiValue !== (savedUpi ?? "")) {
+        await repo.saveUpiId(id, upiValue).catch((e: unknown) => {
+          upiProblem = e instanceof Error ? e.message : "Something went wrong.";
+        });
+      }
+    });
+    if (!ok || !id) return;
+    if (upiProblem) toast(`The property was saved, but the UPI ID wasn’t. ${upiProblem} Add it under “For your tenants” on the property’s page.`, "error");
+    else toast(existing ? "Property saved." : "Property added. Now add its rooms.");
+    router.push(`/manage/properties/${id}`);
   };
 
   const addressLeft = ADDRESS_FIELDS.filter((k) => needed[k]).length;
@@ -136,7 +171,7 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
   ];
   const cancelHref = existing ? `/manage/properties/${existing.id}` : "/manage/properties";
   const saveLabel = existing ? "Save changes" : "Add property";
-  const fixNote = !checked || left === 0 ? null : needed.name && addressLeft > 0 ? "Fill in the name and the address to save." : needed.name ? "Give the property a name to save." : "Finish the address to save.";
+  const fixNote = !checked || (left === 0 && !upiBad) ? null : left === 0 ? "Check the UPI ID to save." : needed.name && addressLeft > 0 ? "Fill in the name and the address to save." : needed.name ? "Give the property a name to save." : "Finish the address to save.";
 
   return (
     <form
@@ -260,6 +295,23 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
         <Field label="About the property" hint={`${d.description.length} of 500 characters`} className="sm:col-span-2">
           <textarea className={`${field} h-28 resize-y py-2`} maxLength={500} placeholder="House rules, what’s nearby, who it suits." value={d.description} onChange={(e) => set({ description: e.target.value })} />
         </Field>
+        {mine && (
+          <Field label="UPI ID for rent" hint="Optional. Linked tenants then see a Pay rent button. The money goes straight to you; EasyStay never holds it." className="sm:col-span-2">
+            <input
+              className={`${field} disabled:opacity-60`}
+              maxLength={100}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              disabled={savedUpi === undefined}
+              placeholder={savedUpi === undefined ? "Loading…" : "e.g. sunrisepg@okaxis"}
+              value={upi}
+              onChange={(e) => setUpi(e.target.value.trim())}
+              aria-invalid={(checked && upiBad) || undefined}
+            />
+            <Problem>{checked && upiBad ? "A UPI ID looks like name@bank." : undefined}</Problem>
+          </Field>
+        )}
       </FormCard>
 
       <section id="building-floors" className="admin-card scroll-mt-24 rounded-2xl">
@@ -274,13 +326,7 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
                   <li key={f.floor} className="flex items-center gap-2 py-1.5 pr-2 pl-3">
                     <span className="min-w-0 flex-1 text-sm font-semibold">{name}</span>
                     <Button type="button" size="icon-sm" variant="neutral" aria-label={`One fewer on ${name.toLowerCase()}`} disabled={f.rooms <= 1} onClick={() => setRooms(f.floor, f.rooms - 1)}><Minus aria-hidden /></Button>
-                    <input
-                      className={cn(field, "h-8 w-12 px-1 text-center tabular-nums")}
-                      inputMode="numeric"
-                      aria-label={`${flats ? "Flats" : "Rooms"} on ${name.toLowerCase()}`}
-                      value={f.rooms}
-                      onChange={(e) => setRooms(f.floor, Number(digitsOf(e.target.value, 2)) || 1)}
-                    />
+                    <CountBox label={`${flats ? "Flats" : "Rooms"} on ${name.toLowerCase()}`} value={f.rooms} onChange={(rooms) => setRooms(f.floor, rooms)} />
                     <Button type="button" size="icon-sm" variant="neutral" aria-label={`One more on ${name.toLowerCase()}`} disabled={f.rooms >= MAX_ROOMS_PER_FLOOR} onClick={() => setRooms(f.floor, f.rooms + 1)}><Plus aria-hidden /></Button>
                     <span className="w-10 text-xs text-muted-2">{unit(f.rooms)}</span>
                   </li>
@@ -330,6 +376,30 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
         </div>
       </div>
     </form>
+  );
+}
+
+/**
+ * A floor's count, typed. The box may be empty while a new number is typed (so clearing "4" and
+ * typing 6 gives 6, not 16); it shows the count that is kept, within its limits, once it is left.
+ */
+function CountBox({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
+  /** What is being typed; null while the box just shows the count. */
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <input
+      className={cn(field, "h-8 w-12 px-1 text-center tabular-nums")}
+      inputMode="numeric"
+      aria-label={label}
+      value={text ?? value}
+      onFocus={(e) => e.target.select()}
+      onChange={(e) => {
+        const digits = digitsOf(e.target.value, 2);
+        setText(digits);
+        if (digits !== "") onChange(Number(digits));
+      }}
+      onBlur={() => setText(null)}
+    />
   );
 }
 

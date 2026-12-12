@@ -1,0 +1,453 @@
+"use client";
+
+import { CalendarClock, ChevronDown, Copy, DoorOpen, MapPin, MessageCircle, Phone, Pin, Star, Utensils, Wifi } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { AppDialog } from "@/components/ui/app-dialog";
+import { Button, ButtonLink, buttonClass } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Avatar, ErrorNote } from "@/components/ui/primitives";
+import { useToast } from "@/hooks/use-toast";
+import { formatRupees } from "@/lib/domain/format";
+import type { BoardNotice } from "@/lib/manage/community";
+import { MEALS, MENU_DAYS, menuDayOf } from "@/lib/manage/extras";
+import { MAX_NOTICE_DAYS_AHEAD, monthLabel, moveOutDay, rentDueDay } from "@/lib/manage/models";
+import { foodDayKey, foodDayStart, recentFoodDays } from "@/lib/stay/food";
+import type { StayRepo } from "@/lib/stay/repo";
+import { type MyStay, nextToPay, stayEnded, totalDue, unpaidCount } from "@/lib/stay/stay";
+import { Fact, Panel, SectionTitle, dateLabel, ordinal } from "./parts";
+import { StayComplaints } from "./stay-complaints";
+
+const DAY_LABEL: Record<string, string> = { MON: "Monday", TUE: "Tuesday", WED: "Wednesday", THU: "Thursday", FRI: "Friday", SAT: "Saturday", SUN: "Sunday" };
+const MEAL_LABEL: Record<string, string> = { BREAKFAST: "Breakfast", LUNCH: "Lunch", SNACKS: "Snacks", DINNER: "Dinner" };
+
+const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Please try again.");
+const digits = (phone: string) => phone.replace(/\D/g, "");
+/** wa.me wants the country code: a bare 10-digit number is an Indian mobile. */
+const whatsappLink = (phone: string) => `https://wa.me/${digits(phone).length === 10 ? `91${digits(phone)}` : digits(phone)}`;
+const isoDay = (ms: number) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+/** The Stay tab: the room, what is due, the owner's notices, house info, food, complaints and the move-out notice. */
+export function StayHome({ stay, repo, uid, now }: { stay: MyStay; repo: StayRepo; uid: string; now: number }) {
+  const t = stay.tenancy;
+  const ended = stayEnded(stay);
+  const due = ended ? 0 : totalDue(stay, now);
+  const owed = ended ? 0 : unpaidCount(stay, now);
+  const toPay = ended ? null : nextToPay(stay, now);
+
+  return (
+    <div className="flex flex-col gap-5">
+      <Panel tone="blush" className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <span className="text-xs font-extrabold tracking-wide text-brand-dark uppercase">{ended ? "Your last stay" : "You live at"}</span>
+          <span className="text-[22px] leading-tight font-extrabold tracking-tight">{stay.placeName || "Your stay"}</span>
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-muted-2">
+            {stay.spaceName && (
+              <span className="inline-flex items-center gap-1.5">
+                <DoorOpen aria-hidden className="size-4 text-brand" /> {stay.spaceName}
+              </span>
+            )}
+            {stay.area && (
+              <span className="inline-flex items-center gap-1.5">
+                <MapPin aria-hidden className="size-4 text-brand" /> {stay.area}
+              </span>
+            )}
+          </span>
+        </div>
+        <div className="flex flex-col gap-2 rounded-2xl bg-white p-4">
+          <Fact label="Rent" value={`${formatRupees(t.rent)} / month`} />
+          {!ended && <Fact label="Rent due on" value={`${ordinal(rentDueDay(t))} of every month`} />}
+          {t.deposit > 0 && <Fact label="Deposit" value={formatRupees(t.deposit)} />}
+          <Fact label="Living here since" value={dateLabel(t.joinedAt)} />
+          {t.leftAt !== null && <Fact label="Moved out on" value={dateLabel(t.leftAt)} />}
+        </div>
+      </Panel>
+
+      {ended && (
+        <Panel tone="soft">
+          <p className="text-[13px] leading-relaxed font-medium text-muted-2">
+            Your owner recorded your move-out, so this stay is closed. Your payments and deposit record stay here for you.
+          </p>
+        </Panel>
+      )}
+
+      {toPay && due > 0 && (
+        <Link href="/my-stay/rent" className="flex items-center justify-between gap-3 rounded-[20px] bg-warn-bg px-[18px] py-4 text-warn hover:text-warn hover:opacity-90">
+          <span className="flex flex-col">
+            <span className="text-[15px] font-extrabold">{formatRupees(due)} due</span>
+            <span className="text-xs font-semibold">
+              {owed > 1 ? `Rent for ${owed} months, from ${monthLabel(toPay)}` : `Rent for ${monthLabel(toPay)}`}
+              {stay.upiId ? ". Pay by UPI or tell your owner you paid." : ". Pay your owner the usual way."}
+            </span>
+          </span>
+          <span className="shrink-0 rounded-full bg-white px-3.5 py-2 text-[13px] font-extrabold text-ink">{stay.upiId ? "Pay rent" : "See rent"}</span>
+        </Link>
+      )}
+
+      {!ended && <Board stay={stay} repo={repo} />}
+
+      <OwnerCard stay={stay} />
+
+      {!ended && <HouseBox stay={stay} />}
+
+      {stay.servesFood && !ended && <Food stay={stay} now={now} />}
+
+      <StayComplaints stay={stay} repo={repo} uid={uid} now={now} />
+
+      {!ended && <MoveOut stay={stay} repo={repo} now={now} />}
+
+      {stay.listingIds.length > 0 && (
+        <Panel className="flex items-center gap-3.5">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-blush text-brand">
+            <Star aria-hidden className="size-5" />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-[15px] font-extrabold">Rate your stay</span>
+            <span className="text-xs leading-relaxed font-medium text-muted-foreground">
+              Tell people looking for a place how it is to live here: cleanliness, food, safety. It shows as a verified tenant’s rating.
+            </span>
+          </span>
+          <ButtonLink href={`/properties/${stay.listingIds[0]}/rate`} size="sm" variant="outline">
+            Rate
+          </ButtonLink>
+        </Panel>
+      )}
+    </div>
+  );
+}
+
+/** What the owner posted for the building ("Water cut tomorrow 10–2"), pinned first. */
+function Board({ stay, repo }: { stay: MyStay; repo: StayRepo }) {
+  const [notices, setNotices] = useState<BoardNotice[]>([]);
+  const buildingId = stay.tenancy.buildingId;
+  useEffect(() => repo.observeBoard(buildingId, setNotices), [repo, buildingId]);
+  if (notices.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-3">
+      <SectionTitle>Notices from your owner</SectionTitle>
+      <div className="flex flex-col gap-2.5">
+        {notices.map((n) => (
+          <Panel key={n.id} tone={n.pinned ? "blush" : "plain"} className="flex flex-col gap-1.5">
+            {n.pinned && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-extrabold tracking-wide text-brand-dark uppercase">
+                <Pin aria-hidden className="size-3" /> Pinned
+              </span>
+            )}
+            <p className="text-sm leading-relaxed whitespace-pre-wrap">{n.text}</p>
+            <span className="text-xs font-medium text-muted-foreground">Posted {dateLabel(n.createdAt)}</span>
+          </Panel>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function OwnerCard({ stay }: { stay: MyStay }) {
+  const name = stay.ownerName || "Your owner";
+  return (
+    <Panel className="flex flex-col gap-3.5">
+      <div className="flex items-center gap-3">
+        <Avatar name={name} />
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-[15px] font-extrabold">{name}</span>
+          <span className="text-xs font-semibold text-muted-foreground">Owner</span>
+        </span>
+      </div>
+      {stay.ownerPhone && (
+        <div className="grid grid-cols-2 gap-2.5">
+          <a href={`tel:${stay.ownerPhone.replace(/[^\d+]/g, "")}`} className={buttonClass("neutral", "sm")}>
+            <Phone aria-hidden /> Call
+          </a>
+          <a href={whatsappLink(stay.ownerPhone)} target="_blank" rel="noopener noreferrer" className={buttonClass("whatsapp", "sm")}>
+            <MessageCircle aria-hidden /> WhatsApp
+          </a>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+/** Wi-Fi, gate time, rules and important numbers, as the owner filled them in. Hidden while empty. */
+function HouseBox({ stay }: { stay: MyStay }) {
+  const toast = useToast();
+  const h = stay.house;
+  if (!h.wifiName && !h.wifiPassword && !h.gateTime && !h.rules && h.contacts.length === 0) return null;
+
+  const copy = async (text: string, what: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(`${what} copied`);
+    } catch {
+      toast("Couldn’t copy. Select the text and copy it yourself.", "error");
+    }
+  };
+
+  return (
+    <section className="flex flex-col gap-3">
+      <SectionTitle>House info</SectionTitle>
+      <Panel className="flex flex-col gap-4">
+        {(h.wifiName || h.wifiPassword) && (
+          <div className="flex items-start gap-3">
+            <Wifi aria-hidden className="mt-0.5 size-5 shrink-0 text-brand" />
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              {h.wifiName && <span className="text-sm font-bold break-all">{h.wifiName}</span>}
+              {h.wifiPassword && (
+                <span className="flex items-center gap-2.5 text-[13px] text-muted-2">
+                  <span className="min-w-0 break-all">
+                    Password: <span className="font-bold text-ink select-all">{h.wifiPassword}</span>
+                  </span>
+                  <button type="button" onClick={() => copy(h.wifiPassword, "Wi-Fi password")} className="inline-flex shrink-0 items-center gap-1 text-[13px] font-bold text-brand-dark hover:text-ink">
+                    <Copy aria-hidden className="size-3.5" /> Copy
+                  </button>
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+        {h.gateTime && (
+          <div className="flex items-start gap-3">
+            <CalendarClock aria-hidden className="mt-0.5 size-5 shrink-0 text-brand" />
+            <span className="flex flex-col">
+              <span className="text-xs font-semibold text-muted-foreground">Gate closes</span>
+              <span className="text-sm font-bold">{h.gateTime}</span>
+            </span>
+          </div>
+        )}
+        {h.rules && (
+          <div className="flex flex-col gap-1">
+            <span className="text-xs font-semibold text-muted-foreground">House rules</span>
+            <p className="text-sm leading-relaxed whitespace-pre-wrap">{h.rules}</p>
+          </div>
+        )}
+        {h.contacts.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <span className="text-xs font-semibold text-muted-foreground">Important numbers</span>
+            {h.contacts.map((c) => (
+              <a key={`${c.label}-${c.phone}`} href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} className="flex items-center justify-between gap-3 rounded-xl bg-surface px-3.5 py-2.5 text-ink hover:bg-line-3 hover:text-ink">
+                <span className="min-w-0 truncate text-sm font-bold">{c.label}</span>
+                <span className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-bold text-brand-dark">
+                  <Phone aria-hidden className="size-3.5" /> {c.phone}
+                </span>
+              </a>
+            ))}
+          </div>
+        )}
+      </Panel>
+    </section>
+  );
+}
+
+/** Today's meals with their times and the photos the owner added, the last week's photos, and the weekly menu. */
+function Food({ stay, now }: { stay: MyStay; now: number }) {
+  const [week, setWeek] = useState(false);
+  const today = menuDayOf(now);
+  const todayKey = foodDayKey(now);
+  const meals = stay.foodMenu[today] ?? {};
+  const photosToday = stay.foodPhotos[todayKey] ?? {};
+  const servedToday = MEALS.filter((m) => meals[m] || photosToday[m]);
+  const earlier = recentFoodDays(stay.foodPhotos, now).filter((d) => d !== todayKey);
+  const hasWeek = MENU_DAYS.some((d) => Object.keys(stay.foodMenu[d] ?? {}).length > 0);
+
+  return (
+    <section className="flex flex-col gap-3">
+      <SectionTitle>Food today</SectionTitle>
+      <Panel className="flex flex-col gap-3.5">
+        {servedToday.length === 0 ? (
+          <p className="flex items-center gap-2.5 text-[13px] font-medium text-muted-2">
+            <Utensils aria-hidden className="size-4 shrink-0 text-brand" /> Your owner hasn’t added {DAY_LABEL[today]}’s menu yet.
+          </p>
+        ) : (
+          servedToday.map((m) => (
+            <div key={m} className="flex items-start gap-3">
+              {photosToday[m] ? (
+                <a href={photosToday[m]} target="_blank" rel="noreferrer" className="block shrink-0 overflow-hidden rounded-xl border border-line">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- a remote photo from the owner's upload folder */}
+                  <img src={photosToday[m]} alt={`Today’s ${MEAL_LABEL[m].toLowerCase()}`} className="size-16 object-cover" loading="lazy" />
+                </a>
+              ) : (
+                <span className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-surface text-muted-foreground">
+                  <Utensils aria-hidden className="size-5" />
+                </span>
+              )}
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="text-sm font-extrabold">{MEAL_LABEL[m]}</span>
+                  {meals[m]?.time && <span className="text-xs font-semibold text-muted-foreground">{meals[m].time}</span>}
+                </span>
+                <span className="text-[13px] leading-relaxed text-muted-2">{meals[m]?.items || "Photo added by your owner"}</span>
+              </span>
+            </div>
+          ))
+        )}
+
+        {earlier.length > 0 && (
+          <div className="flex flex-col gap-2 border-t border-line pt-3.5">
+            <span className="text-xs font-semibold text-muted-foreground">Earlier this week</span>
+            <div className="flex gap-2.5 overflow-x-auto pb-1">
+              {earlier.flatMap((day) =>
+                MEALS.filter((m) => stay.foodPhotos[day][m]).map((m) => {
+                  const when = new Date(foodDayStart(day)).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+                  return (
+                    <a key={`${day}-${m}`} href={stay.foodPhotos[day][m]} target="_blank" rel="noreferrer" className="flex w-24 shrink-0 flex-col gap-1 text-ink hover:text-ink">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- a remote photo from the owner's upload folder */}
+                      <img src={stay.foodPhotos[day][m]} alt={`${MEAL_LABEL[m]} on ${when}`} className="size-24 rounded-xl border border-line object-cover" loading="lazy" />
+                      <span className="text-[11px] leading-tight font-bold">{MEAL_LABEL[m]}</span>
+                      <span className="text-[11px] leading-tight font-medium text-muted-foreground">{when}</span>
+                    </a>
+                  );
+                }),
+              )}
+            </div>
+          </div>
+        )}
+
+        {hasWeek && (
+          <div className="border-t border-line pt-3">
+            <button type="button" aria-expanded={week} onClick={() => setWeek((w) => !w)} className="flex w-full items-center justify-between gap-3 text-[13px] font-bold text-brand hover:text-brand-dark">
+              {week ? "Hide the week’s menu" : "See the week’s menu"}
+              <ChevronDown aria-hidden className={`size-4 transition-transform ${week ? "rotate-180" : ""}`} />
+            </button>
+            {week && (
+              <div className="mt-3 flex flex-col gap-3.5">
+                {MENU_DAYS.filter((d) => Object.keys(stay.foodMenu[d] ?? {}).length > 0).map((d) => (
+                  <div key={d} className="flex flex-col gap-1">
+                    <span className={`text-[13px] font-extrabold ${d === today ? "text-brand" : ""}`}>
+                      {DAY_LABEL[d]}
+                      {d === today ? " · today" : ""}
+                    </span>
+                    {MEALS.filter((m) => stay.foodMenu[d][m]).map((m) => (
+                      <span key={m} className="text-[13px] leading-relaxed text-muted-2">
+                        <span className="font-bold text-ink">{MEAL_LABEL[m]}</span>
+                        {stay.foodMenu[d][m].time ? ` (${stay.foodMenu[d][m].time})` : ""}: {stay.foodMenu[d][m].items}
+                      </span>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </Panel>
+    </section>
+  );
+}
+
+/** The tenant's move-out notice: pick the day, the owner confirms it; withdraw while it isn't confirmed. */
+function MoveOut({ stay, repo, now }: { stay: MyStay; repo: StayRepo; now: number }) {
+  const toast = useToast();
+  const [asking, setAsking] = useState(false);
+  const [day, setDay] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [withdrawing, setWithdrawing] = useState(false);
+  const t = stay.tenancy;
+  const notice = t.notice;
+
+  const today = new Date(now);
+  const min = isoDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).getTime());
+  const max = isoDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() + MAX_NOTICE_DAYS_AHEAD).getTime());
+
+  const give = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const [y, m, d] = day.split("-").map((x) => parseInt(x, 10));
+    const date = y && m && d ? moveOutDay(new Date(y, m - 1, d), now) : null;
+    if (date === null) {
+      setError("Choose a move-out date from tomorrow up to 90 days ahead.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await repo.giveNotice(t.id, date);
+      toast("Notice sent. Your owner will confirm the date.");
+      setAsking(false);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const withdraw = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await repo.withdrawNotice(t.id);
+      setWithdrawing(false);
+      toast("Notice withdrawn.");
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="flex flex-col gap-3">
+      <SectionTitle>Moving out</SectionTitle>
+      {notice ? (
+        <Panel tone="soft" className="flex flex-col gap-2.5">
+          <span className="text-[15px] font-extrabold">Moving out on {dateLabel(notice.date)}</span>
+          <p className="text-[13px] leading-relaxed font-medium text-muted-2">
+            {notice.confirmed
+              ? notice.byTenant
+                ? "Your owner confirmed this date. To change it, talk to your owner."
+                : "Your owner set this date. To change it, talk to your owner."
+              : "Sent to your owner. Waiting for them to confirm the date."}
+          </p>
+          {error && !asking && <ErrorNote>{error}</ErrorNote>}
+          {notice.byTenant &&
+            !notice.confirmed &&
+            (withdrawing ? (
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="text-[13px] font-semibold">Withdraw this notice? Your owner is told.</span>
+                <Button size="sm" variant="neutral" loading={busy} onClick={withdraw}>
+                  Yes, withdraw
+                </Button>
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => setWithdrawing(false)}>
+                  Keep it
+                </Button>
+              </span>
+            ) : (
+              <span className="flex flex-wrap gap-2">
+                {/* A new date replaces the one waiting for the owner, as in the app. */}
+                <Button variant="neutral" size="sm" onClick={() => setAsking(true)}>
+                  Change date
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => setWithdrawing(true)}>
+                  Withdraw notice
+                </Button>
+              </span>
+            ))}
+        </Panel>
+      ) : (
+        <Panel className="flex items-center justify-between gap-3.5">
+          <span className="text-[13px] leading-relaxed font-medium text-muted-2">Planning to leave? Give your owner notice with the date, so the deposit and the room are sorted in time.</span>
+          <Button variant="neutral" size="sm" onClick={() => setAsking(true)}>
+            Give notice
+          </Button>
+        </Panel>
+      )}
+
+      {asking && (
+        <AppDialog open onClose={() => setAsking(false)} title="Give move-out notice" description="Your owner is told and confirms the date. You can withdraw it until they do.">
+          <form onSubmit={give} className="mt-4 flex flex-col gap-4" noValidate>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="move-out-day">Last day here</Label>
+              <Input id="move-out-day" type="date" min={min} max={max} value={day} onChange={(e) => setDay(e.target.value)} required />
+              <span className="text-xs font-medium text-muted-foreground">From tomorrow up to {MAX_NOTICE_DAYS_AHEAD} days ahead.</span>
+            </div>
+            {error && <ErrorNote>{error}</ErrorNote>}
+            <Button type="submit" block loading={busy}>
+              Send notice to owner
+            </Button>
+          </form>
+        </AppDialog>
+      )}
+    </section>
+  );
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, ChevronLeft, ChevronRight, Flag, Heart, KeyRound, LifeBuoy, Star, type LucideIcon } from "lucide-react";
+import { BellRing, Building2, ChevronLeft, ChevronRight, DoorOpen, Flag, Heart, KeyRound, LifeBuoy, Star, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -8,6 +8,7 @@ import { RequireAuth } from "@/components/auth/guards";
 import { ToDashboard } from "@/components/auth/to-dashboard";
 import { MyRatingsSection } from "@/components/profile/my-ratings-section";
 import { SavedSection } from "@/components/profile/saved-section";
+import { useStay } from "@/components/stay/stay-provider";
 import { PROFILE_TABS, ProfileShell, dashboardProfileHref, tabHref, type ProfileTab } from "@/components/layout/profile-shell";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -37,6 +38,9 @@ function Row({ href, icon: Icon, label, hint, badge }: { href: string; icon: Luc
 
 function PersonalDetails({ me }: { me: Me }) {
   const { refreshMe, signOut } = useAuth();
+  // Someone living in a place as a tenant isn't asked to list a property or to look after one.
+  const { stay, living: lives, loading: stayLoading } = useStay();
+  const living = lives || stayLoading;
   const router = useRouter();
   const toast = useToast();
   const [editing, setEditing] = useState(!me.displayName);
@@ -95,11 +99,11 @@ function PersonalDetails({ me }: { me: Me }) {
           {me.ownerStatus === "pending" ? "OWNER · VERIFICATION PENDING" : "SEEKER"}
         </span>
         <span className="text-[13px] text-muted-2">
-          {me.ownerStatus === "pending" ? "We'll call you to verify. Meanwhile you can browse, save and contact owners." : "You can browse, save and contact owners"}
+          {me.ownerStatus === "pending" ? "We'll call you to verify. Meanwhile you can browse, save and contact owners." : lives ? `You live at ${stay?.placeName || "your stay"}. You can also browse, save and contact owners` : "You can browse, save and contact owners"}
         </span>
       </div>
 
-      {me.ownerStatus !== "blocked" && (
+      {me.ownerStatus !== "blocked" && !(living && me.ownerStatus !== "pending") && (
         <Link href="/owner/setup" className="flex items-center gap-4 rounded-[20px] border-[1.5px] border-blush-line bg-blush p-4 text-ink hover:text-ink">
           <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-white text-brand">
             <KeyRound aria-hidden className="size-[22px]" />
@@ -121,10 +125,12 @@ function PersonalDetails({ me }: { me: Me }) {
       )}
 
       <div className="divide-y divide-line overflow-hidden rounded-[20px] border border-line">
+        <Row href="/my-stay" icon={DoorOpen} label="My Stay" hint={lives ? "Your room, rent, payments and complaints" : "Living in a PG or rented place? Link it with your owner's invite code"} />
         <Row href={tabHref("saved")} icon={Heart} label="Saved properties" badge={me.savedCount} />
+        <Row href="/profile/alerts" icon={BellRing} label="New-place alerts" hint="Hear when a place is listed near you" />
         <Row href={tabHref("ratings")} icon={Star} label="My ratings" />
         <Row href="/profile/reports" icon={Flag} label="Reports & grievances" hint="Track what you've reported" />
-        <Row href="/manage" icon={Building2} label="Caretaker of a place?" hint="Accept the owner's invite, then manage its rooms, tenants and rent" />
+        {!living && <Row href="/manage" icon={Building2} label="Caretaker of a place?" hint="Accept the owner's invite, then manage its rooms, tenants and rent" />}
         <Row href="/help" icon={LifeBuoy} label="Help & support" />
       </div>
 

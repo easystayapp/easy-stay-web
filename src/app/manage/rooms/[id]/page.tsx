@@ -11,7 +11,7 @@ import { RoomDialog } from "@/components/manage/room-dialog";
 import { NoticeDialog, TenantDialog, VacateDialog } from "@/components/manage/tenant-dialogs";
 import { END_REASON_LABEL, ListingPill, RentPill, Screen, SpacePill, Table, Toolbar, TYPE_LABEL, dateIN, floorLabel, monthShort, ordinal, rupees, sizeLabel, td } from "@/components/manage/ui";
 import { Button } from "@/components/ui/button";
-import { DAY_MS, type Tenancy, dueFor, isEmpty, isFull, isPaid, isPg, occupied, payState, rentDueDay, tenancyMonths, toLetCount, unitName } from "@/lib/manage/models";
+import { DAY_MS, MAX_TENANTS_PER_BUILDING, TENANT_LIMIT_MESSAGE, type Tenancy, dueFor, isEmpty, isFull, isPaid, isPg, occupied, payState, rentDueDay, tenancyMonths, tenantsInBuilding, toLetCount, unitName } from "@/lib/manage/models";
 import { type SpaceView, type UnitView, findUnit, oldestUnpaid } from "@/lib/manage/views";
 
 export default function Room() {
@@ -29,11 +29,13 @@ type Open = { kind: "tenant"; bedKey: string; tenancy?: Tenancy } | { kind: "vac
 
 function RoomView({ u }: { u: UnitView }) {
   const router = useRouter();
-  const { repo, owns } = useManage();
+  const { repo, owns, data } = useManage();
   const { busy, run } = useManageAction();
   const [open, setOpen] = useState<Open>(null);
   const { unit, building } = u;
   const mine = owns(building);
+  // A property holds up to 100 current tenants: past that, a vacant space can't take one.
+  const propertyFull = !!data && tenantsInBuilding(data.units.map((x) => x.unit), building.id) >= MAX_TENANTS_PER_BUILDING;
 
   const remove = async () => {
     if (await run(() => repo.deleteUnit(unit.id), `${unitName(unit)} deleted.`)) router.replace(`/manage/properties/${building.id}`);
@@ -43,17 +45,15 @@ function RoomView({ u }: { u: UnitView }) {
     <>
       <Toolbar>
         <Link href={`/manage/properties/${building.id}`} className="flex items-center gap-1.5 text-sm font-bold"><ArrowLeft className="size-4" aria-hidden /> {building.name}</Link>
-        <span className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="neutral" onClick={() => setOpen({ kind: "room" })}><Pencil aria-hidden /> Edit room</Button>
-          {mine && <ConfirmButton confirmText="Yes, delete it" disabled={busy || !isEmpty(unit)} onConfirm={() => void remove()}>Delete</ConfirmButton>}
-        </span>
+        <Button size="sm" variant="neutral" onClick={() => setOpen({ kind: "room" })}><Pencil aria-hidden /> Edit room</Button>
       </Toolbar>
 
       <div className="grid items-start gap-4 lg:grid-cols-3">
         <section className="admin-card rounded-2xl lg:col-span-2">
           <CardHead title={isPg(unit) ? "Beds" : "Tenant"} icon={BedDouble} right={<span className="text-xs text-muted-2">{u.spaces.filter((s) => s.status === "occupied").length} of {u.spaces.length} occupied</span>} />
+          {propertyFull && !isFull(unit) && <p className="border-b border-ink/[0.07] bg-warn-bg px-5 py-2.5 text-xs font-semibold text-warn">{TENANT_LIMIT_MESSAGE} Record a move-out before adding another.</p>}
           <ul className="divide-y divide-ink/[0.07]">
-            {u.spaces.map((s) => <Space key={s.key} u={u} s={s} setOpen={setOpen} />)}
+            {u.spaces.map((s) => <Space key={s.key} u={u} s={s} setOpen={setOpen} propertyFull={propertyFull} />)}
           </ul>
         </section>
 
@@ -75,6 +75,15 @@ function RoomView({ u }: { u: UnitView }) {
                 </div>
               ))}
             </dl>
+            {/* Out of the way, and saying why it can't be used yet. */}
+            {mine && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ink/[0.07] px-4 py-3">
+                <span className="min-w-0 flex-1 basis-40 text-xs text-muted-2">
+                  {isEmpty(unit) ? "Deleting removes the room and its listing. Past tenants’ records are kept." : "To delete this room, record every tenant’s move-out first."}
+                </span>
+                <ConfirmButton size="xs" confirmText="Yes, delete it" disabled={busy || !isEmpty(unit)} onConfirm={() => void remove()}>Delete room</ConfirmButton>
+              </div>
+            )}
           </section>
           <Online u={u} />
         </div>
@@ -110,7 +119,7 @@ function RoomView({ u }: { u: UnitView }) {
 }
 
 /** One bed (or the whole flat): who is in it, what they owe, and everything that can be done with it. */
-function Space({ u, s, setOpen }: { u: UnitView; s: SpaceView; setOpen: (o: Open) => void }) {
+function Space({ u, s, setOpen, propertyFull }: { u: UnitView; s: SpaceView; setOpen: (o: Open) => void; propertyFull: boolean }) {
   const { repo, now } = useManage();
   const { busy, run } = useManageAction();
   const { unit } = u;
@@ -140,7 +149,7 @@ function Space({ u, s, setOpen }: { u: UnitView; s: SpaceView; setOpen: (o: Open
                   <Megaphone aria-hidden /> Put online
                 </Button>
               )}
-              <Button size="sm" onClick={() => setOpen({ kind: "tenant", bedKey: s.key })}><UserPlus aria-hidden /> Add tenant</Button>
+              <Button size="sm" disabled={propertyFull} title={propertyFull ? TENANT_LIMIT_MESSAGE : undefined} onClick={() => setOpen({ kind: "tenant", bedKey: s.key })}><UserPlus aria-hidden /> Add tenant</Button>
             </>
           )}
         </span>
@@ -184,11 +193,12 @@ function Space({ u, s, setOpen }: { u: UnitView; s: SpaceView; setOpen: (o: Open
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Rent first; the move-out steps last, so the one that ends a stay is never the first thing under the thumb. Two to a row on a phone. */}
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center [&>*]:max-sm:w-full">
         {month && <PaidButton t={t} month={month} />}
-        <Button size="sm" variant="neutral" onClick={() => setOpen({ kind: "vacate", tenancy: t })}>Moved out</Button>
-        <Button size="sm" variant="ghost" onClick={() => setOpen({ kind: "notice", tenancy: t })}>{n ? "Change move-out date" : "Move-out notice"}</Button>
-        <Button size="sm" variant="ghost" onClick={() => setOpen({ kind: "tenant", bedKey: s.key, tenancy: t })}>Edit</Button>
+        <Button size="sm" variant="neutral" onClick={() => setOpen({ kind: "tenant", bedKey: s.key, tenancy: t })}>Edit tenant</Button>
+        <Button size="sm" variant="neutral" onClick={() => setOpen({ kind: "notice", tenancy: t })}>{n ? "Change move-out date" : "Move-out notice"}</Button>
+        <Button size="sm" variant="ghost" onClick={() => setOpen({ kind: "vacate", tenancy: t })}>Record move-out</Button>
       </div>
 
       <details className="group text-sm">

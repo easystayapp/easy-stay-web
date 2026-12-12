@@ -31,6 +31,8 @@ import {
   cleanFloors,
   toLetCount,
 } from "./models";
+// food.ts reads `map` and MEALS from here, but only inside its functions, so the two can import each other.
+import { foodPhotosFromFirestore } from "@/lib/stay/food";
 
 export type Doc = Record<string, unknown>;
 
@@ -204,7 +206,7 @@ export function ownerSettingsFromFirestore(v: unknown): { contact: OwnerContact;
 
 // ───────────── Buildings ─────────────
 
-/** Saved with merge: tenantUids, members and the food menu have their own writers and must survive an edit. */
+/** Saved with merge: tenantUids, members, the food menu and the food photos have their own writers and must survive an edit. */
 export const buildingToFirestore = (b: Building): Doc => ({
   ownerId: b.ownerId,
   name: b.name,
@@ -251,6 +253,7 @@ export function buildingFromFirestore(id: string, d: Doc): Building | null {
     createdAt: int(d.createdAt) ?? 0,
     showWhenFull: d.showWhenFull === true,
     foodMenu: foodMenuFromFirestore(d.foodMenu),
+    foodPhotos: foodPhotosFromFirestore(d.foodPhotos),
     caretakers: Object.fromEntries(Object.entries(members).flatMap(([uid, role]) => (role === "caretaker" ? [[uid, str(names[uid])]] : []))),
     caretakerEmails: strings(d.memberEmails),
     ownerContact: str(c.phone)
@@ -404,6 +407,12 @@ export function tenancyFromFirestore(id: string, d: Doc): Tenancy {
     moveOutPhotos: stayPhotosFromFirestore(d.moveOutPhotos),
     electricity: intMap(d.electricity),
     rentLog: rentLogFromFirestore(d.rentLog),
+    payNotes: Object.fromEntries(
+      Object.entries(map(d.payNotes)).flatMap(([month, v]) => {
+        const n = map(v);
+        return typeof n.text === "string" && n.text !== "" ? [[month, { text: n.text, by: str(n.by), at: int(n.at) ?? 0 }]] : [];
+      }),
+    ),
     notice:
       int(notice.date) !== null
         ? { date: int(notice.date)!, givenAt: int(notice.givenAt) ?? 0, byTenant: notice.by === "TENANT", confirmed: notice.confirmed === true }

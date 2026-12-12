@@ -121,6 +121,7 @@ export function toRatingItem(r: Rating): RatingItem {
     scores: r.scores,
     combined: r.combined,
     review: r.review,
+    verified: r.verified,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
   };

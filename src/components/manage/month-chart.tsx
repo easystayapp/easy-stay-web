@@ -32,8 +32,11 @@ function column(x: number, y: number, w: number, h: number) {
   return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
 }
 
-/** Rent received and expenses, month by month. Hover, tap or use the arrow keys to read a month. */
-export function MonthChart({ months }: { months: MonthStats[] }) {
+/**
+ * Rent received and expenses, month by month. Hover, tap or use the arrow keys to read a month.
+ * `partial` is the month still running: its readout says the figures are so far.
+ */
+export function MonthChart({ months, partial }: { months: MonthStats[]; partial?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
@@ -126,7 +129,7 @@ export function MonthChart({ months }: { months: MonthStats[] }) {
         )}
         {h && (
           <div className="admin-float pointer-events-none absolute top-1 rounded-lg px-3 py-2 text-xs leading-tight" style={{ left: tipLeft, width: TIP_W }}>
-            <p className="mb-1 text-muted-2">{monthShort(h.month)}</p>
+            <p className="mb-1 text-muted-2">{monthShort(h.month)}{h.month === partial ? ", so far" : ""}</p>
             {MONEY_SERIES.map((s) => (
               <p key={s.key} className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-muted-2">

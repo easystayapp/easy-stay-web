@@ -7,6 +7,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, ErrorNote, StarIcon } from "@/components/ui/primitives";
 import { CardListSkeleton } from "@/components/ui/skeleton";
 import { api, errorMessage } from "@/lib/client/api";
+import { VerifiedTenantBadge } from "@/components/property/ratings-section";
 import { RATING_RELATION_LABEL } from "@/lib/domain/catalog";
 import type { MyRatingListItem } from "@/types/api";
 import { formatDate } from "@/lib/domain/format";
@@ -32,7 +33,7 @@ export function MyRatingsSection() {
         <EmptyState
           icon={<Star className="size-7" />}
           title="No ratings yet"
-          body="After you contact an owner through EasyStay, you can rate the property, the owner and the area."
+          body="After you contact an owner through EasyStay, or link your stay in the EasyStay app, you can rate the property, the owner and the area."
           action={<ButtonLink href="/properties" size="sm">Find a place</ButtonLink>}
         />
       ) : (
@@ -47,6 +48,11 @@ export function MyRatingsSection() {
                   <span className="text-xs text-muted-foreground">
                     {r.property.locality} · {RATING_RELATION_LABEL[r.relation]} · {formatDate(new Date(r.updatedAt))}
                   </span>
+                  {r.verified && (
+                    <span className="mt-1.5 self-start">
+                      <VerifiedTenantBadge />
+                    </span>
+                  )}
                 </div>
                 <span className="flex items-center gap-1 text-sm font-extrabold">
                   <StarIcon />

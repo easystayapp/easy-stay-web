@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
+import { useStay } from "@/components/stay/stay-provider";
 import { useAuth } from "@/hooks/use-auth";
 import { Avatar } from "@/components/ui/primitives";
 import { cx } from "@/lib/client/cx";
@@ -31,12 +32,22 @@ export function dashboardProfileHref(tab: string | null): string {
 export function ProfileShell({ me, active, children }: { me: Me; active: ProfileTab; children: ReactNode }) {
   const router = useRouter();
   const { signOut } = useAuth();
+  const { living: lives, loading } = useStay();
+  // Unknown until the stay has loaded: offer nothing rather than flash the owner's links to a tenant.
+  const living = lives || loading;
   const links: { tab: ProfileTab | null; href: string; label: string }[] = [
     { tab: "details", href: tabHref("details"), label: "Personal details" },
-    { tab: null, href: "/owner/setup", label: "Own a property?" },
-    // Someone who looks after a place for its owner manages it there, and accepts the invite there.
-    { tab: null, href: "/manage", label: "Caretaker of a place?" },
+    { tab: null, href: "/my-stay", label: "My Stay" },
+    // Someone living in a place as a tenant isn't asked to list a property or to look after one.
+    ...(living
+      ? []
+      : [
+          { tab: null, href: "/owner/setup", label: "Own a property?" },
+          // Someone who looks after a place for its owner manages it there, and accepts the invite there.
+          { tab: null, href: "/manage", label: "Caretaker of a place?" },
+        ]),
     { tab: "saved", href: tabHref("saved"), label: "Saved properties" },
+    { tab: null, href: "/profile/alerts", label: "New-place alerts" },
     { tab: "ratings", href: tabHref("ratings"), label: "My ratings" },
     { tab: null, href: "/profile/reports", label: "Reports & grievances" },
   ];

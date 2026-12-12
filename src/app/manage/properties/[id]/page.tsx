@@ -12,10 +12,13 @@ import { BedChips } from "@/components/manage/parts";
 import { ManagingFor } from "@/components/manage/caretaking";
 import { CaretakersCard, ForTenantsCard } from "@/components/manage/property-extras";
 import { RoomDialog } from "@/components/manage/room-dialog";
-import { AMENITY_LABEL, ELECTRICITY_LABEL, FURNISHING_LABEL, GENDER_LABEL, KIND_LABEL, ListingPill, Screen, Toolbar, floorLabel, rupees, sizeLabel } from "@/components/manage/ui";
+import { AMENITY_LABEL, ELECTRICITY_LABEL, FURNISHING_LABEL, KIND_LABEL, ListingPill, Screen, Toolbar, floorLabel, rupees, sizeLabel } from "@/components/manage/ui";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { isPg } from "@/lib/manage/models";
+import { type Building, isPg } from "@/lib/manage/models";
+
+/** Who may stay, said plainly ("Male" alone reads like a field value). */
+const FOR_WHOM: Record<Building["gender"], string> = { MALE: "Men only", FEMALE: "Women only", ANYONE: "Anyone" };
 import { type BuildingView, type UnitView, buildingStats, findBuilding } from "@/lib/manage/views";
 
 export default function Property() {
@@ -49,7 +52,7 @@ function Detail({ b }: { b: BuildingView }) {
   const addedOnFloor = Object.fromEntries(floors.map((f) => [f, byFloor.get(f)?.length ?? 0]));
   const loc = building.location;
   const facts = [
-    GENDER_LABEL[building.gender],
+    FOR_WHOM[building.gender],
     building.furnishing && FURNISHING_LABEL[building.furnishing],
     building.food && "Food",
     ...building.amenities.map((a) => AMENITY_LABEL[a]),
@@ -71,7 +74,7 @@ function Detail({ b }: { b: BuildingView }) {
       </Toolbar>
 
       <section className="admin-card mb-4 rounded-2xl">
-        <CardHead title={building.name} icon={Building2} right={<span className="flex items-center gap-2"><ManagingFor building={building} className="text-xs text-muted-2" /><Pill>{KIND_LABEL[building.kind]}</Pill></span>} />
+        <CardHead title="About this property" icon={Building2} right={<span className="flex items-center gap-2"><ManagingFor building={building} className="text-xs text-muted-2" /><Pill>{KIND_LABEL[building.kind]}</Pill></span>} />
         <div className="grid gap-4 p-4 md:grid-cols-[minmax(0,1fr)_auto]">
           <div className="min-w-0 space-y-3">
             <p className="text-sm">
@@ -80,23 +83,26 @@ function Detail({ b }: { b: BuildingView }) {
             <p className="flex flex-wrap gap-1.5">{facts.map((f) => <Pill key={String(f)}>{f}</Pill>)}</p>
             {building.description && <p className="max-w-[65ch] text-sm text-muted-2">{building.description}</p>}
             <dl className="grid grid-cols-2 gap-3 pt-1 sm:grid-cols-4">
-              {[
-                [flats ? "Units" : "Rooms", String(s.units)],
-                ["Occupied", `${s.occupied} of ${s.spaces}`],
-                ["Online now", String(s.toLet)],
-                ["Rent unpaid", s.unpaidTenants ? rupees(s.unpaidAmount) : "None"],
-              ].map(([k, v]) => (
+              {(
+                [
+                  [flats ? "Units" : "Rooms", String(s.units), null, false],
+                  [flats ? "Taken" : "Beds taken", `${s.occupied} of ${s.spaces}`, null, false],
+                  ["Free", String(s.toLet + s.vacant), s.toLet + s.vacant === 0 ? null : `${s.toLet} online`, false],
+                  ["Rent unpaid", s.unpaidTenants ? rupees(s.unpaidAmount) : "None", s.unpaidTenants ? `by ${s.unpaidTenants} ${s.unpaidTenants === 1 ? "tenant" : "tenants"}` : null, s.unpaidTenants > 0],
+                ] as const
+              ).map(([k, v, sub, alert]) => (
                 <div key={k} className="admin-well rounded-xl px-3 py-2">
                   <dt className="text-xs text-muted-2">{k}</dt>
-                  <dd className="text-base font-bold tabular-nums">{v}</dd>
+                  <dd className={`text-base font-bold tabular-nums ${alert ? "text-brand-dark" : ""}`}>{v}</dd>
+                  {sub && <dd className="text-xs text-muted-2">{sub}</dd>}
                 </div>
               ))}
             </dl>
           </div>
           {building.photoUrls.length > 0 && (
-            <ul className="grid w-full grid-cols-5 gap-1.5 self-start md:w-64 md:grid-cols-3">
+            <ul className="grid w-full grid-cols-4 gap-1.5 self-start max-md:order-first md:w-64 md:grid-cols-3">
               {building.photoUrls.slice(0, 5).map((url, i) => (
-                <li key={url} className={`aspect-square overflow-hidden rounded-lg bg-ink/[0.05] ${i === 0 ? "md:col-span-2 md:row-span-2" : i > 2 ? "md:hidden" : ""}`}>
+                <li key={url} className={`aspect-square overflow-hidden rounded-lg bg-ink/[0.05] ${i === 0 ? "max-md:col-span-4 max-md:aspect-[16/9] md:col-span-2 md:row-span-2" : i > 2 ? "md:hidden" : ""}`}>
                   <img src={url} alt={`Photo ${i + 1} of ${building.name}`} loading="lazy" className="size-full object-cover" />
                 </li>
               ))}
@@ -112,6 +118,17 @@ function Detail({ b }: { b: BuildingView }) {
         )}
       </section>
 
+      {floors.length > 0 && b.units.length > 0 && (
+        <p className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-muted-2">
+          <span>{flats ? "Each chip is a flat, or a bed in a shared room:" : "Each square is a bed:"}</span>
+          {([["bg-ok-bg ring-ok/30", "taken"], ["bg-info-bg ring-info/30", "free, online"], ["bg-ink/[0.06] ring-ink/15", "free, not online"]] as const).map(([c, label]) => (
+            <span key={label} className="flex items-center gap-1.5">
+              <span className={`size-3 rounded-[4px] ring-1 ${c}`} aria-hidden />
+              {label}
+            </span>
+          ))}
+        </p>
+      )}
       {floors.length === 0 ? (
         <EmptyState title={`No ${nouns} yet`}>
           Add them a floor at a time. A run like 101 to 106 that shares a size and rent can be added in one go.
@@ -140,16 +157,16 @@ function Detail({ b }: { b: BuildingView }) {
               {units.length === 0 ? (
                 <p className="px-5 py-6 text-sm text-muted-2">Nothing added on this floor yet.</p>
               ) : (
-                <ul className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                <ul className="grid grid-cols-2 gap-3 p-4 lg:grid-cols-3 xl:grid-cols-4">
                   {units.map((u) => (
                     <li key={u.unit.id}>
                       <Link
                         href={`/manage/rooms/${u.unit.id}`}
                         className="flex h-full flex-col gap-2 rounded-xl border border-ink/[0.07] bg-white/60 p-3 text-ink no-underline hover:border-blush-line hover:bg-white hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                       >
-                        <span className="flex items-baseline justify-between gap-2">
-                          <span className="truncate text-base font-bold">{u.unit.type === "FLAT" ? "Flat" : "Room"} {u.unit.number}</span>
-                          <span className="shrink-0 text-xs font-semibold tabular-nums">{rupees(u.unit.rent)}{isPg(u.unit) ? "/bed" : ""}</span>
+                        <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+                          <span className="min-w-0 text-base font-bold">{u.unit.type === "FLAT" ? "Flat" : "Room"} {u.unit.number}</span>
+                          <span className="text-xs font-semibold tabular-nums">{rupees(u.unit.rent)}{isPg(u.unit) ? "/bed" : ""}</span>
                         </span>
                         <span className="text-xs text-muted-2">{sizeLabel(u.unit.size)}</span>
                         <BedChips u={u} />

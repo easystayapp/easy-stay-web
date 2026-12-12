@@ -65,7 +65,7 @@ const SECTIONS: { title?: string; items: NavItem[] }[] = [
     items: [
       { href: "/manage/profile", label: "Profile", icon: UserRound },
       { href: "/manage/settings", label: "Owner settings", icon: Settings, owner: true },
-      { href: "/manage/notifications", label: "Notifications", icon: Bell, owner: true },
+      { href: "/manage/notifications", label: "Notifications", icon: Bell },
       { href: "/manage/plans", label: "Plans", icon: BadgeCheck, owner: true },
       { href: "/manage/caretaking", label: "Caretaker invites", icon: KeyRound },
     ],

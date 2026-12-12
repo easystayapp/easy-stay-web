@@ -1,6 +1,7 @@
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
+import { StayProvider } from "@/components/stay/stay-provider";
 import { absoluteUrl, jsonLd, SITE_NAME } from "@/lib/seo";
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
@@ -21,10 +22,13 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
           ]),
         }}
       />
-      <SiteHeader />
-      <main className="flex-1">{children}</main>
-      <SiteFooter />
-      <BottomNav />
+      {/* The header and the bottom bar need to know whether the person lives somewhere (My Stay, Rent). */}
+      <StayProvider>
+        <SiteHeader />
+        <main className="flex-1">{children}</main>
+        <SiteFooter />
+        <BottomNav />
+      </StayProvider>
     </div>
   );
 }

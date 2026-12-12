@@ -9,6 +9,7 @@ import { EMAIL_PATTERN, EMPTY_HOUSE, type HouseInfo, MAX_CARETAKER_INVITES, MAX_
 import type { Building } from "@/lib/manage/models";
 import { useManage, useManageAction } from "./manage-context";
 import { PlanLocked } from "./plan-gate";
+import { GateTimeField } from "./time-field";
 
 const Row = ({ title, children, action }: { title: string; children: React.ReactNode; action: React.ReactNode }) => (
   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-4">
@@ -129,9 +130,12 @@ function HouseDialog({ building, current, onClose, onSaved }: { building: Buildi
         <Field label="Wi-Fi password">
           <input className={field} maxLength={64} autoComplete="off" spellCheck={false} value={h.wifiPassword} onChange={(e) => set({ wifiPassword: e.target.value })} />
         </Field>
-        <Field label="Gate time" hint="For example: Gate closes 10:30 pm." className="sm:col-span-2">
-          <input className={field} maxLength={60} value={h.gateTime} onChange={(e) => set({ gateTime: e.target.value })} />
-        </Field>
+        {/* Not a <Field>: a label around the picker, the note and Remove would send every tap to the picker. */}
+        <div className="sm:col-span-2">
+          <span className="mb-1 block text-xs font-bold text-ink">Gate closes at</span>
+          <GateTimeField text={h.gateTime} onChange={(gateTime) => set({ gateTime })} />
+          <span className="mt-1 block text-xs text-muted-2">Tenants see the time, and the note if you add one.</span>
+        </div>
         <Field label="House rules" hint={`${h.rules.length} of ${MAX_HOUSE_RULES} characters.`} className="sm:col-span-2">
           <textarea className={`${field} h-28 py-2`} maxLength={MAX_HOUSE_RULES} value={h.rules} onChange={(e) => set({ rules: e.target.value })} />
         </Field>

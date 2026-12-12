@@ -31,7 +31,7 @@ async function loadVisible(repos: Repositories, id: string): Promise<Property> {
 
 /**
  * Reveals the owner's number to a logged-in seeker and records the contact,
- * which is what later allows that seeker to rate the property.
+ * which is one of the two things that later allow rating the property (see `eligibility`).
  */
 export async function contactOwner(
   repos: Repositories,
@@ -87,20 +87,37 @@ export async function listRatings(repos: Repositories, propertyId: string): Prom
   };
 }
 
-async function eligibility(repos: Repositories, auth: AuthUser, p: Property): Promise<string | null> {
-  if (p.ownerId === auth.uid) return "You can't rate your own property.";
-  const contact = await repos.contacts.get(p.id, auth.uid);
-  if (!contact) return "Only people who contacted the owner through EasyStay can rate this property.";
-  return null;
+export const NOT_ELIGIBLE =
+  "Only people who contacted the owner through EasyStay, and tenants linked to this place in the EasyStay app, can rate it.";
+
+/**
+ * Who may rate, as in the shared rules: someone who contacted the owner (`users.contacted`), or a
+ * tenant linked to a stay in the listing's building, now or before (`stayedAt`). "Verified tenant"
+ * is not a condition here: the Worker marks those ratings afterwards.
+ */
+async function eligibility(
+  repos: Repositories,
+  auth: AuthUser,
+  p: Property,
+): Promise<{ reason: string | null; basis: MyRatingResponse["basis"] }> {
+  if (p.ownerId === auth.uid) return { reason: "You can't rate your own property.", basis: null };
+  const [contact, stayed] = await Promise.all([
+    repos.contacts.get(p.id, auth.uid),
+    p.unitId ? repos.stays.stayedAt(p.unitId, auth.uid) : false,
+  ]);
+  if (stayed) return { reason: null, basis: "tenant" };
+  if (contact) return { reason: null, basis: "contact" };
+  return { reason: NOT_ELIGIBLE, basis: null };
 }
 
 export async function getMyRating(repos: Repositories, auth: AuthUser, propertyId: string): Promise<MyRatingResponse> {
   const p = await repos.properties.get(propertyId);
   if (!p) throw new DomainError("not_found", "This property no longer exists.");
-  const [reason, rating] = await Promise.all([eligibility(repos, auth, p), repos.ratings.get(p.id, auth.uid)]);
+  const [{ reason, basis }, rating] = await Promise.all([eligibility(repos, auth, p), repos.ratings.get(p.id, auth.uid)]);
   return {
     eligible: !reason,
     reason,
+    basis,
     foodServed: p.food,
     rating: rating ? toRatingItem(rating) : null,
     property: { id: p.id, title: p.title, locality: p.location.locality },
@@ -116,7 +133,7 @@ export async function upsertRating(
   // Ratings stay with a property across reposts, so rented/expired listings can still be rated.
   const p = await repos.properties.get(propertyId);
   if (!p) throw new DomainError("not_found", "This property no longer exists.");
-  const reason = await eligibility(repos, auth, p);
+  const { reason } = await eligibility(repos, auth, p);
   if (reason) throw new DomainError("not_eligible", reason);
   if (!RATING_RELATIONS.includes(body?.relation)) {
     throw new DomainError("invalid_input", "Tell us how you know this place.", { relation: "required" });
@@ -124,6 +141,7 @@ export async function upsertRating(
   const scores = validateScores(body.scores ?? {}, p.food);
   const [user, existing] = await Promise.all([getUser(repos, auth), repos.ratings.get(p.id, auth.uid)]);
   const now = new Date();
+  // No `verified` here: the Worker decides it after the "rating" event below.
   await repos.ratings.upsert({
     propertyId: p.id,
     userId: auth.uid,

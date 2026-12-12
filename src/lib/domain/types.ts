@@ -222,6 +222,11 @@ export interface Rating {
   /** Average of the rated factors. */
   combined: number;
   review: string;
+  /**
+   * "Verified tenant": lived there a month or more with at least one month's rent marked paid.
+   * Checked and set by the Worker only; the website reads it and never writes it.
+   */
+  verified: boolean;
   createdAt: Date;
   updatedAt: Date;
 }

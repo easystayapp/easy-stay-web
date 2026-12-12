@@ -23,15 +23,15 @@ export function BuildingSelect({ d, value, onChange, all = true }: { d: Dashboar
 
 const arrow = "flex size-9 items-center justify-center rounded-full text-ink hover:bg-white/70 disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-brand";
 
-/** Previous / next month around the month's name. */
-export function MonthStepper({ month, onChange, min, max }: { month: string; onChange: (m: string) => void; min?: string; max?: string }) {
+/** Previous / next month around the month's name. `className` sizes the whole control (the name takes the spare room). */
+export function MonthStepper({ month, onChange, min, max, className = "" }: { month: string; onChange: (m: string) => void; min?: string; max?: string; className?: string }) {
   return (
-    <div className="admin-card flex items-center gap-1 rounded-full p-1">
+    <div className={`admin-card flex items-center gap-1 rounded-full p-1 ${className}`}>
       <button type="button" className={arrow} disabled={min !== undefined && month <= min} onClick={() => onChange(previousMonth(month))}>
         <ChevronLeft className="size-4" aria-hidden />
         <span className="sr-only">Previous month</span>
       </button>
-      <span className="min-w-36 text-center text-sm font-bold" aria-live="polite">{monthLabel(month)}</span>
+      <span className="min-w-36 flex-1 text-center text-sm font-bold" aria-live="polite">{monthLabel(month)}</span>
       <button type="button" className={arrow} disabled={max !== undefined && month >= max} onClick={() => onChange(nextMonth(month))}>
         <ChevronRight className="size-4" aria-hidden />
         <span className="sr-only">Next month</span>
@@ -47,11 +47,11 @@ export function LiveNote({ live, what }: { live: { data: unknown; error: string 
   return null;
 }
 
-/** One big figure with a caption, as on the Rent page. */
-export const Figure = ({ label, value, hint, tone = "ink" }: { label: string; value: string; hint?: string; tone?: "ink" | "ok" | "brand" }) => (
-  <div>
+/** One big figure with a caption, as on the Rent page. `compact` sets it smaller on phones, for figures that sit two to a row. */
+export const Figure = ({ label, value, hint, tone = "ink", compact = false }: { label: string; value: string; hint?: string; tone?: "ink" | "ok" | "brand"; compact?: boolean }) => (
+  <div className="min-w-0">
     <dt className="text-xs text-muted-2">{label}</dt>
-    <dd className={`text-[1.75rem] leading-tight font-bold tracking-tight tabular-nums ${tone === "ok" ? "text-ok" : tone === "brand" ? "text-brand" : "text-ink"}`}>{value}</dd>
+    <dd className={`text-[1.75rem] leading-tight font-bold tracking-tight tabular-nums [overflow-wrap:anywhere] ${compact ? "max-sm:text-2xl" : ""} ${tone === "ok" ? "text-ok" : tone === "brand" ? "text-brand" : "text-ink"}`}>{value}</dd>
     {hint && <dd className="text-xs text-muted-2">{hint}</dd>}
   </div>
 );

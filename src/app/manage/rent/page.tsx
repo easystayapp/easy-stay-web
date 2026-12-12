@@ -1,16 +1,16 @@
 "use client";
 
-import { ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Select } from "@/components/admin/select";
-import { CardHead, EmptyState, Pill } from "@/components/admin/ui";
+import { CardHead, EmptyState, Pill, field } from "@/components/admin/ui";
 import { useManage } from "@/components/manage/manage-context";
 import { PaidButton, TenantCell } from "@/components/manage/parts";
 import { RemindAllButton, RentToConfirmCard } from "@/components/manage/rent-extras";
 import { RoomLink, Screen, Table, Toolbar, buildingOptions, dateIN, monthShort, ordinal, rupees, td } from "@/components/manage/ui";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { type Tenancy, WHOLE_UNIT, daysOverdue, dueFor, isActive, monthKey, monthLabel, nextMonth, payState, previousMonth, rentDueDay, tenancyMonths, unpaidMonths } from "@/lib/manage/models";
+import { type Tenancy, WHOLE_UNIT, daysOverdue, dueFor, isActive, isPaid, monthKey, monthLabel, nextMonth, payState, previousMonth, rentDueDay, tenancyMonths, unitName, unpaidMonths } from "@/lib/manage/models";
 import { type Dashboard, findUnit, monthRent } from "@/lib/manage/views";
 
 export default function Rent() {
@@ -33,6 +33,8 @@ function Month({ d }: { d: Dashboard }) {
   const [building, setBuilding] = useState("");
   // On a phone or a narrow column the Paid list is folded away while anyone still owes; null leaves that choice to the page.
   const [showPaid, setShowPaid] = useState<boolean | null>(null);
+  // Narrows both lists to one tenant or room. The month's totals stay those of everyone.
+  const [query, setQuery] = useState("");
 
   if (d.tenancies.length === 0) {
     return (
@@ -49,7 +51,20 @@ function Month({ d }: { d: Dashboard }) {
   const first = d.tenancies.flatMap((t) => tenancyMonths(t, now)).reduce((a, b) => (a < b ? a : b), thisMonth);
   const m = monthRent(d.tenancies, month, now, building || undefined);
   const share = m.expected ? Math.round((m.collected / m.expected) * 100) : 0;
-  const paidOpen = showPaid ?? m.pending.length === 0;
+  const q = query.trim().toLowerCase();
+  const digits = q.replace(/\D/g, "");
+  const matches = (t: Tenancy) => {
+    if (!q) return true;
+    const u = findUnit(d, t.unitId);
+    return [t.name, u?.building.name, u ? unitName(u.unit) : null].some((x) => x?.toLowerCase().includes(q)) || (digits.length >= 3 && t.phone.replace(/\D/g, "").includes(digits));
+  };
+  const pending = m.pending.filter(matches);
+  // Rent of this month that tenants who have since moved out never paid: not in "Not paid yet" (nobody to remind), but not paid either.
+  const leftOwing = d.tenancies.filter((t) => !isActive(t) && (!building || t.buildingId === building) && tenancyMonths(t, now).includes(month) && !isPaid(t, month));
+  const paid = m.paid.filter(matches);
+  const count = (shown: number, all: number) => (q ? `${shown} of ${all}` : String(all));
+  // Someone looked for is shown wherever they are, so the folded Paid list opens for a search.
+  const paidOpen = showPaid ?? (m.pending.length === 0 || q !== "");
   // Tenants who say they have paid this month by UPI and are waiting for an answer (the card above the totals).
   const reported = new Set(rentToConfirm.filter((r) => r.month === month).map((r) => r.tenancyId));
 
@@ -102,9 +117,32 @@ function Month({ d }: { d: Dashboard }) {
           </div>
           {month !== thisMonth && <Button size="sm" variant="ghost" onClick={() => setMonth(thisMonth)}>This month</Button>}
         </div>
-        {d.buildings.length > 1 && (
-          <Select aria-label="Property" className="sm:w-52" value={building} onChange={setBuilding} options={[["", "All properties"], ...buildingOptions(d)]} />
-        )}
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <span className="relative block w-full sm:w-56">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-2" aria-hidden />
+            <input
+              type="text"
+              inputMode="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              aria-label="Find a tenant or room"
+              placeholder="Find a tenant or room"
+              className={`${field} pr-9 pl-9`}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+            />
+            {query && (
+              <button type="button" onClick={() => setQuery("")} className="absolute top-1/2 right-1.5 flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-2 hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-brand">
+                <X className="size-4" aria-hidden />
+                <span className="sr-only">Clear the search</span>
+              </button>
+            )}
+          </span>
+          {d.buildings.length > 1 && (
+            <Select aria-label="Property" className="sm:w-52" value={building} onChange={setBuilding} options={[["", "All properties"], ...buildingOptions(d)]} />
+          )}
+        </div>
       </Toolbar>
 
       <RentToConfirmCard d={d} />
@@ -149,18 +187,32 @@ function Month({ d }: { d: Dashboard }) {
           icon={Clock}
           right={
             <span className="flex items-center gap-3">
-              {month === thisMonth && !building && <RemindAllButton pending={m.pending.length} />}
-              <span className="text-xs text-muted-2">{m.pending.length}</span>
+              {/* Reminds everyone who owes, so it steps aside while the list shows only some of them. */}
+              {/* Also on an earlier month: the reminder is about any unpaid month, and that is where an owner looks for old dues. */}
+              {!building && !q && <RemindAllButton pending={m.pending.length} />}
+              <span className="text-xs text-muted-2">{count(pending.length, m.pending.length)}</span>
             </span>
           }
         />
         {m.pending.length === 0 ? (
-          <p className="flex items-center justify-center gap-2 px-5 py-8 text-sm font-semibold text-ok"><CircleCheck className="size-4" aria-hidden /> {m.expected > 0 ? "Everyone has paid this month." : "No rent was tracked this month."}</p>
+          <div className="flex flex-col items-center gap-1.5 px-5 py-8 text-center">
+            <p className="flex items-center justify-center gap-2 text-sm font-semibold text-ok">
+              <CircleCheck className="size-4" aria-hidden /> {m.expected === 0 ? "No rent was tracked this month." : leftOwing.length > 0 ? "Everyone living here has paid this month." : "Everyone has paid this month."}
+            </p>
+            {leftOwing.length > 0 && (
+              <p className="text-sm text-muted-2">
+                {rupees(leftOwing.reduce((sum, t) => sum + dueFor(t, month), 0))} from {leftOwing.length === 1 ? `${leftOwing[0].name || "a tenant"}, who has moved out, was` : `${leftOwing.length} tenants who have moved out was`} never marked paid.{" "}
+                <Link href="/manage/tenants/moved-out" className="font-semibold">See moved out</Link>
+              </p>
+            )}
+          </div>
+        ) : pending.length === 0 ? (
+          <p className="px-5 py-8 text-center text-sm text-muted-2">Nobody who still owes matches “{query.trim()}”.</p>
         ) : (
           <>
             <div className="hidden @[42rem]:block">
               <Table head={["Tenant", "Where", "Amount", "Due", "Actions"]} min="42rem">
-                {m.pending.map((t) => (
+                {pending.map((t) => (
                   <tr key={t.id}>
                     <td className={`${td("first")} ${col.tenant}`}><TenantCell t={t} /></td>
                     <td className={`${td()} ${col.where}`}>{where(t)}</td>
@@ -172,7 +224,7 @@ function Month({ d }: { d: Dashboard }) {
               </Table>
             </div>
             <ul className="divide-y divide-ink/[0.07] @[42rem]:hidden">
-              {m.pending.map((t) => (
+              {pending.map((t) => (
                 <li key={t.id} className="space-y-1.5 px-4 py-3 text-sm">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0"><TenantCell t={t} /></div>
@@ -195,7 +247,7 @@ function Month({ d }: { d: Dashboard }) {
             tint="#16803c"
             right={
               <span className="flex items-center gap-2">
-                <span className="text-xs text-muted-2">{m.paid.length}</span>
+                <span className="text-xs text-muted-2">{count(paid.length, m.paid.length)}</span>
                 <button
                   type="button"
                   aria-expanded={paidOpen}
@@ -209,9 +261,10 @@ function Month({ d }: { d: Dashboard }) {
               </span>
             }
           />
-          <div className="hidden @[42rem]:block">
+          {paid.length === 0 && <p className="hidden px-5 py-8 text-center text-sm text-muted-2 @[42rem]:block">Nobody who has paid matches “{query.trim()}”.</p>}
+          <div className={paid.length === 0 ? "hidden" : "hidden @[42rem]:block"}>
             <Table head={["Tenant", "Where", "Amount", "Paid", "Actions"]} min="42rem">
-              {m.paid.map((t) => (
+              {paid.map((t) => (
                 <tr key={t.id}>
                   <td className={`${td("first")} ${col.tenant}`}><TenantCell t={t} /></td>
                   <td className={`${td()} ${col.where}`}>{where(t)}</td>
@@ -226,9 +279,11 @@ function Month({ d }: { d: Dashboard }) {
             </Table>
           </div>
           <div id="rent-paid-list" className="@[42rem]:hidden">
-            {paidOpen ? (
+            {paid.length === 0 ? (
+              <p className="px-4 py-3 text-sm text-muted-2">Nobody who has paid matches “{query.trim()}”.</p>
+            ) : paidOpen ? (
               <ul className="divide-y divide-ink/[0.07]">
-                {m.paid.map((t) => (
+                {paid.map((t) => (
                   <li key={t.id} className="space-y-1 px-4 py-3 text-sm">
                     <div className="flex items-start justify-between gap-3">
                       <Link href={`/manage/tenants/${t.id}`} className="min-w-0 truncate font-bold text-ink hover:text-brand-dark">{t.name || "No name"}</Link>

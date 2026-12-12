@@ -4,7 +4,8 @@ import { createMemoryRepositories } from "@/lib/server/repositories/memory";
 import type { Repositories } from "@/lib/server/repositories/types";
 import { decideOwnerRequest, listOwnerRequests } from "./owner-requests";
 import { searchUsers, setTrialEnd, setUserRole, userDetail } from "./people";
-import { activatePlan, listPlanRequests } from "./plans";
+import { planActiveUntil } from "@/lib/domain/plans";
+import { activatePlan, listPlanRequests, planContext } from "./plans";
 import { closeReports, listOpenReports } from "./reports";
 import { listingCities, searchListings, setListingBlock } from "./admin-listings";
 
@@ -135,11 +136,14 @@ test("activate writes users.plan and a payment record, and leaves the request fo
   const paidOn = Date.now();
   const r = await activatePlan(repos, admin, "o1", { tier: "MULTI", months: 2, amount: 1998, utr: "ABC123", paidOn });
   const u = await users().get("o1");
-  expect(u?.plan).toEqual({ tier: "MULTI", activeUntil: r.activeUntil, amount: 1998, utr: "ABC123", paidOn });
-  expect(u?.planNotified).toBe("x");
+  expect(u?.plan).toEqual({ tier: "MULTI", activeUntil: r.activeUntil, amount: 1998, utr: "ABC123", paidOn, months: 2, activatedAt: expect.any(Number) });
+  expect(u).toMatchObject({ name: "Meena", role: "owner" });
+  // The Worker tells the owner and refreshes caretakers again even when the end date didn't move.
+  expect(u?.planNotified).toBeUndefined();
   expect(await repos.docs<Raw>("planRequests").get("o1")).not.toBeNull();
   const pays = await repos.docs<Raw>("planPayments").query({ where: [["uid", "==", "o1"]] });
-  expect(pays[0]).toMatchObject({ uid: "o1", tier: "MULTI", months: 2, amount: 1998, utr: "ABC123", activeUntil: r.activeUntil, by: "a1" });
+  expect(pays).toHaveLength(1);
+  expect(pays[0]).toMatchObject({ uid: "o1", tier: "MULTI", months: 2, amount: 1998, utr: "ABC123", activeUntil: r.activeUntil, by: "a1", at: (u?.plan as Raw).activatedAt });
   expect(await audits()).toContain("plan.activate");
 });
 
@@ -147,6 +151,95 @@ test("activate checks its input", async () => {
   await expect(activatePlan(repos, admin, "o1", { tier: "GOLD", months: 1, amount: 1, paidOn: 1 })).rejects.toThrow();
   await expect(activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 0, amount: 1, paidOn: 1 })).rejects.toThrow();
   await expect(activatePlan(repos, admin, "nobody", { tier: "PREMIUM", months: 1, amount: 499, paidOn: 1 })).rejects.toThrow("not found");
+});
+
+test("paid months start when the free premium ends, and a renewal goes on top", async () => {
+  const trialEnd = (await users().get("o1"))!.trialEndsAt as number; // 30 days from now; Premium runs for 10
+  const first = await activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 1, amount: 499, paidOn: 1 });
+  expect(first.activeUntil).toBe(planActiveUntil({ current: null, tier: "PREMIUM", months: 1, now: trialEnd, trialEnd }));
+  expect(first.activeUntil).toBeGreaterThan(trialEnd + 27 * DAY);
+  const again = await activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 2, amount: 998, paidOn: 1 });
+  expect(again.activeUntil).toBe(planActiveUntil({ current: { tier: "PREMIUM", activeUntil: first.activeUntil }, tier: "PREMIUM", months: 2, now: Date.now(), trialEnd }));
+  expect(again.activeUntil).toBeGreaterThan(first.activeUntil + 58 * DAY);
+});
+
+test("once the free premium is over, a new plan runs from today", async () => {
+  await users().merge("o1", { trialEndsAt: Date.now() - DAY, plan: null });
+  const r = await activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 1, amount: 499, paidOn: 1 });
+  expect(r.activeUntil).toBeGreaterThan(Date.now() + 27 * DAY);
+  expect(r.activeUntil).toBeLessThan(Date.now() + 32 * DAY);
+});
+
+test("only a verified owner can be given a plan", async () => {
+  for (const uid of ["s1", "p1"]) await expect(activatePlan(repos, admin, uid, { tier: "PREMIUM", months: 1, amount: 499, paidOn: 1 })).rejects.toThrow("verified owner");
+  await setUserRole(repos, admin, "o1", { role: "blocked" });
+  await expect(activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 1, amount: 499, paidOn: 1 })).rejects.toThrow("verified owner");
+  expect((await users().get("s1"))?.plan).toBeUndefined();
+  expect(await repos.docs<Raw>("planPayments").query({})).toHaveLength(0);
+});
+
+test("the same activation twice in a row is refused, unless it is another payment", async () => {
+  const body = { tier: "MULTI", months: 1, amount: 999, utr: "U1", paidOn: 1 };
+  const first = await activatePlan(repos, admin, "o1", body);
+  await expect(activatePlan(repos, admin, "o1", body)).rejects.toThrow("a moment ago");
+  await expect(activatePlan(repos, makeAuth("boss"), "o1", body)).rejects.toThrow("a moment ago");
+  expect((await users().get("o1"))?.plan).toMatchObject({ activeUntil: first.activeUntil });
+  expect(await repos.docs<Raw>("planPayments").query({ where: [["uid", "==", "o1"]] })).toHaveLength(1);
+
+  // Another payment says which plan it adds to; without that it is refused.
+  await expect(activatePlan(repos, admin, "o1", { ...body, renewal: true })).rejects.toThrow("Reload");
+  const seenActivatedAt = ((await users().get("o1"))!.plan as Raw).activatedAt as number;
+  const more = await activatePlan(repos, admin, "o1", { ...body, renewal: true, seenUntil: first.activeUntil, seenActivatedAt });
+  expect(more.activeUntil).toBeGreaterThan(first.activeUntil + 27 * DAY);
+  // The same "another payment" sent twice (a double click, a second admin) counts once.
+  await expect(activatePlan(repos, admin, "o1", { ...body, renewal: true, seenUntil: first.activeUntil, seenActivatedAt })).rejects.toThrow("changed while the form was open");
+  expect(await repos.docs<Raw>("planPayments").query({ where: [["uid", "==", "o1"]] })).toHaveLength(2);
+  // Other months, or the other plan, are a different activation.
+  await expect(activatePlan(repos, admin, "o1", { ...body, months: 3 })).resolves.toMatchObject({ ok: true });
+});
+
+test("a refused repeat saves the payment record if the first try didn't get to", async () => {
+  const body = { tier: "MULTI", months: 1, amount: 999, utr: "U1", paidOn: 5 };
+  const first = await activatePlan(repos, admin, "o1", body);
+  const [saved] = await repos.docs<Raw>("planPayments").query({ where: [["uid", "==", "o1"]] });
+  await repos.docs<Raw>("planPayments").delete(saved.id);
+  await expect(activatePlan(repos, admin, "o1", body)).rejects.toThrow("a moment ago");
+  const pays = await repos.docs<Raw>("planPayments").query({ where: [["uid", "==", "o1"]] });
+  expect(pays).toHaveLength(1);
+  expect(pays[0]).toMatchObject({ id: saved.id, tier: "MULTI", months: 1, amount: 999, utr: "U1", paidOn: 5, activeUntil: first.activeUntil });
+});
+
+test("a form that showed an older plan is refused", async () => {
+  const seen = ((await users().get("o1"))!.plan as Raw).activeUntil as number;
+  await activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 1, amount: 499, paidOn: 1, seenUntil: seen });
+  await expect(activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 2, amount: 998, paidOn: 1, seenUntil: seen })).rejects.toThrow("changed while the form was open");
+  await expect(activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 2, amount: 998, paidOn: 1, seenUntil: 0 })).rejects.toThrow("changed while the form was open");
+});
+
+test("a switch of plan that keeps the end date still counts as a change", async () => {
+  const before = (await users().get("o1"))!.plan as Raw;
+  const seen = { seenUntil: before.activeUntil as number, seenActivatedAt: 0 };
+  const premium = await activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 1, amount: 499, paidOn: 1, ...seen });
+  const multi = await activatePlan(repos, admin, "o1", { tier: "MULTI", months: 1, amount: 999, paidOn: 1, seenUntil: premium.activeUntil, seenActivatedAt: ((await users().get("o1"))!.plan as Raw).activatedAt as number });
+  // A form still showing the Premium activation can't replace the Multi-user one unseen, even with the same end.
+  await expect(activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 1, amount: 499, paidOn: 1, seenUntil: multi.activeUntil, seenActivatedAt: 0 })).rejects.toThrow("changed while the form was open");
+});
+
+test("the form reads the owner's role, free premium end and plan before anyone confirms", async () => {
+  await expect(planContext(repos, stranger, "o1")).rejects.toThrow("Admin access required.");
+  const u = (await users().get("o1"))!;
+  expect(await planContext(repos, admin, "o1")).toEqual({ role: "owner", owner: true, trialEndsAt: u.trialEndsAt, plan: { tier: "PREMIUM", activeUntil: (u.plan as Raw).activeUntil }, activatedAt: null });
+  expect(await planContext(repos, admin, "s1")).toMatchObject({ role: null, owner: false, trialEndsAt: null, plan: null });
+});
+
+test("an activated request says so until the Worker clears it", async () => {
+  const state = async () => (await listPlanRequests(repos, admin)).items[0];
+  expect(await state()).toMatchObject({ state: "waiting", activatedAt: null, trialEndsAt: expect.any(Number) });
+  // Premium doesn't cover the Multi-user they asked for.
+  await activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 1, amount: 499, paidOn: 1 });
+  expect((await state()).state).toBe("waiting");
+  await activatePlan(repos, admin, "o1", { tier: "MULTI", months: 1, amount: 999, paidOn: 1 });
+  expect(await state()).toMatchObject({ state: "clearing", activatedAt: expect.any(Number), current: { tier: "MULTI" } });
 });
 
 /* ---------------------------------------------------------------- reports */

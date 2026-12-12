@@ -101,7 +101,7 @@ export function PropertyDetails() {
   };
 
   const rate = async () => {
-    if (!(await requireLogin({ title: "Log in to rate this property", subtitle: "Ratings come only from people who contacted the owner." }))) return;
+    if (!(await requireLogin({ title: "Log in to rate this property", subtitle: "Ratings come only from people who contacted the owner, and from its tenants." }))) return;
     router.push(`/properties/${id}/rate`);
   };
 

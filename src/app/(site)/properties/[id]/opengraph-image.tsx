@@ -7,8 +7,12 @@ import { absoluteUrl } from "@/lib/seo";
 export const alt = "EasyStay listing";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
-/** Cached for an hour; edits to a listing show up in new shares after that. */
-export const revalidate = 3600;
+/**
+ * At most a minute, should this route ever be cached (today it is rendered on each request). The
+ * card carries the cover photo, and a listing EasyStay blocked (often for its photos) must not keep
+ * serving it from here: once blocked, the next render is the plain card.
+ */
+export const revalidate = 60;
 
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 

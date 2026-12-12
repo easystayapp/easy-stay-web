@@ -18,14 +18,22 @@ import { type BuildingStats, type Dashboard, amountOwed, attention, buildingStat
 const C = { good: "var(--color-ok)", online: "var(--color-info)", idle: "var(--color-pause)", due: "var(--color-star)", late: "var(--color-brand)" };
 
 const roomsLabel = (kind: Building["kind"], units: number) => `${units} ${kind === "FLATS" ? (units === 1 ? "unit" : "units") : units === 1 ? "room" : "rooms"}`;
-const vacancy = (s: BuildingStats) => (s.toLet > 0 ? `${s.toLet} online` : s.vacant > 0 ? `${s.vacant} vacant` : "Full");
-const RentState = ({ s }: { s: BuildingStats }) =>
+/** Free beds and flats, and how many of them people can find online: "2 free, 1 online". */
+const freeLabel = (s: BuildingStats) => {
+  const free = s.toLet + s.vacant;
+  if (free === 0) return s.spaces === 0 ? "No rooms yet" : "Full";
+  return `${free} free, ${s.toLet === 0 ? "none online" : s.toLet === free ? (free === 1 ? "online" : "all online") : `${s.toLet} online`}`;
+};
+const RentState = ({ s, word = true }: { s: BuildingStats; word?: boolean }) =>
   s.unpaidTenants > 0 ? (
-    <span className="text-xs font-semibold text-brand-dark">{rupees(s.unpaidAmount)} unpaid</span>
+    <>
+      <span className="block text-xs font-semibold text-brand-dark tabular-nums">{rupees(s.unpaidAmount)}{word && " unpaid"}</span>
+      <span className="block text-xs text-muted-2">by {s.unpaidTenants} {s.unpaidTenants === 1 ? "tenant" : "tenants"}</span>
+    </>
   ) : s.occupied > 0 ? (
-    <span className="text-xs font-semibold text-ok">Rent all paid</span>
+    <span className="block text-xs font-semibold text-ok">Rent all paid</span>
   ) : (
-    <span className="text-xs text-muted-2">No tenants yet</span>
+    <span className="block text-xs text-muted-2">No tenants yet</span>
   );
 
 export default function ManageOverview() {
@@ -129,7 +137,7 @@ function Overview({ d }: { d: Dashboard }) {
         />
 
         <section className="admin-card overflow-hidden rounded-2xl">
-          <CardHead title="Rent to collect" icon={IndianRupee} right={toCollect.length > 5 ? <Link href="/manage/rent" className="text-sm font-bold">All {toCollect.length}</Link> : undefined} />
+          <CardHead title="Rent to collect" icon={IndianRupee} right={toCollect.length > 5 ? <Link href="/manage/rent" className="text-sm font-bold">See all {toCollect.length}</Link> : undefined} />
           {toCollect.length === 0 ? (
             <p className="px-5 py-8 text-center text-sm text-muted-2">{current.length === 0 ? "Rent shows here once you add tenants." : "Everyone is paid up."}</p>
           ) : (
@@ -181,10 +189,10 @@ function Overview({ d }: { d: Dashboard }) {
         </section>
 
         <section className="admin-card overflow-hidden rounded-2xl xl:col-span-2">
-          <CardHead title="Properties" icon={Building2} right={isOwner ? <Link href="/manage/properties/new" className="text-sm font-bold">Add property</Link> : undefined} />
+          <CardHead title="Properties" icon={Building2} right={isOwner ? <Link href="/manage/properties/new" className="flex items-center gap-1 text-sm font-bold"><Plus className="size-4" aria-hidden /> Add property</Link> : undefined} />
           <div className="@container">
             <div className="hidden @[40rem]:block">
-              <Table head={["Property", "Occupancy", "Rent", "Vacancies", "Actions"]} min="38rem">
+              <Table head={["Property", "Occupancy", "Rent unpaid", "Free", "Actions"]} min="38rem">
                 {d.buildings.map((b) => {
                   const s = buildingStats(b, now);
                   return (
@@ -196,10 +204,10 @@ function Overview({ d }: { d: Dashboard }) {
                       </td>
                       <td className={td()}>
                         <Occupancy occupied={s.occupied} spaces={s.spaces} />
-                        <span className="mt-1 block text-xs text-muted-2">{roomsLabel(b.building.kind, s.units)}</span>
+                        <span className="mt-1 block text-xs text-muted-2">{b.building.kind === "FLATS" ? "taken" : "beds taken"} · {roomsLabel(b.building.kind, s.units)}</span>
                       </td>
-                      <td className={`${td()} whitespace-nowrap`}><RentState s={s} /></td>
-                      <td className={`${td()} whitespace-nowrap`}>{vacancy(s)}</td>
+                      <td className={`${td()} whitespace-nowrap`}><RentState s={s} word={false} /></td>
+                      <td className={`${td()} text-xs whitespace-nowrap`}>{freeLabel(s)}</td>
                       <td className={td("last")}><RowButtons><ButtonLink href={`/manage/properties/${b.building.id}`} size="xs" variant="neutral">Open</ButtonLink></RowButtons></td>
                     </tr>
                   );
@@ -220,7 +228,7 @@ function Overview({ d }: { d: Dashboard }) {
                       <Occupancy occupied={s.occupied} spaces={s.spaces} />
                       <span className="text-right text-xs whitespace-nowrap">
                         <RentState s={s} />
-                        <span className="block text-muted-2">{vacancy(s)}</span>
+                        <span className="block text-muted-2">{freeLabel(s)}</span>
                       </span>
                     </Link>
                   </li>

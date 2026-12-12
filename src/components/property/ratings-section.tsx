@@ -1,3 +1,4 @@
+import { BadgeCheck } from "lucide-react";
 import Link from "next/link";
 import { FactorBar, StarIcon, StarRow } from "@/components/ui/primitives";
 import { RATING_FACTOR_LABEL, RATING_RELATION_LABEL } from "@/lib/domain/catalog";
@@ -10,6 +11,15 @@ function breakdown(r: RatingItem) {
   return RATING_FACTORS.filter((f) => r.scores[f] != null)
     .map((f) => `${SHORT[f]} ${r.scores[f]}`)
     .join(" · ");
+}
+
+/** Shown on ratings the Worker marked `verified` (a stay of a month or more with rent paid). */
+export function VerifiedTenantBadge() {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-ok-bg px-2 py-0.5 align-middle text-[11px] font-extrabold whitespace-nowrap text-ok">
+      <BadgeCheck aria-hidden className="size-3.5" /> Verified tenant
+    </span>
+  );
 }
 
 /** Combined rating, factor bars and reviews (06 / W3). */
@@ -41,7 +51,7 @@ export function RatingsSection({
               <span className="text-xs font-semibold text-muted-foreground">
                 Combined rating
                 <br />
-                from {ratings.count} {ratings.count === 1 ? "person" : "people"} who contacted the owner
+                from {ratings.count} {ratings.count === 1 ? "person" : "people"} who contacted the owner or lived here
               </span>
             </>
           ) : (
@@ -60,13 +70,21 @@ export function RatingsSection({
         </div>
       </div>
 
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-relaxed text-muted-foreground">
+        <VerifiedTenantBadge />
+        <span>means the person lived here a month or more with rent paid, checked by EasyStay. Their rating counts double.</span>
+      </p>
+
       {ratings.items.length > 0 && (
         <ul className="flex flex-col divide-y divide-line">
           {ratings.items.slice(0, 10).map((r) => (
             <li key={r.id} className="flex flex-col gap-1.5 py-4">
               <div className="flex items-center justify-between gap-3">
-                <span className="text-sm font-bold">
-                  {r.authorName} <span className="font-semibold text-muted-foreground">· {RATING_RELATION_LABEL[r.relation]}</span>
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-bold">
+                  <span>
+                    {r.authorName} <span className="font-semibold text-muted-foreground">· {RATING_RELATION_LABEL[r.relation]}</span>
+                  </span>
+                  {r.verified && <VerifiedTenantBadge />}
                 </span>
                 <span className="flex items-center gap-1 text-[13px] font-extrabold">
                   <StarIcon />
@@ -80,7 +98,8 @@ export function RatingsSection({
         </ul>
       )}
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Only people who contacted the owner through EasyStay can rate. One rating per person, editable anytime.{" "}
+        Only people who contacted the owner through EasyStay, and tenants linked to this place in the EasyStay app, can rate. One rating
+        per person, editable anytime.{" "}
         <Link href="/help#ratings">How ratings work</Link>
       </p>
     </section>

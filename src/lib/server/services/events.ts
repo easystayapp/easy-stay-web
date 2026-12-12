@@ -71,9 +71,9 @@ export async function sendListingEvent(repos: Repositories, auth: AuthUser, p: P
 
 /**
  * What the browser may send through /api/worker/events (the Worker allows no browser calls), and
- * the fields each type carries. Property management writes to Firestore directly, then reports what
- * changed, as the app does; a few requests (reminders, plan requests, stay photos) are done by the
- * Worker itself. The Worker trusts nothing in the body: it checks every id against Firestore.
+ * the fields each type carries. Property management and My Stay write to Firestore directly, then
+ * report what changed, as the app does; a few requests (reminders, plan requests, stay photos,
+ * linking a stay, "I've paid") are done by the Worker itself. The Worker trusts nothing in the body: it checks every id against Firestore.
  */
 const RELAYED: Record<string, readonly string[]> = {
   listing: ["id", "city"],
@@ -89,6 +89,14 @@ const RELAYED: Record<string, readonly string[]> = {
   feature: ["id"],
   caretaker_invites: [],
   caretaker_accept: ["id"],
+  // My Stay: a tenant links their account with the owner's 6-digit code, reports rent paid by UPI
+  // (the UTR and/or their screenshot's link) and gives or withdraws a move-out notice.
+  invite_check: ["id"],
+  invite_redeem: ["id"],
+  rent_sent: ["id", "utr", "proof"],
+  stay_notice: ["id", "date"],
+  stay_notice_withdraw: ["id"],
+  away: ["id"],
 };
 const NEEDS_NO_ID = new Set(["remind_all", "plan_request", "caretaker_invites"]);
 const relayable = (v: unknown) => v === true || (typeof v === "string" && v.length > 0 && v.length <= 500);

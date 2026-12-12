@@ -263,6 +263,7 @@ export function addTenant(unitId: string, bedKey: string, t: TenantInput, tenanc
         moveOutPhotos: [],
         electricity: {},
         rentLog: [],
+        payNotes: {},
       };
       return withBeds(s.unit, { [bedKey]: bed({ tenancyId }) });
     },

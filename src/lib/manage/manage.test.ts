@@ -1,10 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { addTenant, makeToLet, planUnitEdit, relist, stopToLet, updateUnit, vacate, type Editor } from "./edit";
-import { buildingFromFirestore, listingFromFirestore, listingToFirestore, tenancyFromFirestore, tenancyToFirestore, unitFromFirestore, unitToFirestore } from "./mappers";
+import { buildingFromFirestore, buildingToFirestore, listingFromFirestore, listingToFirestore, tenancyFromFirestore, tenancyToFirestore, unitFromFirestore, unitToFirestore } from "./mappers";
 import {
   type Building,
   DAY_MS,
   type Listing,
+  MAX_TENANTS_PER_BUILDING,
   ManageError,
   type Unit,
   type UnitSnapshot,
@@ -16,8 +17,10 @@ import {
   moveOutDay,
   sequenceNumbers,
   tenancyMonths,
+  tenantsInBuilding,
   unpaidMonths,
 } from "./models";
+import { entitlement, entitlementAt, nextPlanChange, premiumEnded } from "./plans";
 import { attention, buildingStats, joinDashboard, monthRent, oldestUnpaid, rentOverdue } from "./views";
 
 const NOW = new Date(2026, 11, 11, 10).getTime(); // 11 Dec 2026, local time
@@ -40,6 +43,7 @@ const building = (over: Partial<Building> = {}): Building => ({
   createdAt: 1,
   showWhenFull: false,
   foodMenu: {},
+  foodPhotos: {},
   caretakers: {},
   caretakerEmails: [],
   ownerContact: null,
@@ -153,6 +157,20 @@ describe("tenants", () => {
     expect(() => run(snap(taken), addTenant("u1", "A", tenant, "t1", NOW))).toThrow(ManageError);
     expect(() => addTenant("u1", "A", { ...tenant, phone: "123" }, "t1", NOW)).toThrow(ManageError);
   });
+  test("a property's current tenants are its occupied spaces, up to 100", () => {
+    const rooms = [
+      unit({ id: "u1", beds: { A: bed({ tenancyId: "t1" }), B: bed() } }),
+      unit({ id: "u2", beds: { A: bed({ tenancyId: "t2" }), B: bed({ tenancyId: "t3", toLet: true, from: NOW }) } }),
+      unit({ id: "u3", type: "FLAT", size: "BHK_1", beds: { [WHOLE_UNIT]: bed({ tenancyId: "t4" }) } }),
+      unit({ id: "u9", buildingId: "b2", beds: { A: bed({ tenancyId: "t9" }) } }),
+    ];
+    expect(tenantsInBuilding(rooms, "b1")).toBe(4);
+    expect(tenantsInBuilding(rooms, "b2")).toBe(1);
+    expect(tenantsInBuilding(rooms, "b3")).toBe(0);
+    const full = Array.from({ length: 25 }, (_, i) => unit({ id: `f${i}`, size: "SHARING_4", beds: Object.fromEntries(["A", "B", "C", "D"].map((k) => [k, bed({ tenancyId: `${i}${k}` })])) }));
+    expect(tenantsInBuilding(full, "b1")).toBe(MAX_TENANTS_PER_BUILDING);
+  });
+
   test("vacating frees the bed, ends the stay, and can list it again", () => {
     const occupiedUnit = unit({ beds: { A: bed({ tenancyId: "t1" }), B: bed() } });
     const t = tenancyFromFirestore("t1", { ownerId: "o1", buildingId: "b1", unitId: "u1", bed: "A", joinedAt: NOW, createdAt: NOW });
@@ -218,6 +236,13 @@ describe("Firestore shapes match the app", () => {
     expect(b).toMatchObject({ caretakers: { c1: "Ravi" }, floors: [{ floor: 0, rooms: 3 }] });
     expect(buildingFromFirestore("b1", { kind: "HOTEL" })).toBeNull();
   });
+  test("a building reads its food photos, and saving its details never writes them", () => {
+    const b = buildingFromFirestore("b1", { kind: "PG", ownerId: "o1", foodPhotos: { "20261211": { BREAKFAST: "https://files.example/idli.jpg", TEA: "https://files.example/x.jpg" }, soon: { LUNCH: "https://files.example/y.jpg" } } });
+    expect(b?.foodPhotos).toEqual({ "20261211": { BREAKFAST: "https://files.example/idli.jpg" } });
+    // Details are saved with merge: a field left out keeps what its own writer saved.
+    expect(buildingToFirestore(b!)).not.toHaveProperty("foodPhotos");
+    expect(buildingToFirestore(b!)).not.toHaveProperty("foodMenu");
+  });
 });
 
 describe("rent", () => {
@@ -257,5 +282,40 @@ describe("rent", () => {
     // December isn't late before its due day.
     expect(rentOverdue(stay({ payments: { "202610": 8000, "202611": 8000 }, dueDay: 20 }), NOW)).toBe(false);
     expect(attention(joinDashboard([building()], [u], [stay({ notice: { ...leaving, date: new Date(2026, 11, 9).getTime() } })], [], NOW), NOW)).toMatchObject({ moveOutsPassed: 1, leavingSoon: 0 });
+  });
+});
+
+describe("a plan that runs out while the page is open", () => {
+  const trialEnd = NOW + 2 * DAY_MS;
+
+  test("the free premium locks at its end, without the account changing", () => {
+    const loaded = entitlement(NOW, trialEnd, null);
+    expect(nextPlanChange(loaded)).toBe(trialEnd);
+    expect(entitlementAt(loaded, trialEnd - 1)).toMatchObject({ premiumOn: true, inTrial: true });
+    const after = entitlementAt(loaded, trialEnd);
+    expect(after).toMatchObject({ premiumOn: false, teamOn: false, inTrial: false, trialEnd });
+    expect(nextPlanChange(after)).toBeNull();
+    expect(premiumEnded(after)).toEqual({ what: "trial", at: trialEnd });
+    // An earlier time never rolls it back: the account's own reading stands.
+    expect(entitlementAt(after, NOW)).toBe(after);
+  });
+
+  test("a paid plan takes over from the trial, then ends too, and is named as what ended", () => {
+    const planEnd = trialEnd + 30 * DAY_MS;
+    const loaded = entitlement(NOW, trialEnd, { tier: "MULTI", activeUntil: planEnd });
+    expect(nextPlanChange(loaded)).toBe(trialEnd);
+    const paid = entitlementAt(loaded, trialEnd + 1);
+    expect(paid).toMatchObject({ premiumOn: true, teamOn: true, inTrial: false });
+    expect(premiumEnded(paid)).toBeNull();
+    expect(nextPlanChange(paid)).toBe(planEnd);
+    const over = entitlementAt(paid, planEnd);
+    expect(over).toMatchObject({ premiumOn: false, teamOn: false, activePlan: null, endedPlan: { tier: "MULTI", activeUntil: planEnd } });
+    expect(premiumEnded(over)).toEqual({ what: "MULTI", at: planEnd });
+  });
+
+  test("a plan used up under the trial doesn't hide that the free premium is what ended", () => {
+    const e = entitlement(trialEnd + DAY_MS, trialEnd, { tier: "PREMIUM", activeUntil: NOW + DAY_MS });
+    expect(premiumEnded(e)).toEqual({ what: "trial", at: trialEnd });
+    expect(premiumEnded(entitlement(NOW, trialEnd, null))).toBeNull();
   });
 });

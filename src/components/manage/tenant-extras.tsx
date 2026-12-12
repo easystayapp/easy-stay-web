@@ -4,11 +4,11 @@
 import { BellRing, Camera, Copy, KeyRound, PiggyBank, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { CardHead, Field, Pill, field } from "@/components/admin/ui";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClass } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/hooks/use-toast";
 import { MAX_DEDUCTION_REASON, MAX_PAUSE_DAYS, deducted, depositHeld, inviteIsOpen, pauseDay } from "@/lib/manage/extras";
-import { DAY_MS, type DepositRecord, type StayPhoto, type Tenancy, isActive, isLinked, unpaidMonths } from "@/lib/manage/models";
+import { DAY_MS, type DepositRecord, type StayPhoto, type Tenancy, dueFor, isActive, isLinked, lastTenDigits, monthKey, monthLabel, unpaidMonths } from "@/lib/manage/models";
 import { uploadWorkerFile, useManage, useManageAction } from "./manage-context";
 import { RupeeField, dateIN, fromDateInput, rupees, toDateInput } from "./ui";
 
@@ -61,6 +61,19 @@ export function AppLinkCard({ t, place }: { t: Tenancy; place: string }) {
   );
 }
 
+/**
+ * The app's ready-made WhatsApp reminder (`S.rentReminder`) for a tenant who isn't on EasyStay:
+ * their first name, the monthly rent and the oldest unpaid month. Null without a 10-digit number.
+ */
+export function whatsAppReminder(t: Pick<Tenancy, "name" | "phone" | "rent" | "electricity">, unpaid: string[], now: number): string | null {
+  const digits = lastTenDigits(t.phone);
+  if (digits.length !== 10) return null;
+  const month = unpaid.at(-1) ?? monthKey(now);
+  const first = t.name.trim().split(" ")[0];
+  const message = `${first ? `Hi ${first}` : "Hi"}, a gentle reminder that your rent of ${rupees(dueFor(t, month))} for ${monthLabel(month)} is due. Thank you.`;
+  return `https://wa.me/91${digits}?text=${encodeURIComponent(message)}`;
+}
+
 /** A rent reminder now, or none until the day the tenant promised to pay. */
 export function RemindersCard({ t }: { t: Tenancy }) {
   const { repo, now } = useManage();
@@ -70,24 +83,37 @@ export function RemindersCard({ t }: { t: Tenancy }) {
   const pause = t.reminderPause && t.reminderPause.until + DAY_MS > now ? t.reminderPause : null;
   const until = fromDateInput(day);
   const valid = until !== null && pauseDay(until, now) !== null;
-  const owes = unpaidMonths(t, now).length > 0;
+  const unpaid = unpaidMonths(t, now);
+  const owes = unpaid.length > 0;
+  const onApp = isLinked(t);
+  const whatsApp = onApp ? null : whatsAppReminder(t, unpaid, now);
 
   return (
     <section className="admin-card rounded-2xl">
       <CardHead title="Rent reminders" icon={BellRing} right={pause ? <Pill tone="amber">Paused</Pill> : undefined} />
       <div className="space-y-3 p-4 text-sm">
         <p className="text-muted-2">
-          {isLinked(t) ? "EasyStay reminds tenants on the app around their due day. You can also remind them now, once a day." : "This tenant isn’t on the app, so EasyStay can’t remind them. Call or message them, or give them an invite code."}
+          {onApp ? "EasyStay reminds tenants on the app around their due day. You can also remind them now, once a day." : "This tenant isn’t on the app, so EasyStay can’t remind them there. Send the ready-made message on WhatsApp, or give them an invite code."}
         </p>
-        <Button size="sm" variant="soft" loading={busy} disabled={!isLinked(t) || !owes} title={!owes ? "Nothing is due." : undefined} onClick={() => void run(() => repo.remind(t.id), `Reminder sent to ${t.name}.`)}>
-          <BellRing aria-hidden /> Remind now
-        </Button>
+        {onApp ? (
+          <Button size="sm" variant="soft" loading={busy} disabled={!owes} title={!owes ? "Nothing is due." : undefined} onClick={() => void run(() => repo.remind(t.id), `Reminder sent to ${t.name}.`)}>
+            <BellRing aria-hidden /> Remind now
+          </Button>
+        ) : owes && whatsApp ? (
+          <a className={buttonClass("soft", "sm")} target="_blank" rel="noreferrer" href={whatsApp}>
+            <BellRing aria-hidden /> Remind on WhatsApp
+          </a>
+        ) : (
+          <Button size="sm" variant="soft" disabled title={!owes ? "Nothing is due." : "Add their 10-digit mobile number first."}>
+            <BellRing aria-hidden /> Remind on WhatsApp
+          </Button>
+        )}
         {pause ? (
           <p className="admin-well flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2">
             <span>No reminders until <strong>{dateIN(pause.until)}</strong>{pause.reason ? `: ${pause.reason}` : "."}</span>
             <Button size="xs" variant="ghost" loading={busy} onClick={() => void run(() => repo.resumeReminders(t), "Reminders are on again.")}>Resume</Button>
           </p>
-        ) : !isLinked(t) ? null : (
+        ) : (
           <form
             className="grid gap-3 border-t border-ink/[0.07] pt-3"
             onSubmit={(e) => {
@@ -98,7 +124,7 @@ export function RemindersCard({ t }: { t: Tenancy }) {
             <Field label="Pause until">
               <input type="date" className={field} value={day} min={toDateInput(now + DAY_MS)} max={toDateInput(now + (MAX_PAUSE_DAYS + 1) * DAY_MS)} onChange={(e) => setDay(e.target.value)} />
             </Field>
-            <Field label="Why" hint="Optional. The tenant promised a day, for example.">
+            <Field label="Why" hint={onApp ? "Optional. The tenant promised a day, for example." : "Optional. EasyStay reminds you on that day."}>
               <input className={field} maxLength={80} placeholder="Salary comes on the 20th" value={reason} onChange={(e) => setReason(e.target.value)} />
             </Field>
             <span className="flex justify-end"><Button type="submit" size="sm" variant="neutral" loading={busy} disabled={!valid}>Pause reminders</Button></span>

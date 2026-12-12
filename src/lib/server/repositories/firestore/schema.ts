@@ -7,7 +7,9 @@
  *   properties/{id}                 listing + totalViews, periodViews, dailyViews{yyyyMMdd UTC: n},
  *                                   rating{count, combined, byFactor{FACTOR: …}} (written by the Worker)
  *   properties/{id}/private/contact { phone, whatsapp, method, ownerId }   (signed-in users only)
- *   reviews/r_{propertyId}_{uid}    { propertyId, userId, reviewerName, relation, scores{FACTOR: n}, text, updatedAt }
+ *   reviews/r_{propertyId}_{uid}    { propertyId, userId, reviewerName, relation, scores{FACTOR: n}, text, updatedAt,
+ *                                     verified (written by the Worker: "Verified tenant") }
+ *   units/{id}.buildingId, buildings/{id}.tenantUids   read only, to see whether someone was a tenant (may rate)
  *   users/{uid}                     { name, email, phone, photoUrl, lastSignInAt, ownerSettings{…},
  *                                     role, ownerRequest{…}, ownerRequestedAt, approvalNotice,
  *                                     saved[], contacted[], fcmTokens[] }
@@ -16,6 +18,7 @@
  * Admin SDK must hold to the same contract):
  *   users.role other than "pending" (EasyStay sets owner/admin/blocked in the console)
  *   properties: rating (Worker), unitId and availableBeds (app's Manage tab)
+ *   reviews.verified (Worker)
  *
  * Web-only additions the Android app ignores:
  *   listingDrafts/{id}  unpublished listings (Android has no draft state and would show them)
@@ -55,6 +58,9 @@ export const COLLECTIONS = {
   drafts: "listingDrafts",
   reviews: "reviews",
   views: "propertyViews",
+  // The app's Manage tab. Read only here (who was a tenant of a listing's building).
+  units: "units",
+  buildings: "buildings",
 } as const;
 
 export type Doc = Record<string, unknown>;
@@ -357,12 +363,15 @@ export function ratingIn(id: string, d: Doc): Rating | null {
     } as RatingScores,
     combined: num(d.combined) ?? rated.reduce((a, b) => a + b, 0) / rated.length,
     review: str(d.text),
+    // Set by the Worker only (read here, never written: see `ratingOut`).
+    verified: d.verified === true,
     createdAt: date(d.createdAt) ?? updated,
     updatedAt: updated,
   };
 }
 
-export function ratingOut(r: Omit<Rating, "id">): Doc {
+/** No `verified`: the Worker sets it after each "rating" event, and the shared rules refuse it from anyone else. */
+export function ratingOut(r: Omit<Rating, "id" | "verified">): Doc {
   const scores: Record<string, number> = {};
   for (const [k, v] of Object.entries(r.scores)) if (typeof v === "number") scores[FACTOR.out(k as RatingFactor)] = v;
   return {

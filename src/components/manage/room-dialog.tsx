@@ -4,10 +4,11 @@ import { useState } from "react";
 import { Select } from "@/components/admin/select";
 import { Field, field } from "@/components/admin/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
-import { type Building, KIND_UNIT_TYPES, MAX_FLOOR, MAX_ROOMS_PER_FLOOR, UNIT_SIZES, type Unit, sequenceNumbers } from "@/lib/manage/models";
+import { type Building, KIND_UNIT_TYPES, MAX_FLOOR, MAX_RENT, MAX_ROOMS_PER_FLOOR, UNIT_SIZES, type Unit, sequenceNumbers } from "@/lib/manage/models";
+import { nextRoomNumber, roomsMissing } from "@/lib/manage/room-plan";
 import { DialogActions, Stepper, useFormCheck } from "./dialog-form";
 import { useManage, useManageAction } from "./manage-context";
-import { Problem, RupeeField, TYPE_LABEL, floorLabel, sizeLabel } from "./ui";
+import { Problem, RupeeField, TYPE_LABEL, floorLabel, rupees, sizeLabel } from "./ui";
 
 const sameNumber = (s: string) => s.trim().toLowerCase();
 const ROW = ["", "grid gap-4", "grid gap-4 sm:grid-cols-2", "grid gap-4 sm:grid-cols-3"];
@@ -37,22 +38,45 @@ export function RoomDialog({
   const { form, checked, refuse } = useFormCheck();
   const types = KIND_UNIT_TYPES[building.kind];
   const flats = building.kind === "FLATS";
-  const [f, setF] = useState(() => ({
-    floor: unit?.floor ?? floor ?? building.floors[0]?.floor ?? 0,
-    number: unit?.number ?? "",
-    count: 1,
-    type: unit?.type ?? types[0],
-    size: unit?.size ?? UNIT_SIZES[types[0]][flats ? 0 : 1],
-    rent: unit?.rent ?? (null as number | null),
-    deposit: unit?.deposit ?? (null as number | null),
-  }));
+  // The property's rooms as they stand; the list is live, so a room added elsewhere counts at once.
+  const rooms = (data?.units ?? []).filter((u) => u.unit.buildingId === building.id).map((u) => u.unit);
+  const plannedOn = (n: number) => building.floors.find((x) => x.floor === n)?.rooms;
+  const addedOn = (n: number) => (data ? rooms.filter((r) => r.floor === n).length : (addedOnFloor[n] ?? 0));
+  /** What a floor's new rooms start with, from its plan: the first free number and how many are still missing. */
+  const suggested = (n: number) => {
+    const count = Math.min(MAX_ROOMS_PER_FLOOR, roomsMissing(plannedOn(n), addedOn(n)));
+    return {
+      number: nextRoomNumber(n, rooms.filter((r) => r.floor === n).map((r) => r.number), rooms.map((r) => r.number), count),
+      count,
+    };
+  };
+  const [f, setF] = useState(() => {
+    const start = unit?.floor ?? floor ?? building.floors[0]?.floor ?? 0;
+    return {
+      floor: start,
+      number: unit?.number ?? "",
+      count: 1,
+      ...(unit ? {} : suggested(start)),
+      type: unit?.type ?? types[0],
+      size: unit?.size ?? UNIT_SIZES[types[0]][flats ? 0 : 1],
+      rent: unit?.rent ?? (null as number | null),
+      deposit: unit?.deposit ?? (null as number | null),
+    };
+  });
   const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
+  // What the person set themselves is theirs: another floor's suggestion never replaces it.
+  const [own, setOwn] = useState({ number: false, count: false });
+  const setFloor = (n: number) => {
+    if (unit) return set({ floor: n });
+    const s = suggested(n);
+    set({ floor: n, ...(own.number ? {} : { number: s.number }), ...(own.count ? {} : { count: s.count }) });
+  };
 
   const planned = building.floors.map((x) => x.floor);
   const floorOptions = planned.length > 0 ? [...new Set([...planned, f.floor])].sort((a, b) => a - b) : Array.from({ length: MAX_FLOOR + 1 }, (_, i) => i);
   const numbers = f.number.trim() ? sequenceNumbers(f.number, f.count) : [];
-  const plannedHere = building.floors.find((x) => x.floor === f.floor)?.rooms;
-  const addedHere = addedOnFloor[f.floor] ?? 0;
+  const plannedHere = plannedOn(f.floor);
+  const addedHere = addedOn(f.floor);
   const pastPlan = plannedHere !== undefined && addedHere + numbers.length > plannedHere;
   const noun = f.type === "FLAT" ? "flat" : "room";
   const Noun = noun === "flat" ? "Flat" : "Room";
@@ -62,11 +86,13 @@ export function RoomDialog({
   const clash = numbers.find((n) => taken.has(sameNumber(n)));
   const errors = {
     number: clash !== undefined ? `${Noun} ${clash} is already in this property.` : checked && numbers.length === 0 ? `Give the ${noun} a number.` : undefined,
-    rent: checked && !((f.rent ?? 0) > 0) ? "Enter the monthly rent." : undefined,
+    // Too much is said as it is typed; nothing at all, once they try to save.
+    rent: (f.rent ?? 0) > MAX_RENT ? `Rent can’t be more than ${rupees(MAX_RENT)} a month.` : checked && !((f.rent ?? 0) > 0) ? "Enter the monthly rent." : undefined,
+    deposit: (f.deposit ?? 0) > MAX_RENT ? `A deposit can’t be more than ${rupees(MAX_RENT)}.` : undefined,
   };
 
   const save = async () => {
-    if (numbers.length === 0 || clash !== undefined || f.rent === null || f.rent <= 0) return refuse();
+    if (numbers.length === 0 || clash !== undefined || f.rent === null || f.rent <= 0 || f.rent > MAX_RENT || (f.deposit ?? 0) > MAX_RENT) return refuse();
     const base = { floor: f.floor, type: f.type, size: f.size, rent: f.rent, deposit: f.deposit };
     const ok = unit
       ? await run(() => repo.saveUnit(unit, { ...base, number: f.number }), `${Noun} saved.`)
@@ -76,7 +102,7 @@ export function RoomDialog({
 
   const floorField = (
     <Field key="floor" label="Floor">
-      <Select value={String(f.floor)} onChange={(v) => set({ floor: Number(v) })} options={floorOptions.map((n) => [String(n), floorLabel(n)] as const)} />
+      <Select value={String(f.floor)} onChange={(v) => setFloor(Number(v))} options={floorOptions.map((n) => [String(n), floorLabel(n)] as const)} />
     </Field>
   );
   const typeField = (
@@ -91,7 +117,20 @@ export function RoomDialog({
   );
   const numberField = (
     <Field key="number" label={unit ? `${Noun} number` : `First ${noun} number`}>
-      <input className={field} maxLength={12} placeholder="e.g. 101" autoFocus autoComplete="off" value={f.number} onChange={(e) => set({ number: e.target.value })} aria-invalid={!!errors.number || undefined} />
+      <input
+        className={field}
+        maxLength={12}
+        placeholder="e.g. 101"
+        autoFocus
+        autoComplete="off"
+        value={f.number}
+        onChange={(e) => {
+          set({ number: e.target.value });
+          // Cleared again, the box is free for the next floor's suggestion.
+          setOwn((o) => ({ ...o, number: e.target.value.trim() !== "" }));
+        }}
+        aria-invalid={!!errors.number || undefined}
+      />
       <Problem>{errors.number}</Problem>
     </Field>
   );
@@ -99,7 +138,16 @@ export function RoomDialog({
   const countField = (
     <div key="count">
       <label htmlFor="room-count" className="mb-1 block text-xs font-bold text-ink">How many {noun}s</label>
-      <Stepper id="room-count" value={f.count} onChange={(count) => set({ count })} max={MAX_ROOMS_PER_FLOOR} noun={noun} />
+      <Stepper
+        id="room-count"
+        value={f.count}
+        onChange={(count) => {
+          set({ count });
+          setOwn((o) => ({ ...o, count: true }));
+        }}
+        max={MAX_ROOMS_PER_FLOOR}
+        noun={noun}
+      />
     </div>
   );
   // Which fields share a line, so no line is left half empty: a PG has one type, an edit has no count.
@@ -140,7 +188,8 @@ export function RoomDialog({
             <Problem>{errors.rent}</Problem>
           </Field>
           <Field label="Deposit" optional>
-            <RupeeField value={f.deposit} onChange={(deposit) => set({ deposit })} placeholder="e.g. 16,000" />
+            <RupeeField value={f.deposit} onChange={(deposit) => set({ deposit })} placeholder="e.g. 16,000" invalid={!!errors.deposit} />
+            <Problem>{errors.deposit}</Problem>
           </Field>
         </div>
         <DialogActions onClose={onClose} busy={busy}>{unit ? "Save" : numbers.length > 1 ? `Add ${numbers.length} ${noun}s` : `Add ${noun}`}</DialogActions>

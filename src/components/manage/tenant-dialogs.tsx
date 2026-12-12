@@ -4,22 +4,41 @@ import { useState } from "react";
 import { Select } from "@/components/admin/select";
 import { Field, field } from "@/components/admin/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { DAY_MS, END_REASONS, type EndReason, MAX_NOTICE_DAYS_AHEAD, type Tenancy, type TenantInput, digitsOf, lastTenDigits, moveOutDay, spaceTitle, tenantInputValid } from "@/lib/manage/models";
+import {
+  DAY_MS,
+  END_REASONS,
+  type EndReason,
+  MAX_NOTICE_DAYS_AHEAD,
+  MAX_RENT,
+  MAX_TENANTS_PER_BUILDING,
+  TENANT_LIMIT_MESSAGE,
+  type Tenancy,
+  type TenantInput,
+  digitsOf,
+  lastTenDigits,
+  moveOutDay,
+  spaceTitle,
+  tenantInputValid,
+  tenantsInBuilding,
+} from "@/lib/manage/models";
 import type { UnitView } from "@/lib/manage/views";
 import { DialogActions, useFormCheck } from "./dialog-form";
 import { useManage, useManageAction } from "./manage-context";
-import { END_REASON_LABEL, Problem, RupeeField, dateIN, fromDateInput, ordinal, toDateInput } from "./ui";
+import { END_REASON_LABEL, Problem, RupeeField, dateIN, fromDateInput, ordinal, rupees, toDateInput } from "./ui";
 
 const EARLIEST_MOVE_IN = "1990-01-01";
 const MOVE_IN_DAYS_AHEAD = 90;
 
 /** Adds a tenant to a vacant space, or edits one. Rent starts as the room's rent and can differ per tenant. */
 export function TenantDialog({ view, bedKey, tenancy, onClose }: { view: UnitView; bedKey: string; tenancy?: Tenancy; onClose: () => void }) {
-  const { repo, now } = useManage();
+  const { repo, now, data } = useManage();
   const { busy, run } = useManageAction();
   const { form, checked, refuse } = useFormCheck();
   const { unit } = view;
+  // A property holds up to 100 current tenants; the repository refuses the next one as well.
+  const propertyFull = !tenancy && !!data && tenantsInBuilding(data.units.map((u) => u.unit), unit.buildingId) >= MAX_TENANTS_PER_BUILDING;
   const [f, setF] = useState(() => ({
     name: tenancy?.name ?? "",
     phone: tenancy ? lastTenDigits(tenancy.phone) : "",
@@ -34,20 +53,37 @@ export function TenantDialog({ view, bedKey, tenancy, onClose }: { view: UnitVie
   const joinDay = joinedAt === null ? 1 : Math.min(28, new Date(joinedAt).getDate());
   const input: TenantInput | null = joinedAt === null ? null : { name: f.name, phone: f.phone, rent: f.rent ?? 0, deposit: f.deposit ?? 0, joinedAt, dueDay: f.dueDay ?? joinDay };
   const latest = toDateInput(now + MOVE_IN_DAYS_AHEAD * DAY_MS);
-  const errors = checked
+  // An amount past the limit is said as it is typed; what is missing, once they try to save.
+  const tooMuch = {
+    rent: (f.rent ?? 0) > MAX_RENT ? `Rent can’t be more than ${rupees(MAX_RENT)} a month.` : undefined,
+    deposit: (f.deposit ?? 0) > MAX_RENT ? `A deposit can’t be more than ${rupees(MAX_RENT)}.` : undefined,
+  };
+  const errors: { name?: string; phone?: string; rent?: string; deposit?: string; joined?: string } = checked
     ? {
         name: f.name.trim() === "" ? "Enter the tenant’s name." : undefined,
         phone: f.phone.length === 10 ? undefined : f.phone === "" ? "Enter their mobile number." : `A mobile number has 10 digits; this has ${f.phone.length}.`,
-        rent: (f.rent ?? 0) > 0 ? undefined : "Enter the monthly rent.",
+        rent: tooMuch.rent ?? ((f.rent ?? 0) > 0 ? undefined : "Enter the monthly rent."),
+        deposit: tooMuch.deposit,
         joined: joinedAt === null ? "Choose the day they moved in." : f.joined < EARLIEST_MOVE_IN || f.joined > latest ? `Choose a day no more than ${MOVE_IN_DAYS_AHEAD} days ahead.` : undefined,
       }
-    : {};
+    : tooMuch;
 
   const save = async () => {
-    if (!input || !tenantInputValid(input) || f.joined < EARLIEST_MOVE_IN || f.joined > latest) return refuse();
+    if (!input || !tenantInputValid(input) || tooMuch.rent || tooMuch.deposit || f.joined < EARLIEST_MOVE_IN || f.joined > latest) return refuse();
     const ok = tenancy ? await run(() => repo.updateTenant(tenancy, input), "Tenant saved.") : await run(() => repo.addTenant(unit.id, bedKey, input), `${input.name.trim()} added.`);
     if (ok) onClose();
   };
+
+  if (propertyFull) {
+    return (
+      <AppDialog open onClose={onClose} title="This property is full" description={`${view.building.name}, ${spaceTitle(unit, bedKey)}`}>
+        <p className="mt-4 text-sm">{TENANT_LIMIT_MESSAGE} Record a move-out first, or add this tenant to another property.</p>
+        <div className="mt-5 flex justify-end border-t border-ink/[0.07] pt-4">
+          <Button size="sm" variant="neutral" className="max-sm:flex-1" onClick={onClose}>Close</Button>
+        </div>
+      </AppDialog>
+    );
+  }
 
   return (
     <AppDialog open onClose={onClose} title={tenancy ? "Edit tenant" : "Add tenant"} description={`${view.building.name}, ${spaceTitle(unit, bedKey)}`} wide>
@@ -79,7 +115,8 @@ export function TenantDialog({ view, bedKey, tenancy, onClose }: { view: UnitVie
             <Problem>{errors.rent}</Problem>
           </Field>
           <Field label="Deposit taken" optional>
-            <RupeeField value={f.deposit} onChange={(deposit) => set({ deposit })} />
+            <RupeeField value={f.deposit} onChange={(deposit) => set({ deposit })} invalid={!!errors.deposit} />
+            <Problem>{errors.deposit}</Problem>
           </Field>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">

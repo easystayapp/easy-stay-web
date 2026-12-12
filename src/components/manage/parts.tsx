@@ -2,7 +2,7 @@
 
 import { ChevronRight, CircleCheck, ListTodo } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CardHead, Pill } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { formatPhone } from "@/lib/domain/format";
@@ -11,13 +11,43 @@ import type { UnitView } from "@/lib/manage/views";
 import { useManage, useManageAction } from "./manage-context";
 import { dateIN, monthShort, phoneHref } from "./ui";
 
-/** Marks one month's rent paid, or takes that back. Either way the rent history keeps a line. */
-/** `size="xs"` is for a table row; a list on a phone keeps the taller button. */
+/**
+ * Marks one month's rent paid, or takes that back. Either way the rent history keeps a line.
+ * Undo takes two clicks (the second within five seconds): it makes a paid month owed again and the
+ * tenant is reminded for it, so a slip of the finger shouldn't do it.
+ * `size="xs"` is for a table row; a list on a phone keeps the taller button.
+ */
 export function PaidButton({ t, month, paid = false, size = "sm" }: { t: Tenancy; month: string; paid?: boolean; size?: "sm" | "xs" }) {
   const { repo } = useManage();
   const { busy, run } = useManageAction();
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const timer = setTimeout(() => setArmed(false), 5000);
+    return () => clearTimeout(timer);
+  }, [armed]);
+  if (paid && armed) {
+    return (
+      <span className="inline-flex items-center gap-1">
+        <Button
+          size={size}
+          className="bg-destructive text-white hover:bg-destructive/90 hover:text-white"
+          autoFocus
+          onClick={() => {
+            setArmed(false);
+            void run(() => repo.setPaid(t, month, false), `${monthShort(month)} rent of ${t.name} is unpaid again.`);
+          }}
+        >
+          Mark unpaid
+        </Button>
+        <Button size={size} variant="ghost" onClick={() => setArmed(false)}>
+          Keep
+        </Button>
+      </span>
+    );
+  }
   return paid ? (
-    <Button size={size} variant={size === "xs" ? "neutral" : "ghost"} loading={busy} onClick={() => void run(() => repo.setPaid(t, month, false), `${monthShort(month)} rent of ${t.name} is unpaid again.`)}>
+    <Button size={size} variant={size === "xs" ? "neutral" : "ghost"} loading={busy} onClick={() => setArmed(true)}>
       Undo
     </Button>
   ) : (

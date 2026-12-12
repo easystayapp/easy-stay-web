@@ -15,7 +15,8 @@ import { monthKey, monthLabel, previousMonth, unitName } from "@/lib/manage/mode
 import { EXPENSE_CATEGORIES, type Expense, type ExpenseCategory, MAX_EXPENSE_AMOUNT, MAX_EXPENSE_NOTE, expenseInputValid, monthsOfYear, monthsUpTo, profitSummary } from "@/lib/manage/premium";
 import type { Dashboard } from "@/lib/manage/views";
 
-type Period = "month" | "last" | "quarter" | "year";
+type Period = "month" | "last" | "quarter" | "year" | "lastYear" | "all";
+const PERIODS = [["month", "This month"], ["last", "Last month"], ["quarter", "3 months"], ["year", "This year"], ["lastYear", "Last year"], ["all", "All time"]] as const;
 
 export default function Expenses() {
   return (
@@ -43,9 +44,20 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
   const [editing, setEditing] = useState<Expense | "new" | null>(null);
 
   const thisMonth = monthKey(now);
-  const months = period === "month" ? [thisMonth] : period === "last" ? [previousMonth(thisMonth)] : period === "quarter" ? monthsUpTo(thisMonth, 3) : monthsOfYear(new Date(now).getFullYear()).filter((m) => m <= thisMonth);
-  const s = profitSummary(d.tenancies, live.data ?? [], months, building || null);
-  const title = period === "month" ? monthLabel(thisMonth) : period === "last" ? monthLabel(months[0]) : period === "quarter" ? "Last 3 months" : `${new Date(now).getFullYear()} so far`;
+  const thisYear = new Date(now).getFullYear();
+  const expenses = live.data ?? [];
+  // All time: every month that has an expense or a rent payment, so an old entry can always be reached, changed and deleted.
+  const everyMonth = () => [...new Set([...expenses.map((e) => monthKey(e.date)), ...d.tenancies.flatMap((t) => Object.keys(t.payments))])].sort();
+  const months: string[] = {
+    month: () => [thisMonth],
+    last: () => [previousMonth(thisMonth)],
+    quarter: () => monthsUpTo(thisMonth, 3),
+    year: () => monthsOfYear(thisYear).filter((m) => m <= thisMonth),
+    lastYear: () => monthsOfYear(thisYear - 1),
+    all: everyMonth,
+  }[period]();
+  const s = profitSummary(d.tenancies, expenses, months, building || null);
+  const title = { month: monthLabel(thisMonth), last: monthLabel(previousMonth(thisMonth)), quarter: "Last 3 months", year: `${thisYear} so far`, lastYear: String(thisYear - 1), all: "All time" }[period];
   const categories = EXPENSE_CATEGORIES.filter((c) => (s.byCategory[c] ?? 0) > 0).sort((a, b) => (s.byCategory[b] ?? 0) - (s.byCategory[a] ?? 0));
   const where = (e: Expense) => {
     const b = d.buildings.find((x) => x.building.id === e.buildingId);
@@ -56,7 +68,7 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
   return (
     <>
       <Toolbar>
-        <Segmented label="Period" options={[["month", "This month"], ["last", "Last month"], ["quarter", "3 months"], ["year", "This year"]] as const} value={period} onChange={setPeriod} />
+        <Segmented label="Period" options={PERIODS} value={period} onChange={setPeriod} />
         <span className="flex flex-wrap items-center gap-2">
           <BuildingSelect d={d} value={building} onChange={setBuilding} />
           <Button size="sm" disabled={locked} onClick={() => setEditing("new")}><Plus aria-hidden /> Add expense</Button>

@@ -65,6 +65,10 @@ export interface PropertyRepository {
    * narrow the result in the database, but must never drop a listing that
    * `matchesFilters` would accept. Services re-apply every filter, sort and
    * paginate in memory, so returning a superset is always safe.
+   *
+   * The result may be up to half a minute old (the Firestore adapter reuses one
+   * read across requests), so it is for public lists only: never use it to check
+   * a listing right after changing it. Treat the listings as read-only.
    */
   findCandidates(filters: SearchFilters, limit: number): Promise<Property[]>;
   /**
@@ -75,10 +79,17 @@ export interface PropertyRepository {
   refreshRatingSummary(id: ID): Promise<void>;
 }
 
+/** A rating as the website saves it: everything but the id and the Worker's `verified`. */
+export type NewRating = Omit<Rating, "id" | "verified">;
+
 export interface RatingRepository {
   get(propertyId: ID, userId: ID): Promise<Rating | null>;
-  /** Insert or replace the single rating for (propertyId, userId). */
-  upsert(rating: Omit<Rating, "id">): Promise<Rating>;
+  /**
+   * Insert or replace the single rating for (propertyId, userId). `verified` is the Worker's:
+   * a save never carries it, and the stored rating reads as not verified until the Worker has
+   * checked the stay again (after the "rating" event).
+   */
+  upsert(rating: NewRating): Promise<Rating>;
   listByProperty(propertyId: ID): Promise<Rating[]>;
   listByUser(userId: ID): Promise<Rating[]>;
 }
@@ -87,6 +98,16 @@ export interface ContactRepository {
   get(propertyId: ID, userId: ID): Promise<ContactEvent | null>;
   /** Atomic upsert: first contact creates, later ones bump count/lastAt. */
   record(e: { propertyId: ID; ownerId: ID; userId: ID; channel: ContactChannel; at: Date }): Promise<void>;
+}
+
+/** Stays kept by the app's Manage tab (buildings, units, tenancies). Read-only for the website's server. */
+export interface StayRepository {
+  /**
+   * True when the user is, or was, a tenant linked to a stay in the building this unit belongs
+   * to: `buildings/{units/{unitId}.buildingId}.tenantUids` holds their uid. The same check as
+   * `stayedAt()` in the shared rules; `tenantUids` is written by the Worker only.
+   */
+  stayedAt(unitId: ID, userId: ID): Promise<boolean>;
 }
 
 export interface SavedRepository {
@@ -190,6 +211,7 @@ export interface Repositories {
   properties: PropertyRepository;
   ratings: RatingRepository;
   contacts: ContactRepository;
+  stays: StayRepository;
   saved: SavedRepository;
   views: ViewRepository;
 }

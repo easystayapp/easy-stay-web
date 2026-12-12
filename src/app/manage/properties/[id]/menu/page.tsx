@@ -5,10 +5,12 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { CardHead, EmptyState, field } from "@/components/admin/ui";
+import { FoodPhotosCard } from "@/components/manage/food-photos";
 import { useManage, useManageAction } from "@/components/manage/manage-context";
+import { MealTimeField } from "@/components/manage/time-field";
 import { Screen, Toolbar } from "@/components/manage/ui";
 import { Button } from "@/components/ui/button";
-import { MAX_MENU_ITEMS, MAX_MENU_TIME, MEALS, MENU_DAYS, copyDayToAll, menuDayOf, setMeal } from "@/lib/manage/extras";
+import { MAX_MENU_ITEMS, MEALS, MENU_DAYS, copyDayToAll, menuDayOf, setMeal } from "@/lib/manage/extras";
 import type { Building, FoodMenuDoc } from "@/lib/manage/models";
 import { findBuilding } from "@/lib/manage/views";
 
@@ -85,31 +87,36 @@ function Editor({ building }: { building: Building }) {
           {MEALS.map((meal) => {
             const entry = menu[day]?.[meal];
             return (
-              <li key={meal} className="grid gap-3 px-5 py-4 sm:grid-cols-[8rem_minmax(0,1fr)_10rem] sm:items-center">
-                <span className="text-sm font-bold">{MEAL_LABEL[meal]}</span>
-                <input
-                  className={field}
-                  aria-label={`${MEAL_LABEL[meal]} on ${DAY_LABEL[day]}: what is served`}
-                  placeholder="What is served, e.g. Idli, sambar, chutney"
-                  maxLength={MAX_MENU_ITEMS}
-                  value={entry?.items ?? ""}
-                  onChange={(e) => setMenu((m) => (e.target.value === "" ? setMeal(m, day, meal, "", "") : { ...m, [day]: { ...m[day], [meal]: { items: e.target.value, time: entry?.time ?? "" } } }))}
-                />
-                <input
-                  className={field}
-                  aria-label={`${MEAL_LABEL[meal]} on ${DAY_LABEL[day]}: time`}
-                  placeholder="Time, e.g. 8–9:30 am"
-                  maxLength={MAX_MENU_TIME}
-                  disabled={!entry}
-                  value={entry?.time ?? ""}
-                  onChange={(e) => setMenu((m) => ({ ...m, [day]: { ...m[day], [meal]: { items: entry?.items ?? "", time: e.target.value } } }))}
-                />
+              <li key={meal} className="px-5 py-4">
+                <p className="mb-2 text-sm font-bold">{MEAL_LABEL[meal]}</p>
+                <div className="grid items-start gap-3 md:grid-cols-[minmax(0,1fr)_17rem]">
+                  <label className="block min-w-0">
+                    <span className="mb-1 block text-[11px] font-semibold text-muted-2">What is served</span>
+                    <input
+                      className={field}
+                      aria-label={`${MEAL_LABEL[meal]} on ${DAY_LABEL[day]}: what is served`}
+                      placeholder="e.g. Idli, sambar, chutney"
+                      maxLength={MAX_MENU_ITEMS}
+                      value={entry?.items ?? ""}
+                      onChange={(e) => setMenu((m) => (e.target.value === "" ? setMeal(m, day, meal, "", "") : { ...m, [day]: { ...m[day], [meal]: { items: e.target.value, time: entry?.time ?? "" } } }))}
+                    />
+                  </label>
+                  {/* The time is kept as the text tenants read ("8:00 AM – 9:30 AM"); a meal has one once it has dishes. */}
+                  <MealTimeField
+                    label={`${MEAL_LABEL[meal]} on ${DAY_LABEL[day]}`}
+                    disabled={!entry}
+                    text={entry?.time ?? ""}
+                    onChange={(time) => setMenu((m) => ({ ...m, [day]: { ...m[day], [meal]: { items: entry?.items ?? "", time } } }))}
+                  />
+                </div>
               </li>
             );
           })}
         </ul>
       </section>
       <p className="mt-3 text-sm text-muted-2">A meal with nothing written is left off that day. Save when the week is done.</p>
+
+      <FoodPhotosCard building={building} labels={MEAL_LABEL} />
     </>
   );
 }

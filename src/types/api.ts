@@ -156,6 +156,8 @@ export interface RatingItem {
   scores: RatingScores;
   combined: number;
   review: string;
+  /** "Verified tenant": lived there a month or more with rent paid, checked by EasyStay. Counts double in the average. */
+  verified: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -170,6 +172,8 @@ export interface RatingsResponse {
 export interface MyRatingResponse {
   eligible: boolean;
   reason: string | null;
+  /** Why the caller may rate: they contacted the owner, or they are (or were) a tenant linked to this place. */
+  basis: "contact" | "tenant" | null;
   foodServed: boolean;
   rating: RatingItem | null;
   property: { id: string; title: string; locality: string };
@@ -561,6 +565,26 @@ export interface AdminPlanRequest {
   createdAt: number | null;
   role: string | null;
   current: AdminPlan | null;
+  /** The owner's free premium end, if the Worker has set it. */
+  trialEndsAt: number | null;
+  /**
+   * waiting: not activated yet. clearing: activated, and the Worker tells the owner and removes the
+   * request within 15 minutes. activated: activated, but the request stays until the owner withdraws it.
+   */
+  state: "waiting" | "clearing" | "activated";
+  /** When this console last activated the owner's plan. */
+  activatedAt: number | null;
+}
+
+/** GET /api/admin/users/{uid}/plan: what the activation form works its dates out from. */
+export interface AdminPlanContext {
+  role: string | null;
+  /** A verified owner (role owner or admin): the only people a plan can be activated for. */
+  owner: boolean;
+  /** Null until the Worker has started the trial. */
+  trialEndsAt: number | null;
+  plan: AdminPlan | null;
+  activatedAt: number | null;
 }
 
 export interface AdminReportGroup {

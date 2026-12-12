@@ -4,11 +4,11 @@ import { BadgeCheck, Check, PhoneCall } from "lucide-react";
 import { CardHead, Pill } from "@/components/admin/ui";
 import { OwnerOnly } from "@/components/manage/caretaking";
 import { useManage, useManageAction } from "@/components/manage/manage-context";
+import { PlanPrice, endedTitle, usePlanNow } from "@/components/manage/plan-gate";
 import { Screen, dateIN, rupees } from "@/components/manage/ui";
 import { Button } from "@/components/ui/button";
-import { PLAN_OFFERS, type PlanOffer, discountPercent } from "@/lib/manage/plans";
+import { PLAN_NAME as NAME, PLAN_OFFERS, type PlanOffer, discountPercent } from "@/lib/manage/plans";
 
-const NAME = { PREMIUM: "Premium", MULTI: "Multi-user" } as const;
 const FREE = ["Listings on EasyStay", "Tenants and move-outs", "Rent dashboard, UPI Pay rent and reminders", "Complaints and the notice board", "Food menu, waitlist and tenant history"];
 const INCLUDES: Record<PlanOffer["tier"], string[]> = {
   PREMIUM: ["Everything in Free", "Expenses, profit and export reports", "Analytics and listing insights", "Electricity bill split", "Staff and inventory", "Rent agreement and tenant documents", "Featured listing"],
@@ -25,9 +25,12 @@ export default function Plans() {
 }
 
 function Body() {
-  const { plan, planRequest, repo } = useManage();
+  const { planRequest, repo } = useManage();
+  // As it stands this minute: a page left open says "ended" when the free premium or the plan runs out.
+  const { plan } = usePlanNow();
   const { busy, run } = useManageAction();
   const active = plan.activePlan;
+  const ended = endedTitle(plan);
 
   return (
     <>
@@ -44,7 +47,11 @@ function Body() {
               Every premium tool and caretakers are free until <strong>{dateIN(plan.trialEnd)}</strong> ({plan.trialDaysLeft} {plan.trialDaysLeft === 1 ? "day" : "days"} left).
             </p>
           ) : (
-            <p>You are on the Free plan. The premium tools are locked; what you recorded with them is kept and nothing is deleted.</p>
+            <>
+              <p className="text-base font-bold text-brand-dark">{ended}</p>
+              <p>You are on the Free plan now. The premium tools are locked; everything you recorded with them is kept and nothing is deleted.</p>
+              <p className="text-muted-2">Premium brings them back for <PlanPrice />. Ask for it below and EasyStay calls you.</p>
+            </>
           )}
           {plan.inTrial && active && <p className="text-muted-2">Your free premium also runs until {dateIN(plan.trialEnd)}.</p>}
         </div>
