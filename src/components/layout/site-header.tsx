@@ -36,11 +36,7 @@ export function SiteHeader() {
             Find a stay
           </Link>
           {ownerOn && (
-            <Link
-              href="/my-listings"
-              aria-current={pathname.startsWith("/my-listings") ? "page" : undefined}
-              className={navLink(pathname.startsWith("/my-listings"))}
-            >
+            <Link href="/manage/listings" className={navLink(false)}>
               My listings
             </Link>
           )}
@@ -67,7 +63,7 @@ export function SiteHeader() {
           {!ready ? (
             <span className="h-11 w-24" />
           ) : user ? (
-            <Link href="/profile" aria-label="Profile" className="flex items-center gap-2.5 text-ink hover:text-ink">
+            <Link href={ownerOn ? "/manage/profile" : "/profile"} aria-label="Profile" className="flex items-center gap-2.5 text-ink hover:text-ink">
               <span className="relative">
                 <Avatar name={me?.displayName || "E"} size={40} />
                 {ownerOn && (
@@ -95,7 +91,7 @@ export function SiteHeader() {
           {/* Primary call to action: owners already have "My listings" and their own Add property button */}
           {!ownerOn && (
             <ButtonLink
-              href={ownerOn ? "/my-listings/new" : "/owner"}
+              href="/owner"
               size="sm"
               aria-label="List property"
               className="ml-1 h-11 gap-1.5 rounded-xl px-4 font-bold shadow-[0_6px_16px_rgba(214,40,67,0.28)] sm:px-5"

@@ -54,7 +54,7 @@ export default function OwnerSetupPage() {
   useEffect(() => {
     if (!me?.ownerToolsOn) return;
     if (waited.current) toast("You're verified. Add your first listing.");
-    router.replace("/my-listings");
+    router.replace("/manage/listings");
   }, [me?.ownerToolsOn, router, toast]);
 
   const google = async () => {

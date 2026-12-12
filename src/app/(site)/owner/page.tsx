@@ -19,7 +19,7 @@ export default function OwnerLandingPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (me?.ownerToolsOn) router.replace("/my-listings");
+    if (me?.ownerToolsOn) router.replace("/manage/listings");
   }, [me, router]);
 
   const google = async () => {

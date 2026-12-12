@@ -189,7 +189,7 @@ export async function reviewVerification(
     await patchMeta(repos, v.ownerId, { kyc: "rejected" });
   }
   await audit(repos, { actorId: auth.uid, action: `verification.${approve ? "approve" : "reject"}`, targetType: v.kind, targetId: v.subjectId, before: v.status, after: approve ? "approved" : "rejected", note });
-  await notify(repos, { userId: v.ownerId, type: "verification", title: `${v.kind.toUpperCase()} ${approve ? "approved" : "rejected"}`, body: note ?? "Your document was verified.", href: "/owner/verification" });
+  await notify(repos, { userId: v.ownerId, type: "verification", title: `${v.kind.toUpperCase()} ${approve ? "approved" : "rejected"}`, body: note ?? "Your document was verified.", href: "/manage/verification" });
   return { ok: true };
 }
 
@@ -258,7 +258,7 @@ export async function moderateListing(
   await safetyStore(repos).merge(propertyId, { ...base(propertyId, now), hidden: hide, hiddenReason: hide ? reason : null });
   if (hide && p.status === "active") await repos.properties.update(propertyId, { status: "paused", updatedAt: new Date(now) });
   await audit(repos, { actorId: auth.uid, action: hide ? "listing.hide" : "listing.restore", targetType: "property", targetId: propertyId, before: p.status, after: hide ? "hidden" : "visible", note: reason || null });
-  if (hide) await notify(repos, { userId: p.ownerId, type: "case_update", title: "Your listing was hidden", body: reason, href: "/my-listings" });
+  if (hide) await notify(repos, { userId: p.ownerId, type: "case_update", title: "Your listing was hidden", body: reason, href: "/manage/listings" });
   return { ok: true };
 }
 

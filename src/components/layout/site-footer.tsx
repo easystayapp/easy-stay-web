@@ -60,13 +60,13 @@ export function SiteFooter() {
 
         <Column title="For owners">
           <li>
-            <Link href={ownerOn ? "/my-listings/new" : "/owner"} className={linkClass}>
+            <Link href={ownerOn ? "/manage/listings/new" : "/owner"} className={linkClass}>
               List your property
             </Link>
           </li>
           {ownerOn && (
             <li>
-              <Link href="/my-listings" className={linkClass}>My listings</Link>
+              <Link href="/manage/listings" className={linkClass}>My listings</Link>
             </li>
           )}
           {ownerOn && (

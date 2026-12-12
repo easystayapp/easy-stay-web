@@ -173,11 +173,11 @@ export function PropertyDetails() {
       <BlockedNotice reason={p.adminBlockReason} />
       <div className="flex gap-2">
         {!p.managedInApp && (
-          <ButtonLink href={`/my-listings/${p.id}/edit`} variant="primary" size="sm" className="flex-1">
+          <ButtonLink href={`/manage/listings/${p.id}/edit`} variant="primary" size="sm" className="flex-1">
             Edit
           </ButtonLink>
         )}
-        <ButtonLink href={`/my-listings/${p.id}/stats`} variant="outline" size="sm" className="flex-1">
+        <ButtonLink href={`/manage/listings/${p.id}/stats`} variant="outline" size="sm" className="flex-1">
           Statistics
         </ButtonLink>
       </div>

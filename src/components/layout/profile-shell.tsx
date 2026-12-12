@@ -8,9 +8,24 @@ import { Avatar } from "@/components/ui/primitives";
 import { cx } from "@/lib/client/cx";
 import type { Me } from "@/types/api";
 
-export const PROFILE_TABS = ["details", "owner-settings", "listings", "notifications", "saved", "ratings"] as const;
+export const PROFILE_TABS = ["details", "saved", "ratings"] as const;
 export type ProfileTab = (typeof PROFILE_TABS)[number];
 export const tabHref = (t: ProfileTab) => (t === "details" ? "/profile" : `/profile?tab=${t}`);
+
+/**
+ * Where each part of an owner's profile lives in the Manage dashboard. The site's profile is for
+ * people finding a place; an owner who opens it (an old link or bookmark) is sent on.
+ */
+export function dashboardProfileHref(tab: string | null): string {
+  const moved: Record<string, string> = {
+    "owner-settings": "/manage/settings",
+    listings: "/manage/listings",
+    notifications: "/manage/notifications",
+    saved: "/manage/profile/saved",
+    ratings: "/manage/profile/ratings",
+  };
+  return (tab && moved[tab]) || "/manage/profile";
+}
 
 /** W7 · account side navigation (desktop); every section opens inside this page. */
 export function ProfileShell({ me, active, children }: { me: Me; active: ProfileTab; children: ReactNode }) {
@@ -18,19 +33,9 @@ export function ProfileShell({ me, active, children }: { me: Me; active: Profile
   const { signOut } = useAuth();
   const links: { tab: ProfileTab | null; href: string; label: string }[] = [
     { tab: "details", href: tabHref("details"), label: "Personal details" },
-    ...(me.ownerToolsOn
-      ? [
-          { tab: "owner-settings" as const, href: tabHref("owner-settings"), label: "Owner settings" },
-          { tab: "listings" as const, href: tabHref("listings"), label: "My listings" },
-          { tab: null, href: "/manage", label: "Manage properties" },
-          { tab: "notifications" as const, href: tabHref("notifications"), label: "Notifications" },
-          { tab: null, href: "/owner/verification", label: "Verification & safety" },
-        ]
-      : [
-          { tab: null, href: "/owner/setup", label: "Own a property?" },
-          // Someone who looks after a place for its owner manages it there, and accepts the invite there.
-          { tab: null, href: "/manage", label: "Caretaker of a place?" },
-        ]),
+    { tab: null, href: "/owner/setup", label: "Own a property?" },
+    // Someone who looks after a place for its owner manages it there, and accepts the invite there.
+    { tab: null, href: "/manage", label: "Caretaker of a place?" },
     { tab: "saved", href: tabHref("saved"), label: "Saved properties" },
     { tab: "ratings", href: tabHref("ratings"), label: "My ratings" },
     { tab: null, href: "/profile/reports", label: "Reports & grievances" },
@@ -42,9 +47,7 @@ export function ProfileShell({ me, active, children }: { me: Me; active: Profile
           <Avatar name={me.displayName || "E"} />
           <div className="flex min-w-0 flex-col">
             <span className="truncate text-[15px] font-extrabold">{me.displayName || "Your account"}</span>
-            <span className={cx("text-[11px] font-extrabold tracking-[0.06em]", me.ownerToolsOn ? "text-ok" : "text-muted-foreground")}>
-              {me.ownerToolsOn ? "OWNER" : "SEEKER"}
-            </span>
+            <span className="text-[11px] font-extrabold tracking-[0.06em] text-muted-foreground">SEEKER</span>
           </div>
         </div>
         <ul className="flex flex-col gap-1">

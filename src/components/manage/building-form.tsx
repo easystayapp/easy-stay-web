@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Camera, Layers, ListChecks, MapPin, Minus, Plus } from "lucide-react";
+import { Building2, Camera, Layers, ListChecks, type LucideIcon, MapPin, Minus, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CardHead, Field, Segmented, field } from "@/components/admin/ui";
@@ -47,13 +47,15 @@ export const buildingInput = (b: Building): BuildingInput => ({
   description: b.description,
 });
 
-const Card = ({ title, icon, children }: { title: string; icon: typeof Building2; children: React.ReactNode }) => (
-  <section className="admin-card rounded-2xl">
-    <CardHead title={title} icon={icon} />
+/** One part of a long form: a titled card with its fields in two columns. `id` lets a validation error scroll to it. */
+export const FormCard = ({ id, title, icon, right, children }: { id?: string; title: string; icon: LucideIcon; right?: React.ReactNode; children: React.ReactNode }) => (
+  <section id={id} className="admin-card scroll-mt-24 rounded-2xl">
+    <CardHead title={title} icon={icon} right={right} />
     <div className="grid gap-4 p-4 sm:grid-cols-2">{children}</div>
   </section>
 );
-const Problem = ({ children }: { children?: string }) => (children ? <span role="alert" className="mt-1 block text-xs font-semibold text-brand-dark">{children}</span> : null);
+/** What is wrong with a field, under it. */
+export const Problem = ({ children }: { children?: string }) => (children ? <span role="alert" className="mt-1 block text-xs font-semibold text-brand-dark">{children}</span> : null);
 
 /**
  * A PG or building: what all its rooms share. These details become the listing of every
@@ -109,7 +111,7 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
         void save();
       }}
     >
-      <Card title="Basics" icon={Building2}>
+      <FormCard title="Basics" icon={Building2}>
         {!existing && (
           <div className="sm:col-span-2">
             <span className="mb-1 block text-xs font-bold text-ink">What is it?</span>
@@ -127,9 +129,9 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
           <span className="mb-1 block text-xs font-bold text-ink">Who can stay</span>
           <Segmented label="Who can stay" options={GENDER_CODES.map((g) => [g, GENDER_LABEL[g]] as const)} value={d.gender} onChange={(gender) => set({ gender })} />
         </div>
-      </Card>
+      </FormCard>
 
-      <Card title="Address" icon={MapPin}>
+      <FormCard title="Address" icon={MapPin}>
         <Field label="City">
           <select
             className={field}
@@ -165,7 +167,7 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
         <Field label="Landmark" hint="Optional. Helps people find the building." className="sm:col-span-2">
           <input className={field} maxLength={100} placeholder="e.g. Behind Cyber Towers" value={d.location.landmark} onChange={(e) => setLoc({ landmark: e.target.value })} />
         </Field>
-      </Card>
+      </FormCard>
 
       <section className="admin-card rounded-2xl">
         <CardHead title="Photos" icon={Camera} />
@@ -175,7 +177,7 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
         </div>
       </section>
 
-      <Card title="Details" icon={ListChecks}>
+      <FormCard title="Details" icon={ListChecks}>
         <Field label="Furnishing">
           <select className={field} value={d.furnishing ?? ""} onChange={(e) => set({ furnishing: (e.target.value || null) as BuildingInput["furnishing"] })}>
             <option value="">Not set</option>
@@ -202,7 +204,7 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
         <Field label="About the property" hint={`Optional. ${d.description.length}/500`} className="sm:col-span-2">
           <textarea className={`${field} h-28 resize-y py-2`} maxLength={500} placeholder="House rules, what’s nearby, who it suits." value={d.description} onChange={(e) => set({ description: e.target.value })} />
         </Field>
-      </Card>
+      </FormCard>
 
       <section className="admin-card rounded-2xl">
         <CardHead title={flats ? "Floors and flats" : "Floors and rooms"} icon={Layers} />
@@ -248,7 +250,8 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
   );
 }
 
-function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+/** An option that is on or off, among others like it. */
+export function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
       type="button"

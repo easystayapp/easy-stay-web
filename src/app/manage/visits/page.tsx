@@ -90,7 +90,7 @@ function Body({ d }: { d: Dashboard }) {
           </ul>
         )}
         <p className="border-t border-ink/[0.07] px-4 py-3 text-xs text-muted-2">
-          Their numbers stay private until they contact you. <ButtonLink href="/my-listings" size="xs" variant="ghost">My listings</ButtonLink>
+          Their numbers stay private until they contact you. <ButtonLink href="/manage/listings" size="xs" variant="ghost">My listings</ButtonLink>
         </p>
       </section>
 

@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  ArrowLeft, Armchair, BadgeCheck, BedDouble, Building2, CalendarClock, ChartNoAxesCombined, ContactRound, DoorOpen, FileDown, IndianRupee, KeyRound, LayoutDashboard, LogOut, Megaphone, Menu,
-  MessageSquareWarning, PanelLeftClose, PanelLeftOpen, Pin, Plane, ReceiptIndianRupee, UsersRound, X, Zap, type LucideIcon,
+  ArrowLeft, Armchair, BadgeCheck, BedDouble, Bell, Building2, CalendarClock, ChartNoAxesCombined, ContactRound, DoorOpen, FileDown, IndianRupee, KeyRound, LayoutDashboard, LogOut, Megaphone, Menu,
+  MessageSquareWarning, PanelLeftClose, PanelLeftOpen, Pin, Plane, ReceiptIndianRupee, Settings, ShieldCheck, UserRound, UsersRound, X, Zap, type LucideIcon,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -19,7 +19,7 @@ import type { Me } from "@/types/api";
 import { CaretakingPanel } from "./caretaking";
 import { ManageProvider, useManage } from "./manage-context";
 
-/** `owner`: only for someone with properties of their own (plans, visits and listings aren't a caretaker's). */
+/** `owner`: only for someone with properties of their own (plans, visits, listings and owner settings aren't a caretaker's). */
 type NavItem = { href: string; label: string; icon: LucideIcon; premium?: boolean; owner?: boolean };
 const SECTIONS: { title?: string; items: NavItem[] }[] = [
   { items: [{ href: "/manage", label: "Overview", icon: LayoutDashboard }] },
@@ -55,13 +55,17 @@ const SECTIONS: { title?: string; items: NavItem[] }[] = [
   {
     title: "Online",
     items: [
-      { href: "/my-listings", label: "My listings", icon: Megaphone, owner: true },
+      { href: "/manage/listings", label: "My listings", icon: Megaphone, owner: true },
       { href: "/manage/visits", label: "Visits & waitlist", icon: CalendarClock, owner: true },
+      { href: "/manage/verification", label: "Verification & safety", icon: ShieldCheck, owner: true },
     ],
   },
   {
     title: "Account",
     items: [
+      { href: "/manage/profile", label: "Profile", icon: UserRound },
+      { href: "/manage/settings", label: "Owner settings", icon: Settings, owner: true },
+      { href: "/manage/notifications", label: "Notifications", icon: Bell, owner: true },
       { href: "/manage/plans", label: "Plans", icon: BadgeCheck, owner: true },
       { href: "/manage/caretaking", label: "Caretaker invites", icon: KeyRound },
     ],
@@ -362,7 +366,7 @@ function AccountChip({ me, compact = false }: { me: Me; compact?: boolean }) {
   const { isOwner } = useManage();
   const shown = me.displayName || me.email || (isOwner ? "Owner" : "Caretaker");
   const initial = (
-    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-bold text-white" title={compact ? `Signed in as ${shown}` : undefined} aria-hidden>
+    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-bold text-white" aria-hidden>
       {shown.charAt(0).toUpperCase()}
     </span>
   );
@@ -380,8 +384,10 @@ function AccountChip({ me, compact = false }: { me: Me; compact?: boolean }) {
   if (compact) {
     return (
       <div className="flex flex-col items-center gap-1">
-        {initial}
-        <span className="sr-only">Signed in as {shown}</span>
+        <Link href="/manage/profile" title={`${shown}: open your profile`} className={`rounded-full ${focusRing}`}>
+          {initial}
+          <span className="sr-only">Signed in as {shown}: open your profile</span>
+        </Link>
         {signOutButton}
       </div>
     );
@@ -389,10 +395,11 @@ function AccountChip({ me, compact = false }: { me: Me; compact?: boolean }) {
   return (
     <div className="flex items-center gap-2.5 rounded-xl bg-white/45 p-1.5">
       {initial}
-      <span className="min-w-0 flex-1 leading-tight">
+      <Link href="/manage/profile" className={`min-w-0 flex-1 rounded-lg leading-tight text-ink no-underline hover:text-brand-dark ${focusRing}`}>
         <span className="block truncate text-sm font-bold" title={shown}>{shown}</span>
         <span className="block text-xs text-muted-2">{isOwner ? "Owner" : "Caretaker"}</span>
-      </span>
+        <span className="sr-only">: open your profile</span>
+      </Link>
       {signOutButton}
     </div>
   );
