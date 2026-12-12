@@ -1,17 +1,18 @@
 "use client";
 
-import { Pencil, Plus, ReceiptIndianRupee } from "lucide-react";
+import { Plus, ReceiptIndianRupee } from "lucide-react";
 import { useState } from "react";
 import { Select } from "@/components/admin/select";
 import { CardHead, ConfirmButton, EmptyState, Field, Segmented, field } from "@/components/admin/ui";
+import { DialogActions, useFormCheck } from "@/components/manage/dialog-form";
 import { useLive, useManage, useManageAction } from "@/components/manage/manage-context";
 import { PremiumScreen } from "@/components/manage/plan-gate";
 import { BuildingSelect, EXPENSE_LABEL, Figure, LiveNote } from "@/components/manage/premium-ui";
-import { RupeeField, Table, Toolbar, buildingOptions, dateIN, fromDateInput, rupees, td, toDateInput } from "@/components/manage/ui";
+import { Problem, RowButtons, RupeeField, Table, Toolbar, buildingOptions, dateIN, fromDateInput, rupees, td, toDateInput } from "@/components/manage/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { monthKey, monthLabel, previousMonth, unitName } from "@/lib/manage/models";
-import { EXPENSE_CATEGORIES, type Expense, type ExpenseCategory, MAX_EXPENSE_NOTE, expenseInputValid, monthsOfYear, monthsUpTo, profitSummary } from "@/lib/manage/premium";
+import { EXPENSE_CATEGORIES, type Expense, type ExpenseCategory, MAX_EXPENSE_AMOUNT, MAX_EXPENSE_NOTE, expenseInputValid, monthsOfYear, monthsUpTo, profitSummary } from "@/lib/manage/premium";
 import type { Dashboard } from "@/lib/manage/views";
 
 type Period = "month" | "last" | "quarter" | "year";
@@ -91,7 +92,7 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
         ) : (
           <>
             <div className="hidden md:block">
-              <Table head={["Day", "What", "Where", "Amount", ""]} min="44rem">
+              <Table head={["Day", "What", "Where", "Amount", "Actions"]} min="44rem">
                 {s.expenses.map((e) => (
                   <tr key={e.id}>
                     <td className={`${td("first")} whitespace-nowrap`}>{dateIN(e.date)}</td>
@@ -101,11 +102,11 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
                     </td>
                     <td className={td()}>{where(e)}</td>
                     <td className={`${td()} font-semibold whitespace-nowrap tabular-nums`}>{rupees(e.amount)}</td>
-                    <td className={`${td("last")} text-right`}>
-                      <span className="inline-flex items-center gap-1">
-                        <Button size="icon-sm" variant="ghost" disabled={locked} aria-label="Edit" onClick={() => setEditing(e)}><Pencil aria-hidden /></Button>
-                        <ConfirmButton confirmText="Yes, delete" disabled={busy} onConfirm={() => void run(() => tools.deleteExpense(e.id), "Expense deleted.")}>Delete</ConfirmButton>
-                      </span>
+                    <td className={td("last")}>
+                      <RowButtons>
+                        <Button size="xs" variant="neutral" disabled={locked} onClick={() => setEditing(e)}>Edit</Button>
+                        <ConfirmButton size="xs" confirmText="Yes, delete" disabled={busy} onConfirm={() => void run(() => tools.deleteExpense(e.id), "Expense deleted.")}>Delete</ConfirmButton>
+                      </RowButtons>
                     </td>
                   </tr>
                 ))}
@@ -137,9 +138,11 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
   );
 }
 
+/** Records something paid for a property (or one room of it), or changes it. The property is chosen once, when it is added. */
 function ExpenseDialog({ d, existing, startBuilding, onClose }: { d: Dashboard; existing: Expense | null; startBuilding: string; onClose: () => void }) {
   const { tools, now } = useManage();
   const { busy, run } = useManageAction();
+  const { form, checked, refuse } = useFormCheck();
   const [buildingId, setBuildingId] = useState(existing?.buildingId ?? (startBuilding || d.buildings[0].building.id));
   const [unitId, setUnitId] = useState(existing?.unitId ?? "");
   const [category, setCategory] = useState<ExpenseCategory>(existing?.category ?? "MAINTENANCE");
@@ -150,42 +153,75 @@ function ExpenseDialog({ d, existing, startBuilding, onClose }: { d: Dashboard; 
   const day = fromDateInput(date);
   const input = day && amount !== null ? { unitId: b?.units.some((u) => u.unit.id === unitId) ? unitId : null, category, amount, date: day, note } : null;
   const valid = b !== null && input !== null && expenseInputValid(input, now);
+  // Too much or too late is said as it is typed; what is missing, once they try to save.
+  const errors = {
+    amount: (amount ?? 0) > MAX_EXPENSE_AMOUNT ? `An expense can be at most ${rupees(MAX_EXPENSE_AMOUNT)}.` : checked && !((amount ?? 0) > 0) ? "Enter the amount." : undefined,
+    date: day && date > toDateInput(now) ? "That day hasn’t come yet." : day && day.getFullYear() < 2000 ? "Choose a day from 2000 onwards." : checked && !day ? "Choose the day it was paid." : undefined,
+  };
   const save = async () => {
-    if (!b || !input) return;
+    if (!b || !input || !valid) return refuse();
     if (await run(() => tools.saveExpense(b.building, input, existing ?? undefined), existing ? "Expense changed." : "Expense added.")) onClose();
   };
+  // With one property, or once it is added, there is nothing to pick: the property is named under the title.
+  const pick = existing === null && d.buildings.length > 1;
+
+  const whatField = (
+    <Field label="What for">
+      <Select value={category} onChange={setCategory} options={EXPENSE_CATEGORIES.map((c) => [c, EXPENSE_LABEL[c]] as const)} />
+    </Field>
+  );
+  const amountField = (
+    <Field label="Amount">
+      <RupeeField value={amount} onChange={setAmount} placeholder="e.g. 1,500" autoFocus invalid={!!errors.amount} />
+      <Problem>{errors.amount}</Problem>
+    </Field>
+  );
+  const roomField = (
+    <Field label={b?.building.kind === "FLATS" ? "Flat or room" : "Room"}>
+      <Select value={unitId} onChange={setUnitId} options={[["", "Whole property"], ...(b?.units ?? []).map((u) => [u.unit.id, unitName(u.unit)] as const)]} />
+    </Field>
+  );
+  const dateField = (
+    <Field label="Paid on">
+      <input type="date" className={field} value={date} max={toDateInput(now)} onChange={(e) => setDate(e.target.value)} aria-invalid={!!errors.date || undefined} />
+      <Problem>{errors.date}</Problem>
+    </Field>
+  );
+  const noteField = (
+    <Field label="Note" optional>
+      <input className={field} maxLength={MAX_EXPENSE_NOTE} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Plumber, tap in 102" />
+    </Field>
+  );
 
   return (
-    <AppDialog open onClose={onClose} title={existing ? "Change the expense" : "Add an expense"} wide>
+    <AppDialog open onClose={onClose} title={existing ? "Change the expense" : "Add an expense"} description={pick ? undefined : (b?.building.name ?? "Property removed")} wide>
       <form
-        className="mt-5 grid gap-4 sm:grid-cols-2"
+        ref={form}
+        noValidate
+        className="mt-5 grid gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           void save();
         }}
       >
-        <Field label="Property">
-          <Select value={buildingId} disabled={existing !== null} onChange={(id) => { setBuildingId(id); setUnitId(""); }} options={buildingOptions(d)} />
-        </Field>
-        <Field label="Room" hint="Optional.">
-          <Select value={unitId} onChange={setUnitId} options={[["", "Whole property"], ...(b?.units ?? []).map((u) => [u.unit.id, unitName(u.unit)] as const)]} />
-        </Field>
-        <Field label="What for">
-          <Select value={category} onChange={setCategory} options={EXPENSE_CATEGORIES.map((c) => [c, EXPENSE_LABEL[c]] as const)} />
-        </Field>
-        <Field label="Amount">
-          <RupeeField value={amount} onChange={setAmount} placeholder="1,500" />
-        </Field>
-        <Field label="Paid on">
-          <input type="date" className={field} value={date} max={toDateInput(now)} onChange={(e) => setDate(e.target.value)} />
-        </Field>
-        <Field label="Note" hint="Optional.">
-          <input className={field} maxLength={MAX_EXPENSE_NOTE} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Plumber, tap in 102" />
-        </Field>
-        <div className="flex justify-end gap-2 sm:col-span-2">
-          <Button size="sm" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button type="submit" size="sm" loading={busy} disabled={!valid}>{existing ? "Save changes" : "Add expense"}</Button>
-        </div>
+        <div className="grid gap-4 sm:grid-cols-2">{amountField}{whatField}</div>
+        {pick ? (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Property">
+                <Select value={buildingId} onChange={(id) => { setBuildingId(id); setUnitId(""); }} options={buildingOptions(d)} />
+              </Field>
+              {roomField}
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">{dateField}{noteField}</div>
+          </>
+        ) : (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">{roomField}{dateField}</div>
+            {noteField}
+          </>
+        )}
+        <DialogActions onClose={onClose} busy={busy}>{existing ? "Save changes" : "Add expense"}</DialogActions>
       </form>
     </AppDialog>
   );

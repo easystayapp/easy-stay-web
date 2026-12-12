@@ -3,10 +3,10 @@
 import { ChevronLeft, ChevronRight, Plane, Utensils } from "lucide-react";
 import { useState } from "react";
 import { Select } from "@/components/admin/select";
-import { CardHead, EmptyState } from "@/components/admin/ui";
+import { CardHead, EmptyState, field } from "@/components/admin/ui";
 import { useLive, useManage } from "@/components/manage/manage-context";
-import { Screen, Toolbar, buildingOptions, dateIN } from "@/components/manage/ui";
-import { ButtonLink } from "@/components/ui/button";
+import { Screen, Table, Toolbar, buildingOptions, dateIN, td } from "@/components/manage/ui";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { type AwayPeriod, type MealSkip, dayKey, dayKeyOf, dayStart, placeDay } from "@/lib/manage/community";
 import { DAY_MS } from "@/lib/manage/models";
 import type { Dashboard } from "@/lib/manage/views";
@@ -16,6 +16,9 @@ const arrow = "flex size-9 items-center justify-center rounded-full text-ink hov
 /** How far the cook can look: a week back, two weeks ahead. */
 const BACK = 7;
 const AHEAD = 14;
+/** A day key (20261212) as the yyyy-mm-dd a date input uses, and back. */
+const toInput = (key: number) => `${Math.trunc(key / 10000)}-${String(Math.trunc(key / 100) % 100).padStart(2, "0")}-${String(key % 100).padStart(2, "0")}`;
+const fromInput = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? Number(v.replaceAll("-", "")) : null);
 
 export default function Away() {
   return (
@@ -55,89 +58,105 @@ function Day({ d }: { d: Dashboard }) {
   return (
     <>
       <Toolbar>
-        <div className="admin-card flex items-center gap-1 rounded-full p-1">
-          <button type="button" className={arrow} disabled={day <= first} onClick={() => move(-1)}>
-            <ChevronLeft className="size-4" aria-hidden />
-            <span className="sr-only">Previous day</span>
-          </button>
-          <span className="min-w-32 text-center text-sm font-bold" aria-live="polite">{label}</span>
-          <button type="button" className={arrow} disabled={day >= last} onClick={() => move(1)}>
-            <ChevronRight className="size-4" aria-hidden />
-            <span className="sr-only">Next day</span>
-          </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="admin-card flex items-center gap-1 rounded-full p-1">
+            <button type="button" className={arrow} disabled={day <= first} onClick={() => move(-1)}>
+              <ChevronLeft className="size-4" aria-hidden />
+              <span className="sr-only">Previous day</span>
+            </button>
+            <span className="min-w-32 text-center text-sm font-bold" aria-live="polite">{label}</span>
+            <button type="button" className={arrow} disabled={day >= last} onClick={() => move(1)}>
+              <ChevronRight className="size-4" aria-hidden />
+              <span className="sr-only">Next day</span>
+            </button>
+          </div>
+          {day !== today && <Button size="sm" variant="ghost" onClick={() => setDay(today)}>Back to today</Button>}
         </div>
-        {d.buildings.length > 1 && (
-          <Select aria-label="Property" className="sm:w-52" value={building.id} onChange={setBuildingId} options={buildingOptions(d)} />
-        )}
+        <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
+          {/* Straight to a day, within the same week back and two weeks ahead the arrows reach. A day outside that is ignored. */}
+          <input
+            type="date"
+            aria-label="Day"
+            className={`${field} max-sm:flex-1 sm:w-44`}
+            value={toInput(day)}
+            min={toInput(first)}
+            max={toInput(last)}
+            onChange={(e) => {
+              const key = fromInput(e.target.value);
+              if (key !== null && key >= first && key <= last) setDay(key);
+            }}
+          />
+          {d.buildings.length > 1 && (
+            <Select aria-label="Property" className="max-sm:flex-1 sm:w-52" value={building.id} onChange={setBuildingId} options={buildingOptions(d)} />
+          )}
+        </div>
       </Toolbar>
 
       {error && <p role="alert" className="mb-4 text-sm font-semibold text-brand-dark">Couldn’t load this day: {error}</p>}
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <section className="admin-card rounded-2xl">
+      <div className="@container"><div className="grid items-start gap-4 @[52rem]:grid-cols-2">
+        <section className="admin-card overflow-hidden rounded-2xl">
           <CardHead title="Meals" icon={Utensils} right={<span className="text-xs text-muted-2">{p.living} living here</span>} />
           {!building.food ? (
             <p className="p-4 text-sm text-muted-2">{building.name} doesn’t serve food. Switch food on in the property’s details to count plates here.</p>
           ) : loading ? (
             <p className="p-4 text-sm text-muted-2">Loading…</p>
           ) : (
-            <ul className="divide-y divide-ink/[0.07] text-sm">
+            <Table head={["Meal", "Plates", "Not eating"]} min="0">
               {p.meals.map((m) => (
-                <li key={m.meal} className="flex items-start justify-between gap-3 px-4 py-3">
-                  <span className="min-w-0">
-                    <span className="block font-bold">{MEAL_LABEL[m.meal] ?? m.meal}</span>
-                    <span className="block text-xs text-muted-2">
-                      {m.skipping.length === 0 && m.away.length === 0 ? "Everyone eats" : [m.skipping.length > 0 ? `Skipping: ${m.skipping.join(", ")}` : null, m.away.length > 0 ? `Away: ${m.away.join(", ")}` : null].filter(Boolean).join(" · ")}
-                    </span>
-                  </span>
-                  <span className="text-right">
-                    <span className="block text-2xl leading-none font-bold tabular-nums">{Math.max(0, m.eating)}</span>
-                    <span className="block text-xs text-muted-2">{m.eating === 1 ? "plate" : "plates"}</span>
-                  </span>
-                </li>
+                <tr key={m.meal}>
+                  <td className={`${td("first")} font-bold`}>{MEAL_LABEL[m.meal] ?? m.meal}</td>
+                  <td className={`${td()} text-lg leading-5 font-bold tabular-nums`}>{Math.max(0, m.eating)}</td>
+                  <td className={`${td("last")} text-xs text-muted-2`}>
+                    {m.skipping.length === 0 && m.away.length === 0 ? (
+                      "Everyone eats"
+                    ) : (
+                      <>
+                        {m.skipping.length > 0 && <span className="block"><span className="font-semibold text-ink">Skipping:</span> {m.skipping.join(", ")}</span>}
+                        {m.away.length > 0 && <span className="block"><span className="font-semibold text-ink">Away:</span> {m.away.join(", ")}</span>}
+                      </>
+                    )}
+                  </td>
+                </tr>
               ))}
-            </ul>
+            </Table>
           )}
           <p className="border-t border-ink/[0.07] px-4 py-3 text-xs text-muted-2">Tenants who aren’t on the EasyStay app can’t say, so they count as eating.</p>
         </section>
 
         <div className="space-y-4">
-          <section className="admin-card rounded-2xl">
+          <section className="admin-card overflow-hidden rounded-2xl">
             <CardHead title={`Away ${day === today ? "today" : "that day"}`} icon={Plane} right={<span className="text-xs text-muted-2">{p.away.length}</span>} />
             {loading ? (
               <p className="p-4 text-sm text-muted-2">Loading…</p>
             ) : p.away.length === 0 ? (
               <p className="p-4 text-sm text-muted-2">Nobody has said they are away.</p>
             ) : (
-              <ul className="divide-y divide-ink/[0.07] text-sm">
-                {p.away.map(({ name, period }) => (
-                  <li key={period.id} className="px-4 py-3">
-                    <span className="block font-bold">{name}</span>
-                    <span className="block text-xs text-muted-2">{dateIN(dayStart(period.from).getTime())} to {dateIN(dayStart(period.to).getTime())}{period.note ? ` · ${period.note}` : ""}</span>
-                  </li>
-                ))}
-              </ul>
+              <AwayTable rows={p.away.map(({ name, period }) => ({ name, period }))} />
             )}
           </section>
 
           {upcoming.some((a) => nameOf(a)) && (
-            <section className="admin-card rounded-2xl">
+            <section className="admin-card overflow-hidden rounded-2xl">
               <CardHead title="Going away later" icon={Plane} />
-              <ul className="divide-y divide-ink/[0.07] text-sm">
-                {upcoming.map((a) => {
-                  const name = nameOf(a);
-                  return name ? (
-                    <li key={a.id} className="px-4 py-3">
-                      <span className="block font-bold">{name}</span>
-                      <span className="block text-xs text-muted-2">{dateIN(dayStart(a.from).getTime())} to {dateIN(dayStart(a.to).getTime())}{a.note ? ` · ${a.note}` : ""}</span>
-                    </li>
-                  ) : null;
-                })}
-              </ul>
+              <AwayTable rows={upcoming.flatMap((a) => { const name = nameOf(a); return name ? [{ name, period: a }] : []; })} />
             </section>
           )}
         </div>
-      </div>
+      </div></div>
     </>
   );
 }
+
+const AwayTable = ({ rows }: { rows: { name: string; period: AwayPeriod }[] }) => (
+  <Table head={["Tenant", "From", "To", "Note"]} min="0">
+    {rows.map(({ name, period }) => (
+      <tr key={period.id}>
+        <td className={`${td("first")} font-bold`}>{name}</td>
+        <td className={`${td()} whitespace-nowrap`}>{dateIN(dayStart(period.from).getTime())}</td>
+        <td className={`${td()} whitespace-nowrap`}>{dateIN(dayStart(period.to).getTime())}</td>
+        <td className={`${td("last")} text-xs text-muted-2`}>{period.note || "No note"}</td>
+      </tr>
+    ))}
+  </Table>
+);

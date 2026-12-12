@@ -16,9 +16,7 @@ export default function NewProperty() {
           <span className="mt-5 flex justify-center"><ButtonLink href="/owner/setup" size="sm" variant="neutral">Become an owner</ButtonLink></span>
         </OwnerOnly>
       ) : (
-        <div className="mx-auto max-w-3xl">
-          <BuildingForm existing={null} />
-        </div>
+        <BuildingForm existing={null} />
       )}
     </Screen>
   );

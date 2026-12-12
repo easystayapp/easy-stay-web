@@ -4,10 +4,11 @@
 import { MessageSquareWarning } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { CardHead, EmptyState, Pill, Segmented } from "@/components/admin/ui";
+import { CardHead, EmptyState, Pill, Segmented, field } from "@/components/admin/ui";
+import { DialogActions, useFormCheck } from "@/components/manage/dialog-form";
 import { useLive, useManage, useManageAction } from "@/components/manage/manage-context";
 import { useView } from "@/components/manage/parts";
-import { Screen, Toolbar, dateIN } from "@/components/manage/ui";
+import { Problem, RowButtons, Screen, Table, Toolbar, dateIN, td } from "@/components/manage/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button } from "@/components/ui/button";
 import { COMPLAINT_STATUSES, type Complaint, type ComplaintCategory, type ComplaintMessage, type ComplaintStatus, MAX_COMPLAINT_TEXT, complaintIsOpen, complaintWaiting, complaintsNewestFirst, replyValid } from "@/lib/manage/community";
@@ -57,33 +58,40 @@ function List({ d }: { d: Dashboard }) {
           onChange={setView}
         />
       </Toolbar>
-      <section className="admin-card rounded-2xl">
+      <section className="admin-card overflow-hidden rounded-2xl">
         <CardHead title={view === "open" ? "Open complaints" : view === "resolved" ? "Resolved" : "All complaints"} icon={MessageSquareWarning} right={<span className="text-xs text-muted-2">{shown.length}</span>} />
         {shown.length === 0 ? (
           <p className="px-5 py-8 text-center text-sm text-muted-2">{view === "open" ? "Nothing is open." : "Nothing here yet."}</p>
         ) : (
-          <ul className="divide-y divide-ink/[0.07]">
-            {shown.map((c) => {
-              const { t, place } = who(c);
-              return (
-                <li key={c.id}>
-                  <button type="button" onClick={() => setOpenId(c.id)} className="flex w-full flex-wrap items-start justify-between gap-3 px-4 py-3 text-left text-sm hover:bg-white/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
-                    <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-center gap-2 font-bold">
-                        {CATEGORY[c.category]}
-                        <Pill tone={STATUS[c.status].tone}>{STATUS[c.status].label}</Pill>
-                        {complaintWaiting(c) && <Pill tone="blue">Waiting for you</Pill>}
-                        {c.aboutCaretaker && <Pill>About the caretaker</Pill>}
+          <div className="@container">
+            <div className="hidden @[42rem]:block">
+              <Table head={["Complaint", "Tenant", "Status", "Last update", "Actions"]} min="42rem">
+                {shown.map((c) => <Row key={c.id} c={c} {...who(c)} onOpen={() => setOpenId(c.id)} />)}
+              </Table>
+            </div>
+            <ul className="divide-y divide-ink/[0.07] @[42rem]:hidden">
+              {shown.map((c) => {
+                const { t, place } = who(c);
+                return (
+                  <li key={c.id}>
+                    <button type="button" onClick={() => setOpenId(c.id)} className="flex w-full flex-wrap items-start justify-between gap-3 px-4 py-3 text-left text-sm hover:bg-white/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-2 font-bold">
+                          {CATEGORY[c.category]}
+                          <Pill tone={STATUS[c.status].tone}>{STATUS[c.status].label}</Pill>
+                          {complaintWaiting(c) && <Pill tone="blue">Waiting for you</Pill>}
+                          {c.aboutCaretaker && <Pill>About the caretaker</Pill>}
+                        </span>
+                        <span className="mt-0.5 line-clamp-2 block text-ink/80">{c.text}</span>
+                        <span className="mt-1 block text-xs text-muted-2">{t?.name || "A tenant"} · {place}</span>
                       </span>
-                      <span className="mt-0.5 line-clamp-2 block text-ink/80">{c.text}</span>
-                      <span className="mt-1 block text-xs text-muted-2">{t?.name || "A tenant"} · {place}</span>
-                    </span>
-                    <span className="text-xs whitespace-nowrap text-muted-2">{dateIN(c.updatedAt || c.createdAt)}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+                      <span className="text-xs whitespace-nowrap text-muted-2">{dateIN(c.updatedAt || c.createdAt)}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         )}
       </section>
       {open && <Thread c={open} tenantId={who(open).t?.id ?? null} tenantName={who(open).t?.name || "The tenant"} place={who(open).place} onClose={() => setOpenId(null)} />}
@@ -91,20 +99,68 @@ function List({ d }: { d: Dashboard }) {
   );
 }
 
+function Row({ c, t, place, onOpen }: { c: Complaint; t: { id: string; name: string } | null; place: string; onOpen: () => void }) {
+  const { tools } = useManage();
+  const { busy, run } = useManageAction();
+  const isOpen = complaintIsOpen(c);
+  return (
+    <tr>
+      <td className={`${td("first")} max-w-sm`}>
+        <span className="block font-bold">{CATEGORY[c.category]}</span>
+        <span className="line-clamp-2 text-ink/80">{c.text}</span>
+      </td>
+      <td className={td()}>
+        {t ? <Link href={`/manage/tenants/${t.id}`} className="font-semibold text-ink hover:text-brand-dark">{t.name || "No name"}</Link> : "A tenant"}
+        <span className="block text-xs text-muted-2">{place}</span>
+      </td>
+      <td className={td()}>
+        <span className="flex flex-wrap gap-1.5">
+          <Pill tone={STATUS[c.status].tone}>{STATUS[c.status].label}</Pill>
+          {complaintWaiting(c) && <Pill tone="blue">Waiting for you</Pill>}
+          {c.aboutCaretaker && <Pill>About the caretaker</Pill>}
+        </span>
+      </td>
+      <td className={`${td()} whitespace-nowrap`}>{dateIN(c.updatedAt || c.createdAt)}</td>
+      <td className={td("last")}>
+        <RowButtons>
+          <Button size="xs" variant="neutral" onClick={onOpen}>{isOpen ? "Reply" : "Open"}</Button>
+          <Button size="xs" variant={isOpen ? "soft" : "neutral"} disabled={busy} onClick={() => void run(() => tools.setComplaintStatus(c, isOpen ? "RESOLVED" : "OPEN"), isOpen ? "Marked resolved." : "Opened again.")}>
+            {isOpen ? "Mark resolved" : "Open again"}
+          </Button>
+        </RowButtons>
+      </td>
+    </tr>
+  );
+}
+
 function Thread({ c, tenantId, tenantName, place, onClose }: { c: Complaint; tenantId: string | null; tenantName: string; place: string; onClose: () => void }) {
   const { tools } = useManage();
   const { busy, run } = useManageAction();
   const messages = useLive<ComplaintMessage[]>((onData, onError) => tools.observeMessages(c.id, onData, onError), `messages:${c.id}`);
+  const { form, refuse } = useFormCheck();
   const [text, setText] = useState("");
+  // The message is only shown after a refused send, and goes as soon as something is typed.
+  const [sentEmpty, setSentEmpty] = useState(false);
+  const problem = sentEmpty && text.trim() === "" ? "Write your reply." : undefined;
   const send = async () => {
-    if (await run(() => tools.replyToComplaint(c, text))) setText("");
+    if (!replyValid(text)) {
+      setSentEmpty(true);
+      return refuse();
+    }
+    if (await run(() => tools.replyToComplaint(c, text), "Reply sent.")) {
+      setText("");
+      setSentEmpty(false);
+    }
   };
 
   return (
     <AppDialog open onClose={onClose} title={`${CATEGORY[c.category]} complaint`} description={`${tenantName} · ${place} · raised ${dateIN(c.createdAt)}`} wide>
       <div className="mt-4 space-y-4 text-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Segmented label="Status" options={COMPLAINT_STATUSES.map((s) => [s, STATUS[s].label] as const)} value={c.status} onChange={(s) => void run(() => tools.setComplaintStatus(c, s), `Marked ${STATUS[s].label.toLowerCase()}.`)} />
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="text-xs font-bold" aria-hidden>Status</span>
+            <Segmented label="Status" options={COMPLAINT_STATUSES.map((s) => [s, STATUS[s].label] as const)} value={c.status} onChange={(s) => void run(() => tools.setComplaintStatus(c, s), `Marked ${STATUS[s].label.toLowerCase()}.`)} />
+          </span>
           {tenantId && <Link href={`/manage/tenants/${tenantId}`} className="text-xs font-bold">Open the tenant</Link>}
         </div>
 
@@ -139,18 +195,42 @@ function Thread({ c, tenantId, tenantName, place, onClose }: { c: Complaint; ten
         )}
 
         <form
-          className="space-y-2"
+          ref={form}
+          noValidate
+          className="grid gap-4"
           onSubmit={(e) => {
             e.preventDefault();
             void send();
           }}
         >
-          <label htmlFor="complaint-reply" className="block text-xs font-bold text-muted-2">Your reply</label>
-          <textarea id="complaint-reply" rows={3} maxLength={MAX_COMPLAINT_TEXT} value={text} onChange={(e) => setText(e.target.value)} placeholder={complaintIsOpen(c) ? "The plumber comes tomorrow morning." : "Reply to reopen the conversation."} className="admin-field w-full rounded-xl px-3 py-2 text-sm text-ink outline-none focus:border-coral/60 focus:bg-white focus:ring-4 focus:ring-coral/15" />
-          <div className="flex justify-end gap-2">
-            <Button size="sm" variant="ghost" onClick={onClose}>Close</Button>
-            <Button type="submit" size="sm" loading={busy} disabled={!replyValid(text)}>Send reply</Button>
+          <div>
+            <label htmlFor="complaint-reply" className="mb-1 block text-xs font-bold text-ink">Your reply</label>
+            <textarea
+              id="complaint-reply"
+              className={`${field} h-24 resize-y py-2`}
+              maxLength={MAX_COMPLAINT_TEXT}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              // Ctrl or ⌘ with Enter sends, as in a chat; Enter alone stays a new line.
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  void send();
+                }
+              }}
+              placeholder={complaintIsOpen(c) ? "e.g. The plumber comes tomorrow morning." : "Reply to reopen the conversation."}
+              aria-invalid={!!problem || undefined}
+            />
+            {problem ? (
+              <Problem>{problem}</Problem>
+            ) : (
+              <span className="mt-1 flex justify-between gap-3 text-xs text-muted-2">
+                <span>{tenantName} sees it in the EasyStay app.</span>
+                {text.trim().length > 0 && <span className="shrink-0 tabular-nums">{text.trim().length} of {MAX_COMPLAINT_TEXT.toLocaleString("en-IN")}</span>}
+              </span>
+            )}
           </div>
+          <DialogActions onClose={onClose} busy={busy} cancel="Close">Send reply</DialogActions>
         </form>
       </div>
     </AppDialog>

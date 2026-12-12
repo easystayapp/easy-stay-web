@@ -94,14 +94,14 @@ export const RoomLink = ({ u }: { u: UnitView }) => (
   </Link>
 );
 
-/** A table inside a card, in the admin console's style. */
+/** A table inside a card, in the admin console's style. A last column headed "Actions" holds the row's buttons, on the right. */
 export const Table = ({ head, children, min = "40rem" }: { head: string[]; children: React.ReactNode; min?: string }) => (
   <div className="overflow-x-auto">
     <table className="w-full text-left text-sm" style={{ minWidth: min }}>
       <thead>
         <tr className="border-b border-ink/[0.07] text-xs text-muted-2">
           {head.map((h, i) => (
-            <th key={h || i} scope="col" className={`py-3 font-semibold ${i === 0 ? "pr-3 pl-5" : i === head.length - 1 ? "pr-5 pl-3" : "px-3"}`}>
+            <th key={h || i} scope="col" className={`py-3 font-semibold ${i === 0 ? "pr-3 pl-5" : i === head.length - 1 ? "pr-5 pl-3" : "px-3"} ${h === "Actions" ? "text-right" : ""}`}>
               {h}
             </th>
           ))}
@@ -112,6 +112,8 @@ export const Table = ({ head, children, min = "40rem" }: { head: string[]; child
   </div>
 );
 export const td = (i: "first" | "mid" | "last" = "mid") => `py-3 align-top ${i === "first" ? "pr-3 pl-5" : i === "last" ? "pr-5 pl-3" : "px-3"}`;
+/** The buttons of one table row, in its "Actions" cell. */
+export const RowButtons = ({ children }: { children: React.ReactNode }) => <span className="flex flex-wrap items-center justify-end gap-1.5">{children}</span>;
 
 export const Loading = () => (
   <div aria-busy className="space-y-4">
@@ -140,14 +142,19 @@ export function Screen({ title, description, children }: { title: string; descri
   );
 }
 
+/** What is wrong with the field above it, said once the form has been checked. */
+export const Problem = ({ children }: { children?: string }) => (children ? <span role="alert" className="mt-1 block text-xs font-semibold text-brand-dark">{children}</span> : null);
+
 /** A whole-rupee amount typed with Indian digit grouping. */
-export function RupeeField({ value, onChange, placeholder, id }: { value: number | null; onChange: (n: number | null) => void; placeholder?: string; id?: string }) {
+export function RupeeField({ value, onChange, placeholder, id, invalid, autoFocus }: { value: number | null; onChange: (n: number | null) => void; placeholder?: string; id?: string; invalid?: boolean; autoFocus?: boolean }) {
   return (
     <span className="relative block">
       <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm font-bold text-brand" aria-hidden>₹</span>
       <input
         id={id}
         inputMode="numeric"
+        autoFocus={autoFocus}
+        aria-invalid={invalid || undefined}
         placeholder={placeholder}
         value={value != null ? IN.format(value) : ""}
         onChange={(e) => {

@@ -68,9 +68,9 @@ export const PageHeader = ({
 );
 
 /** A labelled form control. The label wraps the control, so clicking it focuses the input. */
-export const Field = ({ label, hint, children, className = "" }: { label: string; hint?: string; children: React.ReactNode; className?: string }) => (
+export const Field = ({ label, hint, optional, children, className = "" }: { label: string; hint?: string; optional?: boolean; children: React.ReactNode; className?: string }) => (
   <label className={`block ${className}`}>
-    <span className="mb-1 block text-xs font-bold text-ink">{label}</span>
+    <span className="mb-1 block text-xs font-bold text-ink">{label}{optional && <span className="font-medium text-muted-2"> (optional)</span>}</span>
     {children}
     {hint && <span className="mt-1 block text-xs text-muted-2">{hint}</span>}
   </label>
@@ -121,7 +121,7 @@ export function CopyId({ id }: { id: string }) {
  * A destructive action that takes two clicks: the first arms it, the second does it.
  * It disarms itself after five seconds, or on Cancel.
  */
-export function ConfirmButton({ children, confirmText, onConfirm, disabled }: { children: React.ReactNode; confirmText: string; onConfirm: () => void; disabled?: boolean }) {
+export function ConfirmButton({ children, confirmText, onConfirm, disabled, size = "sm" }: { children: React.ReactNode; confirmText: string; onConfirm: () => void; disabled?: boolean; size?: "sm" | "xs" }) {
   const [armed, setArmed] = useState(false);
   useEffect(() => {
     if (!armed) return;
@@ -129,14 +129,19 @@ export function ConfirmButton({ children, confirmText, onConfirm, disabled }: { 
     return () => clearTimeout(t);
   }, [armed]);
   if (!armed) {
-    return <Button size="sm" variant="destructive" disabled={disabled} onClick={() => setArmed(true)}>{children}</Button>;
+    // In a table row the delete sits beside the row's main action, which is tinted: keep it an outline so the two don't read alike.
+    return size === "xs" ? (
+      <Button size="xs" variant="neutral" className="text-destructive hover:border-destructive/40 hover:text-destructive" disabled={disabled} onClick={() => setArmed(true)}>{children}</Button>
+    ) : (
+      <Button size={size} variant="destructive" disabled={disabled} onClick={() => setArmed(true)}>{children}</Button>
+    );
   }
   return (
     <span className="inline-flex items-center gap-1">
-      <Button size="sm" className="bg-destructive text-white hover:bg-destructive/90 hover:text-white" disabled={disabled} autoFocus onClick={() => { setArmed(false); onConfirm(); }}>
+      <Button size={size} className="bg-destructive text-white hover:bg-destructive/90 hover:text-white" disabled={disabled} autoFocus onClick={() => { setArmed(false); onConfirm(); }}>
         {confirmText}
       </Button>
-      <Button size="sm" variant="ghost" onClick={() => setArmed(false)}>Cancel</Button>
+      <Button size={size} variant="ghost" onClick={() => setArmed(false)}>Cancel</Button>
     </span>
   );
 }
@@ -172,7 +177,7 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
   );
 }
 
-export const field = "admin-field h-10 w-full rounded-xl px-3 text-sm text-ink outline-none transition-shadow placeholder:text-muted-2/70 focus:border-coral/60 focus:bg-white focus:ring-4 focus:ring-coral/15";
+export const field = "admin-field h-10 w-full rounded-xl px-3 text-sm text-ink outline-none transition-shadow placeholder:text-muted-2/70 focus:border-coral/60 focus:bg-white focus:ring-4 focus:ring-coral/15 aria-invalid:border-destructive";
 
 /** Loads GET /api/admin<path> and exposes reload + error. */
 export function useAdminGet<T>(path: string | null) {

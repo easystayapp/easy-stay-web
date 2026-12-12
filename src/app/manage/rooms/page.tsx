@@ -6,7 +6,7 @@ import { Select } from "@/components/admin/select";
 import { EmptyState, Segmented, field } from "@/components/admin/ui";
 import { useManage } from "@/components/manage/manage-context";
 import { BedChips, useView } from "@/components/manage/parts";
-import { ListingPill, Screen, Table, Toolbar, buildingOptions, floorLabel, rupees, sizeLabel, td } from "@/components/manage/ui";
+import { ListingPill, RowButtons, Screen, Table, Toolbar, buildingOptions, floorLabel, rupees, sizeLabel, td } from "@/components/manage/ui";
 import { ButtonLink } from "@/components/ui/button";
 import { isFull, isPg, occupied } from "@/lib/manage/models";
 import type { Dashboard, UnitView } from "@/lib/manage/views";
@@ -72,7 +72,7 @@ function List({ d }: { d: Dashboard }) {
       ) : (
         <section className="admin-card rounded-2xl">
           <div className="hidden md:block">
-            <Table head={["Room", "Floor", "Size", "Rent", "Beds", "Online"]} min="46rem">
+            <Table head={["Room", "Floor", "Size", "Rent", "Beds", "Online", "Actions"]} min="50rem">
               {rows.map((u) => (
                 <tr key={u.unit.id}>
                   <td className={td("first")}>
@@ -89,7 +89,10 @@ function List({ d }: { d: Dashboard }) {
                     <BedChips u={u} />
                     <span className="mt-1 block text-xs text-muted-2">{u.spaces.filter((s) => s.tenancy).map((s) => s.tenancy?.name).join(", ")}</span>
                   </td>
-                  <td className={td("last")}><ListingPill listing={u.listing} /></td>
+                  <td className={td()}><ListingPill listing={u.listing} /></td>
+                  <td className={td("last")}>
+                    <RowButtons><ButtonLink href={`/manage/rooms/${u.unit.id}`} size="xs" variant="neutral">Open</ButtonLink></RowButtons>
+                  </td>
                 </tr>
               ))}
             </Table>

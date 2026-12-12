@@ -78,6 +78,7 @@ export function PhotoUploader({ photos, onChange, invalid }: { photos: Photo[]; 
             type="button"
             onClick={() => input.current?.click()}
             aria-label="Add photos"
+            data-invalid={invalid || undefined}
             className={`flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border-[1.5px] border-dashed bg-white text-[11px] font-bold text-brand hover:bg-blush ${invalid ? "border-destructive" : "border-brand"}`}
           >
             <Camera aria-hidden className="size-[22px]" />

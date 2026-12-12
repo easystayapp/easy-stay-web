@@ -5,7 +5,7 @@ import { Select } from "@/components/admin/select";
 import { EmptyState, Segmented, field } from "@/components/admin/ui";
 import { useManage } from "@/components/manage/manage-context";
 import { PaidButton, StayPills, TenantCell, useView } from "@/components/manage/parts";
-import { RentPill, RoomLink, Screen, Table, Toolbar, buildingOptions, dateIN, ordinal, rupees, td } from "@/components/manage/ui";
+import { RentPill, RoomLink, RowButtons, Screen, Table, Toolbar, buildingOptions, dateIN, ordinal, rupees, td } from "@/components/manage/ui";
 import { ButtonLink } from "@/components/ui/button";
 import { type Tenancy, WHOLE_UNIT, digitsOf, isActive, rentDueDay, unpaidMonths } from "@/lib/manage/models";
 import { type Dashboard, type UnitView, findUnit, oldestUnpaid, rentOverdue } from "@/lib/manage/views";
@@ -75,7 +75,7 @@ function List({ d }: { d: Dashboard }) {
       ) : (
         <section className="admin-card rounded-2xl">
           <div className="hidden md:block">
-            <Table head={["Tenant", "Where", "Rent", "Status", ""]} min="48rem">
+            <Table head={["Tenant", "Where", "Rent", "Status", "Actions"]} min="48rem">
               {rows.map(({ t, u, month }) => (
                 <tr key={t.id}>
                   <td className={td("first")}><TenantCell t={t} /></td>
@@ -88,7 +88,12 @@ function List({ d }: { d: Dashboard }) {
                     <span className="flex flex-wrap gap-1.5"><RentPill t={t} now={now} /><StayPills t={t} now={now} /></span>
                     <span className="mt-1 block text-xs text-muted-2">since {dateIN(t.joinedAt)}</span>
                   </td>
-                  <td className={`${td("last")} text-right`}>{month && <PaidButton t={t} month={month} />}</td>
+                  <td className={td("last")}>
+                    <RowButtons>
+                      {month && <PaidButton t={t} month={month} size="xs" />}
+                      <ButtonLink href={`/manage/tenants/${t.id}`} size="xs" variant="neutral">Open</ButtonLink>
+                    </RowButtons>
+                  </td>
                 </tr>
               ))}
             </Table>

@@ -158,20 +158,20 @@ function Month({ d }: { d: Dashboard }) {
           <p className="flex items-center justify-center gap-2 px-5 py-8 text-sm font-semibold text-ok"><CircleCheck className="size-4" aria-hidden /> {m.expected > 0 ? "Everyone has paid this month." : "No rent was tracked this month."}</p>
         ) : (
           <>
-            <div className="hidden @[45rem]:block">
-              <Table head={["Tenant", "Where", "Amount", "Due", ""]} min="44rem">
+            <div className="hidden @[42rem]:block">
+              <Table head={["Tenant", "Where", "Amount", "Due", "Actions"]} min="42rem">
                 {m.pending.map((t) => (
                   <tr key={t.id}>
                     <td className={`${td("first")} ${col.tenant}`}><TenantCell t={t} /></td>
                     <td className={`${td()} ${col.where}`}>{where(t)}</td>
                     <td className={`${td()} ${col.amount} whitespace-nowrap`}>{amount(t)}</td>
                     <td className={`${td()} ${col.state}`}>{status(t)}</td>
-                    <td className={`${td("last")} ${col.action} text-right`}><PaidButton t={t} month={month} /></td>
+                    <td className={`${td("last")} ${col.action} text-right`}><PaidButton t={t} month={month} size="xs" /></td>
                   </tr>
                 ))}
               </Table>
             </div>
-            <ul className="divide-y divide-ink/[0.07] @[45rem]:hidden">
+            <ul className="divide-y divide-ink/[0.07] @[42rem]:hidden">
               {m.pending.map((t) => (
                 <li key={t.id} className="space-y-1.5 px-4 py-3 text-sm">
                   <div className="flex items-start justify-between gap-3">
@@ -201,7 +201,7 @@ function Month({ d }: { d: Dashboard }) {
                   aria-expanded={paidOpen}
                   aria-controls="rent-paid-list"
                   onClick={() => setShowPaid(!paidOpen)}
-                  className="flex h-9 items-center gap-1 rounded-full pr-1.5 pl-3 text-sm font-bold text-ink hover:bg-white/70 focus-visible:outline-2 focus-visible:outline-brand @[45rem]:hidden"
+                  className="flex h-9 items-center gap-1 rounded-full pr-1.5 pl-3 text-sm font-bold text-ink hover:bg-white/70 focus-visible:outline-2 focus-visible:outline-brand @[42rem]:hidden"
                 >
                   {paidOpen ? "Hide" : "Show"}
                   <ChevronDown className={`size-4 motion-safe:transition-transform ${paidOpen ? "rotate-180" : ""}`} aria-hidden />
@@ -209,8 +209,8 @@ function Month({ d }: { d: Dashboard }) {
               </span>
             }
           />
-          <div className="hidden @[45rem]:block">
-            <Table head={["Tenant", "Where", "Amount", "Paid", ""]} min="44rem">
+          <div className="hidden @[42rem]:block">
+            <Table head={["Tenant", "Where", "Amount", "Paid", "Actions"]} min="42rem">
               {m.paid.map((t) => (
                 <tr key={t.id}>
                   <td className={`${td("first")} ${col.tenant}`}><TenantCell t={t} /></td>
@@ -220,12 +220,12 @@ function Month({ d }: { d: Dashboard }) {
                     {paidHow(t)}
                     {t.paidOn[month] !== undefined && <span className="mt-1 block text-xs text-muted-2">marked on {dateIN(t.paidOn[month])}</span>}
                   </td>
-                  <td className={`${td("last")} ${col.action} text-right`}>{isActive(t) && <PaidButton t={t} month={month} paid />}</td>
+                  <td className={`${td("last")} ${col.action} text-right`}>{isActive(t) && <PaidButton t={t} month={month} paid size="xs" />}</td>
                 </tr>
               ))}
             </Table>
           </div>
-          <div id="rent-paid-list" className="@[45rem]:hidden">
+          <div id="rent-paid-list" className="@[42rem]:hidden">
             {paidOpen ? (
               <ul className="divide-y divide-ink/[0.07]">
                 {m.paid.map((t) => (

@@ -34,6 +34,8 @@ export function Select<T extends string>({
   id?: string;
   "aria-label"?: string;
   "aria-invalid"?: boolean;
+  /** Takes the cursor when it appears: for the first field of a dialog. */
+  autoFocus?: boolean;
 }) {
   const current = options.find(([v]) => v === value);
   return (

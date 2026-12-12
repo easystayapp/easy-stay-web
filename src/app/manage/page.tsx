@@ -8,14 +8,25 @@ import { ManagingFor } from "@/components/manage/caretaking";
 import { useManage } from "@/components/manage/manage-context";
 import { AttentionList, Occupancy, PaidButton } from "@/components/manage/parts";
 import { TrialBanner } from "@/components/manage/plan-gate";
-import { KIND_LABEL, RentPill, RoomLink, Screen, rupees, rupeesShort } from "@/components/manage/ui";
+import { KIND_LABEL, RentPill, RoomLink, RowButtons, Screen, Table, rupees, rupeesShort, td } from "@/components/manage/ui";
 import { ButtonLink } from "@/components/ui/button";
 import { complaintWaiting, visitNeedsAnswer } from "@/lib/manage/community";
-import { isActive, isEmpty, isFull, monthKey, monthLabel, rentDueDay, unpaidMonths } from "@/lib/manage/models";
-import { type Dashboard, amountOwed, attention, buildingStats, findUnit, oldestUnpaid } from "@/lib/manage/views";
+import { type Building, isActive, isEmpty, isFull, monthKey, monthLabel, rentDueDay, unpaidMonths } from "@/lib/manage/models";
+import { type BuildingStats, type Dashboard, amountOwed, attention, buildingStats, findUnit, oldestUnpaid } from "@/lib/manage/views";
 
 /* The colours the admin console uses for the same ideas: green is good, red needs action. */
 const C = { good: "var(--color-ok)", online: "var(--color-info)", idle: "var(--color-pause)", due: "var(--color-star)", late: "var(--color-brand)" };
+
+const roomsLabel = (kind: Building["kind"], units: number) => `${units} ${kind === "FLATS" ? (units === 1 ? "unit" : "units") : units === 1 ? "room" : "rooms"}`;
+const vacancy = (s: BuildingStats) => (s.toLet > 0 ? `${s.toLet} online` : s.vacant > 0 ? `${s.vacant} vacant` : "Full");
+const RentState = ({ s }: { s: BuildingStats }) =>
+  s.unpaidTenants > 0 ? (
+    <span className="text-xs font-semibold text-brand-dark">{rupees(s.unpaidAmount)} unpaid</span>
+  ) : s.occupied > 0 ? (
+    <span className="text-xs font-semibold text-ok">Rent all paid</span>
+  ) : (
+    <span className="text-xs text-muted-2">No tenants yet</span>
+  );
 
 export default function ManageOverview() {
   return (
@@ -101,10 +112,9 @@ function Overview({ d }: { d: Dashboard }) {
       <TrialBanner />
       <StatGrid stats={stats} compactWhenNarrow />
 
-      {/* What to act on first. On a phone: to-do, rent, properties. On a wide screen rent runs down the right. */}
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem] lg:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_22rem]">
+      {/* What to act on first. Side by side on a wide screen; each card shows a table when it has the room and a list when it doesn't. */}
+      <div className="grid items-start gap-4 xl:grid-cols-2">
         <AttentionList
-          className="lg:col-start-1"
           items={[
             { key: "upi", count: rentToConfirm.length, label: "Rent reported paid by UPI", hint: isOwner ? "Check your bank for the reference, then mark it received or not." : "Once the owner has seen the money arrive, mark it received or not.", href: "/manage/rent", urgent: true },
             { key: "complaints", count: complaints.filter(complaintWaiting).length, label: "Complaints waiting for you", hint: "A tenant raised one or wrote back. Reply, or mark it resolved.", href: "/manage/complaints", urgent: true },
@@ -118,67 +128,106 @@ function Overview({ d }: { d: Dashboard }) {
           ]}
         />
 
-        <section className="admin-card overflow-hidden rounded-2xl lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <section className="admin-card overflow-hidden rounded-2xl">
           <CardHead title="Rent to collect" icon={IndianRupee} right={toCollect.length > 5 ? <Link href="/manage/rent" className="text-sm font-bold">All {toCollect.length}</Link> : undefined} />
           {toCollect.length === 0 ? (
             <p className="px-5 py-8 text-center text-sm text-muted-2">{current.length === 0 ? "Rent shows here once you add tenants." : "Everyone is paid up."}</p>
           ) : (
-            <ul className="divide-y divide-ink/[0.07]">
-              {toCollect.slice(0, 5).map((t) => {
-                const u = findUnit(d, t.unitId);
-                const month = oldestUnpaid(t, now);
+            <div className="@container">
+              <div className="hidden @[28rem]:block">
+                <Table head={["Tenant", "Owes", "Actions"]} min="0">
+                  {toCollect.slice(0, 5).map((t) => {
+                    const u = findUnit(d, t.unitId);
+                    const month = oldestUnpaid(t, now);
+                    return (
+                      <tr key={t.id}>
+                        <td className={td("first")}>
+                          <Link href={`/manage/tenants/${t.id}`} className="block font-bold text-ink hover:text-brand-dark">{t.name || "No name"}</Link>
+                          <span className="block text-xs text-muted-2">{u ? <RoomLink u={u} /> : "Room removed"}</span>
+                        </td>
+                        <td className={`${td()} whitespace-nowrap`}>
+                          <span className="block font-semibold tabular-nums">{rupees(amountOwed(t, now))}</span>
+                          <span className="mt-1 block"><RentPill t={t} now={now} /></span>
+                        </td>
+                        <td className={td("last")}><RowButtons>{month && <PaidButton t={t} month={month} size="xs" />}</RowButtons></td>
+                      </tr>
+                    );
+                  })}
+                </Table>
+              </div>
+              <ul className="divide-y divide-ink/[0.07] @[28rem]:hidden">
+                {toCollect.slice(0, 5).map((t) => {
+                  const u = findUnit(d, t.unitId);
+                  const month = oldestUnpaid(t, now);
+                  return (
+                    <li key={t.id} className="space-y-2 px-5 py-3 text-sm">
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="min-w-0">
+                          <span className="block truncate font-bold">{t.name}</span>
+                          <span className="block truncate text-xs text-muted-2">{u ? <RoomLink u={u} /> : "Room removed"}</span>
+                        </span>
+                        <span className="font-semibold whitespace-nowrap tabular-nums">{rupees(amountOwed(t, now))}</span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <RentPill t={t} now={now} />
+                        {month && <PaidButton t={t} month={month} />}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+        </section>
+
+        <section className="admin-card overflow-hidden rounded-2xl xl:col-span-2">
+          <CardHead title="Properties" icon={Building2} right={isOwner ? <Link href="/manage/properties/new" className="text-sm font-bold">Add property</Link> : undefined} />
+          <div className="@container">
+            <div className="hidden @[40rem]:block">
+              <Table head={["Property", "Occupancy", "Rent", "Vacancies", "Actions"]} min="38rem">
+                {d.buildings.map((b) => {
+                  const s = buildingStats(b, now);
+                  return (
+                    <tr key={b.building.id}>
+                      <td className={td("first")}>
+                        <Link href={`/manage/properties/${b.building.id}`} className="block font-bold text-ink hover:text-brand-dark">{b.building.name}</Link>
+                        <span className="block text-xs text-muted-2">{KIND_LABEL[b.building.kind]} · {b.building.location.locality}</span>
+                        <ManagingFor building={b.building} className="block text-xs font-semibold text-brand-dark" />
+                      </td>
+                      <td className={td()}>
+                        <Occupancy occupied={s.occupied} spaces={s.spaces} />
+                        <span className="mt-1 block text-xs text-muted-2">{roomsLabel(b.building.kind, s.units)}</span>
+                      </td>
+                      <td className={`${td()} whitespace-nowrap`}><RentState s={s} /></td>
+                      <td className={`${td()} whitespace-nowrap`}>{vacancy(s)}</td>
+                      <td className={td("last")}><RowButtons><ButtonLink href={`/manage/properties/${b.building.id}`} size="xs" variant="neutral">Open</ButtonLink></RowButtons></td>
+                    </tr>
+                  );
+                })}
+              </Table>
+            </div>
+            <ul className="divide-y divide-ink/[0.07] @[40rem]:hidden">
+              {d.buildings.map((b) => {
+                const s = buildingStats(b, now);
                 return (
-                  <li key={t.id} className="space-y-2 px-5 py-3 text-sm">
-                    <div className="flex items-start justify-between gap-3">
-                      <span className="min-w-0">
-                        <span className="block truncate font-bold">{t.name}</span>
-                        <span className="block truncate text-xs text-muted-2">{u ? <RoomLink u={u} /> : "Room removed"}</span>
+                  <li key={b.building.id}>
+                    <Link href={`/manage/properties/${b.building.id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-5 py-3.5 text-ink no-underline hover:bg-white/50 hover:text-ink">
+                      <span className="col-span-2 min-w-0">
+                        <span className="block truncate font-bold">{b.building.name}</span>
+                        <span className="block truncate text-xs text-muted-2">{KIND_LABEL[b.building.kind]} · {b.building.location.locality} · {roomsLabel(b.building.kind, s.units)}</span>
+                        <ManagingFor building={b.building} className="block truncate text-xs font-semibold text-brand-dark" />
                       </span>
-                      <span className="font-semibold whitespace-nowrap tabular-nums">{rupees(amountOwed(t, now))}</span>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <RentPill t={t} now={now} />
-                      {month && <PaidButton t={t} month={month} />}
-                    </div>
+                      <Occupancy occupied={s.occupied} spaces={s.spaces} />
+                      <span className="text-right text-xs whitespace-nowrap">
+                        <RentState s={s} />
+                        <span className="block text-muted-2">{vacancy(s)}</span>
+                      </span>
+                    </Link>
                   </li>
                 );
               })}
             </ul>
-          )}
-        </section>
-
-        <section className="admin-card overflow-hidden rounded-2xl lg:col-start-1 lg:row-start-2">
-          <CardHead title="Properties" icon={Building2} right={isOwner ? <Link href="/manage/properties/new" className="text-sm font-bold">Add property</Link> : undefined} />
-          {/* Laid out by the card's own width: it is narrow on a phone and again beside the rent column on a small laptop. */}
-          <ul className="@container divide-y divide-ink/[0.07]">
-            {d.buildings.map((b) => {
-              const s = buildingStats(b, now);
-              return (
-                <li key={b.building.id}>
-                  <Link href={`/manage/properties/${b.building.id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-5 py-3.5 text-ink no-underline hover:bg-white/50 hover:text-ink @lg:grid-cols-[minmax(0,1fr)_auto_auto]">
-                    <span className="col-span-2 min-w-0 @lg:col-span-1">
-                      <span className="block truncate font-bold">{b.building.name}</span>
-                      <span className="block truncate text-xs text-muted-2">
-                        {KIND_LABEL[b.building.kind]} · {b.building.location.locality} · {s.units} {b.building.kind === "FLATS" ? "units" : s.units === 1 ? "room" : "rooms"}
-                      </span>
-                      <ManagingFor building={b.building} className="block truncate text-xs font-semibold text-brand-dark" />
-                    </span>
-                    <Occupancy occupied={s.occupied} spaces={s.spaces} />
-                    <span className="text-right text-xs whitespace-nowrap @lg:w-36">
-                      {s.unpaidTenants > 0 ? (
-                        <span className="font-semibold text-brand-dark">{rupees(s.unpaidAmount)} unpaid</span>
-                      ) : s.occupied > 0 ? (
-                        <span className="font-semibold text-ok">Rent all paid</span>
-                      ) : (
-                        <span className="text-muted-2">No tenants yet</span>
-                      )}
-                      <span className="block text-muted-2">{s.toLet > 0 ? `${s.toLet} online` : s.vacant > 0 ? `${s.vacant} vacant` : "Full"}</span>
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+          </div>
         </section>
       </div>
     </>

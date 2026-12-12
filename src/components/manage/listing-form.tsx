@@ -2,12 +2,13 @@
 
 import { Camera, Check, Eye, ListChecks, LocateFixed, MapPin, Megaphone, PhoneCall, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Select } from "@/components/admin/select";
-import { CardHead, ConfirmButton, ErrorCallout, Field, Segmented, field } from "@/components/admin/ui";
+import { CardHead, ConfirmButton, ErrorCallout, Field, Pill, Segmented, field } from "@/components/admin/ui";
 import { ListingPreviewCard, LiveWindowNote } from "@/components/owner/listing-preview";
 import { PhotoUploader } from "@/components/owner/photo-uploader";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useCatalog } from "@/hooks/use-catalog";
 import { useCity } from "@/hooks/use-city";
 import { useToast } from "@/hooks/use-toast";
@@ -28,38 +29,23 @@ import { formatPhone } from "@/lib/domain/format";
 import { AMENITIES, ELECTRICITY_BILLING, FURNISHINGS, GENDERS, PROPERTY_TYPES } from "@/lib/domain/types";
 import { type FieldErrors, type PropertyInput, type ValidationMode, checkPropertyInput, emptyPropertyInput } from "@/lib/domain/validation";
 import type { EditableProperty } from "@/types/api";
-import { Chip, FormCard, Problem } from "./building-form";
+import { type ChecklistStep, ChecklistSteps, Chip, FormCard, SuggestInput } from "./building-form";
 import { ListingStatusPill } from "./listing-ui";
-import { RupeeField } from "./ui";
+import { Problem, RupeeField, rupees } from "./ui";
 
 const LISTINGS = "/manage/listings";
 const MAX_TITLE = 80;
 const MAX_DESCRIPTION = 1500;
 
-/** The card each field lives in, so a validation error can scroll to it. */
-const CARD_OF: Partial<Record<keyof PropertyInput, string>> = {
-  type: "listing-basics",
-  sharing: "listing-basics",
-  rent: "listing-basics",
-  title: "listing-basics",
-  availableFor: "listing-basics",
-  city: "listing-location",
-  locality: "listing-location",
-  address: "listing-location",
-  photos: "listing-photos",
-  deposit: "listing-details",
-  whatsapp: "listing-contact",
-};
-const goTo = (card: string) => document.getElementById(card)?.scrollIntoView({ behavior: "smooth", block: "start" });
-
-/** What a listing needs before it can go live. */
-function checklist(input: PropertyInput) {
+/** What a listing needs before it can go live, in the order the form asks for it. */
+function checklist(input: PropertyInput): ChecklistStep[] {
   const e = checkPropertyInput(input, "publish").errors;
+  const place = !(e.city || e.locality || e.address);
   return [
-    { label: "Property name", done: !e.title, card: "listing-basics" },
-    { label: "Monthly rent", done: !e.rent, card: "listing-basics" },
-    { label: "Location", done: !(e.city || e.locality || e.address), card: "listing-location" },
-    { label: `Photos (${input.photos.length} of ${MIN_PHOTOS} or more)`, done: !e.photos, card: "listing-photos" },
+    { id: "listing-basics", label: "Monthly rent", done: !e.rent, note: e.rent ? "Needed" : `${rupees(input.rent ?? 0)} a month` },
+    { id: "listing-basics", label: "Property name", done: !e.title, note: e.title ? "Needed" : input.title.trim() },
+    { id: "listing-location", label: "Location", done: place, note: place ? `${input.locality}, ${input.city}` : "City, locality, and an address or a pin" },
+    { id: "listing-photos", label: "Photos", done: !e.photos, note: e.photos ? `${input.photos.length} of ${MIN_PHOTOS} needed` : `${input.photos.length} added` },
   ];
 }
 
@@ -77,6 +63,15 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
   const [busy, setBusy] = useState<"save" | "publish" | "delete" | null>(null);
   const [otherWhatsapp, setOtherWhatsapp] = useState(!!existing?.input.whatsapp);
   const [locating, setLocating] = useState(false);
+  // Counts refused saves: each one moves focus to the first field that needs fixing.
+  const [attempt, setAttempt] = useState(0);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (attempt === 0) return;
+    const bad = form.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid]');
+    bad?.focus({ preventScroll: true });
+    (bad ?? form.current?.querySelector<HTMLElement>('[role="alert"]'))?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [attempt]);
 
   // A new listing and a draft are saved as drafts until they are published; a published one must stay publishable.
   const draft = !existing || existing.status === "draft";
@@ -90,13 +85,15 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
   const localities = cities.find((c) => c.label === input.city)?.localities ?? [];
   const steps = checklist(input);
   const stepsDone = steps.filter((s) => s.done).length;
+  const publishable = draft && !blocked;
+  const saveLabel = !draft ? "Save changes" : existing ? "Save draft" : "Save as draft";
+  const errorCount = Object.keys(errors).length;
+  const fixNote = errorCount === 0 ? null : errorCount === 1 ? "1 detail needs fixing first." : `${errorCount} details need fixing first.`;
 
   const valid = (mode: ValidationMode) => {
-    const [key, first] = (Object.entries(checkPropertyInput(input, mode).errors)[0] ?? []) as [keyof PropertyInput | undefined, string | undefined];
-    if (!first) return true;
+    if (Object.keys(checkPropertyInput(input, mode).errors).length === 0) return true;
     setChecked(mode);
-    toast(first, "error");
-    goTo((key && CARD_OF[key]) ?? "listing-basics");
+    setAttempt((n) => n + 1);
     return false;
   };
 
@@ -150,15 +147,17 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
   };
 
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
-      <form
-        className="min-w-0 space-y-4"
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save(false);
-        }}
-      >
+    <form
+      ref={form}
+      className="@container"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save(false);
+      }}
+    >
+     <div className="grid items-start gap-4 @4xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="min-w-0 space-y-4">
         {blocked && <ErrorCallout>Blocked by EasyStay: {blocked}. You can still edit it, but it stays hidden from seekers.</ErrorCallout>}
 
         <FormCard id="listing-basics" title="The basics" icon={Megaphone} right={existing ? <ListingStatusPill status={existing.status} blocked={!!blocked} /> : undefined}>
@@ -176,10 +175,10 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
             <Problem>{errors.sharing}</Problem>
           </Field>
           <Field label="Monthly rent" hint={input.type === "pg" ? "Per bed, per month." : "Per month."}>
-            <RupeeField value={input.rent} onChange={(rent) => set({ rent })} placeholder="8,000" />
+            <RupeeField value={input.rent} onChange={(rent) => set({ rent })} placeholder="8,000" invalid={!!errors.rent} />
             <Problem>{errors.rent}</Problem>
           </Field>
-          <Field label="Property name" hint={`What seekers see in search. ${input.title.length}/${MAX_TITLE}`} className="sm:col-span-2">
+          <Field label="Property name" hint={`What seekers see in search. ${input.title.length} of ${MAX_TITLE} characters.`} className="sm:col-span-2">
             <input className={field} maxLength={MAX_TITLE} placeholder="e.g. Sri Sai Men’s PG, Madhapur" value={input.title} onChange={(e) => set({ title: e.target.value })} aria-invalid={!!errors.title || undefined} />
             <Problem>{errors.title}</Problem>
           </Field>
@@ -190,18 +189,25 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
           </div>
         </FormCard>
 
-        <FormCard id="listing-location" title="Location" icon={MapPin}>
+        <FormCard id="listing-location" title="Location" icon={MapPin} className="relative z-10">
           <Field label="City">
             <Select placeholder="Choose a city" value={input.city} onChange={(city) => set({ city })} options={cityOptions.map((c) => [c, c] as const)} aria-invalid={!!errors.city || undefined} />
             <Problem>{errors.city}</Problem>
           </Field>
-          <Field label="Locality">
-            <input className={field} list="listing-localities" autoComplete="off" maxLength={60} placeholder="e.g. Madhapur" value={input.locality} onChange={(e) => set({ locality: e.target.value })} aria-invalid={!!errors.locality || undefined} />
-            <datalist id="listing-localities">
-              {localities.map((l) => <option key={l} value={l} />)}
-            </datalist>
-            <Problem>{errors.locality}</Problem>
-          </Field>
+          <div>
+            <label htmlFor="listing-locality" className="mb-1 block text-xs font-bold text-ink">Locality</label>
+            <SuggestInput
+              id="listing-locality"
+              maxLength={60}
+              disabled={!input.city}
+              placeholder={input.city ? `e.g. ${localities[0] ?? "Madhapur"}` : "Choose the city first"}
+              value={input.locality}
+              onChange={(locality) => set({ locality })}
+              options={localities}
+              invalid={!!errors.locality && !!input.city}
+            />
+            <Problem>{input.city ? errors.locality : undefined}</Problem>
+          </div>
           <Field label="Address" hint="Add the address, or pin the map, or both. A pin lets seekers sort by distance." className="sm:col-span-2">
             <input className={field} maxLength={200} placeholder="House no., street, landmark" value={input.address} onChange={(e) => set({ address: e.target.value })} aria-invalid={!!errors.address || undefined} />
             <Problem>{errors.address}</Problem>
@@ -223,7 +229,11 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
         </FormCard>
 
         <section id="listing-photos" className="admin-card scroll-mt-24 rounded-2xl">
-          <CardHead title="Photos" icon={Camera} />
+          <CardHead
+            title="Photos"
+            icon={Camera}
+            right={input.photos.length >= MIN_PHOTOS ? <Pill tone="green">{input.photos.length} added</Pill> : <Pill tone="amber">{input.photos.length} of {MIN_PHOTOS} needed</Pill>}
+          />
           <div className="p-4">
             <p className="mb-3 text-sm text-muted-2">
               Add {MIN_PHOTOS} to {MAX_PHOTOS} clear, well-lit photos. The first one is the cover; tap the star on another to make it the cover.
@@ -235,7 +245,7 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
 
         <FormCard id="listing-details" title="More details" icon={ListChecks} right={<span className="text-xs text-muted-2">Optional</span>}>
           <Field label="Security deposit">
-            <RupeeField value={input.deposit} onChange={(deposit) => set({ deposit })} placeholder="Amount" />
+            <RupeeField value={input.deposit} onChange={(deposit) => set({ deposit })} placeholder="Amount" invalid={!!errors.deposit} />
             <Problem>{errors.deposit}</Problem>
           </Field>
           <Field label="Available from" hint="Leave empty if it is available now.">
@@ -258,7 +268,7 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
               ))}
             </div>
           </fieldset>
-          <Field label="Description" hint={`Nearby metro or office hubs, house rules, meals: anything a seeker should know. ${input.description.length}/${MAX_DESCRIPTION}`} className="sm:col-span-2">
+          <Field label="Description" hint={`Nearby metro or office hubs, house rules, meals: anything a seeker should know. ${input.description.length} of ${MAX_DESCRIPTION} characters.`} className="sm:col-span-2">
             <textarea className={`${field} h-28 resize-y py-2`} maxLength={MAX_DESCRIPTION} value={input.description} onChange={(e) => set({ description: e.target.value })} />
           </Field>
         </FormCard>
@@ -272,14 +282,12 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
                 Your listing contact number: seekers call it{otherWhatsapp ? "" : " and WhatsApp it"} once they log in. Change it for every listing in <ButtonLink href="/manage/settings" size="xs" variant="ghost" className="inline-flex align-baseline">Owner settings</ButtonLink>
               </span>
             </p>
-            <label className="flex items-center gap-2.5 text-sm font-semibold">
-              <input
-                type="checkbox"
-                className="size-4 accent-[var(--color-brand)]"
+            <label className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold">
+              <Checkbox
                 checked={otherWhatsapp}
-                onChange={(e) => {
-                  setOtherWhatsapp(e.target.checked);
-                  if (!e.target.checked) set({ whatsapp: "" });
+                onCheckedChange={(v) => {
+                  setOtherWhatsapp(v === true);
+                  if (v !== true) set({ whatsapp: "" });
                 }}
               />
               Use a different WhatsApp number for this listing
@@ -292,18 +300,6 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
             )}
           </div>
         </section>
-
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <ButtonLink href={LISTINGS} size="sm" variant="ghost">Cancel</ButtonLink>
-          {draft && !blocked ? (
-            <>
-              <Button type="submit" size="sm" variant="neutral" loading={busy === "save"} disabled={busy !== null}>{existing ? "Save draft" : "Save as draft"}</Button>
-              <Button size="sm" loading={busy === "publish"} disabled={busy !== null} onClick={() => void save(true)}>Publish property</Button>
-            </>
-          ) : (
-            <Button type="submit" size="sm" loading={busy === "save"} disabled={busy !== null}>{draft ? "Save draft" : "Save changes"}</Button>
-          )}
-        </div>
 
         {existing && (
           <section className="admin-card rounded-2xl">
@@ -319,32 +315,32 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
             </div>
           </section>
         )}
-      </form>
+      </div>
 
-      <aside className="space-y-4 xl:sticky xl:top-24">
-        {draft && (
-          <section className="admin-card rounded-2xl">
-            <CardHead title={stepsDone === steps.length ? "Ready to publish" : "Before you publish"} icon={ListChecks} right={<span className="text-xs text-muted-2 tabular-nums">{stepsDone} of {steps.length}</span>} />
-            <div className="p-4">
-              <div role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={stepsDone} aria-label="Listing completion" className="h-1.5 overflow-hidden rounded-full bg-ink/[0.08]">
-                <div className={`h-full rounded-full motion-safe:transition-[width] motion-safe:duration-300 ${stepsDone === steps.length ? "bg-ok" : "bg-brand"}`} style={{ width: `${(stepsDone / steps.length) * 100}%` }} />
+      {/* Taller than a small laptop's screen with the preview in it, so the panel scrolls on its own; the margin leaves room for the cards' shadows. */}
+      <aside className="space-y-4 @4xl:sticky @4xl:top-24 @4xl:-mx-2 @4xl:max-h-[calc(100dvh-7rem)] @4xl:overflow-y-auto @4xl:px-2 @4xl:pb-4 @4xl:[scrollbar-width:thin]">
+        {/* Beside the form on a wide screen: what is still needed, and the buttons always in reach. */}
+        <section className={`admin-card rounded-2xl ${draft ? "" : "hidden @4xl:block"}`}>
+          {draft && (
+            <>
+              <CardHead title={stepsDone === steps.length ? "Ready to publish" : "Before you publish"} icon={ListChecks} right={<span className="text-xs text-muted-2 tabular-nums">{stepsDone} of {steps.length}</span>} />
+              <div className="px-4 pt-4">
+                <div role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={stepsDone} aria-label="Listing completion" className="h-1.5 overflow-hidden rounded-full bg-ink/[0.08]">
+                  <div className={`h-full rounded-full motion-safe:transition-[width] motion-safe:duration-300 ${stepsDone === steps.length ? "bg-ok" : "bg-brand"}`} style={{ width: `${(stepsDone / steps.length) * 100}%` }} />
+                </div>
               </div>
-              <ul className="mt-3 space-y-0.5">
-                {steps.map((s) => (
-                  <li key={s.label}>
-                    <button type="button" onClick={() => goTo(s.card)} className="flex w-full items-center gap-2.5 rounded-lg px-1 py-1.5 text-left text-sm font-semibold hover:bg-white/60 focus-visible:outline-2 focus-visible:outline-brand">
-                      <span className={`flex size-5 shrink-0 items-center justify-center rounded-full border ${s.done ? "border-ok bg-ok text-white" : "border-ink/20 bg-white"}`} aria-hidden>
-                        {s.done && <Check className="size-3" strokeWidth={3.5} />}
-                      </span>
-                      <span className={s.done ? "text-muted-2" : "text-ink"}>{s.label}</span>
-                      <span className="sr-only">{s.done ? " (done)" : " (still needed)"}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <ChecklistSteps steps={steps} />
+            </>
+          )}
+          <div className={`hidden space-y-2 p-3 @4xl:block ${draft ? "border-t border-ink/[0.07]" : ""}`}>
+            {fixNote && <p role="alert" className="text-xs font-semibold text-brand-dark">{fixNote}</p>}
+            {publishable && <Button size="sm" block loading={busy === "publish"} disabled={busy !== null} onClick={() => void save(true)}>Publish property</Button>}
+            <div className="grid grid-cols-2 gap-2">
+              <ButtonLink href={LISTINGS} size="sm" variant="ghost" block>Cancel</ButtonLink>
+              <Button type="submit" size="sm" block variant={publishable ? "neutral" : "primary"} loading={busy === "save"} disabled={busy !== null}>{saveLabel}</Button>
             </div>
-          </section>
-        )}
+          </div>
+        </section>
         <section className="admin-card rounded-2xl">
           <CardHead title="As seekers will see it" icon={Eye} />
           <div className="space-y-3 p-4">
@@ -353,6 +349,21 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
           </div>
         </section>
       </aside>
-    </div>
+     </div>
+
+      {/* On a narrower screen the same buttons ride along the bottom. */}
+      <div className="sticky bottom-2 z-20 mt-4 @4xl:hidden">
+        <div className="admin-float flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl p-2">
+          <p className={`min-w-0 px-2 text-xs font-semibold ${fixNote ? "w-full pt-1 text-brand-dark sm:w-auto sm:flex-1 sm:pt-0" : "hidden flex-1 text-muted-2 sm:block"}`} role={fixNote ? "alert" : undefined}>
+            {fixNote ?? (draft ? (stepsDone === steps.length ? "Ready to publish." : `${stepsDone} of ${steps.length} done for publishing.`) : "")}
+          </p>
+          <span className="ml-auto flex items-center gap-2">
+            <ButtonLink href={LISTINGS} size="sm" variant="ghost">Cancel</ButtonLink>
+            <Button type="submit" size="sm" variant={publishable ? "neutral" : "primary"} loading={busy === "save"} disabled={busy !== null}>{saveLabel}</Button>
+            {publishable && <Button size="sm" loading={busy === "publish"} disabled={busy !== null} onClick={() => void save(true)}>Publish</Button>}
+          </span>
+        </div>
+      </div>
+    </form>
   );
 }

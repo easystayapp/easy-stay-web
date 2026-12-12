@@ -4,8 +4,9 @@ import { Pin, PinOff, Plus } from "lucide-react";
 import { useState } from "react";
 import { Select } from "@/components/admin/select";
 import { CardHead, ConfirmButton, EmptyState, Field, Pill, field } from "@/components/admin/ui";
+import { DialogActions, useFormCheck } from "@/components/manage/dialog-form";
 import { useLive, useManage, useManageAction } from "@/components/manage/manage-context";
-import { Screen, Toolbar, buildingOptions, dateIN, fromDateInput, toDateInput } from "@/components/manage/ui";
+import { Problem, RowButtons, Screen, Table, Toolbar, buildingOptions, dateIN, fromDateInput, td, toDateInput } from "@/components/manage/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -45,7 +46,35 @@ function Board({ d }: { d: Dashboard }) {
       </Toolbar>
       {board.error && <p role="alert" className="mb-4 text-sm font-semibold text-brand-dark">Couldn’t load the notice board: {board.error}</p>}
       {board.data !== null && live.length === 0 && <EmptyState title="Nothing on the board">Post a notice and it shows to the property’s tenants until the day you pick.</EmptyState>}
-      <div className="space-y-4">
+      <div className="@container">
+        {live.length > 0 && (
+          <section className="admin-card hidden overflow-hidden rounded-2xl @[42rem]:block">
+            <Table head={["Notice", "Property", "Posted", "Shows until", "Actions"]} min="42rem">
+              {d.buildings.flatMap(({ building }) =>
+                live.filter((n) => n.buildingId === building.id).map((n) => (
+                  <tr key={n.id}>
+                    <td className={`${td("first")} max-w-md`}>
+                      <span className="block whitespace-pre-wrap">{n.text}</span>
+                      {n.pinned && <span className="mt-1 block"><Pill tone="blue">Pinned</Pill></span>}
+                    </td>
+                    <td className={td()}>{building.name}</td>
+                    <td className={`${td()} whitespace-nowrap`}>{dateIN(n.createdAt)}</td>
+                    <td className={`${td()} whitespace-nowrap`}>{dateIN(n.expiresAt)}</td>
+                    <td className={td("last")}>
+                      <RowButtons>
+                        <Button size="xs" variant="neutral" disabled={busy} onClick={() => void run(() => tools.setNoticePinned(n, !n.pinned), n.pinned ? "Unpinned." : "Pinned to the top.")}>
+                          {n.pinned ? "Unpin" : "Pin"}
+                        </Button>
+                        <ConfirmButton size="xs" confirmText="Yes, remove" disabled={busy} onConfirm={() => void run(() => tools.deleteNotice(n), "Notice removed.")}>Remove</ConfirmButton>
+                      </RowButtons>
+                    </td>
+                  </tr>
+                )),
+              )}
+            </Table>
+          </section>
+        )}
+        <div className="space-y-4 @[42rem]:hidden">
         {d.buildings.map(({ building }) => {
           const notices = live.filter((n) => n.buildingId === building.id);
           if (notices.length === 0) return null;
@@ -74,54 +103,84 @@ function Board({ d }: { d: Dashboard }) {
             </section>
           );
         })}
+        </div>
       </div>
       {posting && <PostDialog d={d} onClose={() => setPosting(false)} />}
     </>
   );
 }
 
+/** Writes a notice for one property's tenants and says how long it stays on the board. */
 function PostDialog({ d, onClose }: { d: Dashboard; onClose: () => void }) {
   const { tools, now } = useManage();
   const { busy, run } = useManageAction();
+  const { form, checked, refuse } = useFormCheck();
   const [buildingId, setBuildingId] = useState(d.buildings[0].building.id);
   const [text, setText] = useState("");
   const [pinned, setPinned] = useState(false);
   const [until, setUntil] = useState(toDateInput(now + DEFAULT_BOARD_DAYS * DAY_MS));
   const day = fromDateInput(until);
+  const building = d.buildings.find((b) => b.building.id === buildingId)?.building;
   const valid = text.trim() !== "" && text.trim().length <= MAX_BOARD_TEXT && day !== null && boardExpiry(day, now) !== null;
+  // A day outside the allowed range is said straight away; what is missing, once they try to post.
+  const errors = {
+    text: checked && text.trim() === "" ? "Write the notice." : undefined,
+    until: day !== null && boardExpiry(day, now) === null ? `Choose a day from today up to ${MAX_BOARD_DAYS} days ahead.` : checked && day === null ? "Choose the last day to show it." : undefined,
+  };
   const post = async () => {
-    const building = d.buildings.find((b) => b.building.id === buildingId)?.building;
-    if (!building || !day) return;
+    if (!building || !day || !valid) return refuse();
     if (await run(() => tools.postNotice(building, text, pinned, day), "Notice posted.")) onClose();
   };
+  const many = d.buildings.length > 1;
+
+  const untilField = (
+    <Field label="Show until" hint={errors.until ? undefined : `Up to ${MAX_BOARD_DAYS} days from today.`}>
+      <input type="date" className={field} value={until} min={toDateInput(now)} max={toDateInput(now + MAX_BOARD_DAYS * DAY_MS)} onChange={(e) => setUntil(e.target.value)} aria-invalid={!!errors.until || undefined} />
+      <Problem>{errors.until}</Problem>
+    </Field>
+  );
+  const pinBox = (
+    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-ink/10 bg-white/60 p-3 text-sm">
+      <Checkbox checked={pinned} onCheckedChange={(v) => setPinned(v === true)} className="mt-0.5" />
+      <span>
+        <span className="block font-semibold">Pin to the top</span>
+        <span className="block text-xs text-muted-2">It stays above newer notices.</span>
+      </span>
+    </label>
+  );
 
   return (
-    <AppDialog open onClose={onClose} title="Post a notice" description="Every tenant of the property on the EasyStay app is told." wide>
+    <AppDialog open onClose={onClose} title="Post a notice" description={many ? "Every tenant of the property on the EasyStay app is told." : `Every tenant of ${building?.name ?? "the property"} on the EasyStay app is told.`} wide>
       <form
-        className="mt-5 grid gap-4 sm:grid-cols-2"
+        ref={form}
+        noValidate
+        className="mt-5 grid gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           void post();
         }}
       >
-        {d.buildings.length > 1 && (
-          <Field label="Property">
-            <Select value={buildingId} onChange={setBuildingId} options={buildingOptions(d)} />
-          </Field>
+        <Field label="Notice" hint={errors.text ? undefined : `${text.trim().length} of ${MAX_BOARD_TEXT} characters`}>
+          <textarea className={`${field} h-28 resize-y py-2`} maxLength={MAX_BOARD_TEXT} autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. Water supply is off tomorrow, 10 am to 2 pm." aria-invalid={!!errors.text || undefined} />
+          <Problem>{errors.text}</Problem>
+        </Field>
+        {many ? (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Property">
+                <Select value={buildingId} onChange={setBuildingId} options={buildingOptions(d)} />
+              </Field>
+              {untilField}
+            </div>
+            {pinBox}
+          </>
+        ) : (
+          <div className="grid items-start gap-4 sm:grid-cols-2">
+            {untilField}
+            <div className="sm:pt-5">{pinBox}</div>
+          </div>
         )}
-        <Field label="Show until" hint={`Up to ${MAX_BOARD_DAYS} days from today.`}>
-          <input type="date" className={field} value={until} min={toDateInput(now)} max={toDateInput(now + MAX_BOARD_DAYS * DAY_MS)} onChange={(e) => setUntil(e.target.value)} />
-        </Field>
-        <Field label="Notice" hint={`${text.trim().length} of ${MAX_BOARD_TEXT} characters.`} className="sm:col-span-2">
-          <textarea rows={4} maxLength={MAX_BOARD_TEXT} value={text} onChange={(e) => setText(e.target.value)} placeholder="Water supply is off tomorrow, 10 am to 2 pm." className="admin-field w-full rounded-xl px-3 py-2 text-sm text-ink outline-none focus:border-coral/60 focus:bg-white focus:ring-4 focus:ring-coral/15" />
-        </Field>
-        <label className="flex items-center gap-3 text-sm font-semibold sm:col-span-2">
-          <Checkbox checked={pinned} onCheckedChange={(v) => setPinned(v === true)} /> Pin to the top of the board
-        </label>
-        <div className="flex justify-end gap-2 sm:col-span-2">
-          <Button size="sm" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button type="submit" size="sm" loading={busy} disabled={!valid}>Post notice</Button>
-        </div>
+        <DialogActions onClose={onClose} busy={busy}>Post notice</DialogActions>
       </form>
     </AppDialog>
   );

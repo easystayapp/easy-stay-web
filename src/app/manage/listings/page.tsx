@@ -9,7 +9,7 @@ import { ListingStatusPill } from "@/components/manage/listing-ui";
 import { useManage } from "@/components/manage/manage-context";
 import { useView } from "@/components/manage/parts";
 import { Figure } from "@/components/manage/premium-ui";
-import { Table, Toolbar, rupees, td } from "@/components/manage/ui";
+import { RowButtons, Table, Toolbar, rupees, td } from "@/components/manage/ui";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { PropertyImage } from "@/components/ui/property-image";
 import { useListingActions } from "@/hooks/use-listing-actions";
@@ -125,7 +125,7 @@ function Body() {
                 ))}
               </ul>
               <div className="hidden md:block">
-              <Table head={["Listing", "Status", "Rent", "Views", "Rating", "Time left", ""]} min="58rem">
+              <Table head={["Listing", "Status", "Rent", "Views", "Rating", "Time left", "Actions"]} min="58rem">
                 {shown.map((l) => (
                   <tr key={l.id}>
                     <td className={td("first")}>
@@ -151,7 +151,7 @@ function Body() {
                     </td>
                     <td className={td()}>{timeLeft(l)}</td>
                     <td className={td("last")}>
-                      <div className="flex flex-wrap justify-end gap-1.5"><RowActions l={l} actions={actions} /></div>
+                      <RowButtons><RowActions l={l} actions={actions} size="xs" /></RowButtons>
                     </td>
                   </tr>
                 ))}
@@ -167,18 +167,20 @@ function Body() {
 }
 
 /** What the owner may do with a listing from here; a room's listing follows the room instead. */
-function RowActions({ l, actions }: { l: OwnerListing; actions: ReturnType<typeof useListingActions> }) {
+function RowActions({ l, actions, size = "sm" }: { l: OwnerListing; actions: ReturnType<typeof useListingActions>; size?: "sm" | "xs" }) {
   if (l.managedInApp) {
-    return (
+    return size === "xs" ? (
+      <ButtonLink href="/manage/rooms" size="xs" variant="neutral" title="This listing follows a room">Manage in Rooms & beds</ButtonLink>
+    ) : (
       <Link href="/manage/rooms" className="flex items-center gap-1.5 text-xs font-bold">
         <BedDouble className="size-4 shrink-0" aria-hidden /> Follows a room: open Rooms & beds
       </Link>
     );
   }
-  const edit = <ButtonLink href={`/manage/listings/${l.id}/edit`} size="sm" variant="neutral">Edit</ButtonLink>;
-  if (l.status === "draft") return <ButtonLink href={`/manage/listings/${l.id}/edit`} size="sm">Finish & publish</ButtonLink>;
-  const pause = <Button size="sm" variant="neutral" loading={actions.isBusy(l.id, "pause")} onClick={() => void actions.run(l.id, "pause")}>Pause</Button>;
-  const rented = <Button size="sm" variant="soft" onClick={() => actions.ask("mark_rented", l)}>Mark rented</Button>;
+  const edit = <ButtonLink href={`/manage/listings/${l.id}/edit`} size={size} variant="neutral">Edit</ButtonLink>;
+  if (l.status === "draft") return <ButtonLink href={`/manage/listings/${l.id}/edit`} size={size}>Finish & publish</ButtonLink>;
+  const pause = <Button size={size} variant="neutral" loading={actions.isBusy(l.id, "pause")} onClick={() => void actions.run(l.id, "pause")}>Pause</Button>;
+  const rented = <Button size={size} variant="soft" onClick={() => actions.ask("mark_rented", l)}>Mark rented</Button>;
   // Blocked by EasyStay: the owner may edit, pause or mark rented, but not bring it back.
   if (l.adminBlockReason) {
     return (
@@ -194,7 +196,7 @@ function RowActions({ l, actions }: { l: OwnerListing; actions: ReturnType<typeo
     return (
       <>
         {edit}
-        <Button size="sm" loading={actions.isBusy(l.id, "resume")} onClick={() => void actions.run(l.id, "resume")}>Resume</Button>
+        <Button size={size} loading={actions.isBusy(l.id, "resume")} onClick={() => void actions.run(l.id, "resume")}>Resume</Button>
         {rented}
       </>
     );
@@ -202,7 +204,7 @@ function RowActions({ l, actions }: { l: OwnerListing; actions: ReturnType<typeo
   return (
     <>
       {edit}
-      <Button size="sm" onClick={() => actions.ask("repost", l)}>Repost</Button>
+      <Button size={size} onClick={() => actions.ask("repost", l)}>Repost</Button>
     </>
   );
 }

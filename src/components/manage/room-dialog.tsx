@@ -4,10 +4,13 @@ import { useState } from "react";
 import { Select } from "@/components/admin/select";
 import { Field, field } from "@/components/admin/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
-import { Button } from "@/components/ui/button";
-import { type Building, KIND_UNIT_TYPES, MAX_FLOOR, MAX_ROOMS_PER_FLOOR, UNIT_SIZES, type Unit, digitsOf, sequenceNumbers } from "@/lib/manage/models";
+import { type Building, KIND_UNIT_TYPES, MAX_FLOOR, MAX_ROOMS_PER_FLOOR, UNIT_SIZES, type Unit, sequenceNumbers } from "@/lib/manage/models";
+import { DialogActions, Stepper, useFormCheck } from "./dialog-form";
 import { useManage, useManageAction } from "./manage-context";
-import { RupeeField, TYPE_LABEL, floorLabel, sizeLabel } from "./ui";
+import { Problem, RupeeField, TYPE_LABEL, floorLabel, sizeLabel } from "./ui";
+
+const sameNumber = (s: string) => s.trim().toLowerCase();
+const ROW = ["", "grid gap-4", "grid gap-4 sm:grid-cols-2", "grid gap-4 sm:grid-cols-3"];
 
 /**
  * Adds rooms to a floor (one, or a run like 101–106 that share a size and rent), or edits one room.
@@ -29,8 +32,9 @@ export function RoomDialog({
   addedOnFloor?: Record<number, number>;
   onClose: () => void;
 }) {
-  const { repo } = useManage();
+  const { repo, data } = useManage();
   const { busy, run } = useManageAction();
+  const { form, checked, refuse } = useFormCheck();
   const types = KIND_UNIT_TYPES[building.kind];
   const flats = building.kind === "FLATS";
   const [f, setF] = useState(() => ({
@@ -49,63 +53,97 @@ export function RoomDialog({
   const numbers = f.number.trim() ? sequenceNumbers(f.number, f.count) : [];
   const plannedHere = building.floors.find((x) => x.floor === f.floor)?.rooms;
   const addedHere = addedOnFloor[f.floor] ?? 0;
+  const pastPlan = plannedHere !== undefined && addedHere + numbers.length > plannedHere;
   const noun = f.type === "FLAT" ? "flat" : "room";
-  const ready = f.number.trim() !== "" && (f.rent ?? 0) > 0;
+  const Noun = noun === "flat" ? "Flat" : "Room";
+
+  // A number already used in this property is said as soon as it is typed; what is missing, once they try to save.
+  const taken = new Set((data?.units ?? []).filter((u) => u.unit.buildingId === building.id && u.unit.id !== unit?.id).map((u) => sameNumber(u.unit.number)));
+  const clash = numbers.find((n) => taken.has(sameNumber(n)));
+  const errors = {
+    number: clash !== undefined ? `${Noun} ${clash} is already in this property.` : checked && numbers.length === 0 ? `Give the ${noun} a number.` : undefined,
+    rent: checked && !((f.rent ?? 0) > 0) ? "Enter the monthly rent." : undefined,
+  };
 
   const save = async () => {
-    if (!ready || f.rent === null) return;
+    if (numbers.length === 0 || clash !== undefined || f.rent === null || f.rent <= 0) return refuse();
     const base = { floor: f.floor, type: f.type, size: f.size, rent: f.rent, deposit: f.deposit };
     const ok = unit
-      ? await run(() => repo.saveUnit(unit, { ...base, number: f.number }), "Room saved.")
-      : await run(() => repo.addUnits(building, { ...base, numbers }), numbers.length === 1 ? `${noun === "flat" ? "Flat" : "Room"} ${numbers[0]} added.` : `${numbers.length} ${noun}s added.`);
+      ? await run(() => repo.saveUnit(unit, { ...base, number: f.number }), `${Noun} saved.`)
+      : await run(() => repo.addUnits(building, { ...base, numbers }), numbers.length === 1 ? `${Noun} ${numbers[0]} added.` : `${numbers.length} ${noun}s added.`);
     if (ok) onClose();
   };
+
+  const floorField = (
+    <Field key="floor" label="Floor">
+      <Select value={String(f.floor)} onChange={(v) => set({ floor: Number(v) })} options={floorOptions.map((n) => [String(n), floorLabel(n)] as const)} />
+    </Field>
+  );
+  const typeField = (
+    <Field key="type" label="Type">
+      <Select value={f.type} onChange={(type) => set({ type, size: UNIT_SIZES[type][0] })} options={types.map((t) => [t, TYPE_LABEL[t]] as const)} />
+    </Field>
+  );
+  const sizeField = (
+    <Field key="size" label={f.type === "PG_HOSTEL" ? "Sharing" : "Size"} hint={unit && f.type === "PG_HOSTEL" ? "A bed can only be removed while it is vacant." : undefined}>
+      <Select value={f.size} onChange={(size) => set({ size })} options={UNIT_SIZES[f.type].map((s) => [s, sizeLabel(s)] as const)} />
+    </Field>
+  );
+  const numberField = (
+    <Field key="number" label={unit ? `${Noun} number` : `First ${noun} number`}>
+      <input className={field} maxLength={12} placeholder="e.g. 101" autoFocus autoComplete="off" value={f.number} onChange={(e) => set({ number: e.target.value })} aria-invalid={!!errors.number || undefined} />
+      <Problem>{errors.number}</Problem>
+    </Field>
+  );
+  // Not a <Field>: a label around three controls would press − when its text is tapped.
+  const countField = (
+    <div key="count">
+      <label htmlFor="room-count" className="mb-1 block text-xs font-bold text-ink">How many {noun}s</label>
+      <Stepper id="room-count" value={f.count} onChange={(count) => set({ count })} max={MAX_ROOMS_PER_FLOOR} noun={noun} />
+    </div>
+  );
+  // Which fields share a line, so no line is left half empty: a PG has one type, an edit has no count.
+  const multi = types.length > 1;
+  const top = unit ? (multi ? [floorField, typeField] : [floorField, numberField]) : multi ? [floorField, typeField, sizeField] : [floorField, sizeField];
+  const middle = unit ? (multi ? [numberField, sizeField] : [sizeField]) : [numberField, countField];
 
   return (
     <AppDialog open onClose={onClose} title={unit ? `Edit ${noun} ${unit.number}` : flats ? "Add flats or rooms" : "Add rooms"} description={building.name} wide>
       <form
-        className="mt-5 grid gap-4 sm:grid-cols-2"
+        ref={form}
+        noValidate
+        className="mt-5 grid gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           void save();
         }}
       >
-        <Field label="Floor">
-          <Select value={String(f.floor)} onChange={(v) => set({ floor: Number(v) })} options={floorOptions.map((n) => [String(n), floorLabel(n)] as const)} />
-        </Field>
-        {types.length > 1 ? (
-          <Field label="Type">
-            <Select value={f.type} onChange={(type) => set({ type, size: UNIT_SIZES[type][0] })} options={types.map((t) => [t, TYPE_LABEL[t]] as const)} />
-          </Field>
-        ) : (
-          <span className="hidden sm:block" />
-        )}
-        <Field label={unit ? `${noun === "flat" ? "Flat" : "Room"} number` : `First ${noun} number`}>
-          <input className={field} maxLength={12} placeholder="e.g. 101" autoFocus value={f.number} onChange={(e) => set({ number: e.target.value })} />
-        </Field>
+        <div className={ROW[top.length]}>{top}</div>
+        <div className={unit ? ROW[middle.length] : "grid grid-cols-2 gap-4"}>{middle}</div>
         {!unit && (
-          <Field label={`How many ${noun}s`} hint={numbers.length > 1 ? `Adds ${numbers.slice(0, 4).join(", ")}${numbers.length > 4 ? ` … ${numbers.at(-1)}` : ""}` : "Numbered in a run from the first one."}>
-            <input className={`${field} tabular-nums`} inputMode="numeric" value={f.count} onChange={(e) => set({ count: Math.min(MAX_ROOMS_PER_FLOOR, Math.max(1, Number(digitsOf(e.target.value, 2)) || 1)) })} />
-          </Field>
-        )}
-        <Field label={f.type === "PG_HOSTEL" ? "Sharing" : "Size"} hint={unit && f.type === "PG_HOSTEL" ? "A bed can only be removed while it is vacant." : undefined}>
-          <Select value={f.size} onChange={(size) => set({ size })} options={UNIT_SIZES[f.type].map((s) => [s, sizeLabel(s)] as const)} />
-        </Field>
-        <Field label={f.type === "PG_HOSTEL" ? "Rent per bed, a month" : "Rent a month"}>
-          <RupeeField value={f.rent} onChange={(rent) => set({ rent })} placeholder="e.g. 8,000" />
-        </Field>
-        <Field label="Deposit" hint="Optional.">
-          <RupeeField value={f.deposit} onChange={(deposit) => set({ deposit })} placeholder="e.g. 16,000" />
-        </Field>
-        {!unit && plannedHere !== undefined && (
-          <p className={`self-end text-xs ${addedHere + numbers.length > plannedHere ? "font-semibold text-warn" : "text-muted-2"}`}>
-            {addedHere} of {plannedHere} planned on this floor already added{addedHere + numbers.length > plannedHere ? "; this goes past the plan." : "."}
+          <p className="-mt-2 text-xs text-muted-2" aria-live="polite">
+            {numbers.length > 1 ? (
+              <>Adds <span className="font-semibold text-ink">{numbers.slice(0, 4).join(", ")}{numbers.length > 4 ? ` … ${numbers.at(-1)}` : ""}</span>, all with the {f.type === "PG_HOSTEL" ? "sharing" : "size"} and rent set here.</>
+            ) : (
+              <>To add several at once, raise the count: they are numbered in a run from the first one.</>
+            )}
+            {plannedHere !== undefined && (
+              <span className={`block ${pastPlan ? "font-semibold text-warn" : ""}`}>
+                {floorLabel(f.floor)}: {addedHere} of {plannedHere} planned already added{pastPlan ? "; this goes past the plan." : "."}
+              </span>
+            )}
           </p>
         )}
-        <div className="flex justify-end gap-2 sm:col-span-2">
-          <Button size="sm" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button type="submit" size="sm" loading={busy} disabled={!ready}>{unit ? "Save" : numbers.length > 1 ? `Add ${numbers.length} ${noun}s` : `Add ${noun}`}</Button>
+        <div className="grid grid-cols-2 gap-4">
+          <Field label={f.type === "PG_HOSTEL" ? "Rent per bed, a month" : "Rent a month"}>
+            <RupeeField value={f.rent} onChange={(rent) => set({ rent })} placeholder="e.g. 8,000" invalid={!!errors.rent} />
+            <Problem>{errors.rent}</Problem>
+          </Field>
+          <Field label="Deposit" optional>
+            <RupeeField value={f.deposit} onChange={(deposit) => set({ deposit })} placeholder="e.g. 16,000" />
+          </Field>
         </div>
+        <DialogActions onClose={onClose} busy={busy}>{unit ? "Save" : numbers.length > 1 ? `Add ${numbers.length} ${noun}s` : `Add ${noun}`}</DialogActions>
       </form>
     </AppDialog>
   );

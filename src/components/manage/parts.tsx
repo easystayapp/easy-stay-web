@@ -12,15 +12,16 @@ import { useManage, useManageAction } from "./manage-context";
 import { dateIN, monthShort, phoneHref } from "./ui";
 
 /** Marks one month's rent paid, or takes that back. Either way the rent history keeps a line. */
-export function PaidButton({ t, month, paid = false }: { t: Tenancy; month: string; paid?: boolean }) {
+/** `size="xs"` is for a table row; a list on a phone keeps the taller button. */
+export function PaidButton({ t, month, paid = false, size = "sm" }: { t: Tenancy; month: string; paid?: boolean; size?: "sm" | "xs" }) {
   const { repo } = useManage();
   const { busy, run } = useManageAction();
   return paid ? (
-    <Button size="sm" variant="ghost" loading={busy} onClick={() => void run(() => repo.setPaid(t, month, false), `${monthShort(month)} rent of ${t.name} is unpaid again.`)}>
+    <Button size={size} variant={size === "xs" ? "neutral" : "ghost"} loading={busy} onClick={() => void run(() => repo.setPaid(t, month, false), `${monthShort(month)} rent of ${t.name} is unpaid again.`)}>
       Undo
     </Button>
   ) : (
-    <Button size="sm" variant="soft" loading={busy} onClick={() => void run(() => repo.setPaid(t, month, true), `${monthShort(month)} rent of ${t.name} marked paid.`)}>
+    <Button size={size} variant="soft" loading={busy} onClick={() => void run(() => repo.setPaid(t, month, true), `${monthShort(month)} rent of ${t.name} marked paid.`)}>
       Mark {monthShort(month).split(" ")[0]} paid
     </Button>
   );

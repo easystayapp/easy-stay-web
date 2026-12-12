@@ -18,9 +18,7 @@ export default function EditProperty() {
         return b && !owns(b.building) ? (
           <OwnerOnly>{b.building.ownerName || "The owner"} edits this property’s details and photos. You can change its rooms, house info and food menu.</OwnerOnly>
         ) : b ? (
-          <div className="mx-auto max-w-3xl">
-            <BuildingForm existing={b.building} />
-          </div>
+          <BuildingForm existing={b.building} />
         ) : (
           <EmptyState title="Property not found">It may have been removed on another device.</EmptyState>
         );
