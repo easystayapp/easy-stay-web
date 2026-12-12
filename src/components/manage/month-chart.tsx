@@ -34,7 +34,8 @@ function column(x: number, y: number, w: number, h: number) {
 
 /**
  * Rent received and expenses, month by month. Hover, tap or use the arrow keys to read a month.
- * `partial` is the month still running: its readout says the figures are so far.
+ * `partial` is the month still running: its columns are paler with a dashed edge, the legend says
+ * why, and its readout says the figures are so far.
  */
 export function MonthChart({ months, partial }: { months: MonthStats[]; partial?: string }) {
   const box = useRef<HTMLDivElement>(null);
@@ -77,6 +78,12 @@ export function MonthChart({ months, partial }: { months: MonthStats[]; partial?
             {s.label}
           </li>
         ))}
+        {months.some((m) => m.month === partial) && (
+          <li className="flex items-center gap-1.5">
+            <span className="size-2.5 rounded-[3px] border border-dashed border-muted-2" aria-hidden />
+            {letter(partial!)} so far
+          </li>
+        )}
       </ul>
       <div
         ref={box}
@@ -112,7 +119,10 @@ export function MonthChart({ months, partial }: { months: MonthStats[]; partial?
                 <g key={m.month} opacity={hover == null || hover === i ? 1 : 0.55}>
                   {MONEY_SERIES.map((s, k) => {
                     const v = m[s.key];
-                    return v > 0 ? <path key={s.key} d={column(x0 + k * (bar + 2), y(v), bar, base - y(v))} fill={s.color} /> : null;
+                    if (v <= 0) return null;
+                    const d = column(x0 + k * (bar + 2), y(v), bar, base - y(v));
+                    // The month still running is not a drop: paler, with a dashed edge.
+                    return m.month === partial ? <path key={s.key} d={d} fill={s.color} fillOpacity={0.35} stroke={s.color} strokeWidth={1} strokeDasharray="3 2" /> : <path key={s.key} d={d} fill={s.color} />;
                   })}
                 </g>
               );

@@ -79,14 +79,15 @@ export function StatCards({ data }: { data: AdminOverview }) {
 /**
  * Gauge cards in a row: a total split into its parts, each card opening the page behind it.
  * With `compactWhenNarrow` the row goes by the room it actually has (the page minus its sidebar):
- * four small tiles on a phone or a narrow column, gauge cards two or four across beyond that.
+ * four small tiles on a phone or a narrow column, gauge cards two across beyond that, and four across
+ * only from 64rem, where each card has room for its labels without cutting them short.
  */
 export function StatGrid({ stats, compactWhenNarrow = false }: { stats: Stat[]; compactWhenNarrow?: boolean }) {
   if (!compactWhenNarrow) return <StatCardList stats={stats} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4" />;
   return (
     <div className="@container">
       <StatTiles stats={stats} />
-      <StatCardList stats={stats} className="hidden @xl:grid @xl:grid-cols-2 @4xl:grid-cols-4" />
+      <StatCardList stats={stats} className="hidden @xl:grid @xl:grid-cols-2 @5xl:grid-cols-4" />
     </div>
   );
 }

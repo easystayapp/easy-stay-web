@@ -137,7 +137,19 @@ function Overview({ d }: { d: Dashboard }) {
         />
 
         <section className="admin-card overflow-hidden rounded-2xl">
-          <CardHead title="Rent to collect" icon={IndianRupee} right={toCollect.length > 5 ? <Link href="/manage/rent" className="text-sm font-bold">See all {toCollect.length}</Link> : undefined} />
+          <CardHead
+            title="Rent to collect"
+            icon={IndianRupee}
+            right={
+              toCollect.length > 0 ? (
+                <span className="flex items-center gap-3">
+                  {/* What everyone listed owes in all, earlier months included, so the card's total matches its rows. */}
+                  <span className="text-xs whitespace-nowrap text-muted-2 tabular-nums">{rupees(toCollect.reduce((sum, t) => sum + amountOwed(t, now), 0))} owed</span>
+                  {toCollect.length > 5 && <Link href="/manage/rent" className="text-sm font-bold whitespace-nowrap">See all {toCollect.length}</Link>}
+                </span>
+              ) : undefined
+            }
+          />
           {toCollect.length === 0 ? (
             <p className="px-5 py-8 text-center text-sm text-muted-2">{current.length === 0 ? "Rent shows here once you add tenants." : "Everyone is paid up."}</p>
           ) : (

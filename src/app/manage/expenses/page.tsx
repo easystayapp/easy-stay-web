@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus, ReceiptIndianRupee } from "lucide-react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Select } from "@/components/admin/select";
 import { CardHead, ConfirmButton, EmptyState, Field, Segmented, field } from "@/components/admin/ui";
 import { DialogActions, useFormCheck } from "@/components/manage/dialog-form";
@@ -64,6 +64,16 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
     const u = e.unitId ? b?.units.find((x) => x.unit.id === e.unitId) : null;
     return [b?.building.name ?? "Property removed", u ? unitName(u.unit) : null].filter(Boolean).join(" · ");
   };
+  // Over more than one month the list falls into months, newest first, each with what it cost.
+  const grouped = months.length > 1;
+  const groups: { month: string; items: Expense[]; total: number }[] = [];
+  for (const e of s.expenses) {
+    const month = monthKey(e.date);
+    const g = groups.find((x) => x.month === month) ?? groups[groups.push({ month, items: [], total: 0 }) - 1];
+    g.items.push(e);
+    g.total += e.amount;
+  }
+  const groupLabel = (g: (typeof groups)[number]) => `${monthLabel(g.month)} · ${g.items.length} ${g.items.length === 1 ? "entry" : "entries"} · ${rupees(g.total)}`;
 
   return (
     <>
@@ -120,7 +130,14 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
           <div className="@container">
             <div className="hidden @[40rem]:block">
               <Table head={["Day", "What", "Where", "Amount", "Actions"]} min="40rem">
-                {s.expenses.map((e) => (
+                {groups.map((g) => (
+                  <Fragment key={g.month}>
+                  {grouped && (
+                    <tr className="bg-ink/[0.025]">
+                      <th colSpan={5} scope="colgroup" className="px-5 py-2 text-left text-xs font-semibold text-muted-2">{groupLabel(g)}</th>
+                    </tr>
+                  )}
+                  {g.items.map((e) => (
                   <tr key={e.id}>
                     <td className={`${td("first")} whitespace-nowrap`}>{dateIN(e.date)}</td>
                     <td className={td()}>
@@ -136,11 +153,16 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
                       </span>
                     </td>
                   </tr>
+                  ))}
+                  </Fragment>
                 ))}
               </Table>
             </div>
             <ul className="divide-y divide-ink/[0.07] @[40rem]:hidden">
-              {s.expenses.map((e) => (
+              {groups.map((g) => (
+                <Fragment key={g.month}>
+                {grouped && <li className="bg-ink/[0.025] px-4 py-2 text-xs font-semibold text-muted-2">{groupLabel(g)}</li>}
+                {g.items.map((e) => (
                 <li key={e.id} className="px-4 py-3 text-sm">
                   <div className="flex items-start justify-between gap-3">
                     <span className="min-w-0">
@@ -155,6 +177,8 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
                     <ConfirmButton size="xs" confirmText="Yes, delete" disabled={busy} onConfirm={() => void run(() => tools.deleteExpense(e.id), "Expense deleted.")}>Delete</ConfirmButton>
                   </div>
                 </li>
+                ))}
+                </Fragment>
               ))}
             </ul>
           </div>

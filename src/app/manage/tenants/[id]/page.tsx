@@ -51,16 +51,16 @@ function Detail({ t, u }: { t: Tenancy; u: UnitView | null }) {
         )}
       </Toolbar>
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
-        <div className="flex flex-col gap-4 max-lg:contents lg:col-span-2">
-          <section className="admin-card rounded-2xl max-lg:order-1">
+      <div className="grid items-start gap-4 xl:grid-cols-3">
+        <div className="flex flex-col gap-4 max-xl:contents xl:col-span-2">
+          <section className="admin-card @container rounded-2xl max-xl:order-1">
             <CardHead title="The stay" icon={UserRound} right={staying ? <RentPill t={t} now={now} /> : <Pill>Moved out</Pill>} />
             <div className="space-y-3 p-4 text-sm">
               <p className="flex flex-wrap items-center gap-2">
                 {t.phone ? <a href={phoneHref(t.phone)} className="font-semibold">{formatPhone(t.phone)}</a> : <span className="text-muted-2">No phone</span>}
                 {staying && <StayPills t={t} now={now} />}
               </p>
-              <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <dl className="grid grid-cols-2 gap-3 @[36rem]:grid-cols-4">
                 {[
                   ["Where", u ? <RoomLink key="w" u={u} /> : "Room removed"],
                   ["Rent", `${rupees(t.rent)} a month`],
@@ -77,7 +77,7 @@ function Detail({ t, u }: { t: Tenancy; u: UnitView | null }) {
             </div>
           </section>
 
-          <section className="admin-card rounded-2xl max-lg:order-2">
+          <section className="admin-card rounded-2xl max-xl:order-2">
             <CardHead title="Rent, month by month" icon={CalendarRange} right={<span className="text-xs text-muted-2">{rupees(received)} received</span>} />
             <ul className="divide-y divide-ink/[0.07] text-sm">
               {months.map((m) => {
@@ -98,7 +98,7 @@ function Detail({ t, u }: { t: Tenancy; u: UnitView | null }) {
                     </span>
                     <span className="ml-auto flex items-center gap-2">
                       {staying || paid ? <Pill tone={state === "pending" ? "red" : state === "late" ? "amber" : "green"}>{state === "pending" ? "Unpaid" : state === "late" ? "Paid late" : state === "onTime" ? "Paid on time" : "Paid"}</Pill> : <Pill>Not paid</Pill>}
-                      {staying && <PaidButton t={t} month={m} paid={paid} />}
+                      {staying && <PaidButton t={t} month={m} paid={paid} size="xs" />}
                     </span>
                   </li>
                 );
@@ -106,16 +106,16 @@ function Detail({ t, u }: { t: Tenancy; u: UnitView | null }) {
             </ul>
           </section>
 
-          <div className="empty:hidden max-lg:order-6"><StayPhotosCard t={t} /></div>
-          {u && <div className="empty:hidden max-lg:order-7"><TenantDocsCard t={t} building={u.building} /></div>}
+          <div className="empty:hidden max-xl:order-6"><StayPhotosCard t={t} /></div>
+          {u && <div className="empty:hidden max-xl:order-7"><TenantDocsCard t={t} building={u.building} /></div>}
         </div>
 
-        <div className="flex flex-col gap-4 max-lg:contents">
-          {staying && u && <div className="empty:hidden max-lg:order-3"><AppLinkCard t={t} place={`${u.building.name}, ${spaceTitle(u.unit, t.bed)}`} /></div>}
-          {staying && <div className="empty:hidden max-lg:order-4"><RemindersCard t={t} /></div>}
-          <div className="empty:hidden max-lg:order-5"><DepositCard t={t} /></div>
+        <div className="flex flex-col gap-4 max-xl:contents">
+          {staying && u && <div className="empty:hidden max-xl:order-3"><AppLinkCard t={t} place={`${u.building.name}, ${spaceTitle(u.unit, t.bed)}`} /></div>}
+          {staying && <div className="empty:hidden max-xl:order-4"><RemindersCard t={t} /></div>}
+          <div className="empty:hidden max-xl:order-5"><DepositCard t={t} /></div>
           {staying && (
-            <section className="admin-card rounded-2xl max-lg:order-8">
+            <section className="admin-card rounded-2xl max-xl:order-8">
               <CardHead title="Rent agreement" icon={FileSignature} right={premiumLocked ? <Pill>Premium</Pill> : undefined} />
               <div className="space-y-3 p-4 text-sm">
                 <p className="text-muted-2">Fill in the terms and print an agreement for you and {t.name} to sign.</p>

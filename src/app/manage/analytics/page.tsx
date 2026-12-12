@@ -315,7 +315,7 @@ function Listings({ d, building }: { d: Dashboard; building: string }) {
                     <li key={name} className="flex items-baseline justify-between gap-3 py-1.5 sm:block sm:rounded-xl sm:admin-well sm:px-3 sm:py-2">
                       <span className="text-muted-2 sm:block sm:text-xs">{name}</span>
                       <span className="flex items-baseline gap-2 sm:block">
-                        <span className="font-bold tabular-nums max-sm:order-2 sm:block sm:text-lg sm:leading-tight">{count}</span>
+                        <span className={`tabular-nums max-sm:order-2 sm:block sm:text-lg sm:leading-tight ${count === 0 ? "font-semibold text-muted-2" : "font-bold"}`}>{count}</span>
                         {count > 0 && rate !== null && <span className="text-xs text-muted-2 sm:block sm:text-[11px]">{percent(rate)} {of}</span>}
                       </span>
                     </li>

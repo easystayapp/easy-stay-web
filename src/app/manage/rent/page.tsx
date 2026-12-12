@@ -147,7 +147,7 @@ function Month({ d }: { d: Dashboard }) {
 
       <RentToConfirmCard d={d} />
 
-      {/* How much room these cards have depends on the sidebar as well as the screen, so they go by their own width: three figures from 32rem, tables from 45rem. */}
+      {/* How much room these cards have depends on the sidebar as well as the screen, so they go by their own width: three figures from 32rem, cards two across from 36rem, tables from 56rem. */}
       <div className="@container">
       <section className="admin-card mb-4 rounded-2xl p-4 sm:p-5">
         <dl className="grid grid-cols-2 gap-4 @lg:grid-cols-3">
@@ -210,7 +210,7 @@ function Month({ d }: { d: Dashboard }) {
           <p className="px-5 py-8 text-center text-sm text-muted-2">Nobody who still owes matches “{query.trim()}”.</p>
         ) : (
           <>
-            <div className="hidden @[42rem]:block">
+            <div className="hidden @[56rem]:block">
               <Table head={["Tenant", "Where", "Amount", "Due", "Actions"]} min="42rem">
                 {pending.map((t) => (
                   <tr key={t.id}>
@@ -223,15 +223,15 @@ function Month({ d }: { d: Dashboard }) {
                 ))}
               </Table>
             </div>
-            <ul className="divide-y divide-ink/[0.07] @[42rem]:hidden">
+            <ul className="-mb-px grid @[36rem]:grid-cols-2 @[56rem]:hidden">
               {pending.map((t) => (
-                <li key={t.id} className="space-y-1.5 px-4 py-3 text-sm">
+                <li key={t.id} className="flex flex-col gap-1.5 border-b border-ink/[0.07] px-4 py-3 text-sm @[36rem]:odd:border-r">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0"><TenantCell t={t} /></div>
                     <span className="text-right whitespace-nowrap">{amount(t)}</span>
                   </div>
                   <div className="truncate">{whereLine(t)}</div>
-                  <div className="flex flex-wrap items-center gap-2 pt-0.5">{status(t)}<span className="ml-auto"><PaidButton t={t} month={month} /></span></div>
+                  <div className="mt-auto flex flex-wrap items-center gap-2 pt-0.5">{status(t)}<span className="ml-auto"><PaidButton t={t} month={month} /></span></div>
                 </li>
               ))}
             </ul>
@@ -253,7 +253,7 @@ function Month({ d }: { d: Dashboard }) {
                   aria-expanded={paidOpen}
                   aria-controls="rent-paid-list"
                   onClick={() => setShowPaid(!paidOpen)}
-                  className="flex h-9 items-center gap-1 rounded-full pr-1.5 pl-3 text-sm font-bold text-ink hover:bg-white/70 focus-visible:outline-2 focus-visible:outline-brand @[42rem]:hidden"
+                  className="flex h-9 items-center gap-1 rounded-full pr-1.5 pl-3 text-sm font-bold text-ink hover:bg-white/70 focus-visible:outline-2 focus-visible:outline-brand @[56rem]:hidden"
                 >
                   {paidOpen ? "Hide" : "Show"}
                   <ChevronDown className={`size-4 motion-safe:transition-transform ${paidOpen ? "rotate-180" : ""}`} aria-hidden />
@@ -261,8 +261,8 @@ function Month({ d }: { d: Dashboard }) {
               </span>
             }
           />
-          {paid.length === 0 && <p className="hidden px-5 py-8 text-center text-sm text-muted-2 @[42rem]:block">Nobody who has paid matches “{query.trim()}”.</p>}
-          <div className={paid.length === 0 ? "hidden" : "hidden @[42rem]:block"}>
+          {paid.length === 0 && <p className="hidden px-5 py-8 text-center text-sm text-muted-2 @[56rem]:block">Nobody who has paid matches “{query.trim()}”.</p>}
+          <div className={paid.length === 0 ? "hidden" : "hidden @[56rem]:block"}>
             <Table head={["Tenant", "Where", "Amount", "Paid", "Actions"]} min="42rem">
               {paid.map((t) => (
                 <tr key={t.id}>
@@ -278,19 +278,19 @@ function Month({ d }: { d: Dashboard }) {
               ))}
             </Table>
           </div>
-          <div id="rent-paid-list" className="@[42rem]:hidden">
+          <div id="rent-paid-list" className="@[56rem]:hidden">
             {paid.length === 0 ? (
               <p className="px-4 py-3 text-sm text-muted-2">Nobody who has paid matches “{query.trim()}”.</p>
             ) : paidOpen ? (
-              <ul className="divide-y divide-ink/[0.07]">
+              <ul className="-mb-px grid @[36rem]:grid-cols-2">
                 {paid.map((t) => (
-                  <li key={t.id} className="space-y-1 px-4 py-3 text-sm">
+                  <li key={t.id} className="flex flex-col gap-1 border-b border-ink/[0.07] px-4 py-3 text-sm @[36rem]:odd:border-r">
                     <div className="flex items-start justify-between gap-3">
                       <Link href={`/manage/tenants/${t.id}`} className="min-w-0 truncate font-bold text-ink hover:text-brand-dark">{t.name || "No name"}</Link>
                       <span className="font-semibold whitespace-nowrap tabular-nums">{rupees(t.payments[month])}</span>
                     </div>
                     <div className="truncate">{whereLine(t)}</div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">{paidHow(t)}{isActive(t) && <PaidButton t={t} month={month} paid />}</div>
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-2">{paidHow(t)}{isActive(t) && <PaidButton t={t} month={month} paid />}</div>
                   </li>
                 ))}
               </ul>

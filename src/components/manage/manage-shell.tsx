@@ -15,6 +15,7 @@ import { PageSpinner } from "@/components/ui/page-spinner";
 import { useAuth } from "@/hooks/use-auth";
 import { complaintWaiting, visitNeedsAnswer } from "@/lib/manage/community";
 import { isActive as staying, monthKey, unpaidMonths } from "@/lib/manage/models";
+import type { Dashboard } from "@/lib/manage/views";
 import type { Me } from "@/types/api";
 import { CaretakingPanel } from "./caretaking";
 import { ManageProvider, useManage } from "./manage-context";
@@ -75,6 +76,12 @@ const NAV = SECTIONS.flatMap((s) => s.items);
 const matches = (path: string, href: string) => (href === "/manage" ? path === href : path === href || path.startsWith(`${href}/`));
 /** The item for this page: the longest match, so Moved out doesn't also light up Current tenants. */
 const isActive = (path: string, href: string) => matches(path, href) && !NAV.some((i) => i.href.length > href.length && matches(path, i.href));
+/** A past tenant's page sits under /manage/tenants/<id>, but belongs with Moved out in the menu. */
+function navPath(path: string, data: Dashboard | null): string {
+  const id = /^\/manage\/tenants\/([^/]+)$/.exec(path)?.[1];
+  const t = id && id !== "moved-out" ? data?.tenancies.find((x) => x.id === id) : undefined;
+  return t && !staying(t) ? `/manage/tenants/moved-out/${t.id}` : path;
+}
 
 /** A page's title and one line about it, shown at the left of the top bar on wider screens. */
 type BarTitle = { title: string; description?: string };
@@ -307,7 +314,8 @@ function useBadges(): Record<string, { text: string; urgent: boolean } | undefin
 
 function NavList({ path, compact = false, className = "" }: { path: string; compact?: boolean; className?: string }) {
   const badges = useBadges();
-  const { premiumLocked, isOwner } = useManage();
+  const { premiumLocked, isOwner, data } = useManage();
+  const here = navPath(path, data);
   return (
     <nav aria-label="Manage" className={className}>
       {SECTIONS.filter((s) => isOwner || s.items.some((i) => !i.owner)).map((section) => (
@@ -316,7 +324,7 @@ function NavList({ path, compact = false, className = "" }: { path: string; comp
             (compact ? <hr className="mx-3 mb-2 border-line" /> : <p className="px-3 pb-1.5 text-xs font-semibold text-muted-2">{section.title}</p>)}
           <ul className="space-y-0.5">
             {section.items.filter((i) => isOwner || !i.owner).map(({ href, label, icon: Icon, premium }) => {
-              const active = isActive(path, href);
+              const active = isActive(here, href);
               const badge = badges[href];
               const locked = premium === true && premiumLocked;
               return (

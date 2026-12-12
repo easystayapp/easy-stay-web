@@ -1,7 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- stay photos live on the Worker's storage host */
-import { BellRing, Camera, Copy, KeyRound, PiggyBank, Trash2 } from "lucide-react";
+import { BellRing, Camera, ChevronDown, Copy, KeyRound, PiggyBank, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { CardHead, Field, Pill, field } from "@/components/admin/ui";
 import { Button, buttonClass } from "@/components/ui/button";
@@ -62,15 +62,23 @@ export function AppLinkCard({ t, place }: { t: Tenancy; place: string }) {
 }
 
 /**
- * The app's ready-made WhatsApp reminder (`S.rentReminder`) for a tenant who isn't on EasyStay:
- * their first name, the monthly rent and the oldest unpaid month. Null without a 10-digit number.
+ * A ready-made WhatsApp reminder for a tenant who isn't on EasyStay: their first name and what
+ * they owe. One unpaid month reads like the app's `S.rentReminder` (that month's rent plus its
+ * electricity); several name the run of months and the total, so nothing owed is left out.
+ * `unpaid` is newest first, as `unpaidMonths` gives it. Null without a 10-digit number.
  */
 export function whatsAppReminder(t: Pick<Tenancy, "name" | "phone" | "rent" | "electricity">, unpaid: string[], now: number): string | null {
   const digits = lastTenDigits(t.phone);
   if (digits.length !== 10) return null;
-  const month = unpaid.at(-1) ?? monthKey(now);
+  const months = unpaid.length > 0 ? unpaid : [monthKey(now)];
+  const oldest = months.at(-1)!;
+  const total = months.reduce((sum, m) => sum + dueFor(t, m), 0);
   const first = t.name.trim().split(" ")[0];
-  const message = `${first ? `Hi ${first}` : "Hi"}, a gentle reminder that your rent of ${rupees(dueFor(t, month))} for ${monthLabel(month)} is due. Thank you.`;
+  const owed =
+    months.length === 1
+      ? `your rent of ${rupees(total)} for ${monthLabel(oldest)} is due`
+      : `your rent for ${months.length} months, ${monthLabel(oldest)} to ${monthLabel(months[0])}, is due: ${rupees(total)} in all`;
+  const message = `${first ? `Hi ${first}` : "Hi"}, a gentle reminder that ${owed}. Thank you.`;
   return `https://wa.me/91${digits}?text=${encodeURIComponent(message)}`;
 }
 
@@ -114,21 +122,27 @@ export function RemindersCard({ t }: { t: Tenancy }) {
             <Button size="xs" variant="ghost" loading={busy} onClick={() => void run(() => repo.resumeReminders(t), "Reminders are on again.")}>Resume</Button>
           </p>
         ) : (
-          <form
-            className="grid gap-3 border-t border-ink/[0.07] pt-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (until && valid) void run(() => repo.pauseReminders(t, reason, until), `No reminders until ${dateIN(until.getTime())}.`);
-            }}
-          >
-            <Field label="Pause until">
-              <input type="date" className={field} value={day} min={toDateInput(now + DAY_MS)} max={toDateInput(now + (MAX_PAUSE_DAYS + 1) * DAY_MS)} onChange={(e) => setDay(e.target.value)} />
-            </Field>
-            <Field label="Why" hint={onApp ? "Optional. The tenant promised a day, for example." : "Optional. EasyStay reminds you on that day."}>
-              <input className={field} maxLength={80} placeholder="Salary comes on the 20th" value={reason} onChange={(e) => setReason(e.target.value)} />
-            </Field>
-            <span className="flex justify-end"><Button type="submit" size="sm" variant="neutral" loading={busy} disabled={!valid}>Pause reminders</Button></span>
-          </form>
+          <details className="group border-t border-ink/[0.07] pt-3">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold text-ink select-none [&::-webkit-details-marker]:hidden">
+              Pause reminders for a while
+              <ChevronDown className="size-4 text-muted-2 transition-transform group-open:rotate-180" aria-hidden />
+            </summary>
+            <form
+              className="mt-3 grid gap-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (until && valid) void run(() => repo.pauseReminders(t, reason, until), `No reminders until ${dateIN(until.getTime())}.`);
+              }}
+            >
+              <Field label="Pause until">
+                <input type="date" className={field} value={day} min={toDateInput(now + DAY_MS)} max={toDateInput(now + (MAX_PAUSE_DAYS + 1) * DAY_MS)} onChange={(e) => setDay(e.target.value)} />
+              </Field>
+              <Field label="Why" hint={onApp ? "Optional. The tenant promised a day, for example." : "Optional. EasyStay reminds you on that day."}>
+                <input className={field} maxLength={80} placeholder="Salary comes on the 20th" value={reason} onChange={(e) => setReason(e.target.value)} />
+              </Field>
+              <span className="flex justify-end"><Button type="submit" size="sm" variant="neutral" loading={busy} disabled={!valid}>Pause reminders</Button></span>
+            </form>
+          </details>
         )}
       </div>
     </section>
