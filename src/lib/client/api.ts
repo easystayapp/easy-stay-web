@@ -66,7 +66,11 @@ export class ApiError extends Error {
 
 async function authHeader(): Promise<Record<string, string>> {
   if (!firebaseConfigured()) return {};
-  const user = firebaseAuth().currentUser;
+  const auth = firebaseAuth();
+  // On a fresh page load the saved sign-in is restored a moment after the first requests are made.
+  // Without this wait they go out anonymous, e.g. an owner isn't recognised on their own listing.
+  await auth.authStateReady();
+  const user = auth.currentUser;
   return user ? { Authorization: `Bearer ${await user.getIdToken()}` } : {};
 }
 
