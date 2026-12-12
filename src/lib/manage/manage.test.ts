@@ -1,0 +1,261 @@
+import { describe, expect, test } from "vitest";
+import { addTenant, makeToLet, planUnitEdit, relist, stopToLet, updateUnit, vacate, type Editor } from "./edit";
+import { buildingFromFirestore, listingFromFirestore, listingToFirestore, tenancyFromFirestore, tenancyToFirestore, unitFromFirestore, unitToFirestore } from "./mappers";
+import {
+  type Building,
+  DAY_MS,
+  type Listing,
+  ManageError,
+  type Unit,
+  type UnitSnapshot,
+  WHOLE_UNIT,
+  appPhone,
+  bed,
+  bedKeys,
+  cleanFloors,
+  moveOutDay,
+  sequenceNumbers,
+  tenancyMonths,
+  unpaidMonths,
+} from "./models";
+import { attention, buildingStats, joinDashboard, monthRent, oldestUnpaid, rentOverdue } from "./views";
+
+const NOW = new Date(2026, 11, 11, 10).getTime(); // 11 Dec 2026, local time
+const me: Editor = { id: "o1", ownerToolsOn: true, settings: { contact: { phone: "+91 98765 43210", whatsapp: null, method: "BOTH" }, visitSlots: ["10-12"] } };
+
+const building = (over: Partial<Building> = {}): Building => ({
+  id: "b1",
+  ownerId: "o1",
+  name: "Sunrise PG",
+  kind: "PG",
+  location: { city: "Hyderabad", state: "Telangana", locality: "Madhapur", houseNumber: "12", landmark: "", pinCode: "500081", latitude: null, longitude: null },
+  gender: "ANYONE",
+  photoUrls: ["a", "b", "c"],
+  furnishing: null,
+  food: false,
+  amenities: [],
+  electricity: null,
+  description: "",
+  floors: [],
+  createdAt: 1,
+  showWhenFull: false,
+  foodMenu: {},
+  caretakers: {},
+  caretakerEmails: [],
+  ownerContact: null,
+  ownerName: "",
+  teamUntil: 0,
+  electricityRate: 0,
+  ...over,
+});
+
+const unit = (over: Partial<Unit> = {}): Unit => ({
+  id: "u1",
+  ownerId: "o1",
+  buildingId: "b1",
+  floor: 1,
+  number: "101",
+  type: "PG_HOSTEL",
+  size: "SHARING_2",
+  rent: 8000,
+  deposit: 5000,
+  beds: { A: bed(), B: bed() },
+  listingId: null,
+  ...over,
+});
+
+const snap = (u: Unit, listing: Listing | null = null, b = building()): UnitSnapshot => ({ unit: u, building: b, listing });
+const run = (s: UnitSnapshot, e: ReturnType<typeof makeToLet>, who = me) => planUnitEdit(s, e.change, who, NOW, "newListing", e.opts);
+const tenant = { name: " Asha ", phone: "9876543210", rent: 8000, deposit: 5000, joinedAt: NOW, dueDay: null };
+
+describe("helpers", () => {
+  test("bed keys follow the sharing", () => {
+    expect(bedKeys("PG_HOSTEL", "SHARING_3")).toEqual(["A", "B", "C"]);
+    expect(bedKeys("FLAT", "BHK_2")).toEqual([WHOLE_UNIT]);
+  });
+  test("room numbers continue from the first", () => {
+    expect(sequenceNumbers("101", 3)).toEqual(["101", "102", "103"]);
+    expect(sequenceNumbers("A-09", 2)).toEqual(["A-09", "A-10"]);
+    expect(sequenceNumbers("Villa", 2)).toEqual(["Villa 1", "Villa 2"]);
+  });
+  test("phones are stored the app's way", () => expect(appPhone("09876543210")).toBe("+91 98765 43210"));
+  test("floors are cleaned and sorted", () => {
+    expect(cleanFloors([{ floor: 2, rooms: 80 }, { floor: 0, rooms: 4 }, { floor: 99, rooms: 1 }, { floor: 1, rooms: 0 }])).toEqual([
+      { floor: 0, rooms: 4 },
+      { floor: 2, rooms: 50 },
+    ]);
+  });
+  test("a move-out day must be from tomorrow to 90 days ahead", () => {
+    expect(moveOutDay(new Date(NOW), NOW)).toBeNull();
+    expect(moveOutDay(new Date(NOW + DAY_MS), NOW)).toBe(new Date(2026, 11, 12).getTime());
+    expect(moveOutDay(new Date(NOW + 91 * DAY_MS), NOW)).toBeNull();
+  });
+});
+
+describe("To-Let", () => {
+  test("first To-Let creates the unit's listing, live for 15 days, with the owner's numbers", () => {
+    const e = run(snap(unit()), makeToLet("A"));
+    expect(e.newListing).toBe(true);
+    expect(e.unit.listingId).toBe("newListing");
+    expect(e.unit.beds.A).toEqual(bed({ toLet: true }));
+    expect(e.listing).toMatchObject({
+      id: "newListing",
+      ownerId: "o1",
+      name: "Sunrise PG · Room 101",
+      status: "ACTIVE",
+      publishedAt: NOW,
+      expiresAt: NOW + 15 * DAY_MS,
+      availableBeds: 1,
+      availableFrom: null,
+      unitId: "u1",
+      totalViews: 0,
+      periodViews: 0,
+      visitSlots: ["10-12"],
+    });
+    expect(e.contact).toEqual(me.settings!.contact);
+  });
+  test("refused without 3 photos, on a blocked listing, and when nothing is vacant", () => {
+    expect(() => run(snap(unit(), null, building({ photoUrls: ["a"] })), makeToLet())).toThrow(ManageError);
+    const full = unit({ beds: { A: bed({ tenancyId: "t1" }), B: bed({ tenancyId: "t2" }) } });
+    expect(() => run(snap(full), makeToLet())).toThrowError(/tenant is staying/);
+    const first = run(snap(unit()), makeToLet());
+    expect(() => run(snap(first.unit, { ...first.listing!, adminBlocked: true }), relist())).toThrowError(/blocked by EasyStay/);
+  });
+  test("stopping the last offered bed pauses the listing; a full room reads Rented", () => {
+    const live = run(snap(unit()), makeToLet("A"));
+    const stopped = run(snap(live.unit, live.listing), stopToLet());
+    expect(stopped.listing).toMatchObject({ status: "PAUSED", availableBeds: 0 });
+    expect(stopped.contact).toBeNull();
+    expect(stopped.renewed).toBe(false);
+  });
+  test("relist offers every vacant bed, or a full room when the building keeps showing full rooms", () => {
+    const e = run(snap(unit()), relist());
+    expect(e.listing).toMatchObject({ status: "ACTIVE", availableBeds: 2 });
+    const full = unit({ beds: { A: bed({ tenancyId: "t1" }), B: bed({ tenancyId: "t2" }) } });
+    expect(() => run(snap(full), relist())).toThrow(ManageError);
+    expect(run(snap(full, null, building({ showWhenFull: true })), relist()).listing).toMatchObject({ status: "ACTIVE", availableBeds: 0 });
+  });
+});
+
+describe("tenants", () => {
+  test("adding a tenant fills the bed and takes it offline in the same edit", () => {
+    const live = run(snap(unit()), makeToLet());
+    const e = run(snap(live.unit, live.listing), addTenant("u1", "A", tenant, "t1", NOW));
+    expect(e.unit.beds.A).toEqual(bed({ tenancyId: "t1" }));
+    expect(e.started).toMatchObject({ id: "t1", name: "Asha", phone: "+91 98765 43210", bed: "A", ownerId: "o1", buildingId: "b1", createdAt: NOW, leftAt: null, payments: {} });
+    // Bed B is still offered, so the listing stays as it was, with one bed left.
+    expect(e.listing).toMatchObject({ status: "ACTIVE", availableBeds: 1 });
+    const both = run(snap(e.unit, e.listing), addTenant("u1", "B", tenant, "t2", NOW));
+    expect(both.listing).toMatchObject({ status: "RENTED", availableBeds: 0 });
+  });
+  test("a taken bed and bad details are refused", () => {
+    const taken = unit({ beds: { A: bed({ tenancyId: "t0" }), B: bed() } });
+    expect(() => run(snap(taken), addTenant("u1", "A", tenant, "t1", NOW))).toThrow(ManageError);
+    expect(() => addTenant("u1", "A", { ...tenant, phone: "123" }, "t1", NOW)).toThrow(ManageError);
+  });
+  test("vacating frees the bed, ends the stay, and can list it again", () => {
+    const occupiedUnit = unit({ beds: { A: bed({ tenancyId: "t1" }), B: bed() } });
+    const t = tenancyFromFirestore("t1", { ownerId: "o1", buildingId: "b1", unitId: "u1", bed: "A", joinedAt: NOW, createdAt: NOW });
+    const e = run(snap(occupiedUnit), vacate(t, true, "MOVED_CITY"));
+    expect(e).toMatchObject({ endedId: "t1", endedAt: NOW, endReason: "MOVED_CITY", newListing: true });
+    expect(e.unit.beds.A).toEqual(bed({ toLet: true }));
+    // Already vacated on another device: never touch a newer tenant.
+    const other = unit({ beds: { A: bed({ tenancyId: "t9" }), B: bed() } });
+    expect(() => run(snap(other), vacate(t, false))).toThrowError(/already vacant/);
+  });
+  test("a smaller sharing can't drop an occupied bed", () => {
+    const u = unit({ size: "SHARING_3", beds: { A: bed(), B: bed(), C: bed({ tenancyId: "t1" }) } });
+    const smaller = updateUnit({ floor: 1, number: "101", type: "PG_HOSTEL", size: "SHARING_2", rent: 8000, deposit: null });
+    expect(() => run(snap(u), smaller)).toThrow(ManageError);
+    const bigger = run(snap(u), updateUnit({ floor: 2, number: " 201 ", type: "PG_HOSTEL", size: "SHARING_4", rent: 9000, deposit: null }));
+    expect(Object.keys(bigger.unit.beds)).toEqual(["A", "B", "C", "D"]);
+    expect(bigger.unit).toMatchObject({ number: "201", floor: 2, rent: 9000 });
+    expect(bigger.listing).toBeNull(); // never listed: nothing online to write
+  });
+});
+
+describe("who may edit", () => {
+  test("someone who is neither the owner nor a caretaker is refused", () => {
+    expect(() => run(snap(unit()), makeToLet(), { ...me, id: "stranger" })).toThrow(ManageError);
+  });
+  test("a caretaker lists with the owner's numbers from the building", () => {
+    const contact = { phone: "+91 90000 00000", whatsapp: null, method: "CALL" as const };
+    const b = building({ caretakers: { c1: "Ravi" }, ownerContact: contact });
+    const caretaker: Editor = { id: "c1", ownerToolsOn: false, settings: null };
+    const e = planUnitEdit(snap(unit(), null, b), makeToLet().change, caretaker, NOW, "L", { publish: true });
+    expect(e.contact).toEqual(contact);
+    expect(e.listing?.ownerId).toBe("o1");
+    expect(() => planUnitEdit(snap(unit(), null, building({ caretakers: { c1: "Ravi" } })), makeToLet().change, caretaker, NOW, "L", { publish: true })).toThrowError(/numbers are missing/);
+  });
+});
+
+describe("Firestore shapes match the app", () => {
+  test("a unit round-trips, with toLetCount for the rules", () => {
+    const u = unit({ beds: { A: bed({ tenancyId: "t1", toLet: true, from: 5 }), B: bed({ toLet: true }) }, listingId: "L" });
+    const doc = unitToFirestore(u);
+    expect(doc).toMatchObject({ toLetCount: 2, beds: { A: { tenancyId: "t1", toLet: true, from: 5 }, B: { tenancyId: null, toLet: true } } });
+    expect(doc.beds).not.toHaveProperty("B.from");
+    expect(unitFromFirestore("u1", doc)).toEqual(u);
+  });
+  test("a new tenancy has exactly the app's fields", () => {
+    const e = run(snap(unit()), addTenant("u1", "A", tenant, "t1", NOW));
+    expect(Object.keys(tenancyToFirestore(e.started!)).sort()).toEqual(
+      ["bed", "buildingId", "createdAt", "deposit", "joinedAt", "leftAt", "name", "ownerId", "payments", "phone", "rent", "unitId"].sort(),
+    );
+  });
+  test("a listing never carries fields only EasyStay or the Worker may write", () => {
+    const e = run(snap(unit()), makeToLet());
+    const doc = listingToFirestore(e.listing!);
+    for (const k of ["rating", "adminBlocked", "adminBlockReason", "contactCount", "featuredUntil", "dailyViews"]) expect(doc).not.toHaveProperty(k);
+    expect(listingFromFirestore("newListing", doc, NOW)).toEqual(e.listing);
+  });
+  test("an active listing past its 15 days reads as expired", () => {
+    const e = run(snap(unit()), makeToLet());
+    expect(listingFromFirestore("L", listingToFirestore(e.listing!), NOW + 16 * DAY_MS)?.status).toBe("EXPIRED");
+  });
+  test("a building reads its caretakers from members", () => {
+    const b = buildingFromFirestore("b1", { kind: "PG", ownerId: "o1", members: { c1: "caretaker", x: "other" }, memberNames: { c1: "Ravi" }, floors: [{ floor: 0, rooms: 3 }] });
+    expect(b).toMatchObject({ caretakers: { c1: "Ravi" }, floors: [{ floor: 0, rooms: 3 }] });
+    expect(buildingFromFirestore("b1", { kind: "HOTEL" })).toBeNull();
+  });
+});
+
+describe("rent", () => {
+  const stay = (over: Record<string, unknown>) =>
+    tenancyFromFirestore("t1", { ownerId: "o1", buildingId: "b1", unitId: "u1", bed: "A", rent: 8000, joinedAt: new Date(2026, 8, 5).getTime(), createdAt: new Date(2026, 9, 20).getTime(), ...over });
+
+  test("rent is tracked from the month the tenant was added, newest first", () => {
+    expect(tenancyMonths(stay({}), NOW)).toEqual(["202612", "202611", "202610"]);
+    expect(unpaidMonths(stay({ payments: { "202611": 8000 } }), NOW)).toEqual(["202612", "202610"]);
+    expect(unpaidMonths(stay({ leftAt: NOW }), NOW)).toEqual([]);
+  });
+  test("the month's dashboard adds electricity to what is due", () => {
+    const m = monthRent([stay({ payments: { "202611": 8000 }, electricity: { "202612": 350 } })], "202612", NOW);
+    expect(m).toMatchObject({ expected: 8350, collected: 0, pendingAmount: 8350, roomsWithDues: 1 });
+    expect(monthRent([stay({ payments: { "202611": 8000 } })], "202611", NOW)).toMatchObject({ collected: 8000, pendingAmount: 0 });
+  });
+  test("the dashboard counts spaces by status", () => {
+    const live = run(snap(unit()), makeToLet("A"));
+    const withTenant = run(snap(live.unit, live.listing), addTenant("u1", "B", tenant, "t1", NOW));
+    const d = joinDashboard([building()], [withTenant.unit], [withTenant.started!], [withTenant.listing!], NOW);
+    expect(d).toMatchObject({ rooms: 1, beds: 2, flats: 0, occupied: 1, toLet: 1, vacant: 1 });
+    expect(d.units[0].spaces.map((s) => [s.fullName, s.status])).toEqual([
+      ["Room 101 · Bed A", "toLet"],
+      ["Room 101 · Bed B", "occupied"],
+    ]);
+    expect(d.rent).toMatchObject({ expected: 8000, pending: 8000, overdue: 0 });
+  });
+  test("the overview counts what waits for the owner", () => {
+    const u = unit({ size: "SHARING_3", beds: { A: bed({ tenancyId: "t1" }), B: bed({ toLet: true }), C: bed() }, listingId: "p1" });
+    const expired: Listing = { ...run(snap(unit()), makeToLet("A")).listing!, id: "p1", status: "EXPIRED" };
+    const leaving = { date: new Date(2026, 11, 14).getTime(), givenAt: NOW, by: "TENANT", confirmed: false };
+    const late = stay({ payments: { "202610": 8000, "202611": 8000 }, notice: leaving });
+    const d = joinDashboard([building()], [u], [late], [expired], NOW);
+    expect(attention(d, NOW)).toEqual({ overdueRent: 1, noticesToConfirm: 1, moveOutsPassed: 0, leavingSoon: 1, expiredListings: 1, vacantOffline: 1 });
+    expect(buildingStats(d.buildings[0], NOW)).toEqual({ units: 1, spaces: 3, occupied: 1, toLet: 0, vacant: 2, unpaidTenants: 1, unpaidAmount: 8000 });
+    expect(oldestUnpaid(stay({}), NOW)).toBe("202610");
+    // December isn't late before its due day.
+    expect(rentOverdue(stay({ payments: { "202610": 8000, "202611": 8000 }, dueDay: 20 }), NOW)).toBe(false);
+    expect(attention(joinDashboard([building()], [u], [stay({ notice: { ...leaving, date: new Date(2026, 11, 9).getTime() } })], [], NOW), NOW)).toMatchObject({ moveOutsPassed: 1, leavingSoon: 0 });
+  });
+});

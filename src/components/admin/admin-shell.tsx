@@ -1,26 +1,37 @@
 "use client";
 
 import { onIdTokenChanged, signOut } from "firebase/auth";
+import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { Dialog as DialogPrimitive } from "radix-ui";
 import { createContext, useContext, useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { adminFetch } from "@/lib/client/admin-api";
 import { firebaseAuth, firebaseConfigured } from "@/lib/client/firebase";
-
-const NAV = [
-  ["/", "Dashboard"],
-  ["/verifications", "Verification queue"],
-  ["/cases", "Reports & grievances"],
-  ["/listings", "Listings"],
-  ["/users", "Users"],
-  ["/audit", "Audit log"],
-] as const;
+import { CommandPalette, ShortcutHint, useCommandShortcut } from "./shell/command-palette";
+import { SECTIONS, isActive } from "./shell/nav";
+import { CountBadge, QueueCountsProvider, useQueueBadges } from "./shell/queue-counts";
 
 type Admin = { uid: string; email: string | null; name: string | null };
 const AdminCtx = createContext<Admin | null>(null);
 export const useAdmin = () => useContext(AdminCtx)!;
+
+/** A page's title and one line about it, shown at the left of the top bar on wider screens. */
+type BarTitle = { title: string; description?: string };
+const BarTitleCtx = createContext<(t: BarTitle | null) => void>(() => {});
+/** Puts this page's title in the top bar while the page is open. */
+export function useBarTitle(title: string, description?: string) {
+  const set = useContext(BarTitleCtx);
+  useEffect(() => {
+    set({ title, description });
+    return () => set(null);
+  }, [set, title, description]);
+}
+
+const COLLAPSED_KEY = "easystay-admin:sidebar-collapsed";
+const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 
 /** Redirects to /login unless the signed-in user is confirmed as an admin by the API. */
 export function AdminShell({ children }: { children: React.ReactNode }) {
@@ -52,36 +63,278 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     if (state === "ok" && onLogin) router.replace("/");
   }, [state, onLogin, router]);
 
-  if (onLogin) return <>{children}</>;
-  if (state !== "ok" || !admin) return <PageSpinner label="Checking access" />;
+  return (
+    <div className="admin-ui isolate min-h-screen text-ink selection:bg-coral/25 selection:text-ink">
+      {/* The warm canvas the glass frosts; fixed so it stays put while pages scroll. */}
+      <div aria-hidden className="admin-canvas fixed inset-0 -z-10" />
+      {/* Frosts the thin gap above the floating bars, so page text scrolling up never shows sharp there. */}
+      <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-20 h-2 backdrop-blur-xl md:h-4" />
+      {onLogin ? (
+        children
+      ) : state !== "ok" || !admin ? (
+        <PageSpinner label="Checking access" />
+      ) : (
+        <AdminCtx.Provider value={admin}>
+          <QueueCountsProvider>
+            <Frame admin={admin}>{children}</Frame>
+          </QueueCountsProvider>
+        </AdminCtx.Provider>
+      )}
+    </div>
+  );
+}
+
+function Frame({ admin, children }: { admin: Admin; children: React.ReactNode }) {
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [barTitle, setBarTitle] = useState<BarTitle | null>(null);
+  // Mounted only after sign-in on the client, so reading localStorage here can't mismatch the server render.
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === "1");
+  const path = usePathname();
+  useCommandShortcut(setPaletteOpen);
+
+  // Navigating from the phone drawer closes it.
+  const [lastPath, setLastPath] = useState(path);
+  if (path !== lastPath) {
+    setLastPath(path);
+    setDrawerOpen(false);
+  }
+
+  const toggle = () => {
+    setCollapsed((c) => {
+      localStorage.setItem(COLLAPSED_KEY, c ? "0" : "1");
+      return !c;
+    });
+  };
 
   return (
-    <AdminCtx.Provider value={admin}>
-      <div className="flex min-h-screen flex-col md:flex-row">
-        <aside className="border-b bg-ink p-4 text-white md:w-60 md:border-r md:border-b-0">
-          <div className="mb-4 text-lg font-extrabold">EasyStay <span className="text-coral">Admin</span></div>
-          <nav className="flex gap-1 overflow-x-auto md:flex-col">
-            {NAV.map(([href, label]) => (
-              <Link
-                key={href}
-                href={href}
-                className={`rounded-lg px-3 py-2 text-sm font-semibold whitespace-nowrap no-underline ${
-                  (href === "/" ? path === "/" : path.startsWith(href)) ? "bg-white/15 text-white" : "text-white/70 hover:bg-white/10 hover:text-white"
-                }`}
+    <div className="flex min-h-screen gap-4 p-2 md:p-4">
+      {/* Desktop: a blush glass sidebar that folds to an icon rail. */}
+      <aside
+        className={`admin-chrome hidden shrink-0 flex-col rounded-2xl md:sticky md:top-4 md:flex md:h-[calc(100dvh-2rem)] motion-safe:transition-[width] motion-safe:duration-200 motion-safe:ease-out ${
+          collapsed ? "md:w-[4.75rem]" : "md:w-64"
+        }`}
+      >
+        <div className={`flex h-16 shrink-0 items-center border-b border-white/70 ${collapsed ? "justify-center" : "justify-between pr-2.5 pl-5"}`}>
+          <Brand compact={collapsed} />
+          {!collapsed && <CollapseButton collapsed={false} onClick={toggle} />}
+        </div>
+        <NavList compact={collapsed} path={path} className="min-h-0 flex-1 overflow-y-auto px-3 py-3 [scrollbar-width:thin]" />
+        {/* Who's signed in sits at the foot of the sidebar; the rail stacks it with the way back out. */}
+        <div className={`shrink-0 border-t border-white/70 ${collapsed ? "space-y-1 py-3" : "p-3"}`}>
+          <AccountChip admin={admin} compact={collapsed} />
+          {collapsed && <CollapseButton collapsed onClick={toggle} />}
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col gap-4">
+        {/* Top bar on the same blush glass: search across the console. */}
+        <header className="admin-chrome sticky top-2 z-30 flex h-16 items-center gap-3 rounded-2xl px-3 md:top-4 md:px-4">
+          <DialogPrimitive.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
+            <DialogPrimitive.Trigger asChild>
+              <button type="button" className={`relative flex size-10 shrink-0 items-center justify-center rounded-xl text-ink hover:bg-white/60 md:hidden ${focusRing}`}>
+                <Menu className="size-5" aria-hidden />
+                <span className="sr-only">Open menu</span>
+                <WaitingDot />
+              </button>
+            </DialogPrimitive.Trigger>
+            <DialogPrimitive.Portal>
+              <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-ink/30 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+              <DialogPrimitive.Content
+                aria-describedby={undefined}
+                className="admin-float fixed inset-y-2 left-2 z-50 flex w-[min(20rem,85vw)] flex-col rounded-2xl text-ink outline-none data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=open]:animate-in data-[state=open]:slide-in-from-left motion-reduce:animate-none"
               >
-                {label}
-              </Link>
-            ))}
-          </nav>
-          <div className="mt-6 hidden text-xs text-white/60 md:block">
-            <div className="truncate">{admin.email}</div>
-            <Button size="xs" variant="ghost" className="mt-2 text-white/80 hover:bg-white/10 hover:text-white" onClick={() => signOut(firebaseAuth())}>
-              Sign out
-            </Button>
+                <DialogPrimitive.Title className="sr-only">Menu</DialogPrimitive.Title>
+                <div className="flex h-16 items-center justify-between border-b border-line pr-2.5 pl-5">
+                  <Brand />
+                  <DialogPrimitive.Close className={`flex size-10 items-center justify-center rounded-xl text-muted-2 hover:bg-white/60 hover:text-ink ${focusRing}`}>
+                    <X className="size-5" aria-hidden />
+                    <span className="sr-only">Close menu</span>
+                  </DialogPrimitive.Close>
+                </div>
+                <NavList path={path} className="flex-1 overflow-y-auto px-3 py-4" />
+                <div className="border-t border-line p-3">
+                  <AccountChip admin={admin} />
+                </div>
+              </DialogPrimitive.Content>
+            </DialogPrimitive.Portal>
+          </DialogPrimitive.Root>
+
+          <div className="md:hidden"><Brand compact /></div>
+
+          {/* The page's title on the left (wider screens); search sits at the far right. */}
+          <div className="hidden min-w-0 flex-1 md:block">
+            {barTitle && (
+              <>
+                <h1 className="truncate text-lg leading-tight font-bold tracking-tight">{barTitle.title}</h1>
+                {barTitle.description && <p className="truncate text-xs text-muted-2">{barTitle.description}</p>}
+              </>
+            )}
           </div>
-        </aside>
-        <main className="min-w-0 flex-1 bg-muted/40 p-4 md:p-8">{children}</main>
+
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            className={`flex h-10 min-w-0 flex-1 items-center gap-3 rounded-full border border-white bg-white/80 px-4 text-left text-sm text-muted-2 shadow-[inset_0_1px_2px_rgb(30_27_31/0.05)] hover:bg-white md:w-full md:max-w-md md:flex-none ${focusRing}`}
+          >
+            <Search className="size-4 shrink-0 text-brand" aria-hidden />
+            <span className="min-w-0 flex-1 truncate">
+              <span className="sm:hidden">Search</span>
+              <span className="hidden sm:inline">Search people, listings, pages…</span>
+            </span>
+            <ShortcutHint className="hidden text-muted-2 sm:inline" />
+          </button>
+        </header>
+
+        <main className="min-w-0 flex-1 px-2 pt-2 pb-6 md:px-4 md:pt-4">
+          <div className="mx-auto max-w-6xl">
+            <BarTitleCtx.Provider value={setBarTitle}>{children}</BarTitleCtx.Provider>
+          </div>
+        </main>
       </div>
-    </AdminCtx.Provider>
+
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+    </div>
+  );
+}
+
+/** The public site's logo (mark + EasyStay) with an Admin tag. */
+function Brand({ compact = false }: { compact?: boolean }) {
+  return (
+    <Link
+      href="/"
+      aria-label={compact ? "EasyStay Admin" : undefined}
+      title={compact ? "EasyStay Admin" : undefined}
+      className={`flex shrink-0 items-center gap-2.5 rounded-lg whitespace-nowrap text-ink no-underline hover:text-ink ${focusRing}`}
+    >
+      <Image src="/brand/logo-mark.png" alt="" width={34} height={30} className="h-auto w-[30px]" priority />
+      {!compact && (
+        <>
+          <span className="text-[18px] font-extrabold tracking-tight">EasyStay</span>
+          <span className="rounded-full bg-blush px-2 py-0.5 text-[11px] font-bold text-brand-dark">Admin</span>
+        </>
+      )}
+    </Link>
+  );
+}
+
+function CollapseButton({ collapsed, onClick }: { collapsed: boolean; onClick: () => void }) {
+  const label = collapsed ? "Expand sidebar" : "Collapse sidebar";
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={label}
+      className={`flex size-9 items-center justify-center rounded-lg text-muted-2 hover:bg-white/60 hover:text-ink ${collapsed ? "mx-auto" : ""} ${focusRing}`}
+    >
+      {collapsed ? <PanelLeftOpen className="size-4" aria-hidden /> : <PanelLeftClose className="size-4" aria-hidden />}
+      <span className="sr-only">{label}</span>
+    </button>
+  );
+}
+
+function NavList({ path, compact = false, className = "" }: { path: string; compact?: boolean; className?: string }) {
+  const badges = useQueueBadges();
+  return (
+    <nav aria-label="Admin" className={className}>
+      {SECTIONS.map((section) => (
+        <div key={section.title ?? "home"} className="mb-3 last:mb-0">
+          {section.title &&
+            (compact ? <hr className="mx-3 mb-2 border-line" /> : <p className="px-3 pb-1.5 text-xs font-semibold text-muted-2">{section.title}</p>)}
+          <ul className="space-y-0.5">
+            {section.items.map(({ href, label, icon: Icon }) => {
+              const active = isActive(path, href);
+              const badge = badges[href];
+              return (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    aria-current={active ? "page" : undefined}
+                    title={compact ? (badge ? `${label} (${badge.text} waiting)` : label) : undefined}
+                    className={`relative flex h-9 items-center gap-3 rounded-xl text-sm font-medium whitespace-nowrap no-underline ${compact ? "justify-center" : "px-3"} ${
+                      active
+                        ? "bg-white text-brand-dark shadow-[0_6px_16px_-10px_rgb(168_30_51/0.5)] before:absolute before:top-2 before:bottom-2 before:left-0 before:w-[3px] before:rounded-full before:bg-brand hover:text-brand-dark"
+                        : "text-ink/80 hover:bg-white/55 hover:text-ink"
+                    } ${focusRing}`}
+                  >
+                    <Icon className={`size-[18px] shrink-0 ${active ? "text-brand" : "text-muted-2"}`} aria-hidden />
+                    {compact ? (
+                      <>
+                        <span className="sr-only">{label}</span>
+                        {badge && <span className={`absolute top-1.5 right-3 size-2 rounded-full ${badge.urgent ? "bg-brand" : "bg-ink/40"}`} aria-hidden />}
+                        {badge && <span className="sr-only">{badge.text} waiting</span>}
+                      </>
+                    ) : (
+                      <>
+                        <span className="min-w-0 flex-1 truncate">{label}</span>
+                        <CountBadge badge={badge} />
+                      </>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+/** A dot on the phone menu button when any queue has work in it. */
+function WaitingDot() {
+  const badges = useQueueBadges();
+  const all = Object.values(badges).filter(Boolean);
+  if (all.length === 0) return null;
+  const urgent = all.some((b) => b!.urgent);
+  return (
+    <>
+      <span className={`absolute top-1.5 right-1.5 size-2 rounded-full ring-2 ring-white ${urgent ? "bg-brand" : "bg-ink/50"}`} aria-hidden />
+      <span className="sr-only">, work waiting</span>
+    </>
+  );
+}
+
+/** Who is signed in, with sign out. On the folded rail: the initial over the sign-out button. */
+function AccountChip({ admin, compact = false }: { admin: Admin; compact?: boolean }) {
+  const shown = admin.name ?? admin.email ?? "Admin";
+  const initial = (
+    <span
+      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-bold text-white"
+      title={compact ? `Signed in as ${shown}` : undefined}
+      aria-hidden
+    >
+      {shown.charAt(0).toUpperCase()}
+    </span>
+  );
+  const signOutButton = (
+    <button
+      type="button"
+      onClick={() => signOut(firebaseAuth())}
+      title="Sign out"
+      className={`flex size-9 shrink-0 items-center justify-center rounded-full text-muted-2 hover:bg-white/70 hover:text-brand ${compact ? "mx-auto" : ""} ${focusRing}`}
+    >
+      <LogOut className="size-4" aria-hidden />
+      <span className="sr-only">Sign out</span>
+    </button>
+  );
+  if (compact) {
+    return (
+      <div className="flex flex-col items-center gap-1">
+        {initial}
+        <span className="sr-only">Signed in as {shown}</span>
+        {signOutButton}
+      </div>
+    );
+  }
+  return (
+    <div className="flex items-center gap-2.5 rounded-xl bg-white/45 p-1.5">
+      {initial}
+      <span className="min-w-0 flex-1 leading-tight">
+        <span className="block truncate text-sm font-bold" title={shown}>{shown}</span>
+        <span className="block text-xs text-muted-2">Admin</span>
+      </span>
+      {signOutButton}
+    </div>
   );
 }

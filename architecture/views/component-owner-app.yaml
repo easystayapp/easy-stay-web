@@ -1,0 +1,14 @@
+version: 2
+id: "component-owner-app"
+type: "component"
+parent_container_id: "owner-app"
+title: "Owner App — Components"
+audience: ["senior_architects", "new_hires"]
+purpose: "How owner.easystay.in gates people and writes data exactly like the app."
+scope: "Components of owner-app with the externals they reach."
+source_model: "architecture/model.yaml"
+element_ids: ["owner", "owner-gate", "owner-listings-ui", "manage-ui", "premium-ui", "owner-data-layer", "owner-worker-relay", "cloud-firestore", "firebase-auth", "easystay-worker"]
+relationship_ids: ["r-owner-gate", "r-gate-listings", "r-gate-manage", "r-gate-premium", "r-gate-data", "r-listings-data", "r-manage-data", "r-premium-data", "r-data-relay", "r-ownerdata-firestore", "r-ownerdata-auth", "r-ownerrelay-worker"]
+assumptions: []
+unknowns: []
+notes: ["Each write helper in the data layer names the Dart repository method it ports, and has an emulator test against the real rules."]

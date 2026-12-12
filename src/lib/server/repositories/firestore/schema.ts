@@ -4,11 +4,18 @@
  * Both apps read and write the same documents, so this file is the contract:
  * upper-case enum names, epoch-millisecond times, flat location fields.
  *
- *   properties/{id}                 listing + totalViews, periodViews, dailyViews{yyyyMMdd UTC: n}
- *   properties/{id}/private/contact { phone, whatsapp, ownerId }   (signed-in users only)
+ *   properties/{id}                 listing + totalViews, periodViews, dailyViews{yyyyMMdd UTC: n},
+ *                                   rating{count, combined, byFactor{FACTOR: …}} (written by the Worker)
+ *   properties/{id}/private/contact { phone, whatsapp, method, ownerId }   (signed-in users only)
  *   reviews/r_{propertyId}_{uid}    { propertyId, userId, reviewerName, relation, scores{FACTOR: n}, text, updatedAt }
  *   users/{uid}                     { name, email, phone, photoUrl, lastSignInAt, ownerSettings{…},
+ *                                     role, ownerRequest{…}, ownerRequestedAt, approvalNotice,
  *                                     saved[], contacted[], fcmTokens[] }
+ *
+ * Never written by the web (the shared rules refuse them from clients, and the
+ * Admin SDK must hold to the same contract):
+ *   users.role other than "pending" (EasyStay sets owner/admin/blocked in the console)
+ *   properties: rating (Worker), unitId and availableBeds (app's Manage tab)
  *
  * Web-only additions the Android app ignores:
  *   listingDrafts/{id}  unpublished listings (Android has no draft state and would show them)
@@ -18,8 +25,9 @@
  *   users.ownerSettings: greeting, newRating, enabledAt
  */
 import type { City } from "@/lib/domain/content";
-import { emptySummary } from "@/lib/domain/rating";
+import { emptySummary, round1 } from "@/lib/domain/rating";
 import { formatPhone, normalizeIndianMobile } from "@/lib/domain/format";
+import { parseRole } from "@/lib/domain/owner";
 import type {
   Amenity,
   ContactMethod,
@@ -27,6 +35,7 @@ import type {
   Furnishing,
   Gender,
   ListingStatus,
+  OwnerRequest,
   OwnerSettings,
   Photo,
   Property,
@@ -35,6 +44,7 @@ import type {
   RatingFactor,
   RatingRelation,
   RatingScores,
+  RatingSummary,
   SharingOption,
   User,
 } from "@/lib/domain/types";
@@ -188,7 +198,11 @@ export function propertyIn(id: string, d: Doc, contact: Doc | null, cities: City
     },
     photos: photosIn(d.photoUrls),
     availableFor: GENDER.in(d.gender) ?? "anyone",
-    contact: { phone: phoneIn(c?.phone) ?? "", whatsapp: phoneIn(c?.whatsapp) },
+    contact: {
+      phone: phoneIn(c?.phone) ?? "",
+      whatsapp: phoneIn(c?.whatsapp),
+      method: CONTACT_METHOD.in(c?.method) ?? "both",
+    },
     furnishing: FURNISHING.in(d.furnishing),
     food: d.food === true,
     amenities: strings(d.amenities)
@@ -202,7 +216,12 @@ export function propertyIn(id: string, d: Doc, contact: Doc | null, cities: City
     expiresAt: date(d.expiresAt),
     availabilityConfirmedAt: date(d.availabilityConfirmedAt),
     viewCount: num(d.totalViews) ?? 0,
-    ratingSummary: emptySummary(), // filled from `reviews` by the adapter
+    ratingSummary: ratingSummaryIn(d.rating),
+    unitId: typeof d.unitId === "string" && d.unitId ? d.unitId : null,
+    availableBeds: num(d.availableBeds),
+    adminBlocked: d.adminBlocked === true,
+    adminBlockReason: typeof d.adminBlockReason === "string" && d.adminBlockReason ? d.adminBlockReason : null,
+    featuredUntil: date(d.featuredUntil),
     createdAt: created,
     updatedAt: date(d.updatedAt) ?? created,
   };
@@ -212,6 +231,8 @@ export function propertyIn(id: string, d: Doc, contact: Doc | null, cities: City
  * Every stored field a Property determines. The adapter writes only the
  * fields that differ from the current document, so Android-only details
  * (pin code, separate landmark, view counters) survive web edits.
+ * `rating`, `unitId` and `availableBeds` are deliberately absent: they are
+ * read-only for the website.
  */
 export function propertyOut(p: Omit<Property, "id">, cities: CityIndex): Doc {
   const { city, state } = cityOut(p.location.city, cities);
@@ -249,8 +270,63 @@ export function propertyOut(p: Omit<Property, "id">, cities: CityIndex): Doc {
 export const contactOut = (p: Pick<Property, "ownerId" | "contact">): Doc => ({
   phone: phoneOut(p.contact.phone),
   whatsapp: phoneOut(p.contact.whatsapp),
+  method: CONTACT_METHOD.out(p.contact.method),
   ownerId: p.ownerId,
 });
+
+/* ------------------------------------------------------------ rating aggregate */
+
+const numIn = (m: Doc, ...keys: string[]) => {
+  for (const k of keys) {
+    const v = num(m[k]);
+    if (v != null) return v;
+  }
+  return null;
+};
+
+/**
+ * The listing's `rating` map, kept up to date by the Worker after each
+ * "rating" event. Reading it replaces loading every review: one listing read
+ * gives its stars. `combined` is the average combined score. A `byFactor`
+ * entry may be the factor's average or `{ sum | average, count }`; both are
+ * accepted until the Worker's format is documented.
+ */
+export function ratingSummaryIn(v: unknown): RatingSummary {
+  const s = emptySummary();
+  if (!v || typeof v !== "object") return s;
+  const m = v as Doc;
+  const count = Math.round(numIn(m, "count") ?? 0);
+  if (count <= 0) return s;
+  s.count = count;
+  for (const [key, raw] of Object.entries((m.byFactor as Doc | undefined) ?? {})) {
+    const f = FACTOR.in(key.toUpperCase());
+    if (!f) continue;
+    if (typeof raw === "number" && Number.isFinite(raw)) {
+      s.factors[f] = { sum: raw * count, count };
+    } else if (raw && typeof raw === "object") {
+      const r = raw as Doc;
+      const n = numIn(r, "count") ?? count;
+      const avg = numIn(r, "average", "avg", "mean");
+      const sum = numIn(r, "sum") ?? (avg != null ? avg * n : null);
+      if (sum != null && n > 0) s.factors[f] = { sum, count: n };
+    }
+  }
+  const combined = numIn(m, "combined", "average");
+  if (combined != null) s.average = round1(combined);
+  else {
+    // No combined score: average of the factor averages.
+    const avgs = Object.values(s.factors).filter((t) => t.count).map((t) => t.sum / t.count);
+    s.average = avgs.length ? round1(avgs.reduce((a, b) => a + b, 0) / avgs.length) : null;
+  }
+  return s;
+}
+
+/** Only for the emulators, where the seed and the server stand in for the Worker. */
+export function ratingSummaryOut(s: RatingSummary): Doc {
+  const byFactor: Record<string, number> = {};
+  for (const [f, t] of Object.entries(s.factors)) if (t.count) byFactor[FACTOR.out(f as RatingFactor)] = round1(t.sum / t.count);
+  return { count: s.count, combined: s.average ?? 0, byFactor };
+}
 
 /* ------------------------------------------------------------ review */
 
@@ -334,6 +410,31 @@ export function ownerOut(o: OwnerSettings): Doc {
   };
 }
 
+function ownerRequestIn(v: unknown): OwnerRequest | null {
+  if (!v || typeof v !== "object") return null;
+  const m = v as Doc;
+  const lat = num(m.latitude);
+  const lng = num(m.longitude);
+  return {
+    name: str(m.name),
+    phone: phoneIn(m.phone) ?? "",
+    address: str(m.address),
+    geo: lat != null && lng != null ? { lat, lng } : null,
+  };
+}
+
+export const ownerRequestOut = (r: OwnerRequest, mapLink: string | null): Doc => ({
+  name: r.name,
+  phone: phoneOut(r.phone),
+  address: r.address,
+  latitude: r.geo?.lat ?? null,
+  longitude: r.geo?.lng ?? null,
+  mapLink,
+});
+
+/** Owner settings the app expects that the web has no setting for (written once, with the request). */
+export const APP_OWNER_DEFAULTS = { enquiryAlerts: true, rentReminders: true } as const;
+
 export function userIn(id: string, d: Doc): User {
   const created = date(d.createdAt) ?? date(d.lastSignInAt) ?? new Date(0);
   return {
@@ -342,6 +443,9 @@ export function userIn(id: string, d: Doc): User {
     email: typeof d.email === "string" ? d.email : null,
     phone: phoneIn(d.phone),
     photoUrl: typeof d.photoUrl === "string" ? d.photoUrl : null,
+    role: parseRole(d.role),
+    ownerRequest: ownerRequestIn(d.ownerRequest),
+    ownerRequestedAt: date(d.ownerRequestedAt),
     // Android: ownerSettings present = owner tools on.
     owner: ownerIn(d.ownerSettings as Doc, true) ?? ownerIn(d.ownerSettingsOff as Doc, false),
     createdAt: created,

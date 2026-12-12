@@ -5,6 +5,8 @@
  *
  * Data lives for the lifetime of the server process.
  */
+import { roleAfterRequest } from "@/lib/domain/owner";
+import { summarize } from "@/lib/domain/rating";
 import { memoryBatch, memoryDocStore } from "../docstore";
 import { randomUUID } from "node:crypto";
 import type { City, Page } from "@/lib/domain/content";
@@ -92,6 +94,21 @@ export function createMemoryRepositories(): Repositories {
         const cur = s.users.get(id);
         if (cur) s.users.set(id, { ...cur, ...clone(patch) });
       },
+      async saveOwnerRequest(id, { request, owner, at }) {
+        const cur = s.users.get(id);
+        if (!cur) return null;
+        const role = roleAfterRequest(cur.role);
+        s.users.set(id, {
+          ...cur,
+          phone: request.phone,
+          owner: clone(owner),
+          ownerRequest: clone(request),
+          role,
+          ownerRequestedAt: role !== cur.role ? at : cur.ownerRequestedAt,
+          updatedAt: at,
+        });
+        return role;
+      },
     },
 
     properties: {
@@ -126,9 +143,9 @@ export function createMemoryRepositories(): Repositories {
           .slice(0, limit)
           .map(clone);
       },
-      async setRatingSummary(id, summary) {
+      async refreshRatingSummary(id) {
         const cur = s.properties.get(id);
-        if (cur) cur.ratingSummary = clone(summary);
+        if (cur) cur.ratingSummary = summarize([...s.ratings.values()].filter((r) => r.propertyId === id));
       },
     },
 

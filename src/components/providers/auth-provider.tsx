@@ -2,6 +2,7 @@
 
 import {
   GoogleAuthProvider,
+  OAuthProvider,
   onIdTokenChanged,
   signInWithPopup,
   signOut as fbSignOut,
@@ -22,6 +23,8 @@ export interface AuthContextValue {
   me: Me | null;
   refreshMe: () => Promise<Me | null>;
   signInWithGoogle: () => Promise<void>;
+  /** Sign in with Apple, as in the app. Apple shares the name only on the first sign-in. */
+  signInWithApple: () => Promise<void>;
   signOut: () => Promise<void>;
   /** Opens the login dialog if needed; resolves true once signed in. */
   requireLogin: (copy?: LoginCopy) => Promise<boolean>;
@@ -71,6 +74,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await refreshMe();
   }, [refreshMe]);
 
+  const signInWithApple = useCallback(async () => {
+    const provider = new OAuthProvider("apple.com");
+    provider.addScope("email");
+    provider.addScope("name");
+    await signInWithPopup(firebaseAuth(), provider);
+    await refreshMe();
+  }, [refreshMe]);
+
   const signOut = useCallback(async () => {
     if (configured) await fbSignOut(firebaseAuth());
     setMe(null);
@@ -95,8 +106,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const value = useMemo<AuthContextValue>(
-    () => ({ ready, configured, user, me, refreshMe, signInWithGoogle, signOut, requireLogin }),
-    [ready, configured, user, me, refreshMe, signInWithGoogle, signOut, requireLogin],
+    () => ({ ready, configured, user, me, refreshMe, signInWithGoogle, signInWithApple, signOut, requireLogin }),
+    [ready, configured, user, me, refreshMe, signInWithGoogle, signInWithApple, signOut, requireLogin],
   );
 
   return (

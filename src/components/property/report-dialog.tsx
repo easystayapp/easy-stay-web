@@ -65,7 +65,7 @@ export function ReportDialog({ propertyId, onClose }: { propertyId: string; onCl
             <Textarea
               id={`${id}-details`}
               value={details}
-              maxLength={1000}
+              maxLength={500}
               placeholder="What happened? Dates, amounts and names help us act faster."
               onChange={(e) => setDetails(e.target.value)}
               className="min-h-20"

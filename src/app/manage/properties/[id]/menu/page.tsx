@@ -1,0 +1,115 @@
+"use client";
+
+import { ArrowLeft, Copy, UtensilsCrossed } from "lucide-react";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useState } from "react";
+import { CardHead, EmptyState, field } from "@/components/admin/ui";
+import { useManage, useManageAction } from "@/components/manage/manage-context";
+import { Screen, Toolbar } from "@/components/manage/ui";
+import { Button } from "@/components/ui/button";
+import { MAX_MENU_ITEMS, MAX_MENU_TIME, MEALS, MENU_DAYS, copyDayToAll, menuDayOf, setMeal } from "@/lib/manage/extras";
+import type { Building, FoodMenuDoc } from "@/lib/manage/models";
+import { findBuilding } from "@/lib/manage/views";
+
+const DAY_LABEL: Record<string, string> = { MON: "Monday", TUE: "Tuesday", WED: "Wednesday", THU: "Thursday", FRI: "Friday", SAT: "Saturday", SUN: "Sunday" };
+const MEAL_LABEL: Record<string, string> = { BREAKFAST: "Breakfast", LUNCH: "Lunch", SNACKS: "Snacks", DINNER: "Dinner" };
+
+export default function FoodMenu() {
+  const { id } = useParams<{ id: string }>();
+  const { data } = useManage();
+  const b = data ? findBuilding(data, id) : null;
+  return (
+    <Screen title="Weekly food menu" description={b ? `${b.building.name}. Shown to tenants and on this property’s listings.` : undefined}>
+      {() => (b ? <Editor key={b.building.id} building={b.building} /> : <EmptyState title="Property not found">It may have been removed on another device.</EmptyState>)}
+    </Screen>
+  );
+}
+
+function Editor({ building }: { building: Building }) {
+  const router = useRouter();
+  const { repo, now } = useManage();
+  const { busy, run } = useManageAction();
+  const [menu, setMenu] = useState<FoodMenuDoc>(building.foodMenu);
+  const [day, setDay] = useState<string>(() => menuDayOf(now));
+  const back = `/manage/properties/${building.id}`;
+
+  const save = async () => {
+    // Trimmed and capped; a meal left blank comes off its day.
+    let clean: FoodMenuDoc = {};
+    for (const d of MENU_DAYS) for (const meal of MEALS) if (menu[d]?.[meal]) clean = setMeal(clean, d, meal, menu[d][meal].items, menu[d][meal].time);
+    if (await run(() => repo.saveFoodMenu(building, clean), "Menu saved.")) router.push(back);
+  };
+
+  if (!building.food) {
+    return <EmptyState title="This property doesn’t serve food">Switch on “Food” in the property’s details to add a menu.</EmptyState>;
+  }
+
+  return (
+    <>
+      <Toolbar>
+        <Link href={back} className="flex items-center gap-1.5 text-sm font-bold"><ArrowLeft className="size-4" aria-hidden /> {building.name}</Link>
+        <Button size="sm" loading={busy} onClick={() => void save()}>Save menu</Button>
+      </Toolbar>
+
+      <div role="group" aria-label="Day" className="admin-card mb-4 inline-flex max-w-full overflow-x-auto rounded-full p-1">
+        {MENU_DAYS.map((d) => {
+          const filled = Object.keys(menu[d] ?? {}).length;
+          return (
+            <button
+              key={d}
+              type="button"
+              aria-pressed={d === day}
+              onClick={() => setDay(d)}
+              className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-bold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${d === day ? "bg-brand text-white" : "text-muted-2 hover:bg-blush hover:text-brand-dark"}`}
+            >
+              {DAY_LABEL[d].slice(0, 3)}
+              <span className="sr-only">: {filled} of 4 meals set</span>
+              {filled > 0 && d !== day && <span aria-hidden className="ml-1.5 inline-block size-1.5 rounded-full bg-ok align-middle" />}
+            </button>
+          );
+        })}
+      </div>
+
+      <section className="admin-card rounded-2xl">
+        <CardHead
+          title={DAY_LABEL[day]}
+          icon={UtensilsCrossed}
+          right={
+            <Button size="xs" variant="ghost" disabled={Object.keys(menu[day] ?? {}).length === 0} onClick={() => setMenu((m) => copyDayToAll(m, day))}>
+              <Copy aria-hidden /> Copy to every day
+            </Button>
+          }
+        />
+        <ul className="divide-y divide-ink/[0.07]">
+          {MEALS.map((meal) => {
+            const entry = menu[day]?.[meal];
+            return (
+              <li key={meal} className="grid gap-3 px-5 py-4 sm:grid-cols-[8rem_minmax(0,1fr)_10rem] sm:items-center">
+                <span className="text-sm font-bold">{MEAL_LABEL[meal]}</span>
+                <input
+                  className={field}
+                  aria-label={`${MEAL_LABEL[meal]} on ${DAY_LABEL[day]}: what is served`}
+                  placeholder="What is served, e.g. Idli, sambar, chutney"
+                  maxLength={MAX_MENU_ITEMS}
+                  value={entry?.items ?? ""}
+                  onChange={(e) => setMenu((m) => (e.target.value === "" ? setMeal(m, day, meal, "", "") : { ...m, [day]: { ...m[day], [meal]: { items: e.target.value, time: entry?.time ?? "" } } }))}
+                />
+                <input
+                  className={field}
+                  aria-label={`${MEAL_LABEL[meal]} on ${DAY_LABEL[day]}: time`}
+                  placeholder="Time, e.g. 8–9:30 am"
+                  maxLength={MAX_MENU_TIME}
+                  disabled={!entry}
+                  value={entry?.time ?? ""}
+                  onChange={(e) => setMenu((m) => ({ ...m, [day]: { ...m[day], [meal]: { items: entry?.items ?? "", time: e.target.value } } }))}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      <p className="mt-3 text-sm text-muted-2">A meal with nothing written is left off that day. Save when the week is done.</p>
+    </>
+  );
+}

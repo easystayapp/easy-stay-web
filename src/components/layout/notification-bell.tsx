@@ -4,6 +4,7 @@ import { Bell, BellOff, CalendarClock, Clock, MessageCircle, ShieldCheck, Triang
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useAuth } from "@/hooks/use-auth";
 import { api, type InboxNotification } from "@/lib/client/api";
 import { cx } from "@/lib/client/cx";
 import type { ReminderItem } from "@/types/api";
@@ -34,7 +35,7 @@ function reminderRow(r: ReminderItem): Row {
     at: new Date(r.at).getTime(),
     title: r.propertyTitle,
     body: expired ? "Expired · hidden from search" : r.kind === "expires_tomorrow" ? "Expires tomorrow · repost to keep enquiries" : `Expires in ${r.daysLeft} days · still available?`,
-    href: "/profile?tab=notifications",
+    href: "/manage/notifications",
     tone: expired ? "warn" : "brand",
     icon: expired ? TriangleAlert : r.kind === "expires_tomorrow" ? Clock : CalendarClock,
     unread: true, // reminders stay until acted on
@@ -67,6 +68,7 @@ function inboxRow(n: InboxNotification): Row {
 export function NotificationBell() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [open, setOpen] = useState(false);
+  const { me } = useAuth();
 
   const load = useCallback(async () => {
     const [rem, inbox] = await Promise.allSettled([api.notifications(), api.inbox()]);
@@ -114,9 +116,12 @@ export function NotificationBell() {
       <PopoverContent align="end" className="w-[min(380px,calc(100vw-24px))] gap-0 p-0">
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <span className="text-[15px] font-extrabold">Notifications</span>
-          <Link href="/profile?tab=notifications" onClick={() => setOpen(false)} className="text-xs font-bold">
-            View all
-          </Link>
+          {/* Listing reminders are an owner's, and live in the Manage dashboard. */}
+          {me?.ownerToolsOn && (
+            <Link href="/manage/notifications" onClick={() => setOpen(false)} className="text-xs font-bold">
+              View all
+            </Link>
+          )}
         </div>
         <div className="max-h-[420px] overflow-y-auto overscroll-contain">
           {rows === null ? (

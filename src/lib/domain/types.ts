@@ -90,6 +90,8 @@ export interface ListingContact {
   phone: string;
   /** Separate WhatsApp number, or null to use `phone`. */
   whatsapp: string | null;
+  /** Buttons seekers get for this listing (missing in old data = both). */
+  method: ContactMethod;
 }
 
 export interface FactorTotals {
@@ -129,6 +131,23 @@ export interface OwnerSettings {
   notify: OwnerNotificationPrefs;
 }
 
+/**
+ * `users.role`, set only by EasyStay in the Firebase console, except
+ * "pending", which a person writes when asking to become an owner.
+ * "admin" is an owner who is also told about new requests.
+ */
+export const USER_ROLES = ["pending", "owner", "admin", "blocked"] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+
+/** What a person sent when asking to list (EasyStay calls them to verify it). */
+export interface OwnerRequest {
+  name: string;
+  /** E.164. */
+  phone: string;
+  address: string;
+  geo: GeoPoint | null;
+}
+
 export interface User {
   id: ID;
   displayName: string;
@@ -136,6 +155,10 @@ export interface User {
   /** Mobile number (E.164) the user gave us, if any. */
   phone: string | null;
   photoUrl: string | null;
+  /** null = an ordinary user (no role saved). */
+  role: UserRole | null;
+  ownerRequest: OwnerRequest | null;
+  ownerRequestedAt: Date | null;
   owner: OwnerSettings | null;
   createdAt: Date;
   updatedAt: Date;
@@ -168,6 +191,19 @@ export interface Property {
   availabilityConfirmedAt: Date | null;
   viewCount: number;
   ratingSummary: RatingSummary;
+  /**
+   * Set when the listing belongs to a room or flat in the app's Manage tab.
+   * Its status and beds follow that room, so the website never changes it.
+   */
+  unitId: ID | null;
+  /** Free beds of a managed PG room (app-managed listings only). */
+  availableBeds: number | null;
+  /** Set by EasyStay: hidden from everyone but the owner. The website never writes it. */
+  adminBlocked: boolean;
+  /** Shown to the owner as "Blocked by EasyStay: {reason}". */
+  adminBlockReason: string | null;
+  /** Featured (shown first, with a chip) while in the future. Written by the Worker only. */
+  featuredUntil: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }

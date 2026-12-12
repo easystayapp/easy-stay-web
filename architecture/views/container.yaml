@@ -1,0 +1,54 @@
+version: 2
+id: container
+type: container
+title: EasyStay — Containers (target)
+audience:
+- senior_architects
+- new_hires
+purpose: Which app serves whom, and how each reaches data under which authorization?
+scope: Three Next.js apps (three Vercel projects), the Flutter app, and shared backends.
+source_model: architecture/model.yaml
+element_ids:
+- seeker
+- tenant
+- owner
+- easystay-admin
+- web-app
+- owner-app
+- admin-app
+- android-app
+- firebase-auth
+- cloud-firestore
+- cloudflare-r2
+- easystay-worker
+- fcm
+relationship_ids:
+- r-seeker-webapp
+- r-tenant-webapp
+- r-owner-ownerapp
+- r-admin-adminapp
+- r-owner-android
+- r-seeker-android
+- r-tenant-android
+- r-webapp-firestore
+- r-webapp-worker
+- r-webapp-auth
+- r-ownerapp-firestore
+- r-ownerapp-worker
+- r-ownerapp-auth
+- r-adminapp-firestore
+- r-adminapp-auth
+- r-android-firestore
+- r-android-auth
+- r-android-worker
+- r-worker-firestore
+- r-worker-r2
+- r-worker-fcm
+- r-fcm-android
+assumptions: []
+unknowns: []
+notes:
+- web-app and owner-app write through the client SDK under the same rules as the app; their servers only relay to the CORS-less Worker.
+- Only admin-app writes with the Admin SDK, after a users.superAdmin check.
+- Shared packages (domain, data, server, ui, firebase) are consumed by all three apps.
+- Mobile App and Worker are containers of the monorepo; Firestore, Auth, R2 and FCM stay external.

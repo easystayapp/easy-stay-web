@@ -1,6 +1,6 @@
 "use client";
 
-import { Heart, MessagesSquare, Plus } from "lucide-react";
+import { Heart, Plus } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -36,29 +36,17 @@ export function SiteHeader() {
             Find a stay
           </Link>
           {ownerOn && (
-            <Link
-              href="/my-listings"
-              aria-current={pathname.startsWith("/my-listings") ? "page" : undefined}
-              className={navLink(pathname.startsWith("/my-listings"))}
-            >
+            <Link href="/manage/listings" className={navLink(false)}>
               My listings
+            </Link>
+          )}
+          {ownerOn && (
+            <Link href="/manage" className={navLink(false)}>
+              Manage properties
             </Link>
           )}
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          {user && (
-            <Link
-              href="/inbox"
-              aria-label="Inbox"
-              aria-current={pathname.startsWith("/inbox") ? "page" : undefined}
-              className={cx(
-                "flex size-11 items-center justify-center rounded-xl transition-colors hover:text-brand",
-                pathname.startsWith("/inbox") ? "bg-blush text-brand" : "text-ink hover:bg-surface",
-              )}
-            >
-              <MessagesSquare aria-hidden className="size-5" />
-            </Link>
-          )}
           {user && <NotificationBell />}
           <Link
             href="/saved"
@@ -75,7 +63,7 @@ export function SiteHeader() {
           {!ready ? (
             <span className="h-11 w-24" />
           ) : user ? (
-            <Link href="/profile" aria-label="Profile" className="flex items-center gap-2.5 text-ink hover:text-ink">
+            <Link href={ownerOn ? "/manage/profile" : "/profile"} aria-label="Profile" className="flex items-center gap-2.5 text-ink hover:text-ink">
               <span className="relative">
                 <Avatar name={me?.displayName || "E"} size={40} />
                 {ownerOn && (
@@ -103,7 +91,7 @@ export function SiteHeader() {
           {/* Primary call to action: owners already have "My listings" and their own Add property button */}
           {!ownerOn && (
             <ButtonLink
-              href={ownerOn ? "/my-listings/new" : "/owner"}
+              href="/owner"
               size="sm"
               aria-label="List property"
               className="ml-1 h-11 gap-1.5 rounded-xl px-4 font-bold shadow-[0_6px_16px_rgba(214,40,67,0.28)] sm:px-5"

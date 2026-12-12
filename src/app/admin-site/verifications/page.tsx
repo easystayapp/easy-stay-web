@@ -1,17 +1,21 @@
 "use client";
 
+import { ExternalLink, FileText, ShieldCheck } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { H1, Note, Panel, Pill, field, useAction, useAdminGet } from "@/components/admin/ui";
+import { CopyId, EmptyState, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, Pill, field, useAction, useAdminGet } from "@/components/admin/ui";
 import { adminFetch, ago } from "@/lib/client/admin-api";
 import type { Verification } from "@/lib/domain/ops";
 
-const LABEL: Record<string, string> = { kyc: "Owner KYC", noc_fire: "Fire NOC", noc_structural: "Structural NOC", noc_electrical: "Electrical NOC", photos: "Photos" };
+const LABEL: Record<string, string> = { kyc: "Owner identity", noc_fire: "Fire NOC", noc_structural: "Structural NOC", noc_electrical: "Electrical NOC", photos: "Listing photos" };
+const DOC: Record<string, string> = { aadhaar: "Aadhaar", pan: "PAN" };
 
 function Item({ v, onDone }: { v: Verification; onDone: () => void }) {
   const [note, setNote] = useState("");
   const [exp, setExp] = useState(v.expiresAt ? new Date(v.expiresAt).toISOString().slice(0, 10) : "");
   const { busy, error, run } = useAction();
+  const isNoc = v.kind.startsWith("noc_");
   const review = (decision: "approve" | "reject") =>
     run(async () => {
       await adminFetch(`/verifications/${encodeURIComponent(v.id)}`, {
@@ -21,20 +25,43 @@ function Item({ v, onDone }: { v: Verification; onDone: () => void }) {
       onDone();
     });
   return (
-    <Panel>
-      <div className="flex flex-wrap items-center gap-2">
-        <b>{LABEL[v.kind]}</b>
-        <Pill>{v.kind === "kyc" ? v.documentType : "listing"}</Pill>
-        <span className="text-xs text-muted-foreground">{v.subjectId} · submitted {ago(v.submittedAt)}</span>
-      </div>
-      <div className="my-2 flex flex-wrap gap-2">
+    <Panel
+      icon={ShieldCheck}
+      title={
+        <span className="flex flex-wrap items-center gap-2">
+          {LABEL[v.kind] ?? v.kind}
+          {v.documentType && <Pill>{DOC[v.documentType] ?? v.documentType}</Pill>}
+        </span>
+      }
+      right={<span className="shrink-0 text-xs text-muted-2">Submitted {ago(v.submittedAt)}</span>}
+    >
+      <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-2">
+        {v.kind === "kyc" ? "Owner" : <Link href={`/listings?id=${encodeURIComponent(v.subjectId)}`}>Listing</Link>}
+        <CopyId id={v.subjectId} />
+      </p>
+
+      <ul className="my-4 flex flex-wrap gap-2">
         {v.files.map((f, i) => (
-          <a key={i} href={f} target="_blank" rel="noreferrer noopener" className="rounded-lg border px-3 py-1.5 text-sm font-semibold">File {i + 1}</a>
+          <li key={i}>
+            <a href={f} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold text-ink no-underline hover:border-input hover:bg-white/50">
+              <FileText className="size-4 text-muted-2" aria-hidden />
+              Document {i + 1}
+              <ExternalLink className="size-3.5 text-muted-2" aria-hidden />
+              <span className="sr-only">(opens in a new tab)</span>
+            </a>
+          </li>
         ))}
-      </div>
-      <div className="grid gap-2 sm:grid-cols-[160px_1fr]">
-        {v.kind.startsWith("noc_") && <input className={field} type="date" value={exp} onChange={(e) => setExp(e.target.value)} title="NOC expiry date" />}
-        <input className={`${field} sm:col-start-2`} placeholder="Note (required to reject)" value={note} onChange={(e) => setNote(e.target.value)} />
+      </ul>
+
+      <div className={`grid gap-3 ${isNoc ? "sm:grid-cols-[180px_1fr]" : ""}`}>
+        {isNoc && (
+          <Field label="Valid until">
+            <input className={field} type="date" value={exp} onChange={(e) => setExp(e.target.value)} />
+          </Field>
+        )}
+        <Field label="Note to the owner" hint="Needed to reject. The owner sees it.">
+          <input className={field} value={note} onChange={(e) => setNote(e.target.value)} />
+        </Field>
       </div>
       <div className="mt-3 flex gap-2">
         <Button size="sm" disabled={busy} onClick={() => review("approve")}>Approve</Button>
@@ -46,13 +73,18 @@ function Item({ v, onDone }: { v: Verification; onDone: () => void }) {
 }
 
 export default function Verifications() {
-  const { data, error, reload } = useAdminGet<{ items: Verification[] }>("/verifications");
+  const { data, error, loading, reload } = useAdminGet<{ items: Verification[] }>("/verifications");
   return (
     <>
-      <H1>Verification queue</H1>
-      {error && <p className="text-red-600">{error}</p>}
-      {data?.items.length === 0 && <Panel>Nothing waiting. 🎉</Panel>}
-      {data?.items.map((v) => <Item key={v.id} v={v} onDone={reload} />)}
+      <PageHeader title="Verification queue" description="Identity documents and NOCs owners uploaded on the website. Open each file, then approve or reject it." />
+      {error && <ErrorCallout>Couldn’t load the queue: {error}</ErrorCallout>}
+      {loading && !data ? (
+        <ListSkeleton />
+      ) : data?.items.length === 0 ? (
+        <EmptyState title="Nothing to review">New uploads appear here as soon as an owner submits them.</EmptyState>
+      ) : (
+        data?.items.map((v) => <Item key={v.id} v={v} onDone={reload} />)
+      )}
     </>
   );
 }

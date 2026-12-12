@@ -2,6 +2,7 @@
 import { greetingFor, popularLocalities, type Catalog, type Page } from "@/lib/domain/content";
 import type { PropertyType } from "@/lib/domain/types";
 import type { Repositories } from "../repositories";
+import { LEGAL_PAGES } from "../seed/legal";
 
 const TTL_MS = 60_000;
 const g = globalThis as unknown as { __easyStayCatalog?: { at: number; value: Promise<Catalog> } };
@@ -52,6 +53,16 @@ export async function greeting(repos: Repositories, type: PropertyType): Promise
   return greetingFor((await getCatalog(repos)).greetings, type);
 }
 
-export function getPage(repos: Repositories, slug: string): Promise<Page | null> {
-  return repos.content.getPage(slug);
+/**
+ * A page's text. Terms, privacy and delete-account always come from code
+ * (`seed/legal.ts`) so they match what the app links to; the rest from the CMS.
+ */
+export async function getPage(repos: Repositories, slug: string): Promise<Page | null> {
+  return legalPage(slug) ?? repos.content.getPage(slug);
+}
+
+/** Terms, privacy or delete-account, straight from code: no database needed. Null for other slugs. */
+export function legalPage(slug: string): Page | null {
+  const legal = LEGAL_PAGES.find((p) => p.slug === slug);
+  return legal ? structuredClone(legal) : null;
 }

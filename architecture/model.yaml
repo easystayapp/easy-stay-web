@@ -1,0 +1,1530 @@
+version: 2
+system_name: EasyStay
+repo_archetype: full_stack_product
+elements:
+- id: seeker
+  name: Seeker
+  aliases:
+  - Guest
+  kind: person
+  c4_level: context
+  description: Someone looking for a PG / room / flat; may browse as a guest.
+  responsibility: Searches, saves, contacts owners, books visits, joins waitlists, sets alerts, rates, reports.
+  technology: ''
+  owned_data: []
+  system_of_record: []
+  runtime_boundary: external
+  deployable: false
+  external: true
+  parent_id: ''
+  source_paths:
+  - plan://feature-inventory/A
+  tags:
+  - actor
+  confidence: confirmed
+  evidence_ids:
+  - req-parity
+  - ev-flutter-overview
+- id: tenant
+  name: Tenant
+  aliases:
+  - Linked tenant
+  - My Stay user
+  kind: person
+  c4_level: context
+  description: A person linked to their stay with the owner's 6-digit invite code.
+  responsibility: Pays rent by UPI, raises complaints, reads notices, gives move-out notice, marks away days and meals.
+  technology: ''
+  owned_data: []
+  system_of_record: []
+  runtime_boundary: external
+  deployable: false
+  external: true
+  parent_id: ''
+  source_paths:
+  - plan://feature-inventory/B
+  tags:
+  - actor
+  confidence: confirmed
+  evidence_ids:
+  - req-parity
+  - ev-flutter-overview
+- id: owner
+  name: Property Owner / Caretaker
+  aliases:
+  - Owner
+  - Caretaker
+  kind: person
+  c4_level: context
+  description: A verified owner (users.role owner|admin with ownerSettings), or a caretaker working for one building on the owner's Multi-user
+    plan.
+  responsibility: Lists places; manages buildings, rooms, tenants, rent, complaints, notices; premium tools.
+  technology: ''
+  owned_data: []
+  system_of_record: []
+  runtime_boundary: external
+  deployable: false
+  external: true
+  parent_id: ''
+  source_paths:
+  - plan://feature-inventory/C
+  tags:
+  - actor
+  confidence: confirmed
+  evidence_ids:
+  - req-parity
+  - ev-rules
+- id: easystay-admin
+  name: EasyStay Team (super admin)
+  aliases:
+  - Ops
+  - superAdmin
+  kind: person
+  c4_level: context
+  description: Team member with users.superAdmin == true (set only in the Firebase console).
+  responsibility: Approve/reject owners, block listings and users, activate plans, handle reports.
+  technology: ''
+  owned_data: []
+  system_of_record: []
+  runtime_boundary: external
+  deployable: false
+  external: true
+  parent_id: ''
+  source_paths:
+  - plan://feature-inventory/D
+  tags:
+  - actor
+  confidence: strong_inference
+  evidence_ids:
+  - ev-admin-guide
+  - q2-admin-model
+- id: easystay-web
+  name: EasyStay Platform (monorepo)
+  aliases:
+  - easystay monorepo
+  kind: software_system
+  c4_level: context
+  description: 'One monorepo: three Next.js apps (easystay.in, owner.easystay.in, admin.easystay.in), the Flutter mobile app, the Cloudflare Worker,
+    and the canonical Firestore rules with tests.'
+  responsibility: Every EasyStay surface (web and mobile) and its backend logic.
+  technology: Next.js 16, React 19, Turborepo, npm workspaces, Vercel
+  owned_data: []
+  system_of_record: []
+  runtime_boundary: deployable
+  deployable: true
+  external: false
+  parent_id: ''
+  source_paths:
+  - plan://design/5
+  tags:
+  - system-of-interest
+  confidence: confirmed
+  evidence_ids:
+  - dec-monorepo
+  - req-parity
+- id: web-app
+  name: Public Web App (apps/web)
+  aliases:
+  - easystay.in
+  kind: container
+  c4_level: container
+  description: easystay.in. Public pages server-rendered (ISR, Worker feed); seeker actions and My Stay as client screens writing through the
+    Firestore client SDK under the shared rules. Successor of today's single deployment (same Vercel project).
+  responsibility: Marketplace, seeker actions, tenant My Stay, account deletion, legal pages.
+  technology: Next.js 16, Firebase JS SDK, firebase-admin (read-only rendering)
+  owned_data:
+  - Cached city feed (derived)
+  system_of_record: []
+  runtime_boundary: deployable
+  deployable: true
+  external: false
+  parent_id: ''
+  source_paths:
+  - plan://design/6.2
+  tags:
+  - vercel
+  confidence: confirmed
+  evidence_ids:
+  - dec-monorepo
+  - dec-one-rulebook
+  - ev-website-guide
+- id: owner-app
+  name: Owner App (apps/owner)
+  aliases:
+  - owner.easystay.in
+  kind: container
+  c4_level: container
+  description: owner.easystay.in. Browser app on the Firestore client SDK under the shared rules; ports the Flutter owner/caretaker screens and
+    repository writes exactly. Server side only relays Worker calls with the caller's token (no service account).
+  responsibility: My listings, Manage, rent, tenants, premium tools, caretakers, plans.
+  technology: Next.js 16 (client components), Firebase JS SDK
+  owned_data: []
+  system_of_record: []
+  runtime_boundary: deployable
+  deployable: true
+  external: false
+  parent_id: ''
+  source_paths:
+  - plan://design/6.3
+  tags:
+  - vercel
+  - new
+  confidence: confirmed
+  evidence_ids:
+  - req-owner-parity
+  - dec-one-rulebook
+- id: admin-app
+  name: Admin App (apps/admin)
+  aliases:
+  - admin.easystay.in
+  kind: container
+  c4_level: container
+  description: admin.easystay.in. Team dashboard; browser never touches Firestore; server routes check users.superAdmin and make exactly the admin
+    guide's console writes with the Admin SDK.
+  responsibility: Owner requests, property/user blocking, plan activation, reports, overview, admin log.
+  technology: Next.js 16, firebase-admin
+  owned_data:
+  - adminLog
+  - planPayments
+  system_of_record:
+  - adminLog
+  - planPayments
+  runtime_boundary: deployable
+  deployable: true
+  external: false
+  parent_id: ''
+  source_paths:
+  - plan://design/6.5
+  tags:
+  - vercel
+  confidence: strong_inference
+  evidence_ids:
+  - ev-admin-guide
+  - q2-admin-model
+- id: owner-gate
+  name: Owner & Caretaker Gate
+  aliases: []
+  kind: component
+  c4_level: component
+  description: Listens to users/{uid}; owner = ownerSettings && role in {owner,admin}; shows pending/rejected/blocked; caretakers enter via accepted
+    invites, scoped to buildings they manage.
+  responsibility: Decide what to show (the rules decide what is allowed).
+  technology: React
+  owned_data: []
+  system_of_record: []
+  runtime_boundary: internal_module
+  deployable: false
+  external: false
+  parent_id: owner-app
+  source_paths:
+  - plan://design/6.3
+  tags: []
+  confidence: confirmed
+  evidence_ids:
+  - ev-website-guide
+  - ev-rules
+- id: owner-listings-ui
+  name: My Listings & Visits
+  aliases: []
+  kind: component
+  c4_level: component
+  description: Owner request, listings add/edit/pause/rented/repost/delete, statistics, insights, feature, owner settings, visits, waitlist names.
+  responsibility: Listing lifecycle and leads.
+  technology: React
+  owned_data: []
+  system_of_record: []
+  runtime_boundary: internal_module
+  deployable: false
+  external: false
+  parent_id: owner-app
+  source_paths:
+  - plan://feature-inventory/C1-C7
+  tags: []
+  confidence: confirmed
+  evidence_ids:
+  - req-owner-parity
+- id: manage-ui
+  name: Manage
+  aliases: []
+  kind: component
+  c4_level: component
+  description: Buildings, rooms, beds, tenants, invites, rent dashboard, UPI confirmations, move-outs, history, deposit, photos, complaints, notices,
+    house info, food menu, away/meals.
+  responsibility: Property management (free tier).
+  technology: React
+  owned_data: []
+  system_of_record: []
+  runtime_boundary: internal_module
+  deployable: false
+  external: false
+  parent_id: owner-app
+  source_paths:
+  - plan://feature-inventory/C8-C18
+  tags: []
+  confidence: confirmed
+  evidence_ids:
+  - req-owner-parity
+- id: premium-ui
+  name: Premium, Caretakers & Plans
+  aliases: []
+  kind: component
+  c4_level: component
+  description: Electricity, expenses/profit + export, analytics, staff, inventory, rent agreement PDF, tenant documents, caretakers, plans; locked
+    when no trial/plan (premiumOn).
+  responsibility: Paid features and team access.
+  technology: React, browser PDF/CSV/charts
+  owned_data: []
+  system_of_record: []
+  runtime_boundary: internal_module
+  deployable: false
+  external: false
+  parent_id: owner-app
+  source_paths:
+  - plan://feature-inventory/C19-C27
+  tags: []
+  confidence: confirmed
+  evidence_ids:
+  - req-owner-parity
+  - ev-plans-guide
+- id: owner-data-layer
+  name: Data Layer (packages/data)
+  aliases:
+  - port of lib/data/firebase_*_repository.dart
+  kind: component
+  c4_level: component
+  description: Typed Firestore hooks and write helpers, each a line-by-line port of a Flutter repository method (same fields, batches, transactions),
+    followed by the same Worker event. Shared package, also used by web-app.
+  responsibility: Write data exactly as the app does.
+  technology: Firebase JS SDK, TypeScript
+  owned_data:
+  - Firestore offline cache (browser)
+  system_of_record: []
+  runtime_boundary: internal_module
+  deployable: false
+  external: false
+  parent_id: owner-app
+  source_paths:
+  - plan://design/6.1
+  - plan://design/6.4
+  tags:
+  - shared
+  confidence: confirmed
+  evidence_ids:
+  - dec-one-rulebook
+  - dec-exact-port
+- id: owner-worker-relay
+  name: Worker Relay
+  aliases:
+  - /api/worker/[...path]
+  kind: component
+  c4_level: component
+  description: Server route forwarding events, uploads (browser-resized, < 1.5 MB), photo deletes and doc reads to the Worker with the caller's
+    Authorization header. Shared handler from packages/server.
+  responsibility: Bridge to the CORS-less Worker.
+  technology: Next.js Route Handler
+  owned_data: []
+  system_of_record: []
+  runtime_boundary: internal_module
+  deployable: false
+  external: false
+  parent_id: owner-app
+  source_paths:
+  - plan://design/6.1
+  tags:
+  - shared
+  confidence: confirmed
+  evidence_ids:
+  - ev-website-guide
+  - con-vercel-body
+- id: public-site-ui
+  name: Public Pages (SSR/ISR)
+  aliases:
+  - (site) route group
+  kind: component
+  c4_level: component
+  description: Home, city/area, search with list/map, listing page (featured, food menu, beds, Full), guides, legal pages incl. /delete-account.
+  responsibility: SEO-facing browsing.
+  technology: React Server Components
+  owned_data: []
+  system_of_record: []
+  runtime_boundary: internal_module
+  deployable: false
+  external: false
+  parent_id: web-app
+  source_paths:
+  - src/app/(site)
+  - plan://feature-inventory/A
+  tags: []
+  confidence: confirmed
+  evidence_ids:
+  - ev-website-guide
+- id: seeker-actions-ui
+  name: Seeker Actions
+  aliases: []
+  kind: component
+  c4_level: component
+  description: Save, contact, view count, rate, visits, waitlist, alerts, report, inbox, notification settings, account and deletion.
+  responsibility: Signed-in seeker features.
+  technology: React client components
+  owned_data: []
+  system_of_record: []
+  runtime_boundary: internal_module
+  deployable: false
+  external: false
+  parent_id: web-app
+  source_paths:
+  - plan://feature-inventory/A5-A15
+  tags: []
+  confidence: confirmed
+  evidence_ids:
+  - ev-website-guide
+  - req-parity
+- id: my-stay-ui
+  name: My Stay
+  aliases:
+  - /my-stay
+  kind: component
+  c4_level: component
+  description: Link stay, rent due + UPI pay + I've paid, complaints, notices, move-out notice, stay photos, away/meals, house info, electricity
+    view, rate stay.
+  responsibility: Tenant features.
+  technology: React client components
+  owned_data: []
+  system_of_record: []
+  runtime_boundary: internal_module
+  deployable: false
+  external: false
+  parent_id: web-app
+  source_paths:
+  - plan://feature-inventory/B
+  tags:
+  - new
+  confidence: confirmed
+  evidence_ids:
+  - req-parity
+- id: web-data-layer
+  name: Data Layer (packages/data)
+  aliases: []
+  kind: component
+  c4_level: component
+  description: 'Same shared package as in owner-app: typed hooks + exact ports of the app''s writes.'
+  responsibility: Write data exactly as the app does.
+  technology: Firebase JS SDK
+  owned_data: []
+  system_of_record: []
+  runtime_boundary: internal_module
+  deployable: false
+  external: false
+  parent_id: web-app
+  source_paths:
+  - plan://design/6.1
+  tags:
+  - shared
+  confidence: confirmed
+  evidence_ids:
+  - dec-one-rulebook
+- id: web-worker-relay
+  name: Worker Relay + Feed Cache
+  aliases: []
+  kind: component
+  c4_level: component
+  description: Relays events/uploads/photo deletes to the Worker; fetches and caches GET /feed for city pages (revalidate 60).
+  responsibility: Bridge to the Worker; cheap browsing.
+  technology: Next.js Route Handler, fetch cache
+  owned_data:
+  - Cached feed
+  system_of_record: []
+  runtime_boundary: internal_module
+  deployable: false
+  external: false
+  parent_id: web-app
+  source_paths:
+  - plan://design/6.1
+  - plan://design/6.2
+  tags:
+  - shared
+  confidence: confirmed
+  evidence_ids:
+  - ev-website-guide
+- id: admin-console-ui
+  name: Admin Screens
+  aliases:
+  - admin-site
+  kind: component
+  c4_level: component
+  description: Owner requests, properties, users, plan requests, reports, overview.
+  responsibility: Team operations UI.
+  technology: React
+  owned_data: []
+  system_of_record: []
+  runtime_boundary: internal_module
+  deployable: false
+  external: false
+  parent_id: admin-app
+  source_paths:
+  - plan://design/6.5
+  tags: []
+  confidence: strong_inference
+  evidence_ids:
+  - ev-admin-guide
+- id: admin-api
+  name: Admin API (superAdmin-checked)
+  aliases:
+  - /api/admin/*
+  kind: component
+  c4_level: component
+  description: 'Server routes: verify ID token, require users.superAdmin == true on every request, write exactly the guide''s fields, log to adminLog.'
+  responsibility: Privileged writes for the team.
+  technology: Next.js Route Handlers, firebase-admin
+  owned_data: []
+  system_of_record: []
+  runtime_boundary: internal_module
+  deployable: false
+  external: false
+  parent_id: admin-app
+  source_paths:
+  - plan://design/6.5
+  tags: []
+  confidence: strong_inference
+  evidence_ids:
+  - ev-admin-guide
+  - q2-admin-model
+- id: android-app
+  name: Mobile App (apps/mobile, Flutter)
+  aliases:
+  - easystay_flutter
+  - Android + iOS app
+  kind: container
+  c4_level: container
+  description: Flutter app (Android + iOS) moved into the monorepo after launch (today ~/easystay_flutter). Product reference for every web feature;
+    writes via client SDK under the shared rules.
+  responsibility: Mobile experience for seekers, tenants, owners and caretakers.
+  technology: Flutter, cloud_firestore, firebase_auth, FCM
+  owned_data: []
+  system_of_record: []
+  runtime_boundary: deployable
+  deployable: true
+  external: false
+  parent_id: ''
+  source_paths:
+  - plan://flutter/lib
+  tags:
+  - first-party
+  - monorepo
+  confidence: confirmed
+  evidence_ids:
+  - ev-flutter-overview
+  - dec-q1-c
+- id: firebase-auth
+  name: Firebase Authentication
+  aliases: []
+  kind: external_system
+  c4_level: context
+  description: Google + Apple sign-in for app and web; sessions per origin (separate logins per site).
+  responsibility: Identity and ID tokens.
+  technology: Firebase Auth
+  owned_data:
+  - Accounts
+  system_of_record:
+  - Identity
+  runtime_boundary: external
+  deployable: false
+  external: true
+  parent_id: ''
+  source_paths:
+  - plan://design/6.1
+  tags: []
+  confidence: confirmed
+  evidence_ids:
+  - dec-separate-logins
+- id: cloud-firestore
+  name: Cloud Firestore (easy-stay-b8014)
+  aliases:
+  - Firestore
+  kind: external_system
+  c4_level: context
+  description: One database for app, web, admin and Worker. Security Rules are the single authorization contract for every user-originated write;
+    Admin SDK use is limited to admin and read-only rendering.
+  responsibility: System of record for all business data.
+  technology: Cloud Firestore + Security Rules (one canonical, tested copy)
+  owned_data:
+  - users (+inbox)
+  - properties (+private/contact)
+  - reviews
+  - visits
+  - waitlist
+  - reports
+  - buildings (+private/payment, +private/house)
+  - units
+  - tenancies
+  - invites
+  - rentMonths
+  - complaints (+messages)
+  - notices
+  - away
+  - mealSkips
+  - meterReadings
+  - expenses
+  - staff
+  - inventory
+  - tenantDocs
+  - planRequests
+  - adminLog
+  - planPayments
+  system_of_record:
+  - All business entities
+  runtime_boundary: data_store
+  deployable: false
+  external: true
+  parent_id: ''
+  source_paths:
+  - firestore.rules
+  - plan://design/7
+  tags:
+  - shared-db
+  confidence: confirmed
+  evidence_ids:
+  - ev-rules
+  - dec-one-rulebook
+- id: cloudflare-r2
+  name: Cloudflare R2
+  aliases: []
+  kind: external_system
+  c4_level: context
+  description: Photos and documents, reached only through the Worker (uploads, files, private docs).
+  responsibility: Binary storage.
+  technology: R2
+  owned_data:
+  - Listing, complaint, stay, payment, meter photos; tenant documents
+  system_of_record:
+  - Uploaded files
+  runtime_boundary: data_store
+  deployable: false
+  external: true
+  parent_id: ''
+  source_paths:
+  - plan://flutter/backend/worker/src/photos.ts
+  tags: []
+  confidence: confirmed
+  evidence_ids:
+  - ev-website-guide
+- id: easystay-worker
+  name: EasyStay Worker (apps/worker)
+  aliases:
+  - easystay-worker.easystayapp.workers.dev
+  kind: container
+  c4_level: container
+  description: Cloudflare Worker moved into the monorepo (today backend/worker), deployed by CI with wrangler. Uploads, feed, docs, 24 event types,
+    scheduled jobs; owns Worker-only fields. No CORS.
+  responsibility: Privileged writes, side effects, notifications, scheduled jobs.
+  technology: Cloudflare Workers, Firestore REST, FCM
+  owned_data:
+  - 'Derived: rating, contacted, contactCount, featuredUntil, teamUntil, members, tenantUids, linkedUid, trialEndsAt, feed'
+  system_of_record: []
+  runtime_boundary: deployable
+  deployable: true
+  external: false
+  parent_id: ''
+  source_paths:
+  - plan://flutter/backend/worker/src
+  tags:
+  - first-party
+  - monorepo
+  - cloudflare
+  confidence: confirmed
+  evidence_ids:
+  - ev-website-guide
+  - ev-worker-src
+  - dec-q1-c
+- id: fcm
+  name: Firebase Cloud Messaging
+  aliases:
+  - Push
+  kind: external_system
+  c4_level: context
+  description: Push notifications to the mobile app, sent by the Worker. Web push postponed (web uses the inbox).
+  responsibility: Push delivery.
+  technology: FCM
+  owned_data: []
+  system_of_record: []
+  runtime_boundary: external
+  deployable: false
+  external: true
+  parent_id: ''
+  source_paths:
+  - plan://flutter/backend/worker/src/push.ts
+  tags: []
+  confidence: confirmed
+  evidence_ids:
+  - ev-worker-src
+relationships:
+- id: r-seeker-web
+  source_id: seeker
+  target_id: easystay-web
+  label: easystay.in
+  interaction_type: uses
+  directionality: unidirectional
+  sync_async: human
+  protocol: https
+  data_objects:
+  - listings
+  - visits
+  - alerts
+  confidence: confirmed
+  evidence_ids:
+  - req-parity
+- id: r-tenant-web
+  source_id: tenant
+  target_id: easystay-web
+  label: easystay.in/my-stay
+  interaction_type: uses
+  directionality: unidirectional
+  sync_async: human
+  protocol: https
+  data_objects:
+  - rent
+  - complaints
+  confidence: confirmed
+  evidence_ids:
+  - req-parity
+- id: r-owner-web
+  source_id: owner
+  target_id: easystay-web
+  label: owner.easystay.in
+  interaction_type: uses
+  directionality: unidirectional
+  sync_async: human
+  protocol: https
+  data_objects:
+  - listings
+  - buildings
+  - tenancies
+  confidence: confirmed
+  evidence_ids:
+  - req-owner-parity
+- id: r-admin-web
+  source_id: easystay-admin
+  target_id: easystay-web
+  label: admin.easystay.in
+  interaction_type: uses
+  directionality: unidirectional
+  sync_async: human
+  protocol: https
+  data_objects:
+  - owner requests
+  - plans
+  - reports
+  confidence: confirmed
+  evidence_ids:
+  - ev-admin-guide
+- id: r-owner-android
+  source_id: owner
+  target_id: android-app
+  label: Manage on phone
+  interaction_type: uses
+  directionality: unidirectional
+  sync_async: human
+  protocol: n_a
+  data_objects:
+  - buildings
+  - tenancies
+  - rent
+  confidence: confirmed
+  evidence_ids:
+  - ev-flutter-overview
+- id: r-seeker-android
+  source_id: seeker
+  target_id: android-app
+  label: Browse on phone
+  interaction_type: uses
+  directionality: unidirectional
+  sync_async: human
+  protocol: n_a
+  data_objects:
+  - listings
+  confidence: confirmed
+  evidence_ids:
+  - ev-flutter-overview
+- id: r-tenant-android
+  source_id: tenant
+  target_id: android-app
+  label: My Stay on phone
+  interaction_type: uses
+  directionality: unidirectional
+  sync_async: human
+  protocol: n_a
+  data_objects:
+  - rent
+  confidence: confirmed
+  evidence_ids:
+  - ev-flutter-overview
+- id: r-android-firestore
+  source_id: android-app
+  target_id: cloud-firestore
+  label: Client SDK under Security Rules
+  interaction_type: writes
+  directionality: bidirectional
+  sync_async: sync
+  protocol: grpc
+  data_objects:
+  - all user-originated data
+  confidence: confirmed
+  evidence_ids:
+  - ev-rules
+- id: r-android-auth
+  source_id: android-app
+  target_id: firebase-auth
+  label: Google / Apple sign-in
+  interaction_type: authenticates_with
+  directionality: unidirectional
+  sync_async: sync
+  protocol: https
+  data_objects:
+  - ID token
+  confidence: confirmed
+  evidence_ids:
+  - ev-flutter-overview
+- id: r-android-worker
+  source_id: android-app
+  target_id: easystay-worker
+  label: Uploads, feed, events (direct)
+  interaction_type: calls
+  directionality: unidirectional
+  sync_async: sync
+  protocol: https
+  data_objects:
+  - events
+  - photos
+  confidence: confirmed
+  evidence_ids:
+  - ev-worker-src
+- id: r-worker-firestore
+  source_id: easystay-worker
+  target_id: cloud-firestore
+  label: 'Service account: Worker-only fields, jobs'
+  interaction_type: writes
+  directionality: bidirectional
+  sync_async: async
+  protocol: https
+  data_objects:
+  - rating
+  - contacted
+  - teamUntil
+  - members
+  - trialEndsAt
+  confidence: confirmed
+  evidence_ids:
+  - ev-worker-src
+- id: r-worker-r2
+  source_id: easystay-worker
+  target_id: cloudflare-r2
+  label: Store and serve files
+  interaction_type: stores
+  directionality: bidirectional
+  sync_async: sync
+  protocol: s3
+  data_objects:
+  - photos
+  - documents
+  confidence: confirmed
+  evidence_ids:
+  - ev-worker-src
+- id: r-worker-fcm
+  source_id: easystay-worker
+  target_id: fcm
+  label: Send push
+  interaction_type: publishes
+  directionality: unidirectional
+  sync_async: async
+  protocol: https
+  data_objects:
+  - notifications
+  confidence: confirmed
+  evidence_ids:
+  - ev-worker-src
+- id: r-fcm-android
+  source_id: fcm
+  target_id: android-app
+  label: Deliver push
+  interaction_type: publishes
+  directionality: unidirectional
+  sync_async: async
+  protocol: https
+  data_objects:
+  - notifications
+  confidence: confirmed
+  evidence_ids:
+  - ev-worker-src
+- id: r-seeker-webapp
+  source_id: seeker
+  target_id: web-app
+  label: easystay.in
+  interaction_type: uses
+  directionality: unidirectional
+  sync_async: human
+  protocol: https
+  data_objects: []
+  confidence: confirmed
+  evidence_ids:
+  - req-parity
+- id: r-tenant-webapp
+  source_id: tenant
+  target_id: web-app
+  label: /my-stay
+  interaction_type: uses
+  directionality: unidirectional
+  sync_async: human
+  protocol: https
+  data_objects: []
+  confidence: confirmed
+  evidence_ids:
+  - req-parity
+- id: r-owner-ownerapp
+  source_id: owner
+  target_id: owner-app
+  label: owner.easystay.in
+  interaction_type: uses
+  directionality: unidirectional
+  sync_async: human
+  protocol: https
+  data_objects: []
+  confidence: confirmed
+  evidence_ids:
+  - req-owner-parity
+- id: r-admin-adminapp
+  source_id: easystay-admin
+  target_id: admin-app
+  label: admin.easystay.in
+  interaction_type: uses
+  directionality: unidirectional
+  sync_async: human
+  protocol: https
+  data_objects: []
+  confidence: confirmed
+  evidence_ids:
+  - ev-admin-guide
+- id: r-webapp-firestore
+  source_id: web-app
+  target_id: cloud-firestore
+  label: Client SDK under rules (seeker/tenant writes); read-only server rendering
+  interaction_type: writes
+  directionality: bidirectional
+  sync_async: sync
+  protocol: grpc
+  data_objects:
+  - users
+  - reviews
+  - visits
+  - waitlist
+  - reports
+  - complaints
+  - away
+  - mealSkips
+  confidence: confirmed
+  evidence_ids:
+  - dec-one-rulebook
+- id: r-webapp-worker
+  source_id: web-app
+  target_id: easystay-worker
+  label: 'Server relay: events, uploads, photos; feed (cached)'
+  interaction_type: calls
+  directionality: unidirectional
+  sync_async: sync
+  protocol: https
+  data_objects:
+  - events
+  - feed
+  confidence: confirmed
+  evidence_ids:
+  - ev-website-guide
+- id: r-webapp-auth
+  source_id: web-app
+  target_id: firebase-auth
+  label: Google / Apple sign-in (own origin)
+  interaction_type: authenticates_with
+  directionality: unidirectional
+  sync_async: sync
+  protocol: https
+  data_objects:
+  - ID token
+  confidence: confirmed
+  evidence_ids:
+  - dec-separate-logins
+- id: r-ownerapp-firestore
+  source_id: owner-app
+  target_id: cloud-firestore
+  label: Client SDK under the same rules (exact ports of app writes)
+  interaction_type: writes
+  directionality: bidirectional
+  sync_async: sync
+  protocol: grpc
+  data_objects:
+  - properties
+  - buildings
+  - units
+  - tenancies
+  - rentMonths
+  - notices
+  - expenses
+  confidence: confirmed
+  evidence_ids:
+  - dec-one-rulebook
+  - dec-exact-port
+- id: r-ownerapp-worker
+  source_id: owner-app
+  target_id: easystay-worker
+  label: Server relay with caller token
+  interaction_type: calls
+  directionality: unidirectional
+  sync_async: sync
+  protocol: https
+  data_objects:
+  - events
+  - uploads
+  - docs
+  confidence: confirmed
+  evidence_ids:
+  - ev-website-guide
+- id: r-ownerapp-auth
+  source_id: owner-app
+  target_id: firebase-auth
+  label: Google / Apple sign-in (own origin)
+  interaction_type: authenticates_with
+  directionality: unidirectional
+  sync_async: sync
+  protocol: https
+  data_objects:
+  - ID token
+  confidence: confirmed
+  evidence_ids:
+  - dec-separate-logins
+- id: r-adminapp-firestore
+  source_id: admin-app
+  target_id: cloud-firestore
+  label: Admin SDK after superAdmin check
+  interaction_type: writes
+  directionality: bidirectional
+  sync_async: sync
+  protocol: grpc
+  data_objects:
+  - users.role
+  - adminBlocked
+  - users.plan
+  - reports.status
+  - adminLog
+  confidence: strong_inference
+  evidence_ids:
+  - ev-admin-guide
+  - q2-admin-model
+- id: r-adminapp-auth
+  source_id: admin-app
+  target_id: firebase-auth
+  label: Google sign-in (own origin)
+  interaction_type: authenticates_with
+  directionality: unidirectional
+  sync_async: sync
+  protocol: https
+  data_objects:
+  - ID token
+  confidence: confirmed
+  evidence_ids:
+  - dec-separate-logins
+- id: r-owner-gate
+  source_id: owner
+  target_id: owner-gate
+  label: Signs in
+  interaction_type: uses
+  directionality: unidirectional
+  sync_async: human
+  protocol: https
+  data_objects: []
+  confidence: confirmed
+  evidence_ids:
+  - req-owner-parity
+- id: r-gate-listings
+  source_id: owner-gate
+  target_id: owner-listings-ui
+  label: Approved owner
+  interaction_type: renders
+  directionality: unidirectional
+  sync_async: sync
+  protocol: in_process
+  data_objects: []
+  confidence: confirmed
+  evidence_ids:
+  - ev-website-guide
+- id: r-gate-manage
+  source_id: owner-gate
+  target_id: manage-ui
+  label: Owner or caretaker (scoped)
+  interaction_type: renders
+  directionality: unidirectional
+  sync_async: sync
+  protocol: in_process
+  data_objects: []
+  confidence: confirmed
+  evidence_ids:
+  - ev-rules
+- id: r-gate-premium
+  source_id: owner-gate
+  target_id: premium-ui
+  label: Trial or plan active
+  interaction_type: renders
+  directionality: unidirectional
+  sync_async: sync
+  protocol: in_process
+  data_objects: []
+  confidence: confirmed
+  evidence_ids:
+  - ev-plans-guide
+- id: r-gate-data
+  source_id: owner-gate
+  target_id: owner-data-layer
+  label: Listen to users/{uid}
+  interaction_type: reads
+  directionality: unidirectional
+  sync_async: sync
+  protocol: in_process
+  data_objects:
+  - users
+  confidence: confirmed
+  evidence_ids:
+  - ev-website-guide
+- id: r-listings-data
+  source_id: owner-listings-ui
+  target_id: owner-data-layer
+  label: Listing / visit writes
+  interaction_type: calls
+  directionality: unidirectional
+  sync_async: sync
+  protocol: in_process
+  data_objects:
+  - properties
+  - visits
+  confidence: confirmed
+  evidence_ids:
+  - dec-exact-port
+- id: r-manage-data
+  source_id: manage-ui
+  target_id: owner-data-layer
+  label: Management transactions
+  interaction_type: calls
+  directionality: unidirectional
+  sync_async: sync
+  protocol: in_process
+  data_objects:
+  - buildings
+  - units
+  - tenancies
+  confidence: confirmed
+  evidence_ids:
+  - dec-exact-port
+- id: r-premium-data
+  source_id: premium-ui
+  target_id: owner-data-layer
+  label: Premium writes
+  interaction_type: calls
+  directionality: unidirectional
+  sync_async: sync
+  protocol: in_process
+  data_objects:
+  - expenses
+  - staff
+  - inventory
+  - meterReadings
+  confidence: confirmed
+  evidence_ids:
+  - dec-exact-port
+- id: r-data-relay
+  source_id: owner-data-layer
+  target_id: owner-worker-relay
+  label: Events and uploads after writes
+  interaction_type: calls
+  directionality: unidirectional
+  sync_async: sync
+  protocol: https
+  data_objects:
+  - events
+  - uploads
+  confidence: confirmed
+  evidence_ids:
+  - ev-website-guide
+- id: r-ownerdata-firestore
+  source_id: owner-data-layer
+  target_id: cloud-firestore
+  label: Client SDK under rules
+  interaction_type: writes
+  directionality: bidirectional
+  sync_async: sync
+  protocol: grpc
+  data_objects: []
+  confidence: confirmed
+  evidence_ids:
+  - dec-one-rulebook
+- id: r-ownerdata-auth
+  source_id: owner-data-layer
+  target_id: firebase-auth
+  label: Sign-in, ID token
+  interaction_type: authenticates_with
+  directionality: unidirectional
+  sync_async: sync
+  protocol: https
+  data_objects:
+  - ID token
+  confidence: confirmed
+  evidence_ids:
+  - dec-separate-logins
+- id: r-ownerrelay-worker
+  source_id: owner-worker-relay
+  target_id: easystay-worker
+  label: Forward with caller's token
+  interaction_type: calls
+  directionality: unidirectional
+  sync_async: sync
+  protocol: https
+  data_objects:
+  - events
+  - uploads
+  - docs
+  confidence: confirmed
+  evidence_ids:
+  - ev-website-guide
+- id: r-seeker-public
+  source_id: seeker
+  target_id: public-site-ui
+  label: Browse
+  interaction_type: uses
+  directionality: unidirectional
+  sync_async: human
+  protocol: https
+  data_objects: []
+  confidence: confirmed
+  evidence_ids:
+  - req-parity
+- id: r-seeker-actions
+  source_id: seeker
+  target_id: seeker-actions-ui
+  label: Signed-in actions
+  interaction_type: uses
+  directionality: unidirectional
+  sync_async: human
+  protocol: https
+  data_objects: []
+  confidence: confirmed
+  evidence_ids:
+  - req-parity
+- id: r-tenant-mystay
+  source_id: tenant
+  target_id: my-stay-ui
+  label: My Stay
+  interaction_type: uses
+  directionality: unidirectional
+  sync_async: human
+  protocol: https
+  data_objects: []
+  confidence: confirmed
+  evidence_ids:
+  - req-parity
+- id: r-public-relay
+  source_id: public-site-ui
+  target_id: web-worker-relay
+  label: City feed (cached)
+  interaction_type: reads
+  directionality: unidirectional
+  sync_async: sync
+  protocol: in_process
+  data_objects:
+  - feed
+  confidence: confirmed
+  evidence_ids:
+  - ev-website-guide
+- id: r-public-firestore
+  source_id: public-site-ui
+  target_id: cloud-firestore
+  label: Read one listing + reviews (server, read-only)
+  interaction_type: reads
+  directionality: unidirectional
+  sync_async: sync
+  protocol: grpc
+  data_objects:
+  - properties
+  - reviews
+  confidence: confirmed
+  evidence_ids:
+  - ev-website-guide
+- id: r-actions-data
+  source_id: seeker-actions-ui
+  target_id: web-data-layer
+  label: Seeker writes
+  interaction_type: calls
+  directionality: unidirectional
+  sync_async: sync
+  protocol: in_process
+  data_objects:
+  - users.saved
+  - reviews
+  - visits
+  - waitlist
+  - reports
+  confidence: confirmed
+  evidence_ids:
+  - dec-one-rulebook
+- id: r-mystay-data
+  source_id: my-stay-ui
+  target_id: web-data-layer
+  label: Tenant reads/writes
+  interaction_type: calls
+  directionality: unidirectional
+  sync_async: sync
+  protocol: in_process
+  data_objects:
+  - tenancies
+  - complaints
+  - away
+  - mealSkips
+  confidence: confirmed
+  evidence_ids:
+  - dec-one-rulebook
+- id: r-webdata-firestore
+  source_id: web-data-layer
+  target_id: cloud-firestore
+  label: Client SDK under rules
+  interaction_type: writes
+  directionality: bidirectional
+  sync_async: sync
+  protocol: grpc
+  data_objects: []
+  confidence: confirmed
+  evidence_ids:
+  - dec-one-rulebook
+- id: r-webdata-relay
+  source_id: web-data-layer
+  target_id: web-worker-relay
+  label: Events, uploads, stay actions
+  interaction_type: calls
+  directionality: unidirectional
+  sync_async: sync
+  protocol: https
+  data_objects:
+  - events
+  confidence: confirmed
+  evidence_ids:
+  - ev-website-guide
+- id: r-webdata-auth
+  source_id: web-data-layer
+  target_id: firebase-auth
+  label: Sign-in, ID token
+  interaction_type: authenticates_with
+  directionality: unidirectional
+  sync_async: sync
+  protocol: https
+  data_objects:
+  - ID token
+  confidence: confirmed
+  evidence_ids:
+  - dec-separate-logins
+- id: r-webrelay-worker
+  source_id: web-worker-relay
+  target_id: easystay-worker
+  label: Forward with caller's token; GET /feed
+  interaction_type: calls
+  directionality: unidirectional
+  sync_async: sync
+  protocol: https
+  data_objects:
+  - events
+  - feed
+  confidence: confirmed
+  evidence_ids:
+  - ev-website-guide
+- id: r-admin-console
+  source_id: easystay-admin
+  target_id: admin-console-ui
+  label: Operate
+  interaction_type: uses
+  directionality: unidirectional
+  sync_async: human
+  protocol: https
+  data_objects: []
+  confidence: confirmed
+  evidence_ids:
+  - ev-admin-guide
+- id: r-console-adminapi
+  source_id: admin-console-ui
+  target_id: admin-api
+  label: fetch with Bearer ID token
+  interaction_type: calls
+  directionality: unidirectional
+  sync_async: sync
+  protocol: https
+  data_objects:
+  - ID token
+  confidence: confirmed
+  evidence_ids:
+  - ev-admin-guide
+- id: r-adminapi-firestore
+  source_id: admin-api
+  target_id: cloud-firestore
+  label: superAdmin check, then guide's writes
+  interaction_type: writes
+  directionality: bidirectional
+  sync_async: sync
+  protocol: grpc
+  data_objects:
+  - users
+  - properties
+  - reports
+  - adminLog
+  confidence: strong_inference
+  evidence_ids:
+  - ev-admin-guide
+  - q2-admin-model
+- id: r-adminapi-auth
+  source_id: admin-api
+  target_id: firebase-auth
+  label: verifyIdToken
+  interaction_type: authenticates_with
+  directionality: unidirectional
+  sync_async: sync
+  protocol: https
+  data_objects:
+  - ID token
+  confidence: confirmed
+  evidence_ids:
+  - ev-admin-guide
+- id: r-platform-firestore
+  source_id: easystay-web
+  target_id: cloud-firestore
+  label: Client SDK under the shared rules; Worker and admin via service account
+  interaction_type: writes
+  directionality: bidirectional
+  sync_async: sync
+  protocol: grpc
+  data_objects:
+  - all business data
+  confidence: confirmed
+  evidence_ids:
+  - dec-one-rulebook
+- id: r-platform-auth
+  source_id: easystay-web
+  target_id: firebase-auth
+  label: Google / Apple sign-in (per site)
+  interaction_type: authenticates_with
+  directionality: unidirectional
+  sync_async: sync
+  protocol: https
+  data_objects:
+  - ID token
+  confidence: confirmed
+  evidence_ids:
+  - dec-separate-logins
+- id: r-platform-r2
+  source_id: easystay-web
+  target_id: cloudflare-r2
+  label: Files via the Worker
+  interaction_type: stores
+  directionality: bidirectional
+  sync_async: sync
+  protocol: s3
+  data_objects:
+  - photos
+  - documents
+  confidence: confirmed
+  evidence_ids:
+  - ev-worker-src
+- id: r-platform-fcm
+  source_id: easystay-web
+  target_id: fcm
+  label: Push to phones (sent by the Worker)
+  interaction_type: publishes
+  directionality: unidirectional
+  sync_async: async
+  protocol: https
+  data_objects:
+  - notifications
+  confidence: confirmed
+  evidence_ids:
+  - ev-worker-src
+evidence:
+- id: req-parity
+  path: plan://conversation/2026-12-11/all-flutter-features
+  kind: user_intent
+  strength: high
+  reason: 'Shyam: implement all features of easystay_flutter in the web app.'
+- id: req-owner-parity
+  path: plan://conversation/2026-12-11/owner-parity
+  kind: user_intent
+  strength: high
+  reason: 'Shyam chose: owner.easystay.in matches the Android owner app.'
+- id: dec-separate-logins
+  path: plan://conversation/2026-12-11/separate-logins
+  kind: user_intent
+  strength: high
+  reason: Shyam chose separate logins per subdomain.
+- id: dec-monorepo
+  path: plan://conversation/2026-12-11/approach-b
+  kind: user_intent
+  strength: high
+  reason: 'Shyam chose B now: monorepo, three apps, three Vercel projects.'
+- id: dec-one-rulebook
+  path: plan://design/4
+  kind: plan_tradeoff
+  strength: high
+  reason: Client SDK under shared rules for all user-originated writes avoids a second, drifting authorization layer.
+- id: dec-exact-port
+  path: plan://design/6.4
+  kind: plan_constraint
+  strength: high
+  reason: Management transactions must match the Dart code because rules check them with getAfter.
+- id: con-vercel-body
+  path: plan://design/3
+  kind: plan_constraint
+  strength: medium
+  reason: Vercel function body limit 4.5 MB < Worker's 5 MB upload limit; resize in browser.
+- id: q2-admin-model
+  path: plan://design/13/Q2
+  kind: plan_assumption
+  strength: low
+  reason: Admin on Next server routes with superAdmin check is Claude's proposal, pending Shyam.
+- id: ev-rules
+  path: firestore.rules
+  kind: infra
+  strength: high
+  reason: Live rules == ~/easystay_flutter/backend/firestore.rules == this repo (f19a7a4).
+- id: ev-website-guide
+  path: plan://flutter/project_guide/WEBSITE_DEVELOPER_GUIDE.md
+  kind: doc
+  strength: high
+  reason: Data contract, Worker relay, feed, events, owner gate.
+- id: ev-admin-guide
+  path: plan://flutter/project_guide/ADMIN_DASHBOARD_DEVELOPER_GUIDE.md
+  kind: doc
+  strength: high
+  reason: superAdmin model and exact admin writes.
+- id: ev-plans-guide
+  path: plan://flutter/project_guide/07_PLANS.md
+  kind: doc
+  strength: high
+  reason: Trial, plans, premium locks.
+- id: ev-flutter-overview
+  path: plan://flutter/project_guide/01_PROJECT_OVERVIEW.md
+  kind: doc
+  strength: high
+  reason: Full feature list and screens.
+- id: ev-worker-src
+  path: plan://flutter/backend/worker/src
+  kind: code_path
+  strength: high
+  reason: Worker routes, 24 event types, push, jobs.
+- id: dec-q1-c
+  path: plan://conversation/2026-12-11/q1-c
+  kind: user_intent
+  strength: high
+  reason: 'Shyam: rules, Worker and Flutter app join the monorepo.'
+unknowns:
+- 'Q3: web-only features — Claude''s defaults await Shyam''s confirmation (design §12).'
+assumptions:
+- text: The Flutter app's Dart repositories are the authoritative spec for every write the web ports.
+  confidence: strong_inference
+- text: owner-app needs no service account; its server only relays to the Worker with the caller's token.
+  confidence: strong_inference

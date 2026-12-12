@@ -1,0 +1,194 @@
+<svg viewBox="0 0 1323 732" width="1323" height="732" xmlns="http://www.w3.org/2000/svg" data-routing-version="2">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="var(--color-border-strong)" />
+    </marker>
+  </defs>
+  <rect x="337.6" y="130.0" width="631.5" height="476.0" rx="14" fill="var(--color-bg-sidebar)" stroke="var(--color-border-default)" stroke-width="1" stroke-dasharray="4 4" />
+  <text x="353.6" y="152.0" font-size="11" fill="var(--color-text-tertiary)" font-weight="700" letter-spacing="0.08em">System Boundary</text>
+  <g data-relationship-id="r-seeker-webapp" data-view-id="container" data-target-label="easystay.in">
+    <path d="M 258.6 175.0 L 297.1 175.0 Q 307.1 175.0 307.1 185.0 L 307.1 192.0 Q 307.1 202.0 317.1 202.0 L 365.6 202.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 258.6 175.0 L 297.1 175.0 Q 307.1 175.0 307.1 185.0 L 307.1 192.0 Q 307.1 202.0 317.1 202.0 L 365.6 202.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-tenant-webapp" data-view-id="container" data-target-label="/my-stay">
+    <path d="M 258.6 290.0 L 307.1 290.0 Q 317.1 290.0 317.1 280.0 L 317.1 236.0 Q 317.1 226.0 327.1 226.0 L 365.6 226.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 258.6 290.0 L 307.1 290.0 Q 317.1 290.0 317.1 280.0 L 317.1 236.0 Q 317.1 226.0 327.1 226.0 L 365.6 226.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-owner-ownerapp" data-view-id="container" data-target-label="owner.easystay.in">
+    <path d="M 258.6 420.0 L 602.3 420.0 Q 612.3 420.0 612.3 410.0 L 612.3 299.0 Q 612.3 289.0 622.3 289.0 L 670.4 289.0 Q 680.4 289.0 680.4 279.0 L 680.4 214.0 Q 680.4 205.0 689.4 205.0 L 698.4 205.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 258.6 420.0 L 602.3 420.0 Q 612.3 420.0 612.3 410.0 L 612.3 299.0 Q 612.3 289.0 622.3 289.0 L 670.4 289.0 Q 680.4 289.0 680.4 279.0 L 680.4 214.0 Q 680.4 205.0 689.4 205.0 L 698.4 205.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-admin-adminapp" data-view-id="container" data-target-label="admin.easystay.in">
+    <path d="M 258.6 574.0 L 302.1 574.0 Q 312.1 574.0 312.1 564.0 L 312.1 374.0 Q 312.1 364.0 322.1 364.0 L 365.6 364.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 258.6 574.0 L 302.1 574.0 Q 312.1 574.0 312.1 564.0 L 312.1 374.0 Q 312.1 364.0 322.1 364.0 L 365.6 364.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-owner-android" data-view-id="container" data-target-label="Manage on phone">
+    <path d="M 258.6 444.0 L 461.5 444.0 Q 469.5 444.0 469.5 436.0 L 469.5 436.0 Q 469.5 428.0 477.5 428.0 L 662.3 428.0 Q 672.3 428.0 672.3 418.0 L 672.3 352.0 Q 672.3 343.0 681.3 343.0 L 690.3 343.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 258.6 444.0 L 461.5 444.0 Q 469.5 444.0 469.5 436.0 L 469.5 436.0 Q 469.5 428.0 477.5 428.0 L 662.3 428.0 Q 672.3 428.0 672.3 418.0 L 672.3 352.0 Q 672.3 343.0 681.3 343.0 L 690.3 343.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-seeker-android" data-view-id="container" data-target-label="Browse on phone">
+    <path d="M 141.3 130.0 L 141.3 121.0 Q 141.3 112.0 150.3 112.0 L 615.3 112.0 Q 625.3 112.0 625.3 122.0 L 625.3 273.0 Q 625.3 283.0 635.3 283.0 L 753.0 283.0 Q 762.0 283.0 762.0 292.0 L 762.0 301.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 141.3 130.0 L 141.3 121.0 Q 141.3 112.0 150.3 112.0 L 615.3 112.0 Q 625.3 112.0 625.3 122.0 L 625.3 273.0 Q 625.3 283.0 635.3 283.0 L 753.0 283.0 Q 762.0 283.0 762.0 292.0 L 762.0 301.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-tenant-android" data-view-id="container" data-target-label="My Stay on phone">
+    <path d="M 258.6 308.0 L 268.6 308.0 Q 276.6 308.0 276.6 300.0 L 276.6 300.0 Q 276.6 292.0 284.6 292.0 L 811.2 292.0 Q 815.7 292.0 815.7 287.5 L 815.7 287.5 Q 815.7 283.0 815.7 287.5 L 815.7 301.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 258.6 308.0 L 268.6 308.0 Q 276.6 308.0 276.6 300.0 L 276.6 300.0 Q 276.6 292.0 284.6 292.0 L 811.2 292.0 Q 815.7 292.0 815.7 287.5 L 815.7 287.5 Q 815.7 283.0 815.7 287.5 L 815.7 301.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-webapp-firestore" data-view-id="container" data-target-label="Client SDK under rules (seeker/tenant writes); read-only server rendering">
+    <path d="M 483.0 160.0 L 483.0 151.0 Q 483.0 142.0 492.0 142.0 L 954.7 142.0 Q 964.7 142.0 964.7 152.0 L 964.7 239.0 Q 964.7 249.0 974.7 249.0 L 1020.2 249.0 Q 1030.2 249.0 1030.2 259.0 L 1030.2 347.0 Q 1030.2 356.0 1039.2 356.0 L 1048.2 356.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 483.0 160.0 L 483.0 151.0 Q 483.0 142.0 492.0 142.0 L 954.7 142.0 Q 964.7 142.0 964.7 152.0 L 964.7 239.0 Q 964.7 249.0 974.7 249.0 L 1020.2 249.0 Q 1030.2 249.0 1030.2 259.0 L 1030.2 347.0 Q 1030.2 356.0 1039.2 356.0 L 1048.2 356.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-webapp-worker" data-view-id="container" data-target-label="Server relay: events, uploads, photos; feed (cached)">
+    <path d="M 483.0 268.0 L 483.0 277.0 Q 483.0 286.0 474.0 286.0 L 343.6 286.0 Q 333.6 286.0 333.6 296.0 L 333.6 432.0 Q 333.6 442.0 343.6 442.0 L 440.9 442.0 Q 449.9 442.0 449.9 451.0 L 449.9 460.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 483.0 268.0 L 483.0 277.0 Q 483.0 286.0 474.0 286.0 L 343.6 286.0 Q 333.6 286.0 333.6 296.0 L 333.6 432.0 Q 333.6 442.0 343.6 442.0 L 440.9 442.0 Q 449.9 442.0 449.9 451.0 L 449.9 460.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-webapp-auth" data-view-id="container" data-target-label="Google / Apple sign-in (own origin)">
+    <path d="M 600.3 214.0 L 609.3 214.0 Q 618.3 214.0 618.3 205.0 L 618.3 144.0 Q 618.3 134.0 628.3 134.0 L 1194.0 134.0 Q 1204.0 134.0 1204.0 144.0 L 1204.0 196.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 600.3 214.0 L 609.3 214.0 Q 618.3 214.0 618.3 205.0 L 618.3 144.0 Q 618.3 134.0 628.3 134.0 L 1194.0 134.0 Q 1204.0 134.0 1204.0 144.0 L 1204.0 196.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-ownerapp-firestore" data-view-id="container" data-target-label="Client SDK under the same rules (exact ports of app writes)">
+    <path d="M 933.0 205.0 L 1006.2 205.0 Q 1016.2 205.0 1016.2 215.0 L 1016.2 300.0 Q 1016.2 310.0 1026.2 310.0 L 1290.8 310.0 Q 1300.8 310.0 1300.8 320.0 L 1300.8 353.0 Q 1300.8 362.0 1291.8 362.0 L 1282.8 362.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 933.0 205.0 L 1006.2 205.0 Q 1016.2 205.0 1016.2 215.0 L 1016.2 300.0 Q 1016.2 310.0 1026.2 310.0 L 1290.8 310.0 Q 1300.8 310.0 1300.8 320.0 L 1300.8 353.0 Q 1300.8 362.0 1291.8 362.0 L 1282.8 362.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-ownerapp-worker" data-view-id="container" data-target-label="Server relay with caller token">
+    <path d="M 815.7 250.0 L 815.7 259.0 Q 815.7 268.0 806.7 268.0 L 635.3 268.0 Q 625.3 268.0 625.3 278.0 L 625.3 428.0 Q 625.3 438.0 615.3 438.0 L 357.6 438.0 Q 347.6 438.0 347.6 448.0 L 347.6 505.0 Q 347.6 514.0 356.6 514.0 L 365.6 514.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 815.7 250.0 L 815.7 259.0 Q 815.7 268.0 806.7 268.0 L 635.3 268.0 Q 625.3 268.0 625.3 278.0 L 625.3 428.0 Q 625.3 438.0 615.3 438.0 L 357.6 438.0 Q 347.6 438.0 347.6 448.0 L 347.6 505.0 Q 347.6 514.0 356.6 514.0 L 365.6 514.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-ownerapp-auth" data-view-id="container" data-target-label="Google / Apple sign-in (own origin)">
+    <path d="M 815.7 160.0 L 815.7 151.0 Q 815.7 142.0 824.7 142.0 L 1282.9 142.0 Q 1292.9 142.0 1292.9 152.0 L 1292.9 233.0 Q 1292.9 241.0 1300.9 241.0 L 1300.9 241.0 Q 1308.9 241.0 1300.9 241.0 L 1290.9 241.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 815.7 160.0 L 815.7 151.0 Q 815.7 142.0 824.7 142.0 L 1282.9 142.0 Q 1292.9 142.0 1292.9 152.0 L 1292.9 233.0 Q 1292.9 241.0 1300.9 241.0 L 1300.9 241.0 Q 1308.9 241.0 1300.9 241.0 L 1290.9 241.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-adminapp-firestore" data-view-id="container" data-target-label="Admin SDK after superAdmin check">
+    <path d="M 483.0 409.0 L 483.0 418.0 Q 483.0 427.0 492.0 427.0 L 965.9 427.0 Q 974.7 427.0 974.7 418.2 L 974.7 418.2 Q 974.7 409.5 983.4 409.5 L 1021.4 409.5 Q 1030.2 409.5 1030.2 400.8 L 1030.2 400.8 Q 1030.2 392.0 1038.9 392.0 L 1048.2 392.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 483.0 409.0 L 483.0 418.0 Q 483.0 427.0 492.0 427.0 L 965.9 427.0 Q 974.7 427.0 974.7 418.2 L 974.7 418.2 Q 974.7 409.5 983.4 409.5 L 1021.4 409.5 Q 1030.2 409.5 1030.2 400.8 L 1030.2 400.8 Q 1030.2 392.0 1038.9 392.0 L 1048.2 392.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-adminapp-auth" data-view-id="container" data-target-label="Google sign-in (own origin)">
+    <path d="M 600.3 364.0 L 609.3 364.0 Q 618.3 364.0 618.3 355.0 L 618.3 128.0 Q 618.3 118.0 628.3 118.0 L 1125.1 118.0 Q 1135.1 118.0 1135.1 128.0 L 1135.1 196.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 600.3 364.0 L 609.3 364.0 Q 618.3 364.0 618.3 355.0 L 618.3 128.0 Q 618.3 118.0 628.3 118.0 L 1125.1 118.0 Q 1135.1 118.0 1135.1 128.0 L 1135.1 196.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-android-firestore" data-view-id="container" data-target-label="Client SDK under Security Rules">
+    <path d="M 941.2 355.0 L 965.2 355.0 Q 974.7 355.0 974.7 364.5 L 974.7 364.5 Q 974.7 374.0 984.2 374.0 L 1048.2 374.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 941.2 355.0 L 965.2 355.0 Q 974.7 355.0 974.7 364.5 L 974.7 364.5 Q 974.7 374.0 984.2 374.0 L 1048.2 374.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-android-auth" data-view-id="container" data-target-label="Google / Apple sign-in">
+    <path d="M 869.4 301.0 L 869.4 292.0 Q 869.4 283.0 878.4 283.0 L 949.8 283.0 Q 959.8 283.0 959.8 273.0 L 959.8 251.0 Q 959.8 241.0 969.8 241.0 L 1048.2 241.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 869.4 301.0 L 869.4 292.0 Q 869.4 283.0 878.4 283.0 L 949.8 283.0 Q 959.8 283.0 959.8 273.0 L 959.8 251.0 Q 959.8 241.0 969.8 241.0 L 1048.2 241.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-android-worker" data-view-id="container" data-target-label="Uploads, feed, events (direct)">
+    <path d="M 690.3 367.0 L 650.3 367.0 Q 640.3 367.0 640.3 377.0 L 640.3 492.0 Q 640.3 502.0 630.3 502.0 L 600.3 502.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 690.3 367.0 L 650.3 367.0 Q 640.3 367.0 640.3 377.0 L 640.3 492.0 Q 640.3 502.0 630.3 502.0 L 600.3 502.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-worker-firestore" data-view-id="container" data-target-label="Service account: Worker-only fields, jobs">
+    <path d="M 483.0 568.0 L 483.0 577.0 Q 483.0 586.0 492.0 586.0 L 963.2 586.0 Q 973.2 586.0 973.2 576.0 L 973.2 448.0 Q 973.2 438.0 983.2 438.0 L 1290.8 438.0 Q 1300.8 438.0 1300.8 428.0 L 1300.8 395.0 Q 1300.8 386.0 1291.8 386.0 L 1282.8 386.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 483.0 568.0 L 483.0 577.0 Q 483.0 586.0 492.0 586.0 L 963.2 586.0 Q 973.2 586.0 973.2 576.0 L 973.2 448.0 Q 973.2 438.0 983.2 438.0 L 1290.8 438.0 Q 1300.8 438.0 1300.8 428.0 L 1300.8 395.0 Q 1300.8 386.0 1291.8 386.0 L 1282.8 386.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-worker-r2" data-view-id="container" data-target-label="Store and serve files">
+    <path d="M 516.1 460.0 L 516.1 451.0 Q 516.1 442.0 525.1 442.0 L 768.1 442.0 Q 778.1 442.0 778.1 452.0 L 778.1 497.0 Q 778.1 507.0 788.1 507.0 L 1048.2 507.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 516.1 460.0 L 516.1 451.0 Q 516.1 442.0 525.1 442.0 L 768.1 442.0 Q 778.1 442.0 778.1 452.0 L 778.1 497.0 Q 778.1 507.0 788.1 507.0 L 1048.2 507.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-worker-fcm" data-view-id="container" data-target-label="Send push">
+    <path d="M 600.3 526.0 L 609.3 526.0 Q 618.3 526.0 618.3 535.0 L 618.3 668.0 Q 618.3 678.0 628.3 678.0 L 1165.6 678.0 Q 1173.6 678.0 1173.6 686.0 L 1173.6 686.0 Q 1173.6 694.0 1173.6 686.0 L 1173.6 676.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 600.3 526.0 L 609.3 526.0 Q 618.3 526.0 618.3 535.0 L 618.3 668.0 Q 618.3 678.0 628.3 678.0 L 1165.6 678.0 Q 1173.6 678.0 1173.6 686.0 L 1173.6 686.0 Q 1173.6 694.0 1173.6 686.0 L 1173.6 676.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-fcm-android" data-view-id="container" data-target-label="Deliver push">
+    <path d="M 1048.2 631.0 L 1039.2 631.0 Q 1030.2 631.0 1030.2 622.0 L 1030.2 580.0 Q 1030.2 570.0 1020.2 570.0 L 825.7 570.0 Q 815.7 570.0 815.7 560.0 L 815.7 409.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 1048.2 631.0 L 1039.2 631.0 Q 1030.2 631.0 1030.2 622.0 L 1030.2 580.0 Q 1030.2 570.0 1020.2 570.0 L 825.7 570.0 Q 815.7 570.0 815.7 560.0 L 815.7 409.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g class="diagram-node" data-element="sage" data-element-id="seeker" data-view-id="container" data-target-label="Seeker">
+    <rect x="24.0" y="130.0" width="234.6" height="90.0" rx="12" fill="var(--color-element-sage-fill)" stroke="var(--color-element-sage)" stroke-width="2" />
+    <path d="M 36.0 130.0 H 246.6 Q 258.6 130.0 258.6 142.0 V 149.0 H 24.0 V 142.0 Q 24.0 130.0 36.0 130.0 Z" data-node-header="true" fill="var(--color-element-sage)" fill-opacity="0.18" />
+    <text x="141.3" y="140.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Person</text>
+    <text x="141.3" y="182.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Seeker</text>
+    <text x="141.3" y="200.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Someone looking for a PG / …</text>
+  </g>
+  <g class="diagram-node" data-element="sage" data-element-id="tenant" data-view-id="container" data-target-label="Tenant">
+    <rect x="24.0" y="254.0" width="234.6" height="90.0" rx="12" fill="var(--color-element-sage-fill)" stroke="var(--color-element-sage)" stroke-width="2" />
+    <path d="M 36.0 254.0 H 246.6 Q 258.6 254.0 258.6 266.0 V 273.0 H 24.0 V 266.0 Q 24.0 254.0 36.0 254.0 Z" data-node-header="true" fill="var(--color-element-sage)" fill-opacity="0.18" />
+    <text x="141.3" y="264.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Person</text>
+    <text x="141.3" y="306.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Tenant</text>
+    <text x="141.3" y="324.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">A person linked to their st…</text>
+  </g>
+  <g class="diagram-node" data-element="sage" data-element-id="owner" data-view-id="container" data-target-label="Property Owner / Caretaker">
+    <rect x="24.0" y="378.0" width="234.6" height="108.0" rx="12" fill="var(--color-element-sage-fill)" stroke="var(--color-element-sage)" stroke-width="2" />
+    <path d="M 36.0 378.0 H 246.6 Q 258.6 378.0 258.6 390.0 V 397.0 H 24.0 V 390.0 Q 24.0 378.0 36.0 378.0 Z" data-node-header="true" fill="var(--color-element-sage)" fill-opacity="0.18" />
+    <text x="141.3" y="388.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Person</text>
+    <text x="141.3" y="430.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Property Owner /</text>
+    <text x="141.3" y="448.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Caretaker</text>
+    <text x="141.3" y="466.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">A verified owner (users.rol…</text>
+  </g>
+  <g class="diagram-node" data-element="sage" data-element-id="easystay-admin" data-view-id="container" data-target-label="EasyStay Team (super admin)">
+    <rect x="24.0" y="520.0" width="234.6" height="108.0" rx="12" fill="var(--color-element-sage-fill)" stroke="var(--color-element-sage)" stroke-width="2" />
+    <path d="M 36.0 520.0 H 246.6 Q 258.6 520.0 258.6 532.0 V 539.0 H 24.0 V 532.0 Q 24.0 520.0 36.0 520.0 Z" data-node-header="true" fill="var(--color-element-sage)" fill-opacity="0.18" />
+    <text x="141.3" y="530.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Person</text>
+    <text x="141.3" y="572.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">EasyStay Team (super</text>
+    <text x="141.3" y="590.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">admin)</text>
+    <text x="141.3" y="608.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Team member with users.supe…</text>
+  </g>
+  <g class="diagram-node" data-element="plum" data-element-id="web-app" data-view-id="container" data-target-label="Public Web App (apps/web)">
+    <rect x="365.6" y="160.0" width="234.6" height="108.0" rx="12" fill="var(--color-element-plum-fill)" stroke="var(--color-element-plum)" stroke-width="2" />
+    <path d="M 377.6 160.0 H 588.3 Q 600.3 160.0 600.3 172.0 V 179.0 H 365.6 V 172.0 Q 365.6 160.0 377.6 160.0 Z" data-node-header="true" fill="var(--color-element-plum)" fill-opacity="0.18" />
+    <text x="483.0" y="170.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Container</text>
+    <text x="483.0" y="212.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Public Web App</text>
+    <text x="483.0" y="230.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">(apps/web)</text>
+    <text x="483.0" y="248.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Next.js 16, Firebase JS SDK…</text>
+  </g>
+  <g class="diagram-node" data-element="plum" data-element-id="owner-app" data-view-id="container" data-target-label="Owner App (apps/owner)">
+    <rect x="698.4" y="160.0" width="234.6" height="90.0" rx="12" fill="var(--color-element-plum-fill)" stroke="var(--color-element-plum)" stroke-width="2" />
+    <path d="M 710.4 160.0 H 921.0 Q 933.0 160.0 933.0 172.0 V 179.0 H 698.4 V 172.0 Q 698.4 160.0 710.4 160.0 Z" data-node-header="true" fill="var(--color-element-plum)" fill-opacity="0.18" />
+    <text x="815.7" y="170.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Container</text>
+    <text x="815.7" y="212.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Owner App (apps/owner)</text>
+    <text x="815.7" y="230.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Next.js 16 (client componen…</text>
+  </g>
+  <g class="diagram-node" data-element="plum" data-element-id="admin-app" data-view-id="container" data-target-label="Admin App (apps/admin)">
+    <rect x="365.6" y="319.0" width="234.6" height="90.0" rx="12" fill="var(--color-element-plum-fill)" stroke="var(--color-element-plum)" stroke-width="2" />
+    <path d="M 377.6 319.0 H 588.3 Q 600.3 319.0 600.3 331.0 V 338.0 H 365.6 V 331.0 Q 365.6 319.0 377.6 319.0 Z" data-node-header="true" fill="var(--color-element-plum)" fill-opacity="0.18" />
+    <text x="483.0" y="329.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Container</text>
+    <text x="483.0" y="371.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Admin App (apps/admin)</text>
+    <text x="483.0" y="389.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Next.js 16, firebase-admin</text>
+  </g>
+  <g class="diagram-node" data-element="plum" data-element-id="android-app" data-view-id="container" data-target-label="Mobile App (apps/mobile, Flutter)">
+    <rect x="690.3" y="301.0" width="250.9" height="108.0" rx="12" fill="var(--color-element-plum-fill)" stroke="var(--color-element-plum)" stroke-width="2" />
+    <path d="M 702.3 301.0 H 929.2 Q 941.2 301.0 941.2 313.0 V 320.0 H 690.3 V 313.0 Q 690.3 301.0 702.3 301.0 Z" data-node-header="true" fill="var(--color-element-plum)" fill-opacity="0.18" />
+    <text x="815.7" y="311.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Container</text>
+    <text x="815.7" y="353.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Mobile App (apps/mobile,</text>
+    <text x="815.7" y="371.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Flutter)</text>
+    <text x="815.7" y="389.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Flutter, cloud_firestore, f…</text>
+  </g>
+  <g class="diagram-node" data-element="ochre" data-element-id="firebase-auth" data-view-id="container" data-target-label="Firebase Authentication">
+    <rect x="1048.2" y="196.0" width="242.8" height="90.0" rx="12" fill="var(--color-element-ochre-fill)" stroke="var(--color-element-ochre)" stroke-width="2" />
+    <path d="M 1060.2 196.0 H 1278.9 Q 1290.9 196.0 1290.9 208.0 V 215.0 H 1048.2 V 208.0 Q 1048.2 196.0 1060.2 196.0 Z" data-node-header="true" fill="var(--color-element-ochre)" fill-opacity="0.18" />
+    <text x="1169.5" y="206.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">External System</text>
+    <text x="1169.5" y="248.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Firebase Authentication</text>
+    <text x="1169.5" y="266.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Firebase Auth</text>
+  </g>
+  <g class="diagram-node" data-element="ochre" data-element-id="cloud-firestore" data-view-id="container" data-target-label="Cloud Firestore (easy-stay-b8014)">
+    <rect x="1048.2" y="320.0" width="234.6" height="108.0" rx="12" fill="var(--color-element-ochre-fill)" stroke="var(--color-element-ochre)" stroke-width="2" />
+    <path d="M 1060.2 320.0 H 1270.8 Q 1282.8 320.0 1282.8 332.0 V 339.0 H 1048.2 V 332.0 Q 1048.2 320.0 1060.2 320.0 Z" data-node-header="true" fill="var(--color-element-ochre)" fill-opacity="0.18" />
+    <text x="1165.5" y="330.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">External System</text>
+    <text x="1165.5" y="372.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Cloud Firestore</text>
+    <text x="1165.5" y="390.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">(easy-stay-b8014)</text>
+    <text x="1165.5" y="408.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Cloud Firestore + Security …</text>
+  </g>
+  <g class="diagram-node" data-element="ochre" data-element-id="cloudflare-r2" data-view-id="container" data-target-label="Cloudflare R2">
+    <rect x="1048.2" y="462.0" width="180.0" height="90.0" rx="12" fill="var(--color-element-ochre-fill)" stroke="var(--color-element-ochre)" stroke-width="2" />
+    <path d="M 1060.2 462.0 H 1216.2 Q 1228.2 462.0 1228.2 474.0 V 481.0 H 1048.2 V 474.0 Q 1048.2 462.0 1060.2 462.0 Z" data-node-header="true" fill="var(--color-element-ochre)" fill-opacity="0.18" />
+    <text x="1138.2" y="472.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">External System</text>
+    <text x="1138.2" y="514.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Cloudflare R2</text>
+    <text x="1138.2" y="532.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">R2</text>
+  </g>
+  <g class="diagram-node" data-element="plum" data-element-id="easystay-worker" data-view-id="container" data-target-label="EasyStay Worker (apps/worker)">
+    <rect x="365.6" y="460.0" width="234.6" height="108.0" rx="12" fill="var(--color-element-plum-fill)" stroke="var(--color-element-plum)" stroke-width="2" />
+    <path d="M 377.6 460.0 H 588.3 Q 600.3 460.0 600.3 472.0 V 479.0 H 365.6 V 472.0 Q 365.6 460.0 377.6 460.0 Z" data-node-header="true" fill="var(--color-element-plum)" fill-opacity="0.18" />
+    <text x="483.0" y="470.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Container</text>
+    <text x="483.0" y="512.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">EasyStay Worker</text>
+    <text x="483.0" y="530.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">(apps/worker)</text>
+    <text x="483.0" y="548.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Cloudflare Workers, Firesto…</text>
+  </g>
+  <g class="diagram-node" data-element="ochre" data-element-id="fcm" data-view-id="container" data-target-label="Firebase Cloud Messaging">
+    <rect x="1048.2" y="586.0" width="250.9" height="90.0" rx="12" fill="var(--color-element-ochre-fill)" stroke="var(--color-element-ochre)" stroke-width="2" />
+    <path d="M 1060.2 586.0 H 1287.0 Q 1299.0 586.0 1299.0 598.0 V 605.0 H 1048.2 V 598.0 Q 1048.2 586.0 1060.2 586.0 Z" data-node-header="true" fill="var(--color-element-ochre)" fill-opacity="0.18" />
+    <text x="1173.6" y="596.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">External System</text>
+    <text x="1173.6" y="638.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Firebase Cloud Messaging</text>
+    <text x="1173.6" y="656.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">FCM</text>
+  </g>
+</svg>

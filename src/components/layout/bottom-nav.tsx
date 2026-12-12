@@ -7,9 +7,9 @@ import { useAuth } from "@/hooks/use-auth";
 import { cx } from "@/lib/client/cx";
 
 /** Screens with their own sticky action bar. */
-const HIDE_ON = [/^\/properties\/[^/]+(\/rate)?$/, /^\/my-listings\/new$/, /^\/my-listings\/[^/]+\/edit$/, /^\/inbox\/[^/]+$/];
+const HIDE_ON = [/^\/properties\/[^/]+(\/rate)?$/, /^\/inbox\/[^/]+$/];
 
-/** Phone navigation. Adds "My listings" when owner tools are on. */
+/** Phone navigation. Adds "My listings" when owner tools are on; it and the owner's profile open in the Manage dashboard. */
 export function BottomNav() {
   const pathname = usePathname();
   const { me } = useAuth();
@@ -18,9 +18,10 @@ export function BottomNav() {
     { href: "/", label: "Home", icon: House, active: pathname === "/" },
     { href: "/search", label: "Search", icon: Search, active: pathname === "/search" || pathname === "/properties" },
     me?.ownerToolsOn
-      ? { href: "/my-listings", label: "My listings", icon: LayoutGrid, active: pathname.startsWith("/my-listings") }
+      ? { href: "/manage/listings", label: "My listings", icon: LayoutGrid, active: false }
       : { href: "/saved", label: "Saved", icon: Heart, active: pathname === "/saved" },
-    { href: "/profile", label: "Profile", icon: User, active: pathname.startsWith("/profile") },
+    // An owner's profile is in the Manage dashboard.
+    { href: me?.ownerToolsOn ? "/manage/profile" : "/profile", label: "Profile", icon: User, active: pathname.startsWith("/profile") },
   ];
   return (
     <nav

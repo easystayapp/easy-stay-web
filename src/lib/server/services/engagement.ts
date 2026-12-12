@@ -10,11 +10,12 @@ import type {
 import { DomainError } from "@/lib/domain/errors";
 import { firstName } from "@/lib/domain/format";
 import { isPubliclyVisible } from "@/lib/domain/listing";
-import { combinedScore, summarize, validateScores } from "@/lib/domain/rating";
+import { combinedScore, validateScores } from "@/lib/domain/rating";
 import { CONTACT_CHANNELS, RATING_RELATIONS, type ContactChannel, type Property } from "@/lib/domain/types";
 import type { AuthUser } from "../auth";
 import type { Repositories } from "../repositories";
 import { greeting } from "./content";
+import { sendEvent } from "./events";
 import { contactChannelsFor, factorAverages, toCard, toRatingItem } from "./mappers";
 import { getUser } from "./users";
 
@@ -43,7 +44,7 @@ export async function contactOwner(
   }
   const p = await loadVisible(repos, propertyId);
   const owner = await repos.users.get(p.ownerId);
-  if (!contactChannelsFor(owner).includes(channel as ContactChannel)) {
+  if (!contactChannelsFor(p).includes(channel as ContactChannel)) {
     throw new DomainError("forbidden", "The owner prefers a different contact method.");
   }
   const phone = owner?.owner?.contactPhone ?? p.contact.phone;
@@ -58,6 +59,8 @@ export async function contactOwner(
       channel: channel as ContactChannel,
       at: new Date(),
     });
+    // Tells the owner about the enquiry.
+    sendEvent(auth, { type: "contact", id: p.id });
   }
   return {
     channel: channel as ContactChannel,
@@ -132,8 +135,9 @@ export async function upsertRating(
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
   });
-  // Recompute from source so the aggregate can never drift.
-  await repos.properties.setRatingSummary(p.id, summarize(await repos.ratings.listByProperty(p.id)));
+  await repos.properties.refreshRatingSummary(p.id);
+  // The Worker recomputes the listing's stars and tells the owner.
+  sendEvent(auth, { type: "rating", id: p.id });
   return getMyRating(repos, auth, propertyId);
 }
 
@@ -162,7 +166,9 @@ export async function listSaved(repos: Repositories, auth: AuthUser): Promise<Sa
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
     .map((s) => {
       const p = props.get(s.propertyId)!;
-      return { property: toCard(p), available: isPubliclyVisible(p, now), savedAt: s.createdAt.toISOString() };
+      // A listing EasyStay blocked (often for its photos) keeps none of its photos here.
+      const card = p.adminBlocked ? { ...toCard(p), coverUrl: null, photos: [] } : toCard(p);
+      return { property: card, available: isPubliclyVisible(p, now), savedAt: s.createdAt.toISOString() };
     });
 }
 

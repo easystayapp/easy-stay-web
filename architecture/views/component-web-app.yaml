@@ -1,0 +1,14 @@
+version: 2
+id: "component-web-app"
+type: "component"
+parent_container_id: "web-app"
+title: "Public Web App — Components"
+audience: ["senior_architects", "new_hires"]
+purpose: "How easystay.in splits SEO pages, seeker actions and My Stay."
+scope: "Components of web-app with the externals they reach."
+source_model: "architecture/model.yaml"
+element_ids: ["seeker", "tenant", "public-site-ui", "seeker-actions-ui", "my-stay-ui", "web-data-layer", "web-worker-relay", "cloud-firestore", "firebase-auth", "easystay-worker"]
+relationship_ids: ["r-seeker-public", "r-seeker-actions", "r-tenant-mystay", "r-public-relay", "r-public-firestore", "r-actions-data", "r-mystay-data", "r-webdata-firestore", "r-webdata-relay", "r-webdata-auth", "r-webrelay-worker"]
+assumptions: []
+unknowns: ["Which web-only flows survive (Q3)."]
+notes: ["Public pages read on the server (read-only); every signed-in write goes through the client SDK under the shared rules."]

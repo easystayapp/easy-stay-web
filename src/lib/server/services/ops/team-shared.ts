@@ -1,0 +1,113 @@
+/**
+ * Raw-document helpers for the admin team screens. These screens read and write
+ * the app's own collections (users, properties, planRequests, reports) with
+ * exactly the field names the app and the Worker use (admin guide §3).
+ */
+import type { AdminListingRow, AdminOwnerRequest, AdminPlan, AdminUserRow } from "@/types/api";
+import type { Repositories } from "../../repositories/types";
+
+export type Raw = { id: string } & Record<string, unknown>;
+
+export const usersRaw = (repos: Repositories) => repos.docs<Raw>("users");
+export const propertiesRaw = (repos: Repositories) => repos.docs<Raw>("properties");
+
+/** The document without its id, ready to write back whole inside a transaction. */
+export const withoutId = ({ id: _id, ...rest }: Raw) => rest;
+
+/** Epoch ms from a number or a Firestore Timestamp. */
+export function ms(v: unknown): number | null {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (v && typeof v === "object" && "toMillis" in v && typeof (v as { toMillis: unknown }).toMillis === "function")
+    return (v as { toMillis: () => number }).toMillis();
+  return null;
+}
+export const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v : null);
+
+/** Trimmed text up to `max` characters, or "" when missing. */
+export const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+export function planOf(u: Raw | null): AdminPlan | null {
+  const p = u?.plan as Record<string, unknown> | undefined;
+  const until = ms(p?.activeUntil);
+  return p && typeof p.tier === "string" && until !== null ? { tier: p.tier, activeUntil: until } : null;
+}
+
+export function userRow(u: Raw): AdminUserRow {
+  return {
+    id: u.id,
+    name: str(u.name) ?? "",
+    email: str(u.email),
+    phone: str(u.phone),
+    role: str(u.role),
+    trialEndsAt: ms(u.trialEndsAt),
+    plan: planOf(u),
+    superAdmin: u.superAdmin === true,
+  };
+}
+
+/** Owners write their request from the app, so only an http(s) link may reach an admin's href. */
+export function webLink(v: unknown): string | null {
+  const s = str(v);
+  if (!s) return null;
+  try {
+    const u = new URL(s.trim());
+    return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function ownerRequestRow(u: Raw): AdminOwnerRequest {
+  const r = (u.ownerRequest ?? {}) as Record<string, unknown>;
+  return {
+    uid: u.id,
+    name: str(r.name) ?? str(u.name) ?? "",
+    phone: str(r.phone),
+    address: str(r.address) ?? "",
+    mapLink: webLink(r.mapLink),
+    accountName: str(u.name) ?? "",
+    email: str(u.email),
+    requestedAt: ms(u.ownerRequestedAt),
+    photoUrl: httpsUrl(u.photoUrl),
+  };
+}
+
+/**
+ * A listing photo as the public site shows it: a web link (R2, or the Worker's
+ * /files/ link, which is plain http in local dev) or a path on this site. Any
+ * other scheme, and protocol-relative "//host" links, are dropped.
+ */
+function listingPhoto(v: unknown): string | null {
+  const s = str(v)?.trim();
+  if (!s) return null;
+  if (s.startsWith("/")) return s.startsWith("//") ? null : s;
+  return webLink(s);
+}
+
+/** A profile photo from Google or Apple: https only, since it lands in an <img src>. */
+function httpsUrl(v: unknown): string | null {
+  const link = webLink(v);
+  return link?.startsWith("https:") ? link : null;
+}
+
+export function listingRow(p: Raw): AdminListingRow {
+  return {
+    id: p.id,
+    name: str(p.name) ?? "Untitled listing",
+    city: str(p.city) ?? "",
+    locality: str(p.locality) ?? "",
+    status: str(p.status) ?? "",
+    rent: typeof p.rent === "number" ? p.rent : null,
+    ownerId: str(p.ownerId) ?? "",
+    adminBlocked: p.adminBlocked === true,
+    adminBlockReason: str(p.adminBlockReason),
+    publishedAt: ms(p.publishedAt),
+    expiresAt: ms(p.expiresAt),
+    photo: listingPhoto(Array.isArray(p.photoUrls) ? p.photoUrls[0] : null),
+  };
+}
+
+export const newestFirst =
+  <T>(key: (x: T) => number | null) =>
+  (a: T, b: T) =>
+    (key(b) ?? 0) - (key(a) ?? 0);

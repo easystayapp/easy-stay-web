@@ -1,7 +1,3 @@
-// Shared with the Android app (easystayapp/easy-stay-mobile-app, develop: firestore.rules).
-// Both apps use this database, so keep the two copies identical. The web app's
-// server uses the Admin SDK, which these rules don't restrict.
-
 rules_version = '2';
 
 // EasyStay — Firestore security rules.
@@ -11,22 +7,125 @@ service cloud.firestore {
 
     function signedIn() { return request.auth != null; }
     function isUser(uid) { return signedIn() && request.auth.uid == uid; }
+    function ownsDoc() { return isUser(resource.data.ownerId); }
+    function keepsOwner() { return request.resource.data.ownerId == resource.data.ownerId; }
+
+    // EasyStay verifies people and sets users/{uid}.role to "owner" in the Firebase console
+    // ("admin" = owner who is also told about new requests).
+    function approved(data) { return data.get('role', '').lower().trim() in ['owner', 'admin']; }
+    // The average rating on a listing is written by the Worker only.
+    function sameRating() { return request.resource.data.get('rating', null) == resource.data.get('rating', null); }
+    function isOwnerRole() {
+      return signedIn() && approved(get(/databases/$(database)/documents/users/$(request.auth.uid)).data);
+    }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    // ── Caretakers: buildings/{id}.members {<uid>: "caretaker"}, added by the Worker when an invited
+    // person accepts; the owner removes them. A caretaker has the owner's tools for that building,
+    // except: creating or deleting properties, the UPI ID, managing caretakers, complaints about them.
+    function buildingData(bid) { return get(/databases/$(database)/documents/buildings/$(bid)).data; }
+    // Listed as a caretaker (they may still see the building's name and take themselves off)...
+    function listedCaretaker(b) { return b.get('members', {}).get(request.auth.uid, '') == 'caretaker'; }
+    // ...and working while the owner's trial or Multi-user plan lasts (teamUntil: Worker only).
+    function isCaretakerOf(b) { return listedCaretaker(b) && b.get('teamUntil', 0) > request.time.toMillis(); }
+    function caretakes(bid) { return signedIn() && isCaretakerOf(buildingData(bid)); }
+    // The verified owner of the building, or one of its caretakers.
+    function manages(bid) {
+      let b = buildingData(bid);
+      return signedIn() && ((b.ownerId == request.auth.uid && isOwnerRole()) || isCaretakerOf(b));
+    }
+    // A listing of a managed room, written by a caretaker of that room's building, for its owner.
+    function caretakerListing(data) {
+      let unitId = data.get('unitId', null);
+      return unitId != null && signedIn()
+        && data.ownerId == getAfter(/databases/$(database)/documents/units/$(unitId)).data.ownerId
+        && caretakes(getAfter(/databases/$(database)/documents/units/$(unitId)).data.buildingId);
+    }
+
+    // ── Views: anyone may count one view: +1 on the totals and on today's (UTC) day ──
+    function today() {
+      let t = request.time;
+      return string(t.year()) + (t.month() < 10 ? '0' : '') + string(t.month())
+        + (t.day() < 10 ? '0' : '') + string(t.day());
+    }
+    function oneView() {
+      let before = resource.data;
+      let after = request.resource.data;
+      let days = after.get('dailyViews', {}).diff(before.get('dailyViews', {})).affectedKeys();
+      return changed().hasOnly(['totalViews', 'periodViews', 'dailyViews'])
+        && after.get('totalViews', 0) == before.get('totalViews', 0) + 1
+        && after.get('periodViews', 0) == before.get('periodViews', 0) + 1
+        && days.hasOnly([today()])
+        && after.get('dailyViews', {}).get(today(), 0) == before.get('dailyViews', {}).get(today(), 0) + 1;
+    }
+    // Owners don't set their own counters; a repost restarts the period at 0.
+    function viewsKept() {
+      return !changed().hasAny(['totalViews', 'dailyViews'])
+        && (!changed().hasAny(['periodViews']) || request.resource.data.periodViews == 0);
+    }
+    function startsUncounted() {
+      return request.resource.data.get('totalViews', 0) == 0
+        && request.resource.data.get('periodViews', 0) == 0
+        && !('dailyViews' in request.resource.data)
+        && !('contactCount' in request.resource.data)
+        && !('featuredUntil' in request.resource.data);
+    }
+
+    // A listing is shown for 15 days; one more day of margin for phones with a wrong clock.
+    function expiryOk() {
+      return request.resource.data.get('expiresAt', 0) is int
+        && request.resource.data.get('expiresAt', 0) <= request.time.toMillis() + 16 * 86400000;
+    }
+    function expiryKeptOrOk() { return !changed().hasAny(['expiresAt']) || expiryOk(); }
+
+    // EasyStay blocks a listing (Firebase console / Worker). Owners can't change or set these fields,
+    // and can't put a blocked listing live: no status ACTIVE, no repost (publishedAt / expiresAt).
+    function blockFields() { return ['adminBlocked', 'adminBlockReason', 'adminBlockNotified']; }
+    function keepsBlock() { return !changed().hasAny(blockFields()); }
+    function staysOffline() {
+      return resource.data.get('adminBlocked', false) != true
+        || !changed().hasAny(['status', 'publishedAt', 'expiresAt'])
+        || request.resource.data.status != 'ACTIVE';
+    }
+
+    // A listing of a managed unit may only go live while that unit offers a space (vacant, or listed
+    // ahead of a tenant's move-out), or, when its building keeps showing full rooms, marked Full
+    // (the app writes both in one transaction, hence getAfter).
+    function unitOffered() {
+      let unitId = request.resource.data.get('unitId', null);
+      return unitId == null || unitLive(getAfter(/databases/$(database)/documents/units/$(unitId)).data);
+    }
+    function unitLive(unit) {
+      return unit.ownerId == request.resource.data.ownerId
+        && (unit.toLetCount > 0
+            || getAfter(/databases/$(database)/documents/buildings/$(unit.buildingId)).data.get('showWhenFull', false) == true);
+    }
 
     // ── Listings ─────────────────────────────────────────────
     match /properties/{propertyId} {
       // Anyone can browse (guests included).
       allow read: if true;
 
-      // Owners create listings under their own uid.
-      allow create: if signedIn()
-        && request.resource.data.ownerId == request.auth.uid
-        && request.resource.data.status == 'ACTIVE';
+      // Verified owners create listings under their own uid; caretakers those of the rooms they manage.
+      allow create: if ((isOwnerRole() && request.resource.data.ownerId == request.auth.uid)
+          || caretakerListing(request.resource.data))
+        && request.resource.data.status == 'ACTIVE'
+        && !('rating' in request.resource.data)
+        && !request.resource.data.keys().hasAny(blockFields())
+        && startsUncounted()
+        && expiryOk()
+        && unitOffered();
 
       // Owners edit their own listings (ownerId can't change).
-      // Anyone may bump only the view counters (Details screen records a view).
-      allow update: if (isUser(resource.data.ownerId) && request.resource.data.ownerId == resource.data.ownerId)
-        || changed().hasOnly(['totalViews', 'periodViews', 'dailyViews']);
+      // Anyone may count one view (Details screen records a view).
+      allow update: if (((ownsDoc() && isOwnerRole()) || caretakerListing(resource.data))
+          && keepsOwner() && sameRating() && keepsBlock() && staysOffline()
+          // People who contacted it: counted by the Worker only (listing insights).
+          && !changed().hasAny(['contactCount', 'featuredUntil'])
+          && viewsKept() && expiryKeptOrOk()
+          && request.resource.data.get('unitId', null) == resource.data.get('unitId', null)
+          && (request.resource.data.status != 'ACTIVE' || resource.data.status == 'ACTIVE' || unitOffered()))
+        || oneView(); // guests are counted too
 
       allow delete: if isUser(resource.data.ownerId);
 
@@ -35,35 +134,572 @@ service cloud.firestore {
         allow read: if signedIn();
         allow write: if isUser(get(/databases/$(database)/documents/properties/$(propertyId)).data.ownerId)
           || (signedIn() && request.resource.data.ownerId == request.auth.uid
-              && !exists(/databases/$(database)/documents/properties/$(propertyId)));
+              && !exists(/databases/$(database)/documents/properties/$(propertyId)))
+          // A caretaker putting a room online: the owner's numbers (from buildings.ownerContact).
+          || (caretakerListing(getAfter(/databases/$(database)/documents/properties/$(propertyId)).data)
+              && request.resource.data.ownerId == getAfter(/databases/$(database)/documents/properties/$(propertyId)).data.ownerId);
       }
     }
 
     // ── Ratings: one per person per property (doc id r_<propertyId>_<uid>) ──
+    // A tenant linked to a stay in the listing's building (now or before) may rate it too.
+    function stayedAt(propertyId) {
+      let unitId = get(/databases/$(database)/documents/properties/$(propertyId)).data.get('unitId', null);
+      return unitId != null
+        && request.auth.uid in get(/databases/$(database)/documents/buildings/$(
+             get(/databases/$(database)/documents/units/$(unitId)).data.buildingId)).data.get('tenantUids', []);
+    }
     match /reviews/{reviewId} {
       allow read: if true;
       allow create, update: if signedIn()
         && request.resource.data.userId == request.auth.uid
         && reviewId == 'r_' + request.resource.data.propertyId + '_' + request.auth.uid
-        // Only people who contacted the owner through EasyStay can rate.
-        && request.resource.data.propertyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.contacted;
+        // "Verified tenant" is set by the Worker only, after checking the stay.
+        && !('verified' in request.resource.data)
+        // Only people who contacted the owner (or booked a visit) through EasyStay, or its tenants.
+        && (request.resource.data.propertyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('contacted', [])
+            || stayedAt(request.resource.data.propertyId));
       allow delete: if false; // ratings stay with the property
     }
 
-    // ── Reference data & content (cities, app config, home/welcome content, pages) ──
-    // Public to read; written only by the server / seed script (Admin SDK).
-    match /cities/{cityId}   { allow read: if true; allow write: if false; }
-    match /config/{docId}    { allow read: if true; allow write: if false; }
-    match /content/{docId}   { allow read: if true; allow write: if false; }
-    match /pages/{slug}      { allow read: if true; allow write: if false; }
+    // ── Property management: buildings, units and tenants (names, phones, rent) — owner only ──
+    // Linked tenants (tenancies.linkedUid, buildings.tenantUids) read their own stay. Linking is
+    // done by the Worker only (invite code), so these fields are refused to everyone else.
+    function isTenantOf(buildingId) {
+      return request.auth.uid in get(/databases/$(database)/documents/buildings/$(buildingId)).data.get('tenantUids', []);
+    }
+    function noneOf(fields) { return !request.resource.data.keys().hasAny(fields); }
+    function short(v, n) { return v is string && v.size() <= n; }
+    // The signed-in person's current stay (users.activeTenancyId) is in this building and hasn't ended.
+    function livesIn(bid) {
+      let tid = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('activeTenancyId', null);
+      return tid is string && livesAt(get(/databases/$(database)/documents/tenancies/$(tid)).data, bid);
+    }
+    function livesAt(t, bid) {
+      return t.buildingId == bid && t.get('linkedUid', null) == request.auth.uid && t.get('leftAt', null) == null;
+    }
 
-    // ── Web-only transactional collections (enquiries, enquiries/*/messages, userMeta,
-    //    verifications, propertySafety, cases, auditLog, notifications) have no match
-    //    block on purpose: clients are denied and the server uses the Admin SDK. ──
+    match /buildings/{id} {
+      allow read: if signedIn() && (resource == null || ownsDoc()
+        || request.auth.uid in resource.data.get('tenantUids', []) || listedCaretaker(resource.data));
+      allow create: if isUser(request.resource.data.ownerId) && isOwnerRole()
+        && noneOf(['tenantUids', 'members', 'memberNames', 'teamUntil']);
+      // The owner invites caretakers by email (memberEmails, up to 10) and may remove them, never add.
+      allow update: if (ownsDoc() && keepsOwner() && isOwnerRole() && !changed().hasAny(['tenantUids', 'memberNames', 'teamUntil'])
+          && request.resource.data.get('members', {}).keys().hasOnly(resource.data.get('members', {}).keys())
+          && request.resource.data.get('memberEmails', []).size() <= 10)
+        // A caretaker edits only the food menu of the building, and may remove themselves (account deletion).
+        || (isCaretakerOf(resource.data) && changed().hasOnly(['foodMenu']))
+        || (listedCaretaker(resource.data) && changed().hasOnly(['members', 'memberNames'])
+          && resource.data.members.diff(request.resource.data.get('members', {})).affectedKeys().hasOnly([request.auth.uid])
+          && resource.data.get('memberNames', {}).diff(request.resource.data.get('memberNames', {})).affectedKeys()
+            .hasOnly([request.auth.uid])
+          && !(request.auth.uid in request.resource.data.get('members', {})));
+      allow delete: if ownsDoc();
+
+      // The owner's UPI ID for "Pay rent": never on the public listing. Read by the owner and the
+      // building's linked tenants. Delete it before the building (it carries ownerId for that).
+      match /private/payment {
+        allow read: if signedIn() && (resource == null || resource.data.ownerId == request.auth.uid || isTenantOf(id)
+          || caretakes(id));
+        allow create, update: if isOwnerRole()
+          && get(/databases/$(database)/documents/buildings/$(id)).data.ownerId == request.auth.uid
+          && request.resource.data.ownerId == request.auth.uid
+          && request.resource.data.keys().hasOnly(['ownerId', 'upiId'])
+          && request.resource.data.upiId is string
+          && request.resource.data.upiId.matches('^[A-Za-z0-9._-]{2,256}@[A-Za-z]{2,64}$');
+        allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+      }
+
+      // House info (Wi-Fi, gate time, rules, numbers): the owner and caretakers write it; only
+      // tenants living there now read it (not former tenants, who stay in tenantUids).
+      match /private/house {
+        allow read: if signedIn() && (resource == null || resource.data.ownerId == request.auth.uid || caretakes(id)
+          || livesIn(id));
+        allow create, update: if manages(id)
+          && request.resource.data.ownerId == buildingData(id).ownerId
+          && request.resource.data.keys().hasOnly(['ownerId', 'wifiName', 'wifiPassword', 'gateTime', 'rules', 'contacts'])
+          && short(request.resource.data.get('wifiName', ''), 64) && short(request.resource.data.get('wifiPassword', ''), 64)
+          && short(request.resource.data.get('gateTime', ''), 60) && short(request.resource.data.get('rules', ''), 1000)
+          && request.resource.data.get('contacts', []) is list && request.resource.data.get('contacts', []).size() <= 5;
+        allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+      }
+    }
+    match /units/{id} {
+      allow read: if signedIn() && (resource == null || ownsDoc() || isTenantOf(resource.data.buildingId)
+        || caretakes(resource.data.buildingId));
+      allow create: if manages(request.resource.data.buildingId)
+        && request.resource.data.ownerId == buildingData(request.resource.data.buildingId).ownerId;
+      allow update: if manages(resource.data.buildingId) && keepsOwner()
+        && request.resource.data.buildingId == resource.data.buildingId;
+      allow delete: if ownsDoc();
+    }
+    // Rent history (tenancies.rentLog): only ever added to, never edited or emptied. Every change to
+    // payments adds exactly one line for that month, by the writer, timed now (within 10 minutes),
+    // saying paid (with the amount written) or not paid. So an Undo by mistake still leaves proof.
+    function rentLogOk() {
+      let before = resource.data.get('rentLog', []);
+      let after = request.resource.data.get('rentLog', []);
+      return !changed().hasAny(['payments', 'rentLog'])
+        || (after is list && after.size() == before.size() + 1
+            && (before.size() == 0 || after[0:before.size()] == before) // [0:0] fails in the rules engine
+            && rentLineOk(after[before.size()]));
+    }
+    function rentLineOk(l) {
+      let pay = request.resource.data.get('payments', {});
+      return l is map && l.keys().hasOnly(['month', 'paid', 'amount', 'by', 'at'])
+        && l.month is string && l.paid is bool && l.by == request.auth.uid
+        && l.at is int && math.abs(l.at - request.time.toMillis()) < 600000
+        && pay.diff(resource.data.get('payments', {})).affectedKeys() == [l.month].toSet()
+        && (l.paid ? (l.month in pay && l.amount == pay[l.month]) : !(l.month in pay));
+    }
+
+    match /tenancies/{id} {
+      allow read: if signedIn() && (resource == null || ownsDoc()
+        || resource.data.get('linkedUid', null) == request.auth.uid || caretakes(resource.data.buildingId));
+      // Move-in / move-out photos are dated by the Worker, so nobody else writes them.
+      // Every write from the app names its writer (updatedBy; the app adds paidBy.<month> when it
+      // marks rent paid), so the owner sees what a caretaker did.
+      allow create: if manages(request.resource.data.buildingId)
+        && request.resource.data.get('updatedBy', null) == request.auth.uid
+        && request.resource.data.ownerId == buildingData(request.resource.data.buildingId).ownerId
+        && noneOf(['linkedUid', 'linkedAt', 'moveInPhotos', 'moveOutPhotos', 'rentLog'])
+        && request.resource.data.get('payments', {}).size() == 0;
+      // The owner (or a caretaker) may remove a link, never make one.
+      // Nobody changes their own tenancy as its manager (a caretaker who is also the tenant).
+      allow update: if manages(resource.data.buildingId) && keepsOwner()
+        && resource.data.get('linkedUid', null) != request.auth.uid
+        && request.resource.data.get('updatedBy', null) == request.auth.uid
+        && request.resource.data.buildingId == resource.data.buildingId
+        && !changed().hasAny(['moveInPhotos', 'moveOutPhotos'])
+        && rentLogOk()
+        && (!changed().hasAny(['linkedUid', 'linkedAt']) || request.resource.data.get('linkedUid', null) == null);
+      allow delete: if ownsDoc();
+    }
+
+    // ── Away days (away/{id}) and meal skips (mealSkips/{tenancyId}_{yyyymmdd}) ──
+    // The tenant living there (linked, stay not ended) writes their own; the owner and caretakers read
+    // them (meal counts, who's away). expiresAt lets the Worker's Monday clean-up remove old ones.
+    function ownCurrentStay(d) {
+      let t = get(/databases/$(database)/documents/tenancies/$(d.tenancyId)).data;
+      return d.tenantUid == request.auth.uid && livesAt(t, d.buildingId) && d.ownerId == t.ownerId;
+    }
+    match /away/{id} {
+      allow read: if signedIn() && (resource.data.tenantUid == request.auth.uid || manages(resource.data.buildingId));
+      allow create: if signedIn() && ownCurrentStay(request.resource.data)
+        && request.resource.data.keys().hasOnly(['tenancyId', 'buildingId', 'ownerId', 'tenantUid', 'from', 'to', 'note',
+             'createdAt', 'expiresAt'])
+        && request.resource.data.from is int && request.resource.data.to is int
+        && request.resource.data.from <= request.resource.data.to
+        && short(request.resource.data.get('note', ''), 200) && request.resource.data.expiresAt is int;
+      allow delete: if signedIn() && (resource.data.tenantUid == request.auth.uid || resource.data.ownerId == request.auth.uid);
+    }
+    match /mealSkips/{id} {
+      allow read: if signedIn() && (resource.data.tenantUid == request.auth.uid || manages(resource.data.buildingId));
+      allow create, update: if signedIn() && ownCurrentStay(request.resource.data)
+        && id == request.resource.data.tenancyId + '_' + string(request.resource.data.day)
+        && request.resource.data.keys().hasOnly(['tenancyId', 'buildingId', 'ownerId', 'tenantUid', 'day', 'meals', 'expiresAt'])
+        && request.resource.data.day is int && request.resource.data.expiresAt is int
+        && request.resource.data.meals is list && request.resource.data.meals.size() > 0
+        && request.resource.data.meals.toSet().hasOnly(['BREAKFAST', 'LUNCH', 'SNACKS', 'DINNER']);
+      allow delete: if signedIn() && (resource.data.tenantUid == request.auth.uid || resource.data.ownerId == request.auth.uid);
+    }
+
+    // ── Rent paid by UPI: rentMonths/{tenancyId}_{yyyymm} ──
+    // The tenant's "I've paid" (status SENT + UTR) is written by the Worker, which makes sure a UTR
+    // is used once (utrs/{utr}: Worker only, no rule). The owner answers Paid or Not received.
+    match /rentMonths/{id} {
+      allow read: if signedIn() && (ownsDoc() || resource.data.get('tenantUid', null) == request.auth.uid
+        || caretakes(resource.data.buildingId));
+      allow update: if ((ownsDoc() && isOwnerRole()) || caretakes(resource.data.buildingId))
+        && resource.data.get('tenantUid', null) != request.auth.uid
+        && resource.data.status == 'SENT'
+        && request.resource.data.status in ['PAID', 'NOT_RECEIVED']
+        && changed().hasOnly(['status', 'markedAt', 'markedBy'])
+        && request.resource.data.markedBy == request.auth.uid;
+      allow delete: if ownsDoc(); // account deletion
+    }
+
+    // ── Complaints: complaints/{id} + messages/{id}, between the linked tenant and the owner ──
+    // Every write sets lastBy / lastEvent / updatedAt; the writer then tells the Worker, which
+    // notifies the other side. Complaints are kept (tenant history); only the owner's account
+    // deletion removes them.
+    function complaintFields() {
+      return ['ownerId', 'buildingId', 'unitId', 'tenancyId', 'raisedBy', 'category', 'about', 'text', 'photos',
+              'status', 'createdAt', 'updatedAt', 'resolvedAt', 'lastBy', 'lastEvent'];
+    }
+    function marks(by, event) {
+      return request.resource.data.lastBy == by && request.resource.data.lastEvent == event
+        && request.resource.data.updatedAt is int;
+    }
+    function shortText(t) { return t is string && t.size() > 0 && t.size() <= 1000; }
+    // Raised by the linked tenant of an active stay, about that stay.
+    function ownStay(c) {
+      let t = get(/databases/$(database)/documents/tenancies/$(c.tenancyId)).data;
+      return t.get('linkedUid', null) == request.auth.uid && t.get('leftAt', null) == null
+        && t.ownerId == c.ownerId && t.buildingId == c.buildingId && t.unitId == c.unitId;
+    }
+    function complaint(id) { return get(/databases/$(database)/documents/complaints/$(id)).data; }
+    // Caretakers see the complaints of their buildings, except those about caretakers.
+    function caretakerOfComplaint(c) { return c.get('about', 'ROOM') != 'CARETAKER' && caretakes(c.buildingId); }
+
+    match /complaints/{id} {
+      allow read: if signedIn()
+        && (resource.data.raisedBy == request.auth.uid || resource.data.ownerId == request.auth.uid
+            || caretakerOfComplaint(resource.data));
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(complaintFields())
+        && request.resource.data.raisedBy == request.auth.uid
+        && request.resource.data.status == 'OPEN'
+        // About the room, or (only where the place has a caretaker) about the caretaker, category Other.
+        && (request.resource.data.about == 'ROOM'
+            || (request.resource.data.about == 'CARETAKER' && request.resource.data.category == 'OTHER'
+                && buildingData(request.resource.data.buildingId).get('members', {}).values().hasAny(['caretaker'])))
+        && request.resource.data.category in ['PLUMBING', 'ELECTRICITY', 'CLEANING', 'FOOD', 'FURNITURE', 'WIFI', 'OTHER']
+        && shortText(request.resource.data.text)
+        && request.resource.data.photos is list && request.resource.data.photos.size() <= 3
+        && marks('TENANT', 'CREATED')
+        && ownStay(request.resource.data);
+      allow update: if signedIn() && (
+        // The owner changes the status, or replies (status unchanged).
+        (((resource.data.ownerId == request.auth.uid && isOwnerRole()) || caretakerOfComplaint(resource.data))
+          && changed().hasOnly(['status', 'updatedAt', 'resolvedAt', 'lastBy', 'lastEvent'])
+          && request.resource.data.status in ['OPEN', 'IN_PROGRESS', 'RESOLVED']
+          && (marks('OWNER', 'STATUS')
+              || (marks('OWNER', 'REPLY') && request.resource.data.status == resource.data.status)))
+        // The tenant replies...
+        || (resource.data.raisedBy == request.auth.uid
+          && changed().hasOnly(['updatedAt', 'lastBy', 'lastEvent']) && marks('TENANT', 'REPLY'))
+        // ...or reopens within 7 days of it being resolved.
+        || (resource.data.raisedBy == request.auth.uid
+          && resource.data.status == 'RESOLVED' && request.resource.data.status == 'OPEN'
+          && request.time.toMillis() <= resource.data.resolvedAt + 7 * 86400000
+          && changed().hasOnly(['status', 'updatedAt', 'resolvedAt', 'lastBy', 'lastEvent'])
+          && marks('TENANT', 'REOPENED')));
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+
+      match /messages/{messageId} {
+        allow read: if signedIn()
+          && (complaint(id).raisedBy == request.auth.uid || complaint(id).ownerId == request.auth.uid
+              || caretakerOfComplaint(complaint(id)));
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['by', 'fromOwner', 'text', 'at'])
+          && request.resource.data.by == request.auth.uid
+          && shortText(request.resource.data.text)
+          && ((request.resource.data.fromOwner == true
+               && (complaint(id).ownerId == request.auth.uid || caretakerOfComplaint(complaint(id))))
+              || (request.resource.data.fromOwner == false && complaint(id).raisedBy == request.auth.uid));
+        allow delete: if signedIn() && complaint(id).ownerId == request.auth.uid;
+      }
+    }
+
+    // ── Notice board: notices/{id}, posted by the owner to the building's linked tenants ──
+    function noticeOk(n) {
+      return n.keys().hasOnly(['ownerId', 'buildingId', 'text', 'pinned', 'createdAt', 'expiresAt'])
+        && n.text is string && n.text.size() > 0 && n.text.size() <= 500
+        && n.pinned is bool
+        && n.expiresAt is int && n.expiresAt > request.time.toMillis()
+        && n.expiresAt <= request.time.toMillis() + 61 * 86400000;
+    }
+    match /notices/{id} {
+      allow read: if signedIn() && (resource.data.ownerId == request.auth.uid || isTenantOf(resource.data.buildingId)
+        || caretakes(resource.data.buildingId));
+      allow create: if noticeOk(request.resource.data) && manages(request.resource.data.buildingId)
+        && request.resource.data.ownerId == buildingData(request.resource.data.buildingId).ownerId;
+      allow update: if manages(resource.data.buildingId) && noticeOk(request.resource.data)
+        && changed().hasOnly(['text', 'pinned', 'expiresAt']);
+      allow delete: if ownsDoc() || caretakes(resource.data.buildingId);
+    }
+
+    // ── Tenant invites: invites/{6-digit code}, created by the owner, redeemed through the Worker ──
+    match /invites/{code} {
+      // No "resource == null": nobody can probe whether a code exists.
+      allow read: if signedIn() && (resource.data.ownerId == request.auth.uid || caretakes(resource.data.buildingId));
+      allow create: if code.matches('^[0-9]{6}$')
+        && request.resource.data.keys().hasOnly(['ownerId', 'tenancyId', 'buildingId', 'createdAt', 'expiresAt'])
+        && request.resource.data.ownerId == get(/databases/$(database)/documents/tenancies/$(request.resource.data.tenancyId)).data.ownerId
+        && request.resource.data.buildingId == get(/databases/$(database)/documents/tenancies/$(request.resource.data.tenancyId)).data.buildingId
+        && manages(request.resource.data.buildingId)
+        && request.resource.data.expiresAt is int
+        && request.resource.data.expiresAt <= request.time.toMillis() + 8 * 86400000;
+      allow delete: if signedIn() && (resource.data.ownerId == request.auth.uid || caretakes(resource.data.buildingId));
+    }
+
+    // ── Waitlist: waitlist/{propertyId}_{uid}, a seeker waiting for a full place ──
+    // Joining needs a live listing of a managed room with no space offered (Full) that isn't the
+    // seeker's own. The Worker tells everyone waiting when a space is offered; the owner sees the
+    // names. Entries last 60 days (one day of margin for phones with a wrong clock).
+    match /waitlist/{id} {
+      allow read: if signedIn() && (resource == null || resource.data.uid == request.auth.uid
+        || resource.data.ownerId == request.auth.uid);
+      allow create: if signedIn() && waitlistOk(request.resource.data)
+        && id == request.resource.data.propertyId + '_' + request.auth.uid;
+      allow delete: if signedIn() && (resource.data.uid == request.auth.uid || resource.data.ownerId == request.auth.uid);
+    }
+    function waitlistOk(w) {
+      let p = get(/databases/$(database)/documents/properties/$(w.propertyId)).data;
+      return w.keys().hasOnly(['propertyId', 'ownerId', 'uid', 'name', 'joinedAt', 'expiresAt'])
+        && w.uid == request.auth.uid
+        && w.name is string && w.name.size() <= 60
+        && w.joinedAt is int
+        && w.expiresAt is int && w.expiresAt <= request.time.toMillis() + 61 * 86400000
+        && p.ownerId == w.ownerId && p.ownerId != request.auth.uid
+        && p.status == 'ACTIVE' && p.get('adminBlocked', false) != true
+        && p.get('unitId', null) != null && p.get('availableBeds', 0) == 0;
+    }
+
+    // ── Visits: visits/{propertyId}_{seekerUid}, one booking per seeker and listing at a time ──
+    // The seeker asks for a day and one of the listing's visitSlots; the owner accepts, suggests
+    // another time or declines; either cancels; after the visit the seeker marks it DONE. Every write
+    // sets lastBy and updatedAt; the writer then tells the Worker, which notifies the other side and
+    // (for a request) adds the listing to the seeker's contacted.
+    function visitKeys() {
+      return ['propertyId', 'ownerId', 'seekerUid', 'seekerName', 'seekerPhone', 'propertyName', 'date', 'slot',
+              'note', 'status', 'createdAt', 'updatedAt', 'lastBy'];
+    }
+    function visitListing(v) { return get(/databases/$(database)/documents/properties/$(v.propertyId)).data; }
+    function visitRequest(v) {
+      let p = visitListing(v);
+      return v.keys().hasOnly(visitKeys())
+        && v.seekerUid == request.auth.uid && v.status == 'REQUESTED' && v.lastBy == 'SEEKER'
+        && p.ownerId == v.ownerId && p.ownerId != request.auth.uid
+        && p.status == 'ACTIVE' && p.get('adminBlocked', false) != true
+        && v.slot in p.get('visitSlots', [])
+        && v.date is int && v.date >= request.time.toMillis() - 86400000
+        && v.date <= request.time.toMillis() + 15 * 86400000
+        && v.note is string && v.note.size() <= 300
+        && v.seekerName is string && v.seekerName.size() <= 60
+        && v.seekerPhone is string && v.seekerPhone.size() <= 20
+        && v.propertyName is string && v.propertyName.size() <= 80
+        && v.createdAt is int && v.updatedAt is int;
+    }
+    match /visits/{id} {
+      allow read: if signedIn() && (resource == null || resource.data.seekerUid == request.auth.uid
+        || resource.data.ownerId == request.auth.uid);
+      allow create: if signedIn() && id == request.resource.data.propertyId + '_' + request.auth.uid
+        && visitRequest(request.resource.data);
+      allow update: if signedIn() && request.resource.data.updatedAt is int && (
+        // A new request after the last one ended.
+        (resource.data.seekerUid == request.auth.uid && resource.data.status in ['DONE', 'CANCELLED']
+          && request.resource.data.propertyId == resource.data.propertyId && visitRequest(request.resource.data))
+        // The owner accepts, suggests another of the listing's slots, or declines / cancels.
+        || (resource.data.ownerId == request.auth.uid
+          && resource.data.status in ['REQUESTED', 'ACCEPTED', 'RESCHEDULED']
+          && changed().hasOnly(['status', 'date', 'slot', 'updatedAt', 'lastBy'])
+          && request.resource.data.lastBy == 'OWNER'
+          && (request.resource.data.status == 'CANCELLED'
+              || (request.resource.data.status == 'ACCEPTED' && resource.data.status == 'REQUESTED'
+                  && !changed().hasAny(['date', 'slot']))
+              || (request.resource.data.status == 'RESCHEDULED' && request.resource.data.date is int
+                  && request.resource.data.slot in visitListing(resource.data).get('visitSlots', []))))
+        // The seeker cancels, takes the suggested time, or says they visited.
+        || (resource.data.seekerUid == request.auth.uid
+          && changed().hasOnly(['status', 'updatedAt', 'lastBy'])
+          && request.resource.data.lastBy == 'SEEKER'
+          && ((resource.data.status in ['REQUESTED', 'ACCEPTED', 'RESCHEDULED'] && request.resource.data.status == 'CANCELLED')
+              || (resource.data.status == 'RESCHEDULED' && request.resource.data.status == 'ACCEPTED')
+              || (resource.data.status == 'ACCEPTED' && request.resource.data.status == 'DONE'))));
+      // Account deletion.
+      allow delete: if signedIn() && (resource.data.seekerUid == request.auth.uid || resource.data.ownerId == request.auth.uid);
+    }
 
     // ── User profiles: saved, contacted, owner settings, FCM tokens ──
+    // ── Premium: the owner's free trial or a paid plan. A missing trialEndsAt means the Worker hasn't
+    // started the trial yet (it does within 15 minutes of approval); owners can't remove it themselves.
+    function premiumOn(ownerId) {
+      let u = get(/databases/$(database)/documents/users/$(ownerId)).data;
+      let now = request.time.toMillis();
+      let plan = u.get('plan', {});
+      return !('trialEndsAt' in u) || u.trialEndsAt > now
+        || (plan.get('tier', '') in ['PREMIUM', 'MULTI'] && plan.get('activeUntil', 0) > now);
+    }
+
+    // ── Expenses (premium): the owner or the building's caretakers write them while the owner has
+    // premium; the owner may always delete their own (account deletion, or after the trial).
+    function expenseOk(e) {
+      return e.keys().hasOnly(['ownerId', 'buildingId', 'unitId', 'category', 'amount', 'date', 'note',
+                               'createdBy', 'createdAt', 'updatedBy'])
+        && e.category in ['MAINTENANCE', 'SALARIES', 'ELECTRICITY', 'WATER', 'INTERNET', 'REPAIRS', 'OTHER']
+        && e.amount is int && e.amount > 0 && e.amount <= 10000000
+        && e.date is int && e.date <= request.time.toMillis() + 86400000
+        && e.note is string && e.note.size() <= 200
+        && (e.get('unitId', null) == null || e.unitId is string)
+        && e.get('updatedBy', null) == request.auth.uid;
+    }
+    match /expenses/{id} {
+      allow read: if signedIn() && (resource == null || ownsDoc() || caretakes(resource.data.buildingId));
+      allow create: if manages(request.resource.data.buildingId) && expenseOk(request.resource.data)
+        && request.resource.data.ownerId == buildingData(request.resource.data.buildingId).ownerId
+        && request.resource.data.createdBy == request.auth.uid
+        && premiumOn(request.resource.data.ownerId);
+      allow update: if manages(resource.data.buildingId) && keepsOwner() && expenseOk(request.resource.data)
+        && request.resource.data.buildingId == resource.data.buildingId
+        && request.resource.data.createdBy == resource.data.createdBy
+        && premiumOn(resource.data.ownerId);
+      allow delete: if ownsDoc() || (caretakes(resource.data.buildingId) && premiumOn(resource.data.ownerId));
+    }
+
+    // ── Electricity (premium): a room's meter at the end of a month, written by the owner or a
+    // caretaker while the owner has premium. Each tenant's share goes on their tenancy
+    // (tenancies.electricity.<month>, under the tenancy rules).
+    // The meter carries on: a month's previous reading is last month's reading when that exists, and
+    // a month whose next month already has a reading can't change.
+    function monthBefore(m) { return m % 100 == 1 ? (int(m / 100) - 1) * 100 + 12 : m - 1; }
+    function monthAfter(m) { return m % 100 == 12 ? (int(m / 100) + 1) * 100 + 1 : m + 1; }
+    function meterChainOk(d) {
+      let m = int(d.month);
+      let prev = /databases/$(database)/documents/meterReadings/$(d.unitId + '_' + string(monthBefore(m)));
+      let next = /databases/$(database)/documents/meterReadings/$(d.unitId + '_' + string(monthAfter(m)));
+      return (!exists(prev) || get(prev).data.reading == d.previous) && !exists(next);
+    }
+    match /meterReadings/{id} {
+      // Tenants see the readings they have a share in (their current stay), with the photo.
+      allow read: if signedIn() && (resource == null || ownsDoc() || caretakes(resource.data.buildingId)
+        || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('activeTenancyId', '') in resource.data.shares);
+      allow create, update: if manages(request.resource.data.buildingId)
+        && premiumOn(request.resource.data.ownerId)
+        && request.resource.data.ownerId == buildingData(request.resource.data.buildingId).ownerId
+        && id == request.resource.data.unitId + '_' + request.resource.data.month
+        && request.resource.data.keys().hasOnly(['ownerId', 'buildingId', 'unitId', 'month', 'previous', 'reading',
+                                                 'rate', 'shares', 'updatedBy', 'at', 'photo', 'createdAt'])
+        && meterChainOk(request.resource.data)
+        && (resource == null
+            ? request.resource.data.createdAt is int && math.abs(request.resource.data.createdAt - request.time.toMillis()) < 600000
+            // Corrections only within 24 hours of the first save, which stays as it was.
+            : request.resource.data.createdAt == resource.data.get('createdAt', resource.data.at)
+              && request.time.toMillis() < request.resource.data.createdAt + 86400000)
+        && (request.resource.data.get('photo', null) == null || short(request.resource.data.photo, 500))
+        && request.resource.data.previous is int && request.resource.data.reading is int
+        && request.resource.data.previous >= 0 && request.resource.data.reading >= request.resource.data.previous
+        && request.resource.data.rate is int && request.resource.data.shares is map
+        && request.resource.data.updatedBy == request.auth.uid
+        && (resource == null || resource.data.buildingId == request.resource.data.buildingId);
+      allow delete: if ownsDoc();
+    }
+
+    // ── Staff (premium): owner or caretakers while the owner has premium; the owner may always delete.
+    function staffOk(s) {
+      return s.keys().hasOnly(['ownerId', 'buildingId', 'name', 'role', 'phone', 'salary', 'joinedAt', 'leftAt',
+                               'advances', 'paid', 'createdBy', 'createdAt', 'updatedBy'])
+        && s.name is string && s.name.size() > 0 && s.name.size() <= 60
+        && s.role in ['COOK', 'CLEANER', 'SECURITY', 'MANAGER', 'OTHER']
+        && s.phone is string && s.phone.size() <= 20
+        && s.salary is int && s.salary > 0 && s.salary <= 1000000
+        && s.joinedAt is int && s.advances is list && s.advances.size() <= 200 && s.paid is map
+        && s.updatedBy == request.auth.uid;
+    }
+    match /staff/{id} {
+      allow read: if signedIn() && (resource == null || ownsDoc() || caretakes(resource.data.buildingId));
+      allow create: if manages(request.resource.data.buildingId) && staffOk(request.resource.data)
+        && request.resource.data.ownerId == buildingData(request.resource.data.buildingId).ownerId
+        && request.resource.data.createdBy == request.auth.uid
+        && premiumOn(request.resource.data.ownerId);
+      allow update: if manages(resource.data.buildingId) && keepsOwner() && staffOk(request.resource.data)
+        && request.resource.data.buildingId == resource.data.buildingId
+        && request.resource.data.createdBy == resource.data.createdBy
+        && premiumOn(resource.data.ownerId);
+      allow delete: if ownsDoc();
+    }
+
+    // ── Inventory (premium): like staff. remindedFor is the Worker's (service reminders).
+    function itemOk(i) {
+      return i.keys().hasOnly(['ownerId', 'buildingId', 'unitId', 'kind', 'name', 'count', 'serviceEveryDays',
+                               'lastServiceAt', 'nextServiceAt', 'createdBy', 'createdAt', 'updatedBy', 'remindedFor'])
+        && i.kind in ['BED', 'MATTRESS', 'AC', 'GEYSER', 'WATER_PURIFIER', 'FAN', 'FRIDGE', 'WASHING_MACHINE', 'TV',
+                      'WIFI_ROUTER', 'OTHER']
+        && i.name is string && i.name.size() <= 60
+        && i.count is int && i.count >= 1 && i.count <= 500
+        && i.serviceEveryDays in [0, 90, 182, 365]
+        && i.updatedBy == request.auth.uid;
+    }
+    match /inventory/{id} {
+      allow read: if signedIn() && (resource == null || ownsDoc() || caretakes(resource.data.buildingId));
+      allow create: if manages(request.resource.data.buildingId) && itemOk(request.resource.data)
+        && !('remindedFor' in request.resource.data)
+        && request.resource.data.ownerId == buildingData(request.resource.data.buildingId).ownerId
+        && request.resource.data.createdBy == request.auth.uid
+        && premiumOn(request.resource.data.ownerId);
+      allow update: if manages(resource.data.buildingId) && keepsOwner() && itemOk(request.resource.data)
+        && !changed().hasAny(['remindedFor'])
+        && request.resource.data.buildingId == resource.data.buildingId
+        && request.resource.data.createdBy == resource.data.createdBy
+        && premiumOn(resource.data.ownerId);
+      allow delete: if ownsDoc();
+    }
+
+    // ── Tenant documents (premium): ID proof, agreement and photos per tenant, with the tenant's
+    // consent. Aadhaar: only its last 4 digits, never a file. Files live in docs/<uploader> and are
+    // served by the Worker to the owner or a working caretaker. Never changed; deleted by the owner
+    // here, or by a caretaker through the Worker (doc_delete, which also removes the file).
+    function docOk(d) {
+      return d.keys().hasOnly(['ownerId', 'buildingId', 'tenancyId', 'type', 'idKind', 'idLast4', 'fileKey', 'note',
+                               'consent', 'addedBy', 'createdAt'])
+        && d.consent == true && d.addedBy == request.auth.uid && d.createdAt is int
+        && d.type in ['ID_PROOF', 'AGREEMENT', 'PHOTO', 'OTHER']
+        && d.get('note', '') is string && d.get('note', '').size() <= 100
+        && (d.get('idLast4', null) == null || d.idLast4.matches('[0-9]{4}'))
+        && (d.type == 'ID_PROOF'
+              ? d.get('idKind', '') in ['AADHAAR', 'PAN', 'DRIVING_LICENCE', 'PASSPORT', 'VOTER_ID', 'OTHER']
+              : d.get('idKind', null) == null)
+        && (d.get('idKind', '') == 'AADHAAR'
+              ? d.get('fileKey', null) == null && d.get('idLast4', null) != null
+              : d.get('fileKey', '') is string
+                && d.get('fileKey', '').matches('docs/' + request.auth.uid + '/[A-Za-z0-9-]+[.](jpg|png|webp)'));
+    }
+    match /tenantDocs/{id} {
+      allow read: if signedIn() && (resource == null || ownsDoc() || caretakes(resource.data.buildingId));
+      allow create: if manages(request.resource.data.buildingId) && docOk(request.resource.data)
+        && request.resource.data.ownerId == buildingData(request.resource.data.buildingId).ownerId
+        && get(/databases/$(database)/documents/tenancies/$(request.resource.data.tenancyId)).data.buildingId
+          == request.resource.data.buildingId
+        && premiumOn(request.resource.data.ownerId);
+      allow delete: if ownsDoc();
+    }
+
+    // "Report this listing": one per person and listing (reporting again replaces it). Admins hear
+    // about it through the Worker; the dashboard reads them with the service account.
+    match /reports/{id} {
+      allow read, delete: if signedIn() && (resource == null || resource.data.reporterUid == request.auth.uid);
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['propertyId', 'ownerId', 'reporterUid', 'reason', 'text', 'createdAt', 'status'])
+        && id == request.resource.data.propertyId + '_' + request.auth.uid
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.reason in ['FAKE', 'WRONG_INFO', 'SCAM', 'OTHER']
+        && request.resource.data.text is string && request.resource.data.text.size() <= 500
+        && request.resource.data.status == 'OPEN' && request.resource.data.createdAt is int
+        && request.resource.data.ownerId != request.auth.uid
+        && get(/databases/$(database)/documents/properties/$(request.resource.data.propertyId)).data.ownerId
+          == request.resource.data.ownerId;
+    }
+
+    // An owner's request for a plan: written by the Worker (plan_request), read by that owner, who may
+    // withdraw it (also on account deletion).
+    match /planRequests/{uid} {
+      allow read, delete: if isUser(uid);
+    }
+
     match /users/{uid} {
-      allow read, write: if isUser(uid);
+      allow read, delete: if isUser(uid);
+      // A person may only ask ("pending"); only the Firebase console can make them an owner.
+      // "contacted" is written by the Worker only (contact event), so ratings can trust it.
+      allow create: if isUser(uid) && request.resource.data.get('role', 'pending') == 'pending'
+        && noneOf(['contacted', 'activeTenancyId', 'stayOwner', 'trialEndsAt', 'plan', 'planNotified', 'superAdmin', 'rejectReason']);
+      // contacted, activeTenancyId, stayOwner, the trial, the plan and superAdmin (the admin dashboard)
+      // are written by the Worker (or EasyStay in the console) only.
+      allow update: if isUser(uid)
+        && !changed().hasAny(['contacted', 'activeTenancyId', 'stayOwner', 'trialEndsAt', 'plan', 'planNotified', 'superAdmin', 'rejectReason'])
+        && (request.resource.data.get('role', '') == resource.data.get('role', '')
+            // Withdrawing a request that waits or was not approved (never an owner or a blocked person).
+            || (!('role' in request.resource.data) && resource.data.get('role', '') in ['pending', 'rejected'])
+            || (request.resource.data.get('role', '') == 'pending' && !approved(resource.data)
+                // Someone EasyStay blocked can't put themselves back in the queue.
+                && resource.data.get('role', '').lower().trim() != 'blocked'));
+
+      // Notifications, written by the Worker only. The person can mark them read or delete them.
+      match /inbox/{noticeId} {
+        allow read, delete: if isUser(uid);
+        allow update: if isUser(uid) && changed().hasOnly(['read']) && request.resource.data.read == true;
+      }
     }
   }
 }

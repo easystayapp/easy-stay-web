@@ -15,6 +15,7 @@ import type {
   Verification,
   VerificationKind,
 } from "@/lib/domain/ops";
+import type { OwnerStatus } from "@/lib/domain/owner";
 import type { PropertyInput } from "@/lib/domain/validation";
 import type {
   Amenity,
@@ -26,6 +27,7 @@ import type {
   GeoPoint,
   ListingStatus,
   OwnerNotificationPrefs,
+  OwnerRequest,
   PropertyType,
   RatingFactor,
   RatingRelation,
@@ -67,6 +69,8 @@ export interface PropertyCard {
   freshAt: string | null;
   rating: RatingBadge;
   safety: CardSafety | null;
+  /** Featured by EasyStay right now: listed first with a "Featured" chip. */
+  featured: boolean;
 }
 
 /** A home-carousel stay (the card already carries every photo). */
@@ -105,6 +109,12 @@ export interface PropertyDetail extends PropertyCard {
   description: string;
   factors: Record<RatingFactor, number | null>;
   contactChannels: ContactChannel[];
+  /** "2 beds available" on a PG room managed in the app; null otherwise. */
+  availableBeds: number | null;
+  /** Belongs to a room in the app's Manage tab: its owner edits it in the app. */
+  managedInApp: boolean;
+  /** Only for the owner viewing their own blocked listing; null for everyone else. */
+  adminBlockReason: string | null;
   owner: OwnerProfile;
   viewerIsOwner: boolean;
   expiresAt: string | null;
@@ -192,7 +202,13 @@ export interface Me {
   phone: string | null;
   photoUrl: string | null;
   owner: OwnerSettingsDTO | null;
+  /** Where the person is in becoming an owner (see `lib/domain/owner`). */
+  ownerStatus: OwnerStatus;
+  /** Approved by EasyStay and owner tools on: may list and manage listings. */
   ownerToolsOn: boolean;
+  /** Details sent when asking to become an owner (editable while pending). */
+  ownerRequest: OwnerRequest | null;
+  ownerRequestedAt: string | null;
   savedCount: number;
 }
 
@@ -200,9 +216,12 @@ export interface ProfileUpdate {
   displayName?: string;
 }
 
-/** Turning owner tools on: the number seekers call (optional when re-enabling). */
-export interface OwnerToolsRequest {
-  contactPhone?: string;
+/** Asking to become an owner (also edits the details while pending). Phone: any 10-digit Indian mobile format. */
+export interface OwnerRequestInput {
+  name: string;
+  phone: string;
+  address: string;
+  geo: GeoPoint | null;
 }
 
 export interface OwnerSettingsUpdate {
@@ -218,6 +237,11 @@ export interface OwnerListing extends PropertyCard {
   viewCount: number;
   daysLeft: number | null;
   expiresAt: string | null;
+  /** Belongs to a room in the app's Manage tab: read-only on the website. */
+  managedInApp: boolean;
+  availableBeds: number | null;
+  /** Set only when EasyStay blocked the listing; shown as "Blocked by EasyStay: {reason}". */
+  adminBlockReason: string | null;
 }
 
 export interface ReminderItem {
@@ -242,6 +266,8 @@ export interface EditableProperty {
   publishedAt: string | null;
   expiresAt: string | null;
   viewCount: number;
+  /** Set only when EasyStay blocked the listing; shown as "Blocked by EasyStay: {reason}". */
+  adminBlockReason: string | null;
   input: PropertyInput;
 }
 
@@ -363,4 +389,184 @@ export type UploadTicket =
 export interface UploadedPhoto {
   url: string;
   path: string;
+}
+
+/* ------------------------------------------------------------ admin overview */
+
+/** A count, or null when that one count couldn't be run (shown as "—"). */
+export type Count = number | null;
+
+export interface AdminAttention {
+  /** users.role == "pending": asked to become an owner. */
+  ownerRequests: Count;
+  /** planRequests: owners who tapped "Ask for Premium / Multi-user". */
+  planRequests: Count;
+  /** reports with status OPEN (app and web "Report this listing"). */
+  openReports: Count;
+  /** Web KYC queue (verifications, pending). */
+  pendingVerifications: Count;
+  /** Web grievance cases still open. */
+  openCases: Count;
+  /** Open or acknowledged cases past their 24 h / 15 day deadline. */
+  overdueCases: Count;
+  /** Takedown requests inside their 36 hour window. */
+  takedownsOpen: Count;
+}
+
+export interface AdminOverview {
+  /** When the counts were taken (ISO). They're cached for five minutes. */
+  generatedAt: string;
+  attention: AdminAttention;
+  /** The web queues stop counting at 100. */
+  queuesCapped: boolean;
+  /** signedIn7d: lastSignInAt in the last 7 days (the app saves no join date). */
+  people: { users: Count; owners: Count; signedIn7d: Count; blocked: Count };
+  /** posted7d: publishedAt in the last 7 days, which a repost also sets. */
+  /** total: every listing, whatever its status. */
+  listings: { total: Count; live: Count; paused: Count; rented: Count; expired: Count; blocked: Count; posted7d: Count };
+  /** total: every stay ever added, current and moved out. */
+  stays: { total: Count; current: Count; linked: Count };
+  plans: { active: Count; trialsEndingThisMonth: Count };
+  /** Listings per city by status, the most live first. name is what listings store in `city`. */
+  cities: { id: string; label: string; name: string; total: Count; live: Count; rented: Count; paused: Count; expired: Count }[];
+  /** The last seven India-time days, oldest first; today is still running. */
+  trend: AdminTrendDay[];
+}
+
+/**
+ * One day of the overview trend, each a count of documents whose date falls on that
+ * India-time day:
+ *   listingsPosted   properties.publishedAt (a repost sets it again)
+ *   tenantsAdded     tenancies.createdAt (when the owner added the tenant in the app)
+ *   ownerRequests    users.ownerRequestedAt (kept after approval; a withdrawn request drops out)
+ *   movedIn          tenancies.joinedAt (the move-in date the owner entered)
+ *   movedOut         tenancies.leftAt
+ *   visitsBooked     visits.createdAt
+ *   listingsExpired  properties.expiresAt (a renewed listing moves to its new date)
+ *   reportsFiled     reports.createdAt
+ */
+export interface AdminTrendDay {
+  day: string;
+  listingsPosted: Count;
+  tenantsAdded: Count;
+  ownerRequests: Count;
+  movedIn: Count;
+  movedOut: Count;
+  visitsBooked: Count;
+  listingsExpired: Count;
+  reportsFiled: Count;
+}
+
+/* ------------------------------------------------------------ admin team screens */
+
+export interface AdminOwnerRequest {
+  uid: string;
+  /** What they typed in the owner form. */
+  name: string;
+  phone: string | null;
+  address: string;
+  mapLink: string | null;
+  /** From their account. */
+  accountName: string;
+  email: string | null;
+  requestedAt: number | null;
+  /** Their Google or Apple profile photo, https only. */
+  photoUrl: string | null;
+}
+
+export interface AdminPlan { tier: string; activeUntil: number }
+
+export interface AdminUserRow {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  /** pending | owner | admin | rejected | blocked, or null for a seeker. */
+  role: string | null;
+  trialEndsAt: number | null;
+  plan: AdminPlan | null;
+  superAdmin: boolean;
+}
+
+export interface AdminListingRow {
+  id: string;
+  name: string;
+  city: string;
+  locality: string;
+  /** ACTIVE | PAUSED | EXPIRED | RENTED, as the app stores it. */
+  status: string;
+  rent: number | null;
+  ownerId: string;
+  adminBlocked: boolean;
+  adminBlockReason: string | null;
+  publishedAt: number | null;
+  expiresAt: number | null;
+  /** The listing's first photo: an http(s) link or a path on this site. */
+  photo: string | null;
+}
+
+/** Owners by role, or stays: the lists stop at 200 and say so. */
+export interface AdminCappedList<T> {
+  items: T[];
+  capped: boolean;
+}
+
+/** A tenant's stay as the owner recorded it in the app (`tenancies`). Read-only on the web. */
+export interface AdminTenancyRow {
+  id: string;
+  name: string;
+  phone: string | null;
+  ownerId: string;
+  ownerName: string | null;
+  building: string | null;
+  unit: string | null;
+  bed: string | null;
+  rent: number;
+  deposit: number;
+  joinedAt: number | null;
+  leftAt: number | null;
+  /** Day of the month rent is due (1–28). */
+  dueDay: number | null;
+  /** The tenant's EasyStay account, once they accepted the owner's invite. */
+  linkedUid: string | null;
+  notice: { date: number; byTenant: boolean; confirmed: boolean } | null;
+  /** Months ("202612") not marked paid, newest first. Current stays only. */
+  unpaid: string[];
+  endReason: string | null;
+}
+
+export interface AdminPlanPayment {
+  id: string;
+  tier: string;
+  months: number;
+  amount: number;
+  utr: string | null;
+  paidOn: number;
+  activeUntil: number;
+  by: string;
+}
+
+export interface AdminUserDetail {
+  user: AdminUserRow & { ownerRequest: AdminOwnerRequest | null; rejectReason: string | null; banned: boolean };
+  listings: AdminListingRow[];
+  payments: AdminPlanPayment[];
+  planRequest: { tier: string; createdAt: number | null } | null;
+}
+
+export interface AdminPlanRequest {
+  uid: string;
+  tier: string;
+  name: string;
+  phone: string | null;
+  createdAt: number | null;
+  role: string | null;
+  current: AdminPlan | null;
+}
+
+export interface AdminReportGroup {
+  propertyId: string;
+  listing: AdminListingRow | null;
+  count: number;
+  latestAt: number;
+  reports: { id: string; reason: string; text: string; createdAt: number }[];
 }

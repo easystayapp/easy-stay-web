@@ -49,3 +49,6 @@ service-account*.json
 
 # vercel
 .vercel
+
+# what scripts/seed-account.ts wrote, for its --remove
+/.seed/

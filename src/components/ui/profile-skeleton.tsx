@@ -2,16 +2,17 @@
 
 import { useSyncExternalStore } from "react";
 import { ownerHint } from "@/lib/client/prefs";
-import { CardListSkeleton, MyListingsSkeleton, Skeleton, SkeletonRegion } from "./skeleton";
+import { PageSpinner } from "./page-spinner";
+import { CardListSkeleton, Skeleton, SkeletonRegion } from "./skeleton";
 
 /*
  * Block sizes are measured from the real profile page (desktop):
- *   seeker "Profile": title 45, account card 106, banner 68, "own a property" card 83, rows 275
- *   owner  "Profile": title 45, account card 106, banner 68, "Owner settings" group 315, "Finding a place" group 299
- *   sidebar: 7 links (seeker) or 10 links (owner), 40px each
+ *   "Profile": title 45, account card 106, banner 68, "own a property" card 83, rows 275
+ *   sidebar: 7 links, 40px each
+ * An owner's profile is in the Manage dashboard, so there is no owner layout here.
  */
 
-const OWNER_ONLY = ["owner-settings", "listings", "notifications"];
+const TABS = ["saved", "ratings"];
 const subscribe = () => () => {};
 
 /** A rounded group of link rows. `heights` are the real row heights; the last row absorbs rounding. */
@@ -62,42 +63,21 @@ function RoleBanner() {
   );
 }
 
-const Eyebrow = () => (
-  <div className="flex h-4 items-center">
-    <Skeleton className="h-3 w-24" />
-  </div>
-);
-
-/** The "Profile" tab, as a seeker or an owner sees it. */
-export function ProfileDetailsSkeleton({ owner = false }: { owner?: boolean }) {
+/** The "Profile" tab. */
+function ProfileDetailsSkeleton() {
   return (
     <div className="flex flex-col gap-6">
       <Title />
       <AccountCard />
       <RoleBanner />
-      {owner ? (
-        <>
-          <div className="flex flex-col gap-2">
-            <Eyebrow />
-            <RowsBox heights={[52, 52, 68, 68, 51]} total={291} />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Eyebrow />
-            <RowsBox heights={[52, 52, 52, 68, 51]} total={275} />
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="flex min-h-[83px] items-center gap-4 rounded-[20px] border-[1.5px] border-line p-4">
-            <Skeleton className="size-12 shrink-0 rounded-[14px]" />
-            <div className="flex flex-1 flex-col gap-2">
-              <Skeleton className="h-4 w-36" />
-              <Skeleton className="h-3 w-full max-w-md" />
-            </div>
-          </div>
-          <RowsBox heights={[55, 55, 55, 55, 55]} total={275} />
-        </>
-      )}
+      <div className="flex min-h-[83px] items-center gap-4 rounded-[20px] border-[1.5px] border-line p-4">
+        <Skeleton className="size-12 shrink-0 rounded-[14px]" />
+        <div className="flex flex-1 flex-col gap-2">
+          <Skeleton className="h-4 w-36" />
+          <Skeleton className="h-3 w-full max-w-md" />
+        </div>
+      </div>
+      <RowsBox heights={[55, 55, 55, 55, 55]} total={275} />
       <Skeleton className="h-[50px] w-full rounded-[14px] md:hidden" />
     </div>
   );
@@ -106,11 +86,12 @@ export function ProfileDetailsSkeleton({ owner = false }: { owner?: boolean }) {
 /**
  * Whole profile page while login is still loading: account side navigation beside the content of the
  * tab being opened. Whether the account is an owner isn't known yet, so it uses the last known state
- * of this device.
+ * of this device: an owner is on the way to the dashboard and sees a spinner, not this page's outline.
  */
 export function ProfileSkeleton({ tab }: { tab?: string | null }) {
   const owner = useSyncExternalStore(subscribe, ownerHint, () => false);
-  const current = tab && tab !== "details" && (owner || !OWNER_ONLY.includes(tab)) ? tab : "details";
+  if (owner) return <PageSpinner label="Opening your dashboard" />;
+  const current = tab && TABS.includes(tab) ? tab : "details";
   return (
     <SkeletonRegion label="Loading your profile" className="container-page grid gap-8 py-6 md:grid-cols-[260px_1fr] md:py-10">
       <div className="hidden self-start rounded-[22px] border border-line p-4 md:block">
@@ -122,7 +103,7 @@ export function ProfileSkeleton({ tab }: { tab?: string | null }) {
           </div>
         </div>
         <div className="flex flex-col gap-1">
-          {(owner ? [110, 120, 100, 104, 140, 128, 88, 124, 140, 64] : [110, 120, 128, 88, 124, 140, 64]).map((w, i) => (
+          {[110, 120, 128, 88, 124, 140, 64].map((w, i) => (
             <div key={i} className="flex h-10 items-center px-3">
               <Skeleton className="h-4" style={{ width: w }} />
             </div>
@@ -132,9 +113,7 @@ export function ProfileSkeleton({ tab }: { tab?: string | null }) {
       <section className="min-w-0">
         {current !== "details" && <div className="mb-4 h-5 md:hidden" />}
         {current === "details" ? (
-          <ProfileDetailsSkeleton owner={owner} />
-        ) : current === "listings" ? (
-          <MyListingsSkeleton embedded />
+          <ProfileDetailsSkeleton />
         ) : (
           <div className="flex flex-col gap-6">
             <Title />

@@ -1,0 +1,251 @@
+"use client";
+
+import { ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { Select } from "@/components/admin/select";
+import { CardHead, EmptyState, Pill } from "@/components/admin/ui";
+import { useManage } from "@/components/manage/manage-context";
+import { PaidButton, TenantCell } from "@/components/manage/parts";
+import { RemindAllButton, RentToConfirmCard } from "@/components/manage/rent-extras";
+import { RoomLink, Screen, Table, Toolbar, buildingOptions, dateIN, monthShort, ordinal, rupees, td } from "@/components/manage/ui";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { type Tenancy, WHOLE_UNIT, daysOverdue, dueFor, isActive, monthKey, monthLabel, nextMonth, payState, previousMonth, rentDueDay, tenancyMonths, unpaidMonths } from "@/lib/manage/models";
+import { type Dashboard, findUnit, monthRent } from "@/lib/manage/views";
+
+export default function Rent() {
+  return (
+    <Screen title="Rent" description="Who has paid and who hasn’t, month by month.">
+      {(d) => <Month d={d} />}
+    </Screen>
+  );
+}
+
+/* Shared by the two tables so their columns line up under each other. */
+const col = { tenant: "w-[19%]", where: "w-[31%]", amount: "w-[15%]", state: "w-[22%]", action: "w-[13%]" };
+
+const arrow = "flex size-9 items-center justify-center rounded-full text-ink hover:bg-white/70 disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-brand";
+
+function Month({ d }: { d: Dashboard }) {
+  const { now, rentToConfirm } = useManage();
+  const thisMonth = monthKey(now);
+  const [month, setMonth] = useState(thisMonth);
+  const [building, setBuilding] = useState("");
+  // On a phone or a narrow column the Paid list is folded away while anyone still owes; null leaves that choice to the page.
+  const [showPaid, setShowPaid] = useState<boolean | null>(null);
+
+  if (d.tenancies.length === 0) {
+    return (
+      <EmptyState title="No rent to track yet">
+        Add tenants to their beds and each month’s rent shows here, due on the day you set.
+        <span className="mt-5 flex justify-center">
+          <ButtonLink href="/manage/rooms" size="sm">Go to rooms</ButtonLink>
+        </span>
+      </EmptyState>
+    );
+  }
+
+  // Rent is tracked from the month the first tenant was added.
+  const first = d.tenancies.flatMap((t) => tenancyMonths(t, now)).reduce((a, b) => (a < b ? a : b), thisMonth);
+  const m = monthRent(d.tenancies, month, now, building || undefined);
+  const share = m.expected ? Math.round((m.collected / m.expected) * 100) : 0;
+  const paidOpen = showPaid ?? m.pending.length === 0;
+  // Tenants who say they have paid this month by UPI and are waiting for an answer (the card above the totals).
+  const reported = new Set(rentToConfirm.filter((r) => r.month === month).map((r) => r.tenancyId));
+
+  const where = (t: Tenancy) => {
+    const u = findUnit(d, t.unitId);
+    return u ? <><RoomLink u={u} />{t.bed !== WHOLE_UNIT && <span className="block text-xs text-muted-2">Bed {t.bed}</span>}</> : <span className="text-muted-2">Room removed</span>;
+  };
+  /** The same on one line, for a phone. */
+  const whereLine = (t: Tenancy) => {
+    const u = findUnit(d, t.unitId);
+    return u ? <><RoomLink u={u} />{t.bed !== WHOLE_UNIT && <span className="text-xs text-muted-2"> · Bed {t.bed}</span>}</> : <span className="text-muted-2">Room removed</span>;
+  };
+  const amount = (t: Tenancy) => (
+    <>
+      <span className="block font-semibold tabular-nums">{rupees(dueFor(t, month))}</span>
+      {(t.electricity[month] ?? 0) > 0 && <span className="block text-xs text-muted-2">incl. {rupees(t.electricity[month])} electricity</span>}
+    </>
+  );
+  /** How late, plus what else the owner should know before chasing: a UPI payment waiting for an answer, older months still owed. */
+  const status = (t: Tenancy) => {
+    const late = daysOverdue(t, month, now);
+    const earlier = unpaidMonths(t, now).filter((x) => x < month);
+    return (
+      <span className="flex flex-wrap items-center gap-1.5">
+        {late > 0 ? <Pill tone="red">{late} {late === 1 ? "day" : "days"} late</Pill> : <Pill tone="amber">Due on the {ordinal(rentDueDay(t))}</Pill>}
+        {reported.has(t.id) && <Pill tone="blue">Reported paid by UPI</Pill>}
+        {earlier.length > 0 && <Pill tone="red">{earlier.map((x) => monthShort(x).split(" ")[0]).join(", ")} also unpaid</Pill>}
+      </span>
+    );
+  };
+  const paidHow = (t: Tenancy) => {
+    const s = payState(t, month);
+    return <Pill tone={s === "late" ? "amber" : "green"}>{s === "late" ? "Paid late" : s === "onTime" ? "Paid on time" : "Paid"}</Pill>;
+  };
+
+  return (
+    <>
+      <Toolbar>
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <div className="admin-card flex flex-1 items-center gap-1 rounded-full p-1 sm:flex-none">
+            <button type="button" className={arrow} disabled={month <= first} onClick={() => setMonth(previousMonth(month))}>
+              <ChevronLeft className="size-4" aria-hidden />
+              <span className="sr-only">Previous month</span>
+            </button>
+            <span className="min-w-36 flex-1 text-center text-sm font-bold" aria-live="polite">{monthLabel(month)}</span>
+            <button type="button" className={arrow} disabled={month >= thisMonth} onClick={() => setMonth(nextMonth(month))}>
+              <ChevronRight className="size-4" aria-hidden />
+              <span className="sr-only">Next month</span>
+            </button>
+          </div>
+          {month !== thisMonth && <Button size="sm" variant="ghost" onClick={() => setMonth(thisMonth)}>This month</Button>}
+        </div>
+        {d.buildings.length > 1 && (
+          <Select aria-label="Property" className="sm:w-52" value={building} onChange={setBuilding} options={[["", "All properties"], ...buildingOptions(d)]} />
+        )}
+      </Toolbar>
+
+      <RentToConfirmCard d={d} />
+
+      {/* How much room these cards have depends on the sidebar as well as the screen, so they go by their own width: three figures from 32rem, tables from 45rem. */}
+      <div className="@container">
+      <section className="admin-card mb-4 rounded-2xl p-4 sm:p-5">
+        <dl className="grid grid-cols-2 gap-4 @lg:grid-cols-3">
+          <div>
+            <dt className="text-xs text-muted-2">Collected</dt>
+            <dd className="text-2xl leading-tight font-bold tracking-tight tabular-nums text-ok @lg:text-[1.75rem]">{rupees(m.collected)}</dd>
+            <dd className="text-xs text-muted-2">from {m.paid.length} {m.paid.length === 1 ? "tenant" : "tenants"}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-2">Still to collect</dt>
+            <dd className={`text-2xl leading-tight font-bold tracking-tight tabular-nums @lg:text-[1.75rem] ${m.pendingAmount > 0 ? "text-brand" : "text-ink"}`}>{rupees(m.pendingAmount)}</dd>
+            <dd className="text-xs text-muted-2">
+              {m.pending.length === 0 ? "nobody owes this month" : `${m.pending.length} ${m.pending.length === 1 ? "tenant" : "tenants"} in ${m.roomsWithDues} ${m.roomsWithDues === 1 ? "room" : "rooms"}`}
+            </dd>
+          </div>
+          {/* A narrow card has room for two figures; there the expected total rides on the bar below. */}
+          <div className="hidden @lg:block">
+            <dt className="text-xs text-muted-2">Expected for {monthLabel(month).split(" ")[0]}</dt>
+            <dd className="text-[1.75rem] leading-tight font-bold tracking-tight tabular-nums">{rupees(m.expected)}</dd>
+            <dd className="text-xs text-muted-2">rent plus electricity shares</dd>
+          </div>
+        </dl>
+        <div className="mt-4 flex items-center gap-3">
+          <div className="h-2 flex-1 overflow-hidden rounded-full bg-ink/[0.08]" role="img" aria-label={`${share}% of the month’s rent collected`}>
+            <div className="h-full rounded-full bg-ok motion-safe:transition-[width] motion-safe:duration-300" style={{ width: `${Math.min(100, share)}%` }} />
+          </div>
+          <span className="text-xs whitespace-nowrap tabular-nums">
+            <span className="font-semibold">{share}%</span>
+            <span className="text-muted-2 @lg:hidden"> of {rupees(m.expected)}</span>
+          </span>
+        </div>
+      </section>
+
+      <section className="admin-card mb-4 overflow-hidden rounded-2xl">
+        <CardHead
+          title="Not paid yet"
+          icon={Clock}
+          right={
+            <span className="flex items-center gap-3">
+              {month === thisMonth && !building && <RemindAllButton pending={m.pending.length} />}
+              <span className="text-xs text-muted-2">{m.pending.length}</span>
+            </span>
+          }
+        />
+        {m.pending.length === 0 ? (
+          <p className="flex items-center justify-center gap-2 px-5 py-8 text-sm font-semibold text-ok"><CircleCheck className="size-4" aria-hidden /> {m.expected > 0 ? "Everyone has paid this month." : "No rent was tracked this month."}</p>
+        ) : (
+          <>
+            <div className="hidden @[45rem]:block">
+              <Table head={["Tenant", "Where", "Amount", "Due", ""]} min="44rem">
+                {m.pending.map((t) => (
+                  <tr key={t.id}>
+                    <td className={`${td("first")} ${col.tenant}`}><TenantCell t={t} /></td>
+                    <td className={`${td()} ${col.where}`}>{where(t)}</td>
+                    <td className={`${td()} ${col.amount} whitespace-nowrap`}>{amount(t)}</td>
+                    <td className={`${td()} ${col.state}`}>{status(t)}</td>
+                    <td className={`${td("last")} ${col.action} text-right`}><PaidButton t={t} month={month} /></td>
+                  </tr>
+                ))}
+              </Table>
+            </div>
+            <ul className="divide-y divide-ink/[0.07] @[45rem]:hidden">
+              {m.pending.map((t) => (
+                <li key={t.id} className="space-y-1.5 px-4 py-3 text-sm">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0"><TenantCell t={t} /></div>
+                    <span className="text-right whitespace-nowrap">{amount(t)}</span>
+                  </div>
+                  <div className="truncate">{whereLine(t)}</div>
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">{status(t)}<span className="ml-auto"><PaidButton t={t} month={month} /></span></div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+
+      {m.paid.length > 0 && (
+        <section className="admin-card overflow-hidden rounded-2xl">
+          <CardHead
+            title="Paid"
+            icon={CircleCheck}
+            tint="#16803c"
+            right={
+              <span className="flex items-center gap-2">
+                <span className="text-xs text-muted-2">{m.paid.length}</span>
+                <button
+                  type="button"
+                  aria-expanded={paidOpen}
+                  aria-controls="rent-paid-list"
+                  onClick={() => setShowPaid(!paidOpen)}
+                  className="flex h-9 items-center gap-1 rounded-full pr-1.5 pl-3 text-sm font-bold text-ink hover:bg-white/70 focus-visible:outline-2 focus-visible:outline-brand @[45rem]:hidden"
+                >
+                  {paidOpen ? "Hide" : "Show"}
+                  <ChevronDown className={`size-4 motion-safe:transition-transform ${paidOpen ? "rotate-180" : ""}`} aria-hidden />
+                </button>
+              </span>
+            }
+          />
+          <div className="hidden @[45rem]:block">
+            <Table head={["Tenant", "Where", "Amount", "Paid", ""]} min="44rem">
+              {m.paid.map((t) => (
+                <tr key={t.id}>
+                  <td className={`${td("first")} ${col.tenant}`}><TenantCell t={t} /></td>
+                  <td className={`${td()} ${col.where}`}>{where(t)}</td>
+                  <td className={`${td()} ${col.amount} font-semibold whitespace-nowrap tabular-nums`}>{rupees(t.payments[month])}</td>
+                  <td className={`${td()} ${col.state}`}>
+                    {paidHow(t)}
+                    {t.paidOn[month] !== undefined && <span className="mt-1 block text-xs text-muted-2">marked on {dateIN(t.paidOn[month])}</span>}
+                  </td>
+                  <td className={`${td("last")} ${col.action} text-right`}>{isActive(t) && <PaidButton t={t} month={month} paid />}</td>
+                </tr>
+              ))}
+            </Table>
+          </div>
+          <div id="rent-paid-list" className="@[45rem]:hidden">
+            {paidOpen ? (
+              <ul className="divide-y divide-ink/[0.07]">
+                {m.paid.map((t) => (
+                  <li key={t.id} className="space-y-1 px-4 py-3 text-sm">
+                    <div className="flex items-start justify-between gap-3">
+                      <Link href={`/manage/tenants/${t.id}`} className="min-w-0 truncate font-bold text-ink hover:text-brand-dark">{t.name || "No name"}</Link>
+                      <span className="font-semibold whitespace-nowrap tabular-nums">{rupees(t.payments[month])}</span>
+                    </div>
+                    <div className="truncate">{whereLine(t)}</div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">{paidHow(t)}{isActive(t) && <PaidButton t={t} month={month} paid />}</div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="px-4 py-3 text-sm text-muted-2">{rupees(m.collected)} from {m.paid.length} {m.paid.length === 1 ? "tenant" : "tenants"}.</p>
+            )}
+          </div>
+        </section>
+      )}
+      </div>
+    </>
+  );
+}
