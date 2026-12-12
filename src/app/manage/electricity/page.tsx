@@ -107,8 +107,11 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
                       {r ? <span className="block font-semibold tabular-nums">{rupees(meterCost(r))}</span> : <span className="block text-xs font-semibold text-muted-2">Not read yet</span>}
                     </span>
                   </div>
-                  <span className="mt-1 block text-xs"><Meter r={r} last={at(u.unit.id, previousMonth(month))} inline /></span>
-                  <div className="mt-2.5 flex"><Action r={r} locked={locked} after={at(u.unit.id, nextMonth(month)) !== null} onClick={() => setEntering(u.unit.id)} /></div>
+                  {/* The meter and what to do with it share the last line. */}
+                  <div className="mt-1.5 flex items-center justify-between gap-3">
+                    <span className="min-w-0 text-xs"><Meter r={r} last={at(u.unit.id, previousMonth(month))} inline /></span>
+                    <span className="shrink-0"><Action r={r} locked={locked} after={at(u.unit.id, nextMonth(month)) !== null} onClick={() => setEntering(u.unit.id)} /></span>
+                  </div>
                 </li>
               ))}
             </ul>

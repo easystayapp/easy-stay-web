@@ -14,7 +14,8 @@ import { monthKey, monthLabel } from "@/lib/manage/models";
 import { type Expense, monthsOfYear, periodReport, reportCsv } from "@/lib/manage/premium";
 import type { Dashboard } from "@/lib/manage/views";
 
-// The three tables share these, so the month, the name and the amount line up down the page.
+// The three tables share these, so the month, the name and the amount line up down the page. (A month's
+// report has no month column in the rent tables: each starts with the tenant.)
 const col = { when: "w-[14%]", who: "w-[22%]", amount: "w-[16%]" };
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -52,7 +53,7 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
   // Rent has been tracked since the earliest tenant was added; an expense can be dated before that.
   const firstYear = Math.min(thisYear, ...d.tenancies.map((t) => new Date(Math.min(t.joinedAt, t.createdAt)).getFullYear()), ...(live.data ?? []).map((x) => new Date(x.date).getFullYear()));
   const years = Array.from({ length: thisYear - firstYear + 1 }, (_, i) => thisYear - i);
-  // On a phone a row names its month only when the report covers more than one.
+  // A row names its month only when the report covers more than one: a month's report would say the same month on every row.
   const year12 = span === "year";
 
   const download = () => {
@@ -107,12 +108,12 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
             <Row key={i} main={x.tenant} amount={x.amount} lines={[x.place, [year12 && `For ${monthShort(x.month)}`, x.paidOn !== null && `marked paid ${dateIN(x.paidOn)}`].filter(Boolean).join(" · ")]} />
           ))}
         >
-          <Table head={["Month", "Tenant", "Room", "Marked paid on", "Amount"]} min="40rem">
+          <Table head={[...(year12 ? ["Month"] : []), "Tenant", "Room", "Marked paid on", "Amount"]} min="40rem">
             {r.income.map((x, i) => (
               <tr key={i}>
-                <td className={`${td("first")} ${col.when} whitespace-nowrap`}>{monthShort(x.month)}</td>
-                <td className={`${td()} ${col.who} font-semibold`}>{x.tenant}</td>
-                <td className={`${td()} w-[28%]`}>{x.place}</td>
+                {year12 && <td className={`${td("first")} ${col.when} whitespace-nowrap`}>{monthShort(x.month)}</td>}
+                <td className={`${td(year12 ? "mid" : "first")} ${col.who} font-semibold`}>{x.tenant}</td>
+                <td className={`${td()} ${year12 ? "w-[28%]" : "w-[38%]"}`}>{x.place}</td>
                 <td className={`${td()} whitespace-nowrap`}>{x.paidOn === null ? "–" : dateIN(x.paidOn)}</td>
                 <td className={`${td("last")} ${col.amount} font-semibold whitespace-nowrap tabular-nums`}>{rupees(x.amount)}</td>
               </tr>
@@ -151,11 +152,11 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
             <Row key={i} main={x.tenant} amount={x.amount} lines={[x.place, year12 && `For ${monthShort(x.month)}`]} />
           ))}
         >
-          <Table head={["Month", "Tenant", "Room", "Amount"]} min="40rem">
+          <Table head={[...(year12 ? ["Month"] : []), "Tenant", "Room", "Amount"]} min="40rem">
             {r.dues.map((x, i) => (
               <tr key={i}>
-                <td className={`${td("first")} ${col.when} whitespace-nowrap`}>{monthShort(x.month)}</td>
-                <td className={`${td()} ${col.who} font-semibold`}>{x.tenant}</td>
+                {year12 && <td className={`${td("first")} ${col.when} whitespace-nowrap`}>{monthShort(x.month)}</td>}
+                <td className={`${td(year12 ? "mid" : "first")} ${col.who} font-semibold`}>{x.tenant}</td>
                 <td className={td()}>{x.place}</td>
                 <td className={`${td("last")} ${col.amount} font-semibold whitespace-nowrap tabular-nums`}>{rupees(x.amount)}</td>
               </tr>
