@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound, Plus, Trash2, UsersRound, UtensilsCrossed, Wifi } from "lucide-react";
+import { KeyRound, Mail, Plus, Trash2, UsersRound, UtensilsCrossed, Wifi } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CardHead, ConfirmButton, Field, Pill, field } from "@/components/admin/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
@@ -180,8 +180,18 @@ export function CaretakersCard({ building }: { building: Building }) {
   };
 
   return (
-    <section className="admin-card mb-4 rounded-2xl">
-      <CardHead title="Caretakers" icon={UsersRound} right={!plan.teamOn ? <Pill>Multi-user</Pill> : undefined} />
+    <section id="caretakers" className="admin-card mb-4 scroll-mt-24 rounded-2xl">
+      <CardHead
+        title="Caretakers"
+        icon={UsersRound}
+        right={
+          !plan.teamOn ? (
+            <Pill>Multi-user</Pill>
+          ) : people.length + building.caretakerEmails.length > 0 ? (
+            <span className="text-xs text-muted-2">{[people.length > 0 ? `${people.length} with access` : "", building.caretakerEmails.length > 0 ? `${building.caretakerEmails.length} invited` : ""].filter(Boolean).join(" · ")}</span>
+          ) : undefined
+        }
+      />
       {!plan.teamOn && (
         <div className="px-4 pt-4">
           <PlanLocked feature="Caretakers" team />
@@ -194,21 +204,29 @@ export function CaretakersCard({ building }: { building: Building }) {
         {people.length + building.caretakerEmails.length > 0 && (
           <ul className="divide-y divide-ink/[0.07] rounded-xl border border-ink/[0.07] bg-white/50">
             {people.map(([uid, name]) => (
-              <li key={uid} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                <span className="flex min-w-0 items-center gap-2">
+              <li key={uid} className="flex items-center gap-3 px-3 py-2.5">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-blush text-xs font-bold text-brand-dark" aria-hidden>
+                  {(name || "C").trim().charAt(0).toUpperCase()}
+                </span>
+                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="truncate font-semibold">{name || "Caretaker"}</span>
                   <Pill tone={plan.teamOn ? "green" : "gray"}>{plan.teamOn ? "Has access" : "Paused"}</Pill>
                 </span>
-                <ConfirmButton confirmText="Yes, remove" disabled={busy} onConfirm={() => void run(() => repo.removeCaretaker(building, uid), `${name || "Caretaker"} no longer has access.`)}>Remove</ConfirmButton>
+                <span className="shrink-0">
+                  <ConfirmButton size="xs" confirmText="Yes, remove" disabled={busy} onConfirm={() => void run(() => repo.removeCaretaker(building, uid), `${name || "Caretaker"} no longer has access.`)}>Remove</ConfirmButton>
+                </span>
               </li>
             ))}
             {building.caretakerEmails.map((mail) => (
-              <li key={mail} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className="truncate font-semibold">{mail}</span>
+              <li key={mail} className="flex items-center gap-3 px-3 py-2.5">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-warn-bg text-warn" aria-hidden>
+                  <Mail className="size-3.5" />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="min-w-0 truncate font-semibold" title={mail}>{mail}</span>
                   <Pill tone="amber">Invited</Pill>
                 </span>
-                <Button size="sm" variant="ghost" loading={busy} onClick={() => void run(() => repo.cancelCaretakerInvite(building, mail), "Invite cancelled.")}>Cancel invite</Button>
+                <Button size="xs" variant="neutral" className="shrink-0" loading={busy} onClick={() => void run(() => repo.cancelCaretakerInvite(building, mail), "Invite cancelled.")}>Cancel invite</Button>
               </li>
             ))}
           </ul>

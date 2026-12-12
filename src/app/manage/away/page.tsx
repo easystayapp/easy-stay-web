@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Select } from "@/components/admin/select";
 import { CardHead, EmptyState, field } from "@/components/admin/ui";
 import { useLive, useManage } from "@/components/manage/manage-context";
-import { Screen, Table, Toolbar, buildingOptions, dateIN, td } from "@/components/manage/ui";
+import { Screen, Toolbar, buildingOptions, dateIN } from "@/components/manage/ui";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { type AwayPeriod, type MealSkip, dayKey, dayKeyOf, dayStart, placeDay } from "@/lib/manage/community";
 import { DAY_MS } from "@/lib/manage/models";
@@ -58,13 +58,13 @@ function Day({ d }: { d: Dashboard }) {
   return (
     <>
       <Toolbar>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="admin-card flex items-center gap-1 rounded-full p-1">
+        <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
+          <div className="admin-card flex items-center gap-1 rounded-full p-1 max-sm:flex-1">
             <button type="button" className={arrow} disabled={day <= first} onClick={() => move(-1)}>
               <ChevronLeft className="size-4" aria-hidden />
               <span className="sr-only">Previous day</span>
             </button>
-            <span className="min-w-32 text-center text-sm font-bold" aria-live="polite">{label}</span>
+            <span className="min-w-32 flex-1 text-center text-sm font-bold" aria-live="polite">{label}</span>
             <button type="button" className={arrow} disabled={day >= last} onClick={() => move(1)}>
               <ChevronRight className="size-4" aria-hidden />
               <span className="sr-only">Next day</span>
@@ -102,44 +102,50 @@ function Day({ d }: { d: Dashboard }) {
           ) : loading ? (
             <p className="p-4 text-sm text-muted-2">Loading…</p>
           ) : (
-            <Table head={["Meal", "Plates", "Not eating"]} min="0">
-              {p.meals.map((m) => (
-                <tr key={m.meal}>
-                  <td className={`${td("first")} font-bold`}>{MEAL_LABEL[m.meal] ?? m.meal}</td>
-                  <td className={`${td()} text-lg leading-5 font-bold tabular-nums`}>{Math.max(0, m.eating)}</td>
-                  <td className={`${td("last")} text-xs text-muted-2`}>
-                    {m.skipping.length === 0 && m.away.length === 0 ? (
-                      "Everyone eats"
-                    ) : (
-                      <>
-                        {m.skipping.length > 0 && <span className="block"><span className="font-semibold text-ink">Skipping:</span> {m.skipping.join(", ")}</span>}
-                        {m.away.length > 0 && <span className="block"><span className="font-semibold text-ink">Away:</span> {m.away.join(", ")}</span>}
-                      </>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </Table>
+            <ul className="grid grid-cols-2 gap-px bg-ink/[0.07]">
+              {p.meals.map((m) => {
+                const plates = Math.max(0, m.eating);
+                return (
+                  <li key={m.meal} className="bg-white/80 p-4">
+                    <span className="block text-xs font-bold text-muted-2">{MEAL_LABEL[m.meal] ?? m.meal}</span>
+                    <span className="mt-0.5 block">
+                      <span className="text-[1.75rem] leading-tight font-bold tracking-tight tabular-nums">{plates}</span>
+                      <span className="ml-1.5 text-sm text-muted-2">{plates === 1 ? "plate" : "plates"} of {p.living}</span>
+                    </span>
+                    <span className="mt-1.5 block space-y-0.5 text-xs text-muted-2">
+                      {m.skipping.length === 0 && m.away.length === 0 ? (
+                        <span className="block">Everyone eats</span>
+                      ) : (
+                        <>
+                          {m.skipping.length > 0 && <span className="block"><span className="font-semibold text-ink">Skipping:</span> {m.skipping.join(", ")}</span>}
+                          {m.away.length > 0 && <span className="block"><span className="font-semibold text-ink">Away:</span> {m.away.join(", ")}</span>}
+                        </>
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
           )}
           <p className="border-t border-ink/[0.07] px-4 py-3 text-xs text-muted-2">Tenants who aren’t on the EasyStay app can’t say, so they count as eating.</p>
         </section>
 
         <div className="space-y-4">
           <section className="admin-card overflow-hidden rounded-2xl">
-            <CardHead title={`Away ${day === today ? "today" : "that day"}`} icon={Plane} right={<span className="text-xs text-muted-2">{p.away.length}</span>} />
+            <CardHead title={`Away ${day === today ? "today" : "that day"}`} icon={Plane} right={p.away.length > 0 ? <span className="text-xs text-muted-2">{p.away.length === 1 ? "1 tenant" : `${p.away.length} tenants`}</span> : undefined} />
             {loading ? (
               <p className="p-4 text-sm text-muted-2">Loading…</p>
             ) : p.away.length === 0 ? (
               <p className="p-4 text-sm text-muted-2">Nobody has said they are away.</p>
             ) : (
-              <AwayTable rows={p.away.map(({ name, period }) => ({ name, period }))} />
+              <AwayList day={day} today={day === today} rows={p.away.map(({ name, period }) => ({ name, period }))} />
             )}
           </section>
 
           {upcoming.some((a) => nameOf(a)) && (
             <section className="admin-card overflow-hidden rounded-2xl">
               <CardHead title="Going away later" icon={Plane} />
-              <AwayTable rows={upcoming.flatMap((a) => { const name = nameOf(a); return name ? [{ name, period: a }] : []; })} />
+              <AwayList day={day} today={day === today} rows={upcoming.flatMap((a) => { const name = nameOf(a); return name ? [{ name, period: a }] : []; })} />
             </section>
           )}
         </div>
@@ -148,15 +154,33 @@ function Day({ d }: { d: Dashboard }) {
   );
 }
 
-const AwayTable = ({ rows }: { rows: { name: string; period: AwayPeriod }[] }) => (
-  <Table head={["Tenant", "From", "To", "Note"]} min="0">
-    {rows.map(({ name, period }) => (
-      <tr key={period.id}>
-        <td className={`${td("first")} font-bold`}>{name}</td>
-        <td className={`${td()} whitespace-nowrap`}>{dateIN(dayStart(period.from).getTime())}</td>
-        <td className={`${td()} whitespace-nowrap`}>{dateIN(dayStart(period.to).getTime())}</td>
-        <td className={`${td("last")} text-xs text-muted-2`}>{period.note || "No note"}</td>
-      </tr>
-    ))}
-  </Table>
-);
+/** Whole days from one day key to another. */
+const daysBetween = (from: number, to: number) => Math.round((dayStart(to).getTime() - dayStart(from).getTime()) / DAY_MS);
+const short = (key: number) => dayStart(key).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+
+/** Who is away, from when to when, when they are back (or leave), and their note. */
+function AwayList({ rows, day, today }: { rows: { name: string; period: AwayPeriod }[]; day: number; today: boolean }) {
+  const next = today ? "tomorrow" : "the next day";
+  return (
+    <ul className="divide-y divide-ink/[0.07] text-sm">
+      {rows.map(({ name, period }) => {
+        const leaves = daysBetween(day, period.from);
+        const back = daysBetween(day, period.to) + 1;
+        return (
+          <li key={period.id} className="px-4 py-3">
+            <span className="flex items-start justify-between gap-3">
+              <span className="font-bold">{name}</span>
+              <span className="shrink-0 text-xs font-semibold text-muted-2">
+                {leaves > 0 ? (leaves === 1 ? `Leaves ${next}` : `Leaves in ${leaves} days`) : back === 1 ? `Back ${next}` : `Back in ${back} days`}
+              </span>
+            </span>
+            <span className="block text-xs tabular-nums">
+              {short(period.from)} to {dateIN(dayStart(period.to).getTime())}
+            </span>
+            {period.note && <span className="mt-0.5 block text-xs text-muted-2">“{period.note}”</span>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

@@ -21,33 +21,35 @@ export default function Published() {
       {!p ? (
         <LoadNote loaded={listing} what="this listing" />
       ) : (
-        <section className="admin-card mx-auto max-w-xl rounded-2xl p-6 text-center">
-          <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-ok-bg text-ok" aria-hidden>
-            <PartyPopper className="size-8" />
-          </span>
-          <h2 className="mt-4 text-xl font-bold tracking-tight">Your property is live</h2>
-          <p className="mt-1 text-sm text-muted-2">Seekers can now find it in search, nearby and category listings.</p>
-
-          <div className="admin-well mt-5 flex items-center gap-3 rounded-xl p-3 text-left">
-            <PropertyImage src={p.input.photos[0]?.url} alt="" seed={p.id} className="size-14 shrink-0 rounded-xl" iconSize={20} />
-            <div className="min-w-0 flex-1 text-sm">
-              <span className="block truncate font-bold">{p.input.title}</span>
-              <span className="block truncate text-muted-2">{p.input.locality} · {rupees(p.input.rent ?? 0)}/month</span>
-            </div>
-            <ListingStatusPill status={p.status} blocked={!!p.adminBlockReason} />
+        <section className="admin-card mx-auto max-w-xl overflow-hidden rounded-2xl text-center">
+          <div className="relative">
+            <PropertyImage src={p.input.photos[0]?.url} alt="" seed={p.id} className="aspect-[16/7] w-full" iconSize={32} />
+            <span className="absolute top-3 right-3"><ListingStatusPill status={p.status} blocked={!!p.adminBlockReason} /></span>
+            <span className="absolute -bottom-8 left-1/2 flex size-16 -translate-x-1/2 items-center justify-center rounded-full border-4 border-white bg-ok-bg text-ok shadow-sm" aria-hidden>
+              <PartyPopper className="size-7" />
+            </span>
           </div>
+          <div className="px-6 pt-11 pb-6">
+            <h2 className="text-xl font-bold tracking-tight">Your property is live</h2>
+            <p className="mt-1 text-sm text-muted-2">Seekers can now find it in search, nearby and category listings.</p>
 
-          {p.publishedAt && p.expiresAt && (
-            <dl className="mt-5 grid grid-cols-2 gap-4 text-left">
-              <Figure label="Published" value={dateIN(new Date(p.publishedAt).getTime())} />
-              <Figure label="Expires" value={dateIN(new Date(p.expiresAt).getTime())} hint="We remind you 3 days and 1 day before" />
-            </dl>
-          )}
+            <div className="admin-well mt-5 rounded-xl px-4 py-3 text-sm">
+              <span className="block truncate font-bold">{p.input.title}</span>
+              <span className="block truncate text-muted-2">{p.input.locality} · <span className="font-semibold text-ink tabular-nums">{rupees(p.input.rent ?? 0)}</span> a month</span>
+            </div>
 
-          <div className="mt-6 flex flex-wrap justify-center gap-2">
-            <ButtonLink href="/manage/listings" size="sm">Go to my listings</ButtonLink>
-            <ButtonLink href={`/properties/${p.id}`} size="sm" variant="neutral">View as seekers see it</ButtonLink>
-            <ButtonLink href="/manage/listings/new" size="sm" variant="ghost">Add another listing</ButtonLink>
+            {p.publishedAt && p.expiresAt && (
+              <dl className="mt-5 grid grid-cols-2 gap-4 text-left">
+                <Figure label="Published" value={dateIN(new Date(p.publishedAt).getTime())} />
+                <Figure label="Expires" value={dateIN(new Date(p.expiresAt).getTime())} hint="We remind you 3 days and 1 day before" />
+              </dl>
+            )}
+
+            <div className="mt-6 flex flex-wrap justify-center gap-2">
+              <ButtonLink href="/manage/listings" size="sm">Go to my listings</ButtonLink>
+              <ButtonLink href={`/properties/${p.id}`} size="sm" variant="neutral">View as seekers see it</ButtonLink>
+              <ButtonLink href="/manage/listings/new" size="sm" variant="ghost">Add another listing</ButtonLink>
+            </div>
           </div>
         </section>
       )}

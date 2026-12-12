@@ -34,7 +34,7 @@ const TABS = [
 export function ProfileTabs() {
   const path = usePathname();
   return (
-    <nav aria-label="Profile" className="admin-card mb-4 inline-flex max-w-full overflow-x-auto rounded-full p-1">
+    <nav aria-label="Profile" className="admin-card mb-4 grid grid-cols-2 gap-1 rounded-2xl p-1 sm:inline-flex sm:max-w-full sm:gap-0 sm:overflow-x-auto sm:rounded-full">
       {TABS.map(([href, label]) => {
         const on = path === href;
         return (
@@ -42,7 +42,7 @@ export function ProfileTabs() {
             key={href}
             href={href}
             aria-current={on ? "page" : undefined}
-            className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-bold whitespace-nowrap no-underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
+            className={`shrink-0 rounded-full px-4 py-1.5 text-center text-sm font-bold whitespace-nowrap no-underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
               on ? "bg-brand text-white shadow-[0_6px_14px_-8px_rgb(214_40_67/0.7)] hover:text-white" : "text-muted-2 hover:bg-blush hover:text-brand-dark"
             }`}
           >

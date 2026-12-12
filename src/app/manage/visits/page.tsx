@@ -7,7 +7,7 @@ import { OwnerOnly } from "@/components/manage/caretaking";
 import { DialogActions, useFormCheck } from "@/components/manage/dialog-form";
 import { useLive, useManage, useManageAction } from "@/components/manage/manage-context";
 import { useView } from "@/components/manage/parts";
-import { Problem, RowButtons, Screen, Table, Toolbar, dateIN, fromDateInput, phoneHref, td, toDateInput } from "@/components/manage/ui";
+import { Problem, Screen, Table, Toolbar, dateIN, fromDateInput, phoneHref, td, toDateInput } from "@/components/manage/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { formatPhone } from "@/lib/domain/format";
@@ -24,6 +24,27 @@ const STATUS: Record<VisitStatus, { label: string; tone: "red" | "amber" | "gree
 };
 const VIEWS = ["upcoming", "past"] as const;
 const weekday = (ms: number) => new Date(ms).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+const startOfDay = (ms: number) => {
+  const d = new Date(ms);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+};
+/** "Today", "Tomorrow", "In 3 days" for what is ahead; nothing for what is past. */
+const soon = (ms: number, now: number) => {
+  const n = Math.round((startOfDay(ms) - startOfDay(now)) / DAY_MS);
+  return n < 0 ? null : n === 0 ? "Today" : n === 1 ? "Tomorrow" : `In ${n} days`;
+};
+
+/** The day of a visit as a small calendar leaf. */
+function DateLeaf({ ms }: { ms: number }) {
+  const d = new Date(ms);
+  return (
+    <span className="flex w-12 shrink-0 flex-col items-center rounded-xl border border-ink/[0.08] bg-white/80 py-1.5 leading-none">
+      <span className="text-[11px] text-muted-2">{d.toLocaleDateString("en-IN", { weekday: "short" })}</span>
+      <span className="my-1 text-lg font-bold tabular-nums">{d.getDate()}</span>
+      <span className="text-[11px] text-muted-2">{d.toLocaleDateString("en-IN", { month: "short" })}</span>
+    </span>
+  );
+}
 
 export default function Visits() {
   const { isOwner } = useManage();
@@ -45,11 +66,13 @@ function Body({ d }: { d: Dashboard }) {
   const past = all.filter((v) => !upcoming.includes(v));
   const shown = view === "upcoming" ? upcoming : past;
   const lists = waitlists(waiting.data ?? [], now);
+  const toAnswer = upcoming.filter((v) => visitNeedsAnswer(v, now)).length;
 
   return (
     <>
       <Toolbar>
         <Segmented label="Which visits" options={[["upcoming", `Upcoming (${upcoming.length})`], ["past", "Earlier"]] as const} value={view} onChange={setView} />
+        {toAnswer > 0 && <p className="text-sm font-semibold text-brand-dark">{toAnswer === 1 ? "1 visit request needs your answer" : `${toAnswer} visit requests need your answer`}</p>}
       </Toolbar>
 
       <section className="admin-card mb-4 overflow-hidden rounded-2xl">
@@ -60,12 +83,13 @@ function Body({ d }: { d: Dashboard }) {
           </p>
         ) : (
           <div className="@container">
-            <div className="hidden @[42rem]:block">
-              <Table head={["Seeker", "When", "Listing", "Status", ...(view === "upcoming" ? ["Actions"] : [])]} min="42rem">
+            {/* A table where the buttons fit on one line; a list below that. */}
+            <div className="hidden @[60rem]:block">
+              <Table head={["When", "Seeker", "Listing", "Status", ...(view === "upcoming" ? ["Actions"] : [])]} min="60rem">
                 {shown.map((v) => <TableRow key={v.id} v={v} open={view === "upcoming"} onSuggest={() => setSuggest(v)} />)}
               </Table>
             </div>
-            <ul className="divide-y divide-ink/[0.07] text-sm @[42rem]:hidden">
+            <ul className="divide-y divide-ink/[0.07] text-sm @[60rem]:hidden">
               {shown.map((v) => <Row key={v.id} v={v} open={view === "upcoming"} onSuggest={() => setSuggest(v)} />)}
             </ul>
           </div>
@@ -82,30 +106,20 @@ function Body({ d }: { d: Dashboard }) {
           </p>
         ) : (
           <div className="@container">
-            <div className="hidden @[40rem]:block">
-              <Table head={["Listing", "Place in line", "Seeker", "Joined"]} min="38rem">
-                {[...lists].flatMap(([listingId, people]) =>
-                  people.map((w, i) => (
-                    <tr key={w.id}>
-                      <td className={`${td("first")} font-bold`}>{i === 0 ? (listings.get(listingId)?.name ?? "A listing") : <span className="sr-only">{listings.get(listingId)?.name ?? "A listing"}</span>}</td>
-                      <td className={`${td()} tabular-nums`}>{i + 1} of {people.length}</td>
-                      <td className={td()}>{w.name || "A seeker"}</td>
-                      <td className={`${td("last")} whitespace-nowrap`}>{dateIN(w.joinedAt)}</td>
-                    </tr>
-                  )),
-                )}
-              </Table>
-            </div>
-            <ul className="divide-y divide-ink/[0.07] text-sm @[40rem]:hidden">
+            <ul className="grid gap-3 p-4 @[40rem]:grid-cols-2 @[64rem]:grid-cols-3">
               {[...lists].map(([listingId, people]) => (
-                <li key={listingId} className="px-4 py-3">
-                  <span className="flex flex-wrap items-center justify-between gap-2">
+                <li key={listingId} className="rounded-xl border border-ink/[0.08] bg-white/60 p-4 text-sm">
+                  <span className="flex items-start justify-between gap-2">
                     <span className="font-bold">{listings.get(listingId)?.name ?? "A listing"}</span>
                     <Pill tone="blue">{people.length} waiting</Pill>
                   </span>
-                  <ol className="mt-2 space-y-1 text-xs text-muted-2">
+                  <ol className="mt-3 space-y-2" aria-label="In the order they joined">
                     {people.map((w, i) => (
-                      <li key={w.id}><span className="font-semibold text-ink">{i + 1}. {w.name || "A seeker"}</span> · joined {dateIN(w.joinedAt)}</li>
+                      <li key={w.id} className="flex items-center gap-3">
+                        <span className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${i === 0 ? "bg-info-bg text-info" : "bg-ink/[0.06] text-muted-2"}`}>{i + 1}</span>
+                        <span className="min-w-0 flex-1 truncate font-semibold">{w.name || "A seeker"}</span>
+                        <span className="shrink-0 text-xs text-muted-2">joined {dateIN(w.joinedAt)}</span>
+                      </li>
                     ))}
                   </ol>
                 </li>
@@ -123,13 +137,14 @@ function Body({ d }: { d: Dashboard }) {
   );
 }
 
-function Actions({ v, size, onSuggest }: { v: Visit; size: "sm" | "xs"; onSuggest: () => void }) {
+function Actions({ v, onSuggest }: { v: Visit; onSuggest: () => void }) {
+  const size = "xs";
   const { tools } = useManage();
   const { busy, run } = useManageAction();
   const asked = v.status === "REQUESTED";
   return (
     <>
-      {asked && <Button size={size} variant={size === "xs" ? "soft" : "primary"} loading={busy} onClick={() => void run(() => tools.acceptVisit(v), "Visit confirmed. The seeker is told.")}>Accept</Button>}
+      {asked && <Button size={size} variant="soft" loading={busy} onClick={() => void run(() => tools.acceptVisit(v), "Visit confirmed. The seeker is told.")}>Accept</Button>}
       <Button size={size} variant="neutral" disabled={busy} onClick={onSuggest}>Another time</Button>
       <ConfirmButton size={size} confirmText={asked ? "Yes, decline" : "Yes, cancel"} disabled={busy} onConfirm={() => void run(() => tools.cancelVisit(v), asked ? "Declined." : "Visit cancelled.")}>
         {asked ? "Decline" : "Cancel"}
@@ -145,42 +160,49 @@ const StatusPill = ({ v, now }: { v: Visit; now: number }) => {
 
 function TableRow({ v, open, onSuggest }: { v: Visit; open: boolean; onSuggest: () => void }) {
   const { now } = useManage();
+  const when = open ? soon(v.date, now) : null;
   return (
     <tr>
       <td className={td("first")}>
+        <span className="flex items-center gap-3">
+          <DateLeaf ms={v.date} />
+          <span className="whitespace-nowrap">
+            <span className="block font-semibold">{slotLabel(v.slot)}</span>
+            {when && <span className="block text-xs text-muted-2">{when}</span>}
+          </span>
+        </span>
+      </td>
+      <td className={td()}>
         <span className="block font-bold">{v.seekerName || "A seeker"}</span>
         {v.seekerPhone && <a href={phoneHref(v.seekerPhone)} className="text-xs font-semibold whitespace-nowrap">{formatPhone(v.seekerPhone)}</a>}
         {v.note && <span className="mt-1 block max-w-xs text-xs text-ink/80">“{v.note}”</span>}
       </td>
-      <td className={`${td()} whitespace-nowrap`}>
-        {weekday(v.date)}
-        <span className="block text-xs text-muted-2">{slotLabel(v.slot)}</span>
-      </td>
       <td className={td()}>{v.propertyName || "A listing"}</td>
       <td className={`${td(open ? "mid" : "last")} whitespace-nowrap`}><StatusPill v={v} now={now} /></td>
-      {open && <td className={td("last")}><RowButtons><Actions v={v} size="xs" onSuggest={onSuggest} /></RowButtons></td>}
+      {open && <td className={td("last")}><span className="flex items-center justify-end gap-1.5 whitespace-nowrap"><Actions v={v} onSuggest={onSuggest} /></span></td>}
     </tr>
   );
 }
 
 function Row({ v, open, onSuggest }: { v: Visit; open: boolean; onSuggest: () => void }) {
   const { now } = useManage();
+  const when = open ? soon(v.date, now) : null;
   return (
-    <li className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
-      {/* A basis, so on a narrow screen the buttons drop below instead of squeezing the name. */}
-      <span className="min-w-0 flex-1 basis-56">
-        <span className="flex flex-wrap items-center gap-2 font-bold">
+    <li className="flex items-start gap-3 px-4 py-3.5">
+      <DateLeaf ms={v.date} />
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-bold">
           {v.seekerName || "A seeker"}
           <StatusPill v={v} now={now} />
         </span>
-        <span className="block">{weekday(v.date)}, {slotLabel(v.slot)}</span>
+        <span className="block">{slotLabel(v.slot)}{when && <span className="text-muted-2"> · {when}</span>}</span>
         <span className="block text-xs text-muted-2">
           {v.propertyName || "A listing"}
-          {v.seekerPhone && <> · <a href={phoneHref(v.seekerPhone)} className="font-semibold">{formatPhone(v.seekerPhone)}</a></>}
+          {v.seekerPhone && <> · <a href={phoneHref(v.seekerPhone)} className="font-semibold whitespace-nowrap">{formatPhone(v.seekerPhone)}</a></>}
         </span>
         {v.note && <span className="mt-1 block text-xs text-ink/80">“{v.note}”</span>}
+        {open && <span className="mt-2.5 flex flex-wrap items-center gap-1.5"><Actions v={v} onSuggest={onSuggest} /></span>}
       </span>
-      {open && <span className="flex flex-wrap items-center gap-2"><Actions v={v} size="sm" onSuggest={onSuggest} /></span>}
     </li>
   );
 }

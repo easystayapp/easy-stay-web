@@ -70,18 +70,23 @@ function Body() {
         </section>
       )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
-        <section className="admin-card rounded-2xl p-5">
-          <h2 className="text-base font-bold">Free</h2>
+      {/* Three cards of one height, their buttons on one line. */}
+      <div className="grid gap-4 lg:grid-cols-3">
+        <section className="admin-card flex flex-col rounded-2xl p-5">
+          <h2 className="flex items-center justify-between gap-2 text-base font-bold">
+            Free
+            {!plan.premiumOn && <Pill tone="green">Your plan now</Pill>}
+          </h2>
           <p className="mt-2 text-[1.75rem] leading-none font-bold tracking-tight tabular-nums">₹0</p>
           <p className="mt-1 text-xs text-muted-2">Always</p>
           <Includes items={FREE} />
+          <p className="mt-auto pt-5 text-center text-xs text-muted-2">Included with every account</p>
         </section>
         {PLAN_OFFERS.map((o) => {
           const mine = active?.tier === o.tier;
           const asked = planRequest?.tier === o.tier;
           return (
-            <section key={o.tier} className={`admin-card rounded-2xl p-5 ${o.tier === "PREMIUM" ? "border-coral/40" : ""}`}>
+            <section key={o.tier} className={`admin-card flex flex-col rounded-2xl p-5 ${o.tier === "PREMIUM" ? "border-coral/50 ring-4 ring-coral/10" : ""}`}>
               <h2 className="flex items-center justify-between gap-2 text-base font-bold">
                 {NAME[o.tier]}
                 {mine && <Pill tone="green">Active</Pill>}
@@ -91,13 +96,14 @@ function Body() {
                 <span className="text-sm text-muted-2">a month</span>
               </p>
               <p className="mt-1 text-xs text-muted-2">
-                <s className="tabular-nums">{rupees(o.was)}</s> · {discountPercent(o)}% off
+                <s className="tabular-nums">{rupees(o.was)}</s> · <span className="font-semibold text-ok">{discountPercent(o)}% off</span>
               </p>
               <Includes items={INCLUDES[o.tier]} />
+              <span className="block pt-5" aria-hidden />
               <Button
                 size="sm"
                 variant={o.tier === "PREMIUM" ? "primary" : "neutral"}
-                className="mt-5 w-full"
+                className="mt-auto w-full"
                 loading={busy}
                 disabled={asked}
                 onClick={() => void run(() => repo.requestPlan(o.tier), `Asked for ${NAME[o.tier]}. EasyStay will call you.`)}
@@ -108,9 +114,15 @@ function Body() {
           );
         })}
       </div>
-      <p className="mt-4 max-w-[70ch] text-sm text-muted-2">
-        There is no online payment here. When you ask for a plan, EasyStay calls the number on your account, takes the payment and switches the plan on, usually within 15 minutes of the payment.
-      </p>
+      <section className="admin-card mt-4 flex items-start gap-3 rounded-2xl px-5 py-4">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-blush text-brand" aria-hidden>
+          <PhoneCall className="size-4" />
+        </span>
+        <p className="min-w-0 max-w-[70ch] text-sm">
+          <span className="block font-bold">How paying works</span>
+          <span className="block text-muted-2">There is no online payment here. When you ask for a plan, EasyStay calls the number on your account, takes the payment and switches the plan on, usually within 15 minutes of the payment.</span>
+        </p>
+      </section>
     </>
   );
 }

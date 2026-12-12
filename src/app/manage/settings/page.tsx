@@ -48,6 +48,15 @@ function Form({ owner }: { owner: OwnerSettingsDTO }) {
   const [method, setMethod] = useState<ContactMethod>(owner.contactMethod);
   const [greeting, setGreeting] = useState(owner.greeting ?? greetingFor(greetings, "pg").replace(/\n/g, " "));
   const [notify, setNotify] = useState(owner.notify);
+  const defaultGreeting = greetingFor(greetings, "pg").replace(/\n/g, " ");
+  // Changed from what is saved: the save bar says so. It goes once the saved settings come back the same.
+  // Numbers are compared by their last ten digits: "98765 43210" is the saved "+91 98765 43210".
+  const digits = (v: string | null) => (v ?? "").replace(/\D/g, "").slice(-10);
+  const saved = { contact: digits(owner.contactPhone), whatsapp: digits(owner.whatsappPhone) };
+  // With no greeting of their own, the box starts empty if the default arrives late: empty and the default are both unchanged.
+  const greetingChanged = owner.greeting != null ? greeting !== owner.greeting : greeting !== "" && greeting !== defaultGreeting;
+  const dirty =
+    digits(contact) !== saved.contact || digits(whatsapp) !== saved.whatsapp || method !== owner.contactMethod || greetingChanged || NOTIFY.some(([key]) => notify[key] !== owner.notify[key]);
 
   const save = () =>
     run(async () => {
@@ -65,7 +74,7 @@ function Form({ owner }: { owner: OwnerSettingsDTO }) {
   };
 
   return (
-    <>
+    <div className="max-w-3xl">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -85,8 +94,8 @@ function Form({ owner }: { owner: OwnerSettingsDTO }) {
               <span className="mb-1 block text-xs font-bold text-ink">Show these buttons on my listings</span>
               <Segmented label="Contact buttons" options={CONTACT_METHODS.map((m) => [m, CONTACT_METHOD_LABEL[m]] as const)} value={method} onChange={setMethod} />
             </div>
-            <Field label="Default WhatsApp greeting" hint="The message a seeker’s WhatsApp opens with." className="sm:col-span-2">
-              <textarea className={`${field} h-24 resize-y py-2`} maxLength={500} value={greeting} onChange={(e) => setGreeting(e.target.value)} />
+            <Field label="Default WhatsApp greeting" hint={`The message a seeker’s WhatsApp opens with. ${greeting.length} of 500 characters.`} className="sm:col-span-2">
+              <textarea className={`${field} h-24 resize-y py-2`} maxLength={500} value={greeting} placeholder={defaultGreeting} onChange={(e) => setGreeting(e.target.value)} />
             </Field>
           </div>
         </section>
@@ -106,12 +115,16 @@ function Form({ owner }: { owner: OwnerSettingsDTO }) {
           </div>
         </section>
 
-        <div className="mb-6 flex justify-end">
+        {/* Stays in view while scrolling the form, so the change is never left unsaved by accident. */}
+        <div className="admin-card sticky bottom-4 z-10 mb-6 flex items-center justify-between gap-3 rounded-2xl px-5 py-3">
+          <span className={`text-sm ${dirty ? "font-semibold text-ink" : "text-muted-2"}`} aria-live="polite">
+            {dirty ? "You have unsaved changes." : "Everything is saved."}
+          </span>
           <Button type="submit" size="sm" loading={busy} disabled={!contact.trim()}>Save settings</Button>
         </div>
       </form>
 
-      <section className="admin-card mb-4 rounded-2xl">
+      <section className="admin-card mb-4 rounded-2xl border-brand/25">
         <CardHead title="Owner tools" icon={KeyRound} />
         <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
           <span className="min-w-0">
@@ -123,6 +136,6 @@ function Form({ owner }: { owner: OwnerSettingsDTO }) {
           <ConfirmButton confirmText="Yes, turn off and pause listings" disabled={busy} onConfirm={() => void turnOff()}>Turn off owner tools</ConfirmButton>
         </div>
       </section>
-    </>
+    </div>
   );
 }

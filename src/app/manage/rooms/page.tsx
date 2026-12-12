@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Select } from "@/components/admin/select";
@@ -81,7 +82,13 @@ function List({ d }: { d: Dashboard }) {
           {d.buildings.length > 1 && (
             <Select aria-label="Property" className="sm:w-48" value={building} onChange={setBuilding} options={[["", "All properties"], ...buildingOptions(d)]} />
           )}
-          <input type="search" aria-label="Search rooms" placeholder="Room or tenant" className={`${field} sm:w-56`} value={q} onChange={(e) => setQ(e.target.value)} />
+          <input type="search" aria-label="Search rooms" placeholder="Room or tenant" className={`${field} min-w-0 flex-1 sm:w-56 sm:flex-none`} value={q} onChange={(e) => setQ(e.target.value)} />
+          {/* Rooms are added on their property's page, a floor at a time. */}
+          {isOwner && (
+            <ButtonLink href={building ? `/manage/properties/${building}` : d.buildings.length === 1 ? `/manage/properties/${d.buildings[0].building.id}` : "/manage/properties"} size="sm" variant="neutral" className="shrink-0">
+              <Plus aria-hidden /> Add rooms
+            </ButtonLink>
+          )}
         </span>
       </Toolbar>
 

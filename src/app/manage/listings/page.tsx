@@ -57,7 +57,7 @@ function Body() {
   return (
     <>
       <Toolbar>
-        <Segmented label="Which listings" options={filters.map((f) => [f, f === "all" ? `All (${data.counts.total})` : FILTER_LABEL[f]] as const)} value={filter} onChange={setFilter} />
+        <Segmented label="Which listings" options={filters.map((f) => [f, `${FILTER_LABEL[f]} ${f === "all" ? data.counts.total : data.counts[f]}`] as const)} value={filter} onChange={setFilter} />
         <ButtonLink href="/manage/listings/new" size="sm">
           <Plus aria-hidden /> Add a listing
         </ButtonLink>

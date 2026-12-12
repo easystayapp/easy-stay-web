@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { EmptyState, field } from "@/components/admin/ui";
+import { Search } from "lucide-react";
+import { Fragment, useState } from "react";
+import { EmptyState, Pill, field } from "@/components/admin/ui";
 import { TenantCell } from "@/components/manage/parts";
 import { END_REASON_LABEL, RoomLink, Screen, Table, Toolbar, dateIN, rupees, td } from "@/components/manage/ui";
 import { type Tenancy, WHOLE_UNIT, digitsOf, isActive } from "@/lib/manage/models";
@@ -15,7 +16,22 @@ export default function MovedOut() {
   );
 }
 
+const DAY = 86_400_000;
 const received = (t: Tenancy) => Object.values(t.payments).reduce((a, b) => a + b, 0);
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+/** How long a stay lasted, in words: "12 days", "4 months", "1 year 2 months". */
+function stayLength(days: number) {
+  if (days < 31) return plural(Math.max(days, 1), "day");
+  const months = Math.round(days / 30.44);
+  if (months < 12) return plural(months, "month");
+  const years = Math.floor(months / 12);
+  return [plural(years, "year"), months % 12 ? plural(months % 12, "month") : ""].filter(Boolean).join(" ");
+}
+const stayDays = (t: Tenancy) => (t.leftAt ? Math.round((t.leftAt - t.joinedAt) / DAY) : null);
+
+/** The month a tenant left, as the heading their row sits under. */
+const leftMonth = (t: Tenancy) => (t.leftAt ? new Date(t.leftAt).toLocaleDateString("en-IN", { month: "long", year: "numeric" }) : "Date not recorded");
 
 function List({ d }: { d: Dashboard }) {
   const [q, setQ] = useState("");
@@ -30,49 +46,93 @@ function List({ d }: { d: Dashboard }) {
     return <span className="text-muted-2">{findBuilding(d, t.buildingId)?.building.name ?? "Property removed"}, room removed</span>;
   };
   const reason = (t: Tenancy) => (t.endReason ? END_REASON_LABEL[t.endReason] : <span className="text-muted-2">Not recorded</span>);
+  const stayed = (t: Tenancy) => {
+    const days = stayDays(t);
+    return days === null ? null : <Pill>{stayLength(days)}</Pill>;
+  };
+
+  // Rows under the month they left, newest first (the sort above keeps each month together).
+  const groups: { month: string; rows: Tenancy[] }[] = [];
+  for (const t of rows) {
+    const month = leftMonth(t);
+    if (groups.at(-1)?.month !== month) groups.push({ month, rows: [] });
+    groups.at(-1)!.rows.push(t);
+  }
+  const known = past.flatMap((t) => stayDays(t) ?? []);
+  const average = known.length ? Math.round(known.reduce((a, b) => a + b, 0) / known.length) : null;
+  const total = past.reduce((a, t) => a + received(t), 0);
 
   return (
     <>
       <Toolbar>
-        <p className="text-sm text-muted-2">{past.length} past {past.length === 1 ? "tenant" : "tenants"}</p>
-        <input type="search" aria-label="Search past tenants" placeholder="Name or phone" className={`${field} sm:w-56`} value={q} onChange={(e) => setQ(e.target.value)} />
+        <p className="text-sm text-muted-2">
+          <span className="font-semibold text-ink">{past.length} past {past.length === 1 ? "tenant" : "tenants"}</span>
+          {average !== null && <> · stayed {stayLength(average)} on average</>}
+          {total > 0 && <> · <span className="whitespace-nowrap"><span className="tabular-nums">{rupees(total)}</span> rent received</span></>}
+        </p>
+        <label className="relative block w-full sm:w-64">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-2" aria-hidden />
+          <input type="search" aria-label="Search past tenants" placeholder="Name or phone" className={`${field} pl-9`} value={q} onChange={(e) => setQ(e.target.value)} />
+        </label>
       </Toolbar>
       {rows.length === 0 ? (
         <EmptyState title="No past tenants match">Try a different search.</EmptyState>
       ) : (
-        <section className="admin-card rounded-2xl">
-          <div className="hidden md:block">
-            <Table head={["Tenant", "Where", "Stayed", "Why they left", "Rent received"]} min="48rem">
-              {rows.map((t) => (
-                <tr key={t.id}>
-                  <td className={td("first")}><TenantCell t={t} /></td>
-                  <td className={td()}>{where(t)}</td>
-                  <td className={`${td()} whitespace-nowrap`}>
-                    {dateIN(t.joinedAt)}
-                    <span className="block text-xs text-muted-2">to {t.leftAt ? dateIN(t.leftAt) : "unknown"}</span>
-                  </td>
-                  <td className={td()}>{reason(t)}</td>
-                  <td className={`${td("last")} font-semibold whitespace-nowrap tabular-nums`}>{rupees(received(t))}</td>
-                </tr>
+        <div className="@container">
+          <section className="admin-card hidden rounded-2xl @[52rem]:block">
+            <Table head={["Tenant", "Where", "Stayed", "Why they left", "Rent received"]}>
+              {groups.map((g) => (
+                <Fragment key={g.month}>
+                  <tr className="bg-ink/[0.025]">
+                    <th colSpan={5} scope="colgroup" className="px-5 py-2 text-left text-xs font-semibold text-muted-2">
+                      Left in {g.month} <span className="font-normal">· {plural(g.rows.length, "tenant")}</span>
+                    </th>
+                  </tr>
+                  {g.rows.map((t) => (
+                    <tr key={t.id}>
+                      <td className={td("first")}><TenantCell t={t} /></td>
+                      <td className={td()}>{where(t)}</td>
+                      <td className={`${td()} whitespace-nowrap`}>
+                        <span className="flex items-center gap-2">{dateIN(t.joinedAt)} {stayed(t)}</span>
+                        <span className="block text-xs text-muted-2">to {t.leftAt ? dateIN(t.leftAt) : "unknown"}</span>
+                      </td>
+                      <td className={td()}>{reason(t)}</td>
+                      <td className={`${td("last")} font-semibold whitespace-nowrap tabular-nums`}>{rupees(received(t))}</td>
+                    </tr>
+                  ))}
+                </Fragment>
               ))}
             </Table>
-          </div>
-          <ul className="divide-y divide-ink/[0.07] md:hidden">
-            {rows.map((t) => (
-              <li key={t.id} className="space-y-2 px-4 py-3 text-sm">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0"><TenantCell t={t} /></div>
-                  <span className="text-xs whitespace-nowrap text-muted-2">left {t.leftAt ? dateIN(t.leftAt) : "unknown"}</span>
-                </div>
-                <div>{where(t)}</div>
-                <p className="flex flex-wrap justify-between gap-2 text-xs">
-                  <span>{reason(t)}</span>
-                  <span className="font-semibold tabular-nums">{rupees(received(t))} received</span>
-                </p>
-              </li>
+          </section>
+
+          <div className="space-y-4 @[52rem]:hidden">
+            {groups.map((g) => (
+              <section key={g.month} aria-label={`Left in ${g.month}`}>
+                <h2 className="mb-2 px-1 text-xs font-semibold text-muted-2">Left in {g.month} · {plural(g.rows.length, "tenant")}</h2>
+                <ul className="grid gap-3 @[36rem]:grid-cols-2">
+                  {g.rows.map((t) => (
+                    <li key={t.id} className="admin-card flex flex-col gap-3 rounded-2xl p-4 text-sm">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0"><TenantCell t={t} /></div>
+                        <span className="text-right text-base font-bold whitespace-nowrap tabular-nums">
+                          {rupees(received(t))}
+                          <span className="block text-[11px] font-normal text-muted-2">rent received</span>
+                        </span>
+                      </div>
+                      <div>{where(t)}</div>
+                      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-ink/[0.07] pt-3 text-xs">
+                        <span className="text-muted-2">
+                          {dateIN(t.joinedAt)} to {t.leftAt ? dateIN(t.leftAt) : "unknown"} {stayed(t)}
+                        </span>
+                        <span className="font-semibold">{reason(t)}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             ))}
-          </ul>
-        </section>
+          </div>
+        </div>
       )}
     </>
   );

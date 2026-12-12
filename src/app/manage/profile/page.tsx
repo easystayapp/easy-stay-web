@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound, LifeBuoy, LogOut, UserRound } from "lucide-react";
+import { KeyRound, LifeBuoy, LogOut, Pencil, Settings, UserRound } from "lucide-react";
 import { useState } from "react";
 import { CardHead, Field, Pill, field } from "@/components/admin/ui";
 import { AccountScreen, LinkRow, ProfileTabs } from "@/components/manage/account";
@@ -45,19 +45,26 @@ function Details({ me }: { me: Me }) {
   };
 
   return (
-    <>
+    <div className="max-w-3xl">
       <section className="admin-card mb-4 rounded-2xl">
         <CardHead
           title="Your details"
           icon={UserRound}
           right={<Pill tone={isOwner ? "green" : looksAfter > 0 ? "blue" : "gray"}>{isOwner ? "Owner" : looksAfter > 0 ? "Caretaker" : "Seeker"}</Pill>}
         />
-        <div className="flex flex-wrap items-center gap-4 px-5 py-4">
+        <div className="flex items-start gap-4 px-5 py-4">
           <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-brand text-xl font-bold text-white" aria-hidden>
             {(me.displayName || me.email || "E").charAt(0).toUpperCase()}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-lg font-bold">{me.displayName || "Add your name"}</p>
+            <p className="flex items-center gap-2">
+              <span className="min-w-0 truncate text-lg font-bold">{me.displayName || "Add your name"}</span>
+              {!editing && (
+                <Button size="icon-sm" variant="ghost" aria-label="Edit your name" onClick={() => setEditing(true)}>
+                  <Pencil aria-hidden />
+                </Button>
+              )}
+            </p>
             <p className="text-sm text-muted-2">
               {isOwner
                 ? looksAfter > 0
@@ -68,7 +75,6 @@ function Details({ me }: { me: Me }) {
                   : "You can browse, save and contact owners."}
             </p>
           </div>
-          {!editing && <Button size="sm" variant="neutral" onClick={() => setEditing(true)}>Edit name</Button>}
         </div>
         {editing && (
           <form
@@ -114,13 +120,20 @@ function Details({ me }: { me: Me }) {
       <section className="admin-card mb-4 rounded-2xl">
         <ul className="divide-y divide-ink/[0.07]">
           {!isOwner && me.ownerStatus !== "blocked" && <LinkRow href="/owner/setup" icon={KeyRound} {...BECOME_OWNER[me.ownerStatus]} />}
-          <LinkRow href="/help" icon={LifeBuoy} label="Help & support" />
+          {isOwner && <LinkRow href="/manage/settings" icon={Settings} label="Owner settings" hint="How seekers contact you, and what EasyStay tells you about" />}
+          <LinkRow href="/help" icon={LifeBuoy} label="Help & support" hint="Answers, and how to reach us" />
         </ul>
       </section>
 
-      <Button size="sm" variant="neutral" onClick={() => void signOut()}>
-        <LogOut aria-hidden /> Log out
-      </Button>
-    </>
+      <section className="admin-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-4">
+        <span className="min-w-0 text-sm">
+          <span className="block text-xs text-muted-2">Signed in as</span>
+          <span className="block truncate font-semibold">{me.email ?? (me.phone ? formatPhone(me.phone) : me.displayName)}</span>
+        </span>
+        <Button size="sm" variant="neutral" onClick={() => void signOut()}>
+          <LogOut aria-hidden /> Log out
+        </Button>
+      </section>
+    </div>
   );
 }

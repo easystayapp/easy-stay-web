@@ -87,34 +87,50 @@ function Form({ t, u, locked }: { t: Tenancy; u: UnitView; locked: boolean }) {
   const problems = agreementProblems(a);
   const clauses = agreementClauses(a, { money, date: longDate });
 
+  const printButton = (className: string) => (
+    <Button size="sm" className={className} disabled={locked || problems.length > 0} onClick={() => print(a)}><Printer aria-hidden /> Print or save as PDF</Button>
+  );
+  const group = (title: string) => <h3 className="border-t border-ink/[0.07] pt-4 text-sm font-bold text-ink first:border-t-0 first:pt-0 sm:col-span-2">{title}</h3>;
+
   return (
     <>
       <Toolbar>
-        <Link href={`/manage/tenants/${t.id}`} className="flex items-center gap-1.5 text-sm font-bold">
-          <ArrowLeft className="size-4" aria-hidden /> {t.name}
-        </Link>
-        <Button size="sm" disabled={locked || problems.length > 0} onClick={() => print(a)}><Printer aria-hidden /> Print or save as PDF</Button>
+        <span className="min-w-0">
+          <Link href={`/manage/tenants/${t.id}`} className="flex items-center gap-1.5 text-sm font-bold">
+            <ArrowLeft className="size-4" aria-hidden /> {t.name}
+          </Link>
+          <span className="block truncate pl-5.5 text-xs text-muted-2">{u.building.name} · {spaceTitle(u.unit, t.bed)}</span>
+        </span>
+        {printButton("hidden sm:inline-flex")}
       </Toolbar>
 
       <div className="grid items-start gap-4 xl:grid-cols-2">
         <section className="admin-card rounded-2xl">
           <CardHead title="The terms" icon={FileSignature} />
-          <div className="grid gap-4 p-4 sm:grid-cols-2">
+          <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
+            {group("Who signs")}
             <Field label="Your name (owner)">
               <input className={field} maxLength={80} value={a.ownerName} onChange={(e) => set("ownerName", e.target.value)} />
             </Field>
-            <Field label="Your address" hint="Optional.">
+            <Field label="Your address" optional>
               <input className={field} maxLength={200} value={a.ownerAddress} onChange={(e) => set("ownerAddress", e.target.value)} />
             </Field>
             <Field label="Tenant’s name">
               <input className={field} maxLength={80} value={a.tenantName} onChange={(e) => set("tenantName", e.target.value)} />
             </Field>
-            <Field label="Tenant’s permanent address" hint="Optional.">
+            <Field label="Tenant’s permanent address" optional>
               <input className={field} maxLength={200} value={a.tenantAddress} onChange={(e) => set("tenantAddress", e.target.value)} />
             </Field>
+
+            {group("The place")}
             <Field label="Property’s address" className="sm:col-span-2">
               <input className={field} maxLength={200} value={a.propertyAddress} onChange={(e) => set("propertyAddress", e.target.value)} />
             </Field>
+            <Field label="Signed at" hint="City or town.">
+              <input className={field} maxLength={60} value={a.signingPlace} onChange={(e) => set("signingPlace", e.target.value)} />
+            </Field>
+
+            {group("Rent and dates")}
             <Field label="Rent a month">
               <RupeeField value={a.rent || null} onChange={(n) => set("rent", n ?? 0)} />
             </Field>
@@ -133,29 +149,34 @@ function Form({ t, u, locked }: { t: Tenancy; u: UnitView; locked: boolean }) {
             <Field label="Notice, in days">
               <input className={`${field} tabular-nums`} inputMode="numeric" value={a.noticeDays} onChange={(e) => set("noticeDays", whole(e.target.value, 999))} />
             </Field>
-            <Field label="Signed at" hint="City or town.">
-              <input className={field} maxLength={60} value={a.signingPlace} onChange={(e) => set("signingPlace", e.target.value)} />
-            </Field>
-            <Field label="Anything else you agreed" hint={`Optional. ${a.extraTerms.length} of 2,000 characters.`} className="sm:col-span-2">
+
+            <Field label="Anything else you agreed" optional hint={`${a.extraTerms.length} of 2,000 characters.`} className="border-t border-ink/[0.07] pt-4 sm:col-span-2">
               <textarea rows={3} value={a.extraTerms} onChange={(e) => set("extraTerms", e.target.value)} placeholder="No pets. Gate closes at 10:30 pm." className="admin-field w-full rounded-xl px-3 py-2 text-sm text-ink outline-none focus:border-coral/60 focus:bg-white focus:ring-4 focus:ring-coral/15" />
             </Field>
-            {problems.length > 0 && <p role="alert" className="text-sm font-semibold text-brand-dark sm:col-span-2">To print it, fill in {problems.map((p) => PROBLEM[p]).join(", ")}.</p>}
+          </div>
+          {/* What is missing, and on phones the print button, at the end of the form. */}
+          <div className={`flex flex-wrap items-center gap-3 border-t border-ink/[0.07] px-4 py-3 sm:px-5 ${problems.length > 0 ? "" : "sm:hidden"}`}>
+            {problems.length > 0 && <p role="alert" className="min-w-0 flex-1 basis-60 text-sm font-semibold text-brand-dark">To print it, fill in {problems.map((p) => PROBLEM[p]).join(", ")}.</p>}
+            {printButton("w-full sm:hidden")}
           </div>
         </section>
 
-        <section className="admin-card rounded-2xl" aria-label="How the agreement reads">
-          <div className="rounded-2xl bg-white p-6 font-serif text-sm leading-relaxed text-ink sm:p-8">
-            <h2 className="mb-4 text-center text-base font-bold tracking-wide">RENT AGREEMENT</h2>
-            <p>This agreement is made at {a.signingPlace || "__________"} on ____________ between:</p>
-            <p className="mt-2"><strong>Owner:</strong> {a.ownerName || "__________"}{a.ownerAddress && <><br />{a.ownerAddress}</>}</p>
-            <p className="mt-2"><strong>Tenant:</strong> {a.tenantName || "__________"}{a.tenantAddress && <><br />{a.tenantAddress}</>}{a.tenantPhone && <><br />Phone: {a.tenantPhone}</>}</p>
-            <p className="mt-3">The Owner and the Tenant agree as follows:</p>
-            <ol className="mt-2 list-decimal space-y-1.5 pl-5">
-              {clauses.map((c, i) => <li key={i} className="whitespace-pre-wrap">{c}</li>)}
-            </ol>
-            <div className="mt-10 grid grid-cols-2 gap-8 text-xs">
-              <p className="border-t border-ink pt-1">Owner<br />{a.ownerName}</p>
-              <p className="border-t border-ink pt-1">Tenant<br />{a.tenantName}</p>
+        <section className="admin-card rounded-2xl xl:sticky xl:top-4 xl:flex xl:max-h-[calc(100dvh-2rem)] xl:flex-col" aria-label="How the agreement reads">
+          <CardHead title="Preview" icon={Printer} right={<span className="text-xs text-muted-2">Updates as you type</span>} />
+          <div className="bg-ink/[0.025] p-3 sm:p-4 xl:min-h-0 xl:overflow-y-auto">
+            <div className="rounded-lg bg-white p-6 font-serif text-sm leading-relaxed text-ink shadow-sm ring-1 ring-ink/[0.06] sm:p-8">
+              <h2 className="mb-4 text-center text-base font-bold tracking-wide">RENT AGREEMENT</h2>
+              <p>This agreement is made at {a.signingPlace || "__________"} on ____________ between:</p>
+              <p className="mt-2"><strong>Owner:</strong> {a.ownerName || "__________"}{a.ownerAddress && <><br />{a.ownerAddress}</>}</p>
+              <p className="mt-2"><strong>Tenant:</strong> {a.tenantName || "__________"}{a.tenantAddress && <><br />{a.tenantAddress}</>}{a.tenantPhone && <><br />Phone: {a.tenantPhone}</>}</p>
+              <p className="mt-3">The Owner and the Tenant agree as follows:</p>
+              <ol className="mt-2 list-decimal space-y-1.5 pl-5">
+                {clauses.map((c, i) => <li key={i} className="whitespace-pre-wrap">{c}</li>)}
+              </ol>
+              <div className="mt-10 grid grid-cols-2 gap-8 text-xs">
+                <p className="border-t border-ink pt-1">Owner<br />{a.ownerName}</p>
+                <p className="border-t border-ink pt-1">Tenant<br />{a.tenantName}</p>
+              </div>
             </div>
           </div>
           <p className="border-t border-ink/[0.07] px-4 py-3 text-xs text-muted-2">

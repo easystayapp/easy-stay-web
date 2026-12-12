@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgeCheck, Building, Clock, Flame, ShieldCheck, Zap, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Building, Camera, CheckCircle2, Clock, FileUp, Flame, ShieldCheck, Zap, type LucideIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { CardHead, EmptyState, ErrorCallout, Field, Pill, Segmented, field } from "@/components/admin/ui";
 import { AccountScreen, LoadNote, useLoaded } from "@/components/manage/account";
@@ -63,6 +63,17 @@ function Body() {
   const find = (kind: VerificationKind, subjectId?: string) => data.verifications.find((v) => v.kind === kind && (subjectId ? v.subjectId === subjectId : true));
   const reload = () => void loaded.reload();
 
+  // Every certificate of every listing, by where it stands, for the summary and the order below.
+  const rank = { attention: 0, missing: 1, review: 2, valid: 3 } as const;
+  const where = (v: MyVerification | undefined): keyof typeof rank => {
+    if (v?.status === "pending") return "review";
+    const tone = standing(v, true, now).tone;
+    return tone === "green" ? "valid" : tone === "gray" ? "missing" : "attention";
+  };
+  const rows = data.listings.map((l) => ({ l, states: NOCS.map((n) => where(find(n.kind, l.id))) }));
+  const tally = (k: keyof typeof rank) => rows.reduce((a, r) => a + r.states.filter((x) => x === k).length, 0);
+  const listings = [...rows].sort((a, b) => Math.min(...a.states.map((x) => rank[x])) - Math.min(...b.states.map((x) => rank[x])));
+
   return (
     <>
       {data.verifications.some((v) => needsRenewal(v, now)) && (
@@ -70,22 +81,43 @@ function Body() {
       )}
       <Identity v={find("kyc")} now={now} onDone={reload} />
 
-      <h2 className="mt-6 mb-3 flex items-center gap-2 text-base font-bold">
-        <ShieldCheck className="size-5 text-brand" aria-hidden /> Safety certificates (NOCs)
-      </h2>
+      <div className="mt-6 mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h2 className="flex items-center gap-2 text-base font-bold">
+          <ShieldCheck className="size-5 text-brand" aria-hidden /> Safety certificates (NOCs)
+        </h2>
+        {rows.length > 0 && (
+          <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-2">
+            <span className="mr-1 font-semibold text-ink tabular-nums">{tally("valid")} of {rows.length * NOCS.length} valid</span>
+            {tally("attention") > 0 && <Pill tone="red">{tally("attention")} need a new upload</Pill>}
+            {tally("review") > 0 && <Pill tone="amber">{tally("review")} under review</Pill>}
+            {tally("missing") > 0 && <Pill>{tally("missing")} not submitted</Pill>}
+          </p>
+        )}
+      </div>
       {data.listings.length === 0 ? (
         <EmptyState title="No listings yet">Publish a listing, then upload its fire, structural and electrical certificates here.</EmptyState>
       ) : (
-        data.listings.map((l) => (
-          <section key={l.id} className="admin-card mb-4 rounded-2xl">
-            <CardHead title={l.title} as="h3" right={<span className="max-w-[40%] truncate text-xs text-muted-2">{l.locality}</span>} />
-            <ul className="divide-y divide-ink/[0.07]">
-              {NOCS.map((n) => (
-                <Certificate key={n.kind} listingId={l.id} {...n} v={find(n.kind, l.id)} now={now} onDone={reload} />
-              ))}
-            </ul>
-          </section>
-        ))
+        <div className="@container">
+          {listings.map(({ l, states }) => (
+            <section key={l.id} className="admin-card mb-4 rounded-2xl">
+              <CardHead
+                title={l.title}
+                as="h3"
+                right={
+                  <span className="flex min-w-0 shrink items-center gap-2 text-xs text-muted-2">
+                    <span className="hidden truncate sm:inline">{l.locality}</span>
+                    <span className={`font-semibold whitespace-nowrap tabular-nums ${states.every((x) => x === "valid") ? "text-ok" : "text-ink"}`}>{states.filter((x) => x === "valid").length} of {NOCS.length} valid</span>
+                  </span>
+                }
+              />
+              <ul className="grid divide-y divide-ink/[0.07] @[60rem]:grid-cols-3 @[60rem]:divide-x @[60rem]:divide-y-0">
+                {NOCS.map((n) => (
+                  <Certificate key={n.kind} listingId={l.id} {...n} v={find(n.kind, l.id)} now={now} onDone={reload} />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
       )}
     </>
   );
@@ -96,10 +128,19 @@ function FileField({ label, hint, accept = DOCUMENT, capture, file, onFile }: { 
   const input = useRef<HTMLInputElement>(null);
   return (
     <Field label={label} hint={hint}>
-      <span className="flex items-center gap-3">
-        <Button size="sm" variant="neutral" onClick={() => input.current?.click()}>{file ? "Change file" : "Choose a photo or PDF"}</Button>
-        <span className="min-w-0 truncate text-xs text-muted-2">{file?.name ?? "None chosen"}</span>
-      </span>
+      <button
+        type="button"
+        onClick={() => input.current?.click()}
+        className={`flex w-full items-center gap-3 rounded-xl border border-dashed px-3 py-2.5 text-left transition-colors hover:border-coral/60 hover:bg-white focus-visible:ring-4 focus-visible:ring-coral/15 focus-visible:outline-none ${file ? "border-ok/40 bg-ok-bg/40" : "border-ink/20 bg-white/60"}`}
+      >
+        <span className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${file ? "bg-ok-bg text-ok" : "bg-blush text-brand"}`} aria-hidden>
+          {file ? <CheckCircle2 className="size-4" /> : capture ? <Camera className="size-4" /> : <FileUp className="size-4" />}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-ink">{file ? "Change file" : capture ? "Take or choose a photo" : "Choose a photo or PDF"}</span>
+          <span className="block truncate text-xs text-muted-2">{file?.name ?? "None chosen"}</span>
+        </span>
+      </button>
       <input ref={input} type="file" accept={accept} capture={capture} hidden onChange={(e) => onFile(e.target.files?.[0] ?? null)} />
     </Field>
   );
@@ -184,23 +225,31 @@ function Certificate({ listingId, kind, label, icon: Icon, v, now, onDone }: { l
     }
   };
 
+  const chip = { green: "bg-ok-bg text-ok", amber: "bg-warn-bg text-warn", red: "bg-blush-2 text-brand-dark", gray: "bg-ink/[0.05] text-muted-2" }[s.tone];
+  // Missing, rejected, expired or running out: the button is the thing to do next.
+  const act = s.tone !== "green";
+
   return (
-    <li className="px-5 py-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Icon className="size-4 shrink-0 text-brand" aria-hidden />
-        <span className="min-w-0 flex-1 text-sm font-semibold">{label}</span>
-        <Pill tone={s.tone}>{s.label}</Pill>
+    <li className="px-5 py-3.5">
+      <div className="flex items-center gap-3">
+        <span className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${chip}`} aria-hidden>
+          <Icon className="size-4" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold">{label}</span>
+          <span className="mt-0.5 block"><Pill tone={s.tone}>{s.label}</Pill></span>
+        </span>
         {v?.status !== "pending" && (
-          <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <Button size="xs" variant={open ? "ghost" : act ? "soft" : "neutral"} className="shrink-0" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
             {open ? "Cancel" : v ? "Replace" : "Upload"}
             <span className="sr-only"> {label}</span>
           </Button>
         )}
       </div>
-      {s.note && <p className="mt-1 pl-7 text-xs font-semibold text-brand-dark">Reviewer note: {s.note}</p>}
+      {s.note && <p className="mt-2 pl-12 text-xs font-semibold text-brand-dark">Reviewer note: {s.note}</p>}
       {open && (
         <form
-          className="admin-well mt-3 grid gap-4 rounded-xl p-4 sm:grid-cols-[1fr_12rem]"
+          className="admin-well mt-3 grid gap-4 rounded-xl p-4 @lg:grid-cols-[1fr_11rem] @[60rem]:grid-cols-1"
           onSubmit={(e) => {
             e.preventDefault();
             void submit();

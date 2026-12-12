@@ -1,10 +1,10 @@
 "use client";
 
-import { Building2, KeyRound } from "lucide-react";
+import { Building2, KeyRound, Mail, PauseCircle } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { CardHead, EmptyState, ErrorCallout, Pill } from "@/components/admin/ui";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import type { Building } from "@/lib/manage/models";
 import type { CaretakerInvite } from "@/lib/manage/repo";
 import { useManage, useManageAction } from "./manage-context";
@@ -21,20 +21,19 @@ export function ManagingFor({ building, className = "" }: { building: Building; 
 /** In place of a page that is the owner's alone, for someone who looks after the place for them. */
 export const OwnerOnly = ({ title = "Only the owner can do this", children }: { title?: string; children: React.ReactNode }) => <EmptyState title={title}>{children}</EmptyState>;
 
-const Place = ({ icon = false, name, line, right }: { icon?: boolean; name: React.ReactNode; line: string; right: React.ReactNode }) => (
-  <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3">
-    <span className="flex min-w-0 items-center gap-3">
-      {icon && (
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-blush text-brand" aria-hidden>
-          <Building2 className="size-4" />
-        </span>
-      )}
-      <span className="min-w-0 text-sm">
-        <span className="block truncate font-bold">{name}</span>
-        <span className="block truncate text-muted-2">{line}</span>
-      </span>
+const TONE = { invite: "bg-blush text-brand", working: "bg-ok-bg text-ok", paused: "bg-pause-bg text-pause" } as const;
+
+/** One place: its icon in the colour of where it stands, its name and area, and what can be done. */
+const Place = ({ tone, name, line, right }: { tone: keyof typeof TONE; name: React.ReactNode; line: string; right: React.ReactNode }) => (
+  <li className="flex items-center gap-3 px-5 py-3.5">
+    <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${TONE[tone]}`} aria-hidden>
+      {tone === "invite" ? <Mail className="size-4" /> : tone === "paused" ? <PauseCircle className="size-4" /> : <Building2 className="size-4" />}
     </span>
-    {right}
+    <span className="min-w-0 flex-1 text-sm">
+      <span className="block truncate font-bold">{name}</span>
+      <span className="block text-muted-2">{line}</span>
+    </span>
+    <span className="flex shrink-0 items-center gap-2">{right}</span>
   </li>
 );
 
@@ -78,7 +77,7 @@ export function CaretakingPanel({ links = true }: { links?: boolean }) {
   return (
     <>
       <section className="admin-card mb-4 rounded-2xl">
-        <CardHead title="Invites" icon={KeyRound} right={email ? <span className="max-w-[16rem] truncate text-xs text-muted-2">For {email}</span> : undefined} />
+        <CardHead title="Invites" icon={KeyRound} right={email ? <span className="max-w-[11rem] truncate text-xs text-muted-2 sm:max-w-[16rem]">For {email}</span> : undefined} />
         {failed ? (
           <div className="px-5 py-4">
             <ErrorCallout>{failed}</ErrorCallout>
@@ -87,15 +86,20 @@ export function CaretakingPanel({ links = true }: { links?: boolean }) {
         ) : invites === null ? (
           <p className="px-5 py-4 text-sm text-muted-2" aria-busy>Looking for invites…</p>
         ) : invites.length === 0 ? (
-          <p className="max-w-[65ch] px-5 py-4 text-sm text-muted-2">
-            No invites{email ? ` for ${email}` : ""}. Ask the owner to invite the email you signed in with: they add it under Caretakers on their property.
-          </p>
+          <div className="flex items-start gap-3 px-5 py-4">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-ink/[0.04] text-muted-2" aria-hidden>
+              <Mail className="size-4" />
+            </span>
+            <p className="max-w-[60ch] text-sm text-muted-2">
+              No invites{email ? ` for ${email}` : ""}. Ask the owner to invite the email you signed in with: they add it under Caretakers on their property.
+            </p>
+          </div>
         ) : (
           <ul className="divide-y divide-ink/[0.07]">
             {invites.map((i) => (
               <Place
                 key={i.buildingId}
-                icon
+                tone="invite"
                 name={i.name || "A property"}
                 line={[i.area, forOwner(i.ownerName)].filter(Boolean).join(" · ")}
                 right={<Button size="sm" loading={accepting === i.buildingId} disabled={busy} onClick={() => void accept(i)}>Accept</Button>}
@@ -107,14 +111,20 @@ export function CaretakingPanel({ links = true }: { links?: boolean }) {
 
       {working.length > 0 && (
         <section className="admin-card mb-4 rounded-2xl">
-          <CardHead title="Places you look after" icon={Building2} />
+          <CardHead title="Places you look after" icon={Building2} tint="#16803c" right={<span className="text-xs text-muted-2">{working.length} {working.length === 1 ? "place" : "places"}</span>} />
           <ul className="divide-y divide-ink/[0.07]">
             {working.map((b) => (
               <Place
                 key={b.id}
-                name={links ? <Link href={`/manage/properties/${b.id}`} className="text-ink">{b.name}</Link> : b.name}
+                tone="working"
+                name={links ? <Link href={`/manage/properties/${b.id}`} className="text-ink hover:text-brand-dark">{b.name}</Link> : b.name}
                 line={[b.location.locality, forOwner(b.ownerName)].filter(Boolean).join(" · ")}
-                right={<Pill tone="green">Has access</Pill>}
+                right={
+                  <>
+                    <Pill tone="green">Has access</Pill>
+                    {links && <ButtonLink href={`/manage/properties/${b.id}`} size="xs" variant="neutral" className="hidden sm:inline-flex">Open</ButtonLink>}
+                  </>
+                }
               />
             ))}
           </ul>
@@ -123,11 +133,13 @@ export function CaretakingPanel({ links = true }: { links?: boolean }) {
 
       {paused.length > 0 && (
         <section className="admin-card mb-4 rounded-2xl">
-          <CardHead title="Paused" icon={Building2} />
-          <p className="max-w-[65ch] px-5 pt-4 text-sm text-muted-2">The owner’s Multi-user plan isn’t active, so you can’t manage these places for now. They open again by themselves when it is.</p>
+          <CardHead title="Paused" icon={PauseCircle} tint="#6b7280" right={<span className="text-xs text-muted-2">{paused.length} {paused.length === 1 ? "place" : "places"}</span>} />
+          <div className="border-b border-ink/[0.07] px-5 py-3">
+            <p className="max-w-[65ch] text-sm text-muted-2">The owner’s Multi-user plan isn’t active, so you can’t manage these places for now. They open again by themselves when it is.</p>
+          </div>
           <ul className="divide-y divide-ink/[0.07]">
             {paused.map((b) => (
-              <Place key={b.id} name={b.name} line={[b.location.locality, forOwner(b.ownerName)].filter(Boolean).join(" · ")} right={<Pill>Paused</Pill>} />
+              <Place key={b.id} tone="paused" name={b.name} line={[b.location.locality, forOwner(b.ownerName)].filter(Boolean).join(" · ")} right={<Pill>Paused</Pill>} />
             ))}
           </ul>
         </section>
