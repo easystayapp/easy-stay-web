@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Select } from "@/components/admin/select";
 import { Field, field } from "@/components/admin/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button } from "@/components/ui/button";
@@ -71,10 +72,11 @@ export function TenantDialog({ view, bedKey, tenancy, onClose }: { view: UnitVie
           <input type="date" className={field} value={f.joined} min="1990-01-01" max={toDateInput(now + 90 * DAY_MS)} onChange={(e) => set({ joined: e.target.value })} />
         </Field>
         <Field label="Rent is due on">
-          <select className={field} value={f.dueDay ?? ""} onChange={(e) => set({ dueDay: e.target.value === "" ? null : Number(e.target.value) })}>
-            <option value="">The day they moved in ({ordinal(joinDay)})</option>
-            {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => <option key={d} value={d}>The {ordinal(d)} of every month</option>)}
-          </select>
+          <Select
+            value={String(f.dueDay ?? "")}
+            onChange={(v) => set({ dueDay: v === "" ? null : Number(v) })}
+            options={[["", `The day they moved in (${ordinal(joinDay)})`], ...Array.from({ length: 28 }, (_, i) => [String(i + 1), `The ${ordinal(i + 1)} of every month`] as const)]}
+          />
         </Field>
         <Actions onClose={onClose} busy={busy} disabled={!ready}>{tenancy ? "Save" : "Add tenant"}</Actions>
       </form>
@@ -105,10 +107,7 @@ export function VacateDialog({ view, tenancy, onClose }: { view: UnitView; tenan
         }}
       >
         <Field label="Why they left" hint="Optional. Only you see this.">
-          <select className={field} value={reason} onChange={(e) => setReason(e.target.value as EndReason | "")}>
-            <option value="">Not recorded</option>
-            {END_REASONS.map((r) => <option key={r} value={r}>{END_REASON_LABEL[r]}</option>)}
-          </select>
+          <Select value={reason} onChange={setReason} options={[["", "Not recorded"], ...END_REASONS.map((r) => [r, END_REASON_LABEL[r]] as const)]} />
         </Field>
         <label className={`flex items-start gap-3 rounded-xl border border-ink/10 bg-white/60 p-3 text-sm ${canList ? "" : "opacity-60"}`}>
           <Checkbox checked={toLet} disabled={!canList} onCheckedChange={(v) => setToLet(v === true)} className="mt-0.5" />

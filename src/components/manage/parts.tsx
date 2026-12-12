@@ -1,9 +1,9 @@
 "use client";
 
-import { ArrowUpRight, CircleCheck } from "lucide-react";
+import { ChevronRight, CircleCheck, ListTodo } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { Pill } from "@/components/admin/ui";
+import { CardHead, Pill } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { formatPhone } from "@/lib/domain/format";
 import { DAY_MS, type Tenancy, WHOLE_UNIT, isLinked } from "@/lib/manage/models";
@@ -84,7 +84,7 @@ export const Occupancy = ({ occupied, spaces }: { occupied: number; spaces: numb
   </span>
 );
 
-export interface AttentionTile {
+export interface AttentionItem {
   key: string;
   count: number;
   label: string;
@@ -93,35 +93,33 @@ export interface AttentionTile {
   urgent?: boolean;
 }
 
-/** The owner's to-do list as tiles, in the order given. Empty ones stay out of the way. */
-export function AttentionTiles({ tiles }: { tiles: AttentionTile[] }) {
-  const waiting = tiles.filter((t) => t.count > 0);
+/** The owner's to-do list, in the order given. Things with nothing waiting stay out of it. */
+export function AttentionList({ items, className = "" }: { items: AttentionItem[]; className?: string }) {
+  const waiting = items.filter((t) => t.count > 0);
   return (
-    <section aria-labelledby="attention-title" className="mb-6">
-      <h2 id="attention-title" className="mb-3 text-base font-bold">Needs attention</h2>
+    <section aria-labelledby="attention-title" className={`admin-card overflow-hidden rounded-2xl ${className}`}>
+      <CardHead title={<span id="attention-title">Needs attention</span>} icon={ListTodo} />
       {waiting.length === 0 ? (
-        <p className="admin-card flex items-center gap-3 rounded-2xl border-ok/20 bg-ok-bg px-5 py-5 text-sm font-semibold text-ok">
-          <CircleCheck className="size-5" aria-hidden />
+        <p className="flex items-center gap-3 px-5 py-6 text-sm font-semibold text-ok">
+          <CircleCheck className="size-5 shrink-0" aria-hidden />
           Nothing is waiting for you.
         </p>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="divide-y divide-ink/[0.07]">
           {waiting.map(({ key, count, label, hint, href, urgent }) => (
             <li key={key}>
               <Link
                 href={href}
-                className={`admin-card group relative flex h-full flex-col rounded-2xl p-5 no-underline motion-safe:transition-[transform,box-shadow] motion-safe:duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-                  urgent ? "border-coral/40 bg-blush" : ""
-                }`}
+                className="group flex items-center gap-3.5 px-4 py-3 text-ink no-underline hover:bg-white/50 hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
               >
-                <span className="flex items-start justify-between gap-3">
-                  <span className={`text-[2.125rem] leading-none font-bold tracking-tight tabular-nums ${urgent ? "text-brand" : "text-ink"}`}>{count}</span>
-                  <span className="flex size-9 items-center justify-center rounded-full bg-surface text-ink motion-safe:transition-transform motion-safe:duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden>
-                    <ArrowUpRight className="size-4" />
-                  </span>
+                <span className={`flex h-10 min-w-10 shrink-0 items-center justify-center rounded-xl px-2 text-lg font-bold tabular-nums ${urgent ? "bg-blush-2 text-brand-dark" : "bg-ink/[0.06] text-ink"}`}>
+                  {count}
                 </span>
-                <span className={`mt-4 block font-bold ${urgent ? "text-brand-dark" : "text-ink"}`}>{label}</span>
-                <span className="mt-0.5 block text-sm text-muted-2">{hint}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-bold">{label}</span>
+                  <span className="block text-[13px] text-muted-2">{hint}</span>
+                </span>
+                <ChevronRight className="size-4 shrink-0 text-muted-2 group-hover:translate-x-0.5 group-hover:text-brand motion-safe:transition-transform motion-safe:duration-200" aria-hidden />
               </Link>
             </li>
           ))}

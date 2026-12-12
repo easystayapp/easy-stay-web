@@ -2,9 +2,10 @@
 
 import { ChevronLeft, ChevronRight, Plane, Utensils } from "lucide-react";
 import { useState } from "react";
-import { CardHead, EmptyState, field } from "@/components/admin/ui";
+import { Select } from "@/components/admin/select";
+import { CardHead, EmptyState } from "@/components/admin/ui";
 import { useLive, useManage } from "@/components/manage/manage-context";
-import { Screen, Toolbar, dateIN } from "@/components/manage/ui";
+import { Screen, Toolbar, buildingOptions, dateIN } from "@/components/manage/ui";
 import { ButtonLink } from "@/components/ui/button";
 import { type AwayPeriod, type MealSkip, dayKey, dayKeyOf, dayStart, placeDay } from "@/lib/manage/community";
 import { DAY_MS } from "@/lib/manage/models";
@@ -66,9 +67,7 @@ function Day({ d }: { d: Dashboard }) {
           </button>
         </div>
         {d.buildings.length > 1 && (
-          <select aria-label="Property" className={`${field} sm:w-52`} value={building.id} onChange={(e) => setBuildingId(e.target.value)}>
-            {d.buildings.map((b) => <option key={b.building.id} value={b.building.id}>{b.building.name}</option>)}
-          </select>
+          <Select aria-label="Property" className="sm:w-52" value={building.id} onChange={setBuildingId} options={buildingOptions(d)} />
         )}
       </Toolbar>
 

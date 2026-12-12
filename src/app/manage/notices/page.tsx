@@ -2,9 +2,10 @@
 
 import { Pin, PinOff, Plus } from "lucide-react";
 import { useState } from "react";
+import { Select } from "@/components/admin/select";
 import { CardHead, ConfirmButton, EmptyState, Field, Pill, field } from "@/components/admin/ui";
 import { useLive, useManage, useManageAction } from "@/components/manage/manage-context";
-import { Screen, Toolbar, dateIN, fromDateInput, toDateInput } from "@/components/manage/ui";
+import { Screen, Toolbar, buildingOptions, dateIN, fromDateInput, toDateInput } from "@/components/manage/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -105,9 +106,7 @@ function PostDialog({ d, onClose }: { d: Dashboard; onClose: () => void }) {
       >
         {d.buildings.length > 1 && (
           <Field label="Property">
-            <select className={field} value={buildingId} onChange={(e) => setBuildingId(e.target.value)}>
-              {d.buildings.map((b) => <option key={b.building.id} value={b.building.id}>{b.building.name}</option>)}
-            </select>
+            <Select value={buildingId} onChange={setBuildingId} options={buildingOptions(d)} />
           </Field>
         )}
         <Field label="Show until" hint={`Up to ${MAX_BOARD_DAYS} days from today.`}>

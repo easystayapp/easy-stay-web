@@ -3,6 +3,7 @@
 import { Building2, Camera, Layers, ListChecks, type LucideIcon, MapPin, Minus, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Select } from "@/components/admin/select";
 import { CardHead, Field, Segmented, field } from "@/components/admin/ui";
 import { PhotoUploader } from "@/components/owner/photo-uploader";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -133,20 +134,16 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
 
       <FormCard title="Address" icon={MapPin}>
         <Field label="City">
-          <select
-            className={field}
+          <Select
+            placeholder="Choose a city"
             value={d.location.city}
-            onChange={(e) => {
-              const c = cities.find((x) => x.name === e.target.value);
-              setLoc({ city: e.target.value, state: c?.state ?? "", locality: "" });
+            onChange={(name) => {
+              const c = cities.find((x) => x.name === name);
+              setLoc({ city: name, state: c?.state ?? "", locality: "" });
             }}
+            options={cityOptions.map((c) => [c.name, c.label] as const)}
             aria-invalid={!!errors.city || undefined}
-          >
-            <option value="">Choose a city</option>
-            {cityOptions.map((c) => (
-              <option key={c.name} value={c.name}>{c.label}</option>
-            ))}
-          </select>
+          />
           <Problem>{errors.city}</Problem>
         </Field>
         <Field label="Locality">
@@ -179,16 +176,10 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
 
       <FormCard title="Details" icon={ListChecks}>
         <Field label="Furnishing">
-          <select className={field} value={d.furnishing ?? ""} onChange={(e) => set({ furnishing: (e.target.value || null) as BuildingInput["furnishing"] })}>
-            <option value="">Not set</option>
-            {FURNISHING_CODES.map((f) => <option key={f} value={f}>{FURNISHING_LABEL[f]}</option>)}
-          </select>
+          <Select value={d.furnishing ?? ""} onChange={(v) => set({ furnishing: v || null })} options={[["", "Not set"], ...FURNISHING_CODES.map((f) => [f, FURNISHING_LABEL[f]] as const)]} />
         </Field>
         <Field label="Electricity">
-          <select className={field} value={d.electricity ?? ""} onChange={(e) => set({ electricity: (e.target.value || null) as BuildingInput["electricity"] })}>
-            <option value="">Not set</option>
-            {ELECTRICITY_CODES.map((x) => <option key={x} value={x}>{ELECTRICITY_LABEL[x]}</option>)}
-          </select>
+          <Select value={d.electricity ?? ""} onChange={(v) => set({ electricity: v || null })} options={[["", "Not set"], ...ELECTRICITY_CODES.map((x) => [x, ELECTRICITY_LABEL[x]] as const)]} />
         </Field>
         <fieldset className="sm:col-span-2">
           <legend className="mb-1.5 text-xs font-bold text-ink">What’s included</legend>

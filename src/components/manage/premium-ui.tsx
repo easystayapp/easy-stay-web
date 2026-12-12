@@ -1,10 +1,11 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { field } from "@/components/admin/ui";
+import { Select } from "@/components/admin/select";
 import { type ExpenseCategory, type ItemKind, type StaffRole } from "@/lib/manage/premium";
 import { monthLabel, nextMonth, previousMonth } from "@/lib/manage/models";
 import type { Dashboard } from "@/lib/manage/views";
+import { buildingOptions } from "./ui";
 
 export const EXPENSE_LABEL: Record<ExpenseCategory, string> = { MAINTENANCE: "Maintenance", SALARIES: "Salaries", ELECTRICITY: "Electricity", WATER: "Water", INTERNET: "Internet", REPAIRS: "Repairs", OTHER: "Other" };
 export const ROLE_LABEL: Record<StaffRole, string> = { COOK: "Cook", CLEANER: "Cleaner", SECURITY: "Security", MANAGER: "Manager", OTHER: "Other" };
@@ -16,10 +17,7 @@ export const ITEM_LABEL: Record<ItemKind, string> = {
 export function BuildingSelect({ d, value, onChange, all = true }: { d: Dashboard; value: string; onChange: (id: string) => void; all?: boolean }) {
   if (d.buildings.length < 2) return null;
   return (
-    <select aria-label="Property" className={`${field} sm:w-52`} value={value} onChange={(e) => onChange(e.target.value)}>
-      {all && <option value="">All properties</option>}
-      {d.buildings.map((b) => <option key={b.building.id} value={b.building.id}>{b.building.name}</option>)}
-    </select>
+    <Select aria-label="Property" className="sm:w-52" value={value} onChange={onChange} options={all ? [["", "All properties"], ...buildingOptions(d)] : buildingOptions(d)} />
   );
 }
 

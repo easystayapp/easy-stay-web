@@ -3,6 +3,7 @@
 import { Camera, Check, Eye, ListChecks, LocateFixed, MapPin, Megaphone, PhoneCall, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Select } from "@/components/admin/select";
 import { CardHead, ConfirmButton, ErrorCallout, Field, Segmented, field } from "@/components/admin/ui";
 import { ListingPreviewCard, LiveWindowNote } from "@/components/owner/listing-preview";
 import { PhotoUploader } from "@/components/owner/photo-uploader";
@@ -24,7 +25,7 @@ import {
   SHARING_LABEL,
 } from "@/lib/domain/catalog";
 import { formatPhone } from "@/lib/domain/format";
-import { AMENITIES, ELECTRICITY_BILLING, FURNISHINGS, GENDERS, PROPERTY_TYPES, type SharingOption } from "@/lib/domain/types";
+import { AMENITIES, ELECTRICITY_BILLING, FURNISHINGS, GENDERS, PROPERTY_TYPES } from "@/lib/domain/types";
 import { type FieldErrors, type PropertyInput, type ValidationMode, checkPropertyInput, emptyPropertyInput } from "@/lib/domain/validation";
 import type { EditableProperty } from "@/types/api";
 import { Chip, FormCard, Problem } from "./building-form";
@@ -171,11 +172,7 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
             />
           </div>
           <Field label={SHARING_FIELD_LABEL[input.type]}>
-            <select className={field} value={input.sharing} onChange={(e) => set({ sharing: e.target.value as SharingOption })} aria-invalid={!!errors.sharing || undefined}>
-              {SHARING_BY_TYPE[input.type].map((s) => (
-                <option key={s} value={s}>{SHARING_LABEL[s]}</option>
-              ))}
-            </select>
+            <Select value={input.sharing} onChange={(sharing) => set({ sharing })} options={SHARING_BY_TYPE[input.type].map((s) => [s, SHARING_LABEL[s]] as const)} aria-invalid={!!errors.sharing || undefined} />
             <Problem>{errors.sharing}</Problem>
           </Field>
           <Field label="Monthly rent" hint={input.type === "pg" ? "Per bed, per month." : "Per month."}>
@@ -195,12 +192,7 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
 
         <FormCard id="listing-location" title="Location" icon={MapPin}>
           <Field label="City">
-            <select className={field} value={input.city} onChange={(e) => set({ city: e.target.value })} aria-invalid={!!errors.city || undefined}>
-              <option value="">Choose a city</option>
-              {cityOptions.map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </select>
+            <Select placeholder="Choose a city" value={input.city} onChange={(city) => set({ city })} options={cityOptions.map((c) => [c, c] as const)} aria-invalid={!!errors.city || undefined} />
             <Problem>{errors.city}</Problem>
           </Field>
           <Field label="Locality">
@@ -250,16 +242,10 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
             <input className={field} type="date" value={input.availableFrom ?? ""} onChange={(e) => set({ availableFrom: e.target.value || null })} />
           </Field>
           <Field label="Furnishing">
-            <select className={field} value={input.furnishing ?? ""} onChange={(e) => set({ furnishing: (e.target.value || null) as PropertyInput["furnishing"] })}>
-              <option value="">Not set</option>
-              {FURNISHINGS.map((f) => <option key={f} value={f}>{FURNISHING_LABEL[f]}</option>)}
-            </select>
+            <Select value={input.furnishing ?? ""} onChange={(v) => set({ furnishing: v || null })} options={[["", "Not set"], ...FURNISHINGS.map((f) => [f, FURNISHING_LABEL[f]] as const)]} />
           </Field>
           <Field label="Electricity">
-            <select className={field} value={input.electricity ?? ""} onChange={(e) => set({ electricity: (e.target.value || null) as PropertyInput["electricity"] })}>
-              <option value="">Not set</option>
-              {ELECTRICITY_BILLING.map((x) => <option key={x} value={x}>{ELECTRICITY_LABEL[x]}</option>)}
-            </select>
+            <Select value={input.electricity ?? ""} onChange={(v) => set({ electricity: v || null })} options={[["", "Not set"], ...ELECTRICITY_BILLING.map((x) => [x, ELECTRICITY_LABEL[x]] as const)]} />
           </Field>
           <fieldset className="sm:col-span-2">
             <legend className="mb-1.5 text-xs font-bold text-ink">What’s included</legend>

@@ -6,7 +6,7 @@ import { type Stat, StatGrid } from "@/components/admin/overview/stat-cards";
 import { CardHead, EmptyState } from "@/components/admin/ui";
 import { ManagingFor } from "@/components/manage/caretaking";
 import { useManage } from "@/components/manage/manage-context";
-import { AttentionTiles, Occupancy, PaidButton } from "@/components/manage/parts";
+import { AttentionList, Occupancy, PaidButton } from "@/components/manage/parts";
 import { TrialBanner } from "@/components/manage/plan-gate";
 import { KIND_LABEL, RentPill, RoomLink, Screen, rupees, rupeesShort } from "@/components/manage/ui";
 import { ButtonLink } from "@/components/ui/button";
@@ -49,7 +49,7 @@ function Overview({ d }: { d: Dashboard }) {
   const stats: Stat[] = [
     {
       href: "/manage/rooms",
-      label: "Beds & flats",
+      label: "Occupancy",
       icon: BedDouble,
       total: d.spaces.length,
       slices: [
@@ -99,56 +99,26 @@ function Overview({ d }: { d: Dashboard }) {
   return (
     <>
       <TrialBanner />
-      <StatGrid stats={stats} />
-      <AttentionTiles
-        tiles={[
-          { key: "upi", count: rentToConfirm.length, label: "Rent reported paid by UPI", hint: isOwner ? "Check your bank for the reference, then mark it received or not." : "Once the owner has seen the money arrive, mark it received or not.", href: "/manage/rent", urgent: true },
-          { key: "complaints", count: complaints.filter(complaintWaiting).length, label: "Complaints waiting for you", hint: "A tenant raised one or wrote back. Reply, or mark it resolved.", href: "/manage/complaints", urgent: true },
-          { key: "visits", count: visits.filter((v) => visitNeedsAnswer(v, now)).length, label: "Visit requests to answer", hint: "Someone asked to see a place. Accept, or suggest another time.", href: "/manage/visits", urgent: true },
-          { key: "overdue", count: a.overdueRent, label: "Rent overdue", hint: "Past the due day, or unpaid from an earlier month.", href: "/manage/tenants?view=due", urgent: true },
-          { key: "passed", count: a.moveOutsPassed, label: "Move-out day has passed", hint: "Record the move-out, or change the date if they are staying on.", href: "/manage/tenants?view=notice", urgent: true },
-          { key: "confirm", count: a.noticesToConfirm, label: "Move-out dates to confirm", hint: "A tenant told you when they are leaving. Agree to the date or change it.", href: "/manage/tenants?view=notice", urgent: true },
-          { key: "soon", count: a.leavingSoon, label: "Leaving within 7 days", hint: "Line up the next tenant: list the bed from the move-out date.", href: "/manage/tenants?view=notice" },
-          { key: "expired", count: a.expiredListings, label: "Listings that ran out", hint: "A listing shows for 15 days. Relist the room to show it again.", href: "/manage/rooms?view=expired" },
-          { key: "vacant", count: a.vacantOffline, label: "Vacant, not online", hint: "Free beds and flats nobody can find on EasyStay yet.", href: "/manage/rooms?view=vacant" },
-        ]}
-      />
+      <StatGrid stats={stats} compactWhenNarrow />
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
-        <section className="admin-card rounded-2xl lg:col-span-2">
-          <CardHead title="Properties" icon={Building2} right={isOwner ? <Link href="/manage/properties/new" className="text-sm font-bold">Add property</Link> : undefined} />
-          <ul className="divide-y divide-ink/[0.07]">
-            {d.buildings.map((b) => {
-              const s = buildingStats(b, now);
-              return (
-                <li key={b.building.id}>
-                  <Link href={`/manage/properties/${b.building.id}`} className="grid gap-x-4 gap-y-1.5 px-5 py-3.5 text-ink no-underline hover:bg-white/50 hover:text-ink sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
-                    <span className="min-w-0">
-                      <span className="block truncate font-bold">{b.building.name}</span>
-                      <span className="block truncate text-xs text-muted-2">
-                        {KIND_LABEL[b.building.kind]} · {b.building.location.locality} · {s.units} {b.building.kind === "FLATS" ? "units" : s.units === 1 ? "room" : "rooms"}
-                      </span>
-                      <ManagingFor building={b.building} className="block truncate text-xs font-semibold text-brand-dark" />
-                    </span>
-                    <Occupancy occupied={s.occupied} spaces={s.spaces} />
-                    <span className="text-xs whitespace-nowrap sm:w-36 sm:text-right">
-                      {s.unpaidTenants > 0 ? (
-                        <span className="font-semibold text-brand-dark">{rupees(s.unpaidAmount)} unpaid</span>
-                      ) : s.occupied > 0 ? (
-                        <span className="font-semibold text-ok">Rent all paid</span>
-                      ) : (
-                        <span className="text-muted-2">No tenants yet</span>
-                      )}
-                      <span className="block text-muted-2">{s.toLet > 0 ? `${s.toLet} online` : s.vacant > 0 ? `${s.vacant} vacant` : "Full"}</span>
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+      {/* What to act on first. On a phone: to-do, rent, properties. On a wide screen rent runs down the right. */}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem] lg:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <AttentionList
+          className="lg:col-start-1"
+          items={[
+            { key: "upi", count: rentToConfirm.length, label: "Rent reported paid by UPI", hint: isOwner ? "Check your bank for the reference, then mark it received or not." : "Once the owner has seen the money arrive, mark it received or not.", href: "/manage/rent", urgent: true },
+            { key: "complaints", count: complaints.filter(complaintWaiting).length, label: "Complaints waiting for you", hint: "A tenant raised one or wrote back. Reply, or mark it resolved.", href: "/manage/complaints", urgent: true },
+            { key: "visits", count: visits.filter((v) => visitNeedsAnswer(v, now)).length, label: "Visit requests to answer", hint: "Someone asked to see a place. Accept, or suggest another time.", href: "/manage/visits", urgent: true },
+            { key: "overdue", count: a.overdueRent, label: "Rent overdue", hint: "Past the due day, or unpaid from an earlier month.", href: "/manage/tenants?view=due", urgent: true },
+            { key: "passed", count: a.moveOutsPassed, label: "Move-out day has passed", hint: "Record the move-out, or change the date if they are staying on.", href: "/manage/tenants?view=notice", urgent: true },
+            { key: "confirm", count: a.noticesToConfirm, label: "Move-out dates to confirm", hint: "A tenant told you when they are leaving. Agree to the date or change it.", href: "/manage/tenants?view=notice", urgent: true },
+            { key: "soon", count: a.leavingSoon, label: "Leaving within 7 days", hint: "Line up the next tenant: list the bed from the move-out date.", href: "/manage/tenants?view=notice" },
+            { key: "expired", count: a.expiredListings, label: "Listings that ran out", hint: "A listing shows for 15 days. Relist the room to show it again.", href: "/manage/rooms?view=expired" },
+            { key: "vacant", count: a.vacantOffline, label: "Vacant, not online", hint: "Free beds and flats nobody can find on EasyStay yet.", href: "/manage/rooms?view=vacant" },
+          ]}
+        />
 
-        <section className="admin-card rounded-2xl">
+        <section className="admin-card overflow-hidden rounded-2xl lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <CardHead title="Rent to collect" icon={IndianRupee} right={toCollect.length > 5 ? <Link href="/manage/rent" className="text-sm font-bold">All {toCollect.length}</Link> : undefined} />
           {toCollect.length === 0 ? (
             <p className="px-5 py-8 text-center text-sm text-muted-2">{current.length === 0 ? "Rent shows here once you add tenants." : "Everyone is paid up."}</p>
@@ -175,6 +145,40 @@ function Overview({ d }: { d: Dashboard }) {
               })}
             </ul>
           )}
+        </section>
+
+        <section className="admin-card overflow-hidden rounded-2xl lg:col-start-1 lg:row-start-2">
+          <CardHead title="Properties" icon={Building2} right={isOwner ? <Link href="/manage/properties/new" className="text-sm font-bold">Add property</Link> : undefined} />
+          {/* Laid out by the card's own width: it is narrow on a phone and again beside the rent column on a small laptop. */}
+          <ul className="@container divide-y divide-ink/[0.07]">
+            {d.buildings.map((b) => {
+              const s = buildingStats(b, now);
+              return (
+                <li key={b.building.id}>
+                  <Link href={`/manage/properties/${b.building.id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-5 py-3.5 text-ink no-underline hover:bg-white/50 hover:text-ink @lg:grid-cols-[minmax(0,1fr)_auto_auto]">
+                    <span className="col-span-2 min-w-0 @lg:col-span-1">
+                      <span className="block truncate font-bold">{b.building.name}</span>
+                      <span className="block truncate text-xs text-muted-2">
+                        {KIND_LABEL[b.building.kind]} · {b.building.location.locality} · {s.units} {b.building.kind === "FLATS" ? "units" : s.units === 1 ? "room" : "rooms"}
+                      </span>
+                      <ManagingFor building={b.building} className="block truncate text-xs font-semibold text-brand-dark" />
+                    </span>
+                    <Occupancy occupied={s.occupied} spaces={s.spaces} />
+                    <span className="text-right text-xs whitespace-nowrap @lg:w-36">
+                      {s.unpaidTenants > 0 ? (
+                        <span className="font-semibold text-brand-dark">{rupees(s.unpaidAmount)} unpaid</span>
+                      ) : s.occupied > 0 ? (
+                        <span className="font-semibold text-ok">Rent all paid</span>
+                      ) : (
+                        <span className="text-muted-2">No tenants yet</span>
+                      )}
+                      <span className="block text-muted-2">{s.toLet > 0 ? `${s.toLet} online` : s.vacant > 0 ? `${s.vacant} vacant` : "Full"}</span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         </section>
       </div>
     </>

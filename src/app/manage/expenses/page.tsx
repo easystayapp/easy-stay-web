@@ -2,11 +2,12 @@
 
 import { Pencil, Plus, ReceiptIndianRupee } from "lucide-react";
 import { useState } from "react";
+import { Select } from "@/components/admin/select";
 import { CardHead, ConfirmButton, EmptyState, Field, Segmented, field } from "@/components/admin/ui";
 import { useLive, useManage, useManageAction } from "@/components/manage/manage-context";
 import { PremiumScreen } from "@/components/manage/plan-gate";
 import { BuildingSelect, EXPENSE_LABEL, Figure, LiveNote } from "@/components/manage/premium-ui";
-import { RupeeField, Table, Toolbar, dateIN, fromDateInput, rupees, td, toDateInput } from "@/components/manage/ui";
+import { RupeeField, Table, Toolbar, buildingOptions, dateIN, fromDateInput, rupees, td, toDateInput } from "@/components/manage/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { monthKey, monthLabel, previousMonth, unitName } from "@/lib/manage/models";
@@ -164,20 +165,13 @@ function ExpenseDialog({ d, existing, startBuilding, onClose }: { d: Dashboard; 
         }}
       >
         <Field label="Property">
-          <select className={field} value={buildingId} disabled={existing !== null} onChange={(e) => { setBuildingId(e.target.value); setUnitId(""); }}>
-            {d.buildings.map((x) => <option key={x.building.id} value={x.building.id}>{x.building.name}</option>)}
-          </select>
+          <Select value={buildingId} disabled={existing !== null} onChange={(id) => { setBuildingId(id); setUnitId(""); }} options={buildingOptions(d)} />
         </Field>
         <Field label="Room" hint="Optional.">
-          <select className={field} value={unitId} onChange={(e) => setUnitId(e.target.value)}>
-            <option value="">Whole property</option>
-            {b?.units.map((u) => <option key={u.unit.id} value={u.unit.id}>{unitName(u.unit)}</option>)}
-          </select>
+          <Select value={unitId} onChange={setUnitId} options={[["", "Whole property"], ...(b?.units ?? []).map((u) => [u.unit.id, unitName(u.unit)] as const)]} />
         </Field>
         <Field label="What for">
-          <select className={field} value={category} onChange={(e) => setCategory(e.target.value as ExpenseCategory)}>
-            {EXPENSE_CATEGORIES.map((c) => <option key={c} value={c}>{EXPENSE_LABEL[c]}</option>)}
-          </select>
+          <Select value={category} onChange={setCategory} options={EXPENSE_CATEGORIES.map((c) => [c, EXPENSE_LABEL[c]] as const)} />
         </Field>
         <Field label="Amount">
           <RupeeField value={amount} onChange={setAmount} placeholder="1,500" />

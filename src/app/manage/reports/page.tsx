@@ -2,6 +2,7 @@
 
 import { Download, FileDown } from "lucide-react";
 import { useState } from "react";
+import { Select } from "@/components/admin/select";
 import { CardHead, EmptyState, Segmented } from "@/components/admin/ui";
 import { useLive, useManage } from "@/components/manage/manage-context";
 import { PremiumScreen } from "@/components/manage/plan-gate";
@@ -65,9 +66,7 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
           {span === "month" ? (
             <MonthStepper month={month} onChange={setMonth} max={thisMonth} min={`${firstYear}01`} />
           ) : (
-            <select aria-label="Year" className="admin-field h-10 rounded-xl px-3 text-sm text-ink" value={year} onChange={(e) => setYear(Number(e.target.value))}>
-              {years.map((y) => <option key={y} value={y}>{y}</option>)}
-            </select>
+            <Select aria-label="Year" className="w-28" value={String(year)} onChange={(v) => setYear(Number(v))} options={years.map((y) => [String(y), String(y)] as const)} />
           )}
         </span>
         <span className="flex flex-wrap items-center gap-2">

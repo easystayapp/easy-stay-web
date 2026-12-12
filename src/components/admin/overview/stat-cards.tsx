@@ -76,10 +76,58 @@ export function StatCards({ data }: { data: AdminOverview }) {
   return <StatGrid stats={stats} />;
 }
 
-/** Gauge cards in a row: a total split into its parts, each card opening the page behind it. */
-export function StatGrid({ stats }: { stats: Stat[] }) {
+/**
+ * Gauge cards in a row: a total split into its parts, each card opening the page behind it.
+ * With `compactWhenNarrow` the row goes by the room it actually has (the page minus its sidebar):
+ * four small tiles on a phone or a narrow column, gauge cards two or four across beyond that.
+ */
+export function StatGrid({ stats, compactWhenNarrow = false }: { stats: Stat[]; compactWhenNarrow?: boolean }) {
+  if (!compactWhenNarrow) return <StatCardList stats={stats} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4" />;
   return (
-    <ul className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="@container">
+      <StatTiles stats={stats} />
+      <StatCardList stats={stats} className="hidden @xl:grid @xl:grid-cols-2 @4xl:grid-cols-4" />
+    </div>
+  );
+}
+
+/** The same totals small enough for all four to fit one phone screen: the split is a bar, with the first part spelled out. Sits in StatGrid's container. */
+function StatTiles({ stats }: { stats: Stat[] }) {
+  return (
+    <ul className="mb-5 grid grid-cols-2 gap-2.5 @xl:hidden">
+      {stats.map(({ href, label, icon: Icon, total, slices, format: fmt = fmtCount }) => {
+        const shown = slices.filter((s) => (s.value ?? 0) > 0);
+        const lead = slices[0];
+        return (
+          <li key={href}>
+            <Link href={href} className="admin-card flex h-full flex-col rounded-2xl px-3.5 py-3 text-ink no-underline hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-2">
+                <Icon className="size-3.5 shrink-0 text-brand" aria-hidden />
+                <span className="truncate">{label}</span>
+              </span>
+              <span className="mt-1 text-[1.375rem] leading-tight font-bold tracking-tight tabular-nums">{fmt(total)}</span>
+              <span className="mt-2 flex h-1.5 gap-0.5" aria-hidden>
+                {shown.length === 0 && <span className="flex-1 rounded-full bg-ink/[0.08]" />}
+                {shown.map((s) => (
+                  <span key={s.label} className="min-w-1.5 rounded-full" style={{ flexGrow: s.value ?? 0, flexBasis: 0, background: s.color }} />
+                ))}
+              </span>
+              {lead && (
+                <span className="mt-1.5 truncate text-xs text-muted-2">
+                  <span className="font-semibold text-ink">{fmt(lead.value)}</span> {lead.label.toLowerCase()}
+                </span>
+              )}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function StatCardList({ stats, className }: { stats: Stat[]; className: string }) {
+  return (
+    <ul className={`mb-6 gap-3 ${className}`}>
       {stats.map(({ href, label, icon, total, slices, format: fmt = fmtCount }) => (
         <li key={href}>
           <Link

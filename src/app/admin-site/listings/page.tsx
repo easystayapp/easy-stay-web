@@ -8,6 +8,7 @@ import type { AdminListingRow } from "@/types/api";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/admin/select";
 import {
   CardHead,
   CopyId,
@@ -261,24 +262,10 @@ function Results() {
         <CardHead icon={ListFilter} title="Filters" />
         <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="City">
-            <select className={field} value={filters.city} onChange={(e) => set("city", e.target.value)}>
-              <option value="">All cities</option>
-              {cities.map((c) => (
-                <option key={c.name} value={c.name}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
+            <Select value={filters.city} onChange={(v) => set("city", v)} options={[["", "All cities"], ...cities.map((c) => [c.name, c.label] as const)]} />
           </Field>
           <Field label="Status">
-            <select className={field} value={filters.status} onChange={(e) => set("status", e.target.value)}>
-              <option value="">Any status</option>
-              {Object.entries(LISTING_STATUS).map(([v, label]) => (
-                <option key={v} value={v}>
-                  {label}
-                </option>
-              ))}
-            </select>
+            <Select value={filters.status} onChange={(v) => set("status", v)} options={[["", "Any status"], ...Object.entries(LISTING_STATUS)]} />
           </Field>
           <Field label="Owner id">
             <input

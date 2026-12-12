@@ -78,17 +78,17 @@ function SelectContent({
         sideOffset={position === "popper" ? sideOffset : undefined}
         {...props}
       >
-        <SelectScrollUpButton />
         <SelectPrimitive.Viewport
           data-position={position}
           className={cn(
-            "flex flex-col gap-0.5 p-1.5",
+            // The scroll padding keeps a row reached by keyboard clear of the scroll cues.
+            "flex scroll-py-7 flex-col gap-0.5 p-1.5",
             position === "popper" && "w-full min-w-(--radix-select-trigger-width)"
           )}
         >
           {children}
         </SelectPrimitive.Viewport>
-        <SelectScrollDownButton />
+        <SelectScrollCues />
       </SelectPrimitive.Content>
     </SelectPrimitive.Portal>
   )
@@ -144,41 +144,48 @@ function SelectSeparator({
   )
 }
 
-function SelectScrollUpButton({
-  className,
-  ...props
-}: React.ComponentProps<typeof SelectPrimitive.ScrollUpButton>) {
-  return (
-    <SelectPrimitive.ScrollUpButton
-      data-slot="select-scroll-up-button"
-      className={cn(
-        "z-10 flex cursor-default items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4",
-        className
-      )}
-      {...props}
-    >
-      <ChevronUpIcon
-      />
-    </SelectPrimitive.ScrollUpButton>
-  )
-}
+/**
+ * A fade and a chevron at an edge of the list while there are more rows that way.
+ * They lie over the list and take no room, so rows never move when one comes or goes.
+ * (Radix's own scroll buttons are laid out in the list and re-scroll it to the focused
+ * row as they appear, which made a long list jump under the pointer.)
+ */
+function SelectScrollCues() {
+  const up = React.useRef<HTMLDivElement>(null)
+  const down = React.useRef<HTMLDivElement>(null)
 
-function SelectScrollDownButton({
-  className,
-  ...props
-}: React.ComponentProps<typeof SelectPrimitive.ScrollDownButton>) {
+  React.useEffect(() => {
+    const viewport = up.current?.parentElement?.querySelector<HTMLElement>("[data-radix-select-viewport]")
+    // While the select is closed Radix keeps its rows in a detached fragment: nothing to watch.
+    if (!viewport?.isConnected) return
+    const update = () => {
+      up.current?.toggleAttribute("data-show", viewport.scrollTop > 0)
+      down.current?.toggleAttribute("data-show", Math.ceil(viewport.scrollTop) < viewport.scrollHeight - viewport.clientHeight)
+    }
+    update()
+    viewport.addEventListener("scroll", update, { passive: true })
+    const sized = new ResizeObserver(update)
+    sized.observe(viewport)
+    const rows = new MutationObserver(update)
+    rows.observe(viewport, { childList: true, subtree: true })
+    return () => {
+      viewport.removeEventListener("scroll", update)
+      sized.disconnect()
+      rows.disconnect()
+    }
+  }, [])
+
+  const cue =
+    "pointer-events-none absolute inset-x-0 z-10 flex h-7 justify-center from-white from-40% to-white/0 text-muted-foreground opacity-0 transition-opacity duration-150 data-show:opacity-100 motion-reduce:transition-none"
   return (
-    <SelectPrimitive.ScrollDownButton
-      data-slot="select-scroll-down-button"
-      className={cn(
-        "z-10 flex cursor-default items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4",
-        className
-      )}
-      {...props}
-    >
-      <ChevronDownIcon
-      />
-    </SelectPrimitive.ScrollDownButton>
+    <>
+      <div ref={up} aria-hidden data-slot="select-scroll-cue" className={cn(cue, "top-0 items-start bg-linear-to-b pt-0.5")}>
+        <ChevronUpIcon className="size-4" />
+      </div>
+      <div ref={down} aria-hidden data-slot="select-scroll-cue" className={cn(cue, "bottom-0 items-end bg-linear-to-t pb-0.5")}>
+        <ChevronDownIcon className="size-4" />
+      </div>
+    </>
   )
 }
 
@@ -188,8 +195,6 @@ export {
   SelectGroup,
   SelectItem,
   SelectLabel,
-  SelectScrollDownButton,
-  SelectScrollUpButton,
   SelectSeparator,
   SelectTrigger,
   SelectValue,

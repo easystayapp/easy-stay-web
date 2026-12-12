@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/admin/select";
 import { Field, Note, field, useAction, useNow } from "@/components/admin/ui";
 import { adminFetch, dateIN, istDayStart, toDateInput } from "@/lib/client/admin-api";
 import { PLAN_LABEL, PLAN_PRICE, PLAN_TIERS, planActiveUntil, type PlanTier } from "@/lib/domain/plans";
@@ -38,9 +39,7 @@ export function ActivatePlan({ uid, current, defaultTier = "PREMIUM", onDone }: 
     >
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Field label="Plan">
-          <select className={field} value={tier} onChange={(e) => pick(e.target.value as PlanTier, months)}>
-            {PLAN_TIERS.map((t) => <option key={t} value={t}>{PLAN_LABEL[t]} (₹{PLAN_PRICE[t]} a month)</option>)}
-          </select>
+          <Select value={tier} onChange={(t) => pick(t, months)} options={PLAN_TIERS.map((t) => [t, `${PLAN_LABEL[t]} (₹${PLAN_PRICE[t]} a month)`] as const)} />
         </Field>
         <Field label="Months paid">
           <input className={field} type="number" inputMode="numeric" min={1} max={24} value={months} onChange={(e) => pick(tier, Math.max(0, Math.floor(Number(e.target.value))))} />

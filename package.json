@@ -16,6 +16,7 @@
     "vercel:env": "tsx scripts/vercel-env.ts",
     "env:service-account": "tsx scripts/env-from-service-account.ts",
     "seed:content": "tsx scripts/seed-content.ts",
+    "seed:account": "tsx scripts/seed-account.ts",
     "admin:create": "tsx scripts/make-admin.ts",
     "test": "vitest run",
     "test:rules": "npx -y firebase-tools@latest emulators:exec --only auth,firestore --project demo-easystay \"vitest run --config vitest.emulator.config.ts\""

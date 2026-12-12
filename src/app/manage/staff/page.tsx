@@ -2,11 +2,12 @@
 
 import { ContactRound, Plus } from "lucide-react";
 import { useState } from "react";
+import { Select } from "@/components/admin/select";
 import { ConfirmButton, EmptyState, Field, Pill, field } from "@/components/admin/ui";
 import { useLive, useManage, useManageAction } from "@/components/manage/manage-context";
 import { PremiumScreen } from "@/components/manage/plan-gate";
 import { BuildingSelect, LiveNote, ROLE_LABEL } from "@/components/manage/premium-ui";
-import { RupeeField, Toolbar, dateIN, fromDateInput, monthShort, phoneHref, rupees, toDateInput } from "@/components/manage/ui";
+import { RupeeField, Toolbar, buildingOptions, dateIN, fromDateInput, monthShort, phoneHref, rupees, toDateInput } from "@/components/manage/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { STAFF_ROLES, type Staff, type StaffRole, advanceDue, salaryPayment, staffInputValid, staffMonths } from "@/lib/manage/premium";
@@ -166,14 +167,10 @@ function StaffDialog({ d, existing, startBuilding, onClose }: { d: Dashboard; ex
           <input className={field} maxLength={60} autoFocus value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field label="Work">
-          <select className={field} value={role} onChange={(e) => setRole(e.target.value as StaffRole)}>
-            {STAFF_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-          </select>
+          <Select value={role} onChange={setRole} options={STAFF_ROLES.map((r) => [r, ROLE_LABEL[r]] as const)} />
         </Field>
         <Field label="Property">
-          <select className={field} value={buildingId} disabled={existing !== null} onChange={(e) => setBuildingId(e.target.value)}>
-            {d.buildings.map((x) => <option key={x.building.id} value={x.building.id}>{x.building.name}</option>)}
-          </select>
+          <Select value={buildingId} disabled={existing !== null} onChange={setBuildingId} options={buildingOptions(d)} />
         </Field>
         <Field label="Phone" hint="Optional.">
           <input className={field} type="tel" inputMode="tel" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} />

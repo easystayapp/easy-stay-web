@@ -2,11 +2,12 @@
 
 import { Armchair, Pencil, Plus, Wrench } from "lucide-react";
 import { useState } from "react";
+import { Select } from "@/components/admin/select";
 import { CardHead, ConfirmButton, EmptyState, Field, Pill, field } from "@/components/admin/ui";
 import { useLive, useManage, useManageAction } from "@/components/manage/manage-context";
 import { PremiumScreen } from "@/components/manage/plan-gate";
 import { BuildingSelect, ITEM_LABEL, LiveNote } from "@/components/manage/premium-ui";
-import { RupeeField, Toolbar, dateIN, fromDateInput, toDateInput } from "@/components/manage/ui";
+import { RupeeField, Toolbar, buildingOptions, dateIN, fromDateInput, toDateInput } from "@/components/manage/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { DAY_MS, unitName } from "@/lib/manage/models";
@@ -151,20 +152,13 @@ function ItemDialog({ d, existing, startBuilding, onClose }: { d: Dashboard; exi
         }}
       >
         <Field label="Property">
-          <select className={field} value={buildingId} disabled={existing !== null} onChange={(e) => { setBuildingId(e.target.value); setUnitId(""); }}>
-            {d.buildings.map((x) => <option key={x.building.id} value={x.building.id}>{x.building.name}</option>)}
-          </select>
+          <Select value={buildingId} disabled={existing !== null} onChange={(id) => { setBuildingId(id); setUnitId(""); }} options={buildingOptions(d)} />
         </Field>
         <Field label="Room">
-          <select className={field} value={unitId} onChange={(e) => setUnitId(e.target.value)}>
-            <option value="">Whole property</option>
-            {b?.units.map((u) => <option key={u.unit.id} value={u.unit.id}>{unitName(u.unit)}</option>)}
-          </select>
+          <Select value={unitId} onChange={setUnitId} options={[["", "Whole property"], ...(b?.units ?? []).map((u) => [u.unit.id, unitName(u.unit)] as const)]} />
         </Field>
         <Field label="What">
-          <select className={field} value={kind} onChange={(e) => setKind(e.target.value as ItemKind)}>
-            {ITEM_KINDS.map((k) => <option key={k} value={k}>{ITEM_LABEL[k]}</option>)}
-          </select>
+          <Select value={kind} onChange={setKind} options={ITEM_KINDS.map((k) => [k, ITEM_LABEL[k]] as const)} />
         </Field>
         <Field label="How many">
           <input className={`${field} tabular-nums`} inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value.replace(/\D/g, "").slice(0, 3))} />
@@ -173,9 +167,7 @@ function ItemDialog({ d, existing, startBuilding, onClose }: { d: Dashboard; exi
           <input className={field} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder="Voltas 1.5 ton" />
         </Field>
         <Field label="Service">
-          <select className={field} value={every} onChange={(e) => setEvery(Number(e.target.value))}>
-            {SERVICE_INTERVALS.map((n) => <option key={n} value={n}>{INTERVAL_LABEL[n]}</option>)}
-          </select>
+          <Select value={String(every)} onChange={(v) => setEvery(Number(v))} options={SERVICE_INTERVALS.map((n) => [String(n), INTERVAL_LABEL[n]] as const)} />
         </Field>
         {every > 0 && (
           <Field label="Last serviced" hint="Optional. Without it the first service counts from today.">

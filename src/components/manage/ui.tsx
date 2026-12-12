@@ -31,6 +31,9 @@ export const fromDateInput = (v: string): Date | null => {
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
 };
 
+/** Every property as a dropdown option. */
+export const buildingOptions = (d: Dashboard) => d.buildings.map((b) => [b.building.id, b.building.name] as const);
+
 export const GENDER_LABEL: Record<GenderCode, string> = { MALE: "Male", FEMALE: "Female", ANYONE: "Anyone" };
 export const FURNISHING_LABEL: Record<FurnishingCode, string> = { FURNISHED: "Furnished", SEMI: "Semi-furnished", UNFURNISHED: "Unfurnished" };
 export const AMENITY_LABEL: Record<AmenityCode, string> = { WIFI: "Wi-Fi", AC: "AC", PARKING: "Parking", ATTACHED_BATH: "Attached bathroom" };

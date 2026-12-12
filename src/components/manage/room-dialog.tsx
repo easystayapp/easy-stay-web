@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { Select } from "@/components/admin/select";
 import { Field, field } from "@/components/admin/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button } from "@/components/ui/button";
-import { type Building, KIND_UNIT_TYPES, MAX_FLOOR, MAX_ROOMS_PER_FLOOR, type PropertyTypeCode, UNIT_SIZES, type Unit, digitsOf, sequenceNumbers } from "@/lib/manage/models";
+import { type Building, KIND_UNIT_TYPES, MAX_FLOOR, MAX_ROOMS_PER_FLOOR, UNIT_SIZES, type Unit, digitsOf, sequenceNumbers } from "@/lib/manage/models";
 import { useManage, useManageAction } from "./manage-context";
 import { RupeeField, TYPE_LABEL, floorLabel, sizeLabel } from "./ui";
 
@@ -70,15 +71,11 @@ export function RoomDialog({
         }}
       >
         <Field label="Floor">
-          <select className={field} value={f.floor} onChange={(e) => set({ floor: Number(e.target.value) })}>
-            {floorOptions.map((n) => <option key={n} value={n}>{floorLabel(n)}</option>)}
-          </select>
+          <Select value={String(f.floor)} onChange={(v) => set({ floor: Number(v) })} options={floorOptions.map((n) => [String(n), floorLabel(n)] as const)} />
         </Field>
         {types.length > 1 ? (
           <Field label="Type">
-            <select className={field} value={f.type} onChange={(e) => { const type = e.target.value as PropertyTypeCode; set({ type, size: UNIT_SIZES[type][0] }); }}>
-              {types.map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
-            </select>
+            <Select value={f.type} onChange={(type) => set({ type, size: UNIT_SIZES[type][0] })} options={types.map((t) => [t, TYPE_LABEL[t]] as const)} />
           </Field>
         ) : (
           <span className="hidden sm:block" />
@@ -92,9 +89,7 @@ export function RoomDialog({
           </Field>
         )}
         <Field label={f.type === "PG_HOSTEL" ? "Sharing" : "Size"} hint={unit && f.type === "PG_HOSTEL" ? "A bed can only be removed while it is vacant." : undefined}>
-          <select className={field} value={f.size} onChange={(e) => set({ size: e.target.value })}>
-            {UNIT_SIZES[f.type].map((s) => <option key={s} value={s}>{sizeLabel(s)}</option>)}
-          </select>
+          <Select value={f.size} onChange={(size) => set({ size })} options={UNIT_SIZES[f.type].map((s) => [s, sizeLabel(s)] as const)} />
         </Field>
         <Field label={f.type === "PG_HOSTEL" ? "Rent per bed, a month" : "Rent a month"}>
           <RupeeField value={f.rent} onChange={(rent) => set({ rent })} placeholder="e.g. 8,000" />

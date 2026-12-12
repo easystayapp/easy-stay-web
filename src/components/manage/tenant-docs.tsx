@@ -3,6 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- a private document shown from a local blob address */
 import { FileLock2, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Select } from "@/components/admin/select";
 import { CardHead, ConfirmButton, Field, Pill, field } from "@/components/admin/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button } from "@/components/ui/button";
@@ -125,15 +126,11 @@ function AddDocDialog({ t, building, onClose }: { t: Tenancy; building: Building
         }}
       >
         <Field label="What it is">
-          <select className={field} value={type} onChange={(e) => setType(e.target.value as DocType)}>
-            {DOC_TYPES.map((x) => <option key={x} value={x}>{TYPE_LABEL[x]}</option>)}
-          </select>
+          <Select value={type} onChange={setType} options={DOC_TYPES.map((x) => [x, TYPE_LABEL[x]] as const)} />
         </Field>
         {type === "ID_PROOF" && (
           <Field label="Which ID">
-            <select className={field} value={idKind} onChange={(e) => setIdKind(e.target.value as IdKind)}>
-              {ID_KINDS.map((x) => <option key={x} value={x}>{ID_LABEL[x]}</option>)}
-            </select>
+            <Select value={idKind} onChange={setIdKind} options={ID_KINDS.map((x) => [x, ID_LABEL[x]] as const)} />
           </Field>
         )}
         {type === "ID_PROOF" && (

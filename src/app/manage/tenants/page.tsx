@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { Select } from "@/components/admin/select";
 import { EmptyState, Segmented, field } from "@/components/admin/ui";
 import { useManage } from "@/components/manage/manage-context";
 import { PaidButton, StayPills, TenantCell, useView } from "@/components/manage/parts";
-import { RentPill, RoomLink, Screen, Table, Toolbar, dateIN, ordinal, rupees, td } from "@/components/manage/ui";
+import { RentPill, RoomLink, Screen, Table, Toolbar, buildingOptions, dateIN, ordinal, rupees, td } from "@/components/manage/ui";
 import { ButtonLink } from "@/components/ui/button";
 import { type Tenancy, WHOLE_UNIT, digitsOf, isActive, rentDueDay, unpaidMonths } from "@/lib/manage/models";
 import { type Dashboard, type UnitView, findUnit, oldestUnpaid, rentOverdue } from "@/lib/manage/views";
@@ -63,10 +64,7 @@ function List({ d }: { d: Dashboard }) {
         <Segmented label="Show" options={VIEWS.map((v) => [v, `${LABEL[v]} ${inScope.filter(test[v]).length}`] as const)} value={view} onChange={setView} />
         <span className="flex w-full flex-wrap gap-2 sm:w-auto">
           {d.buildings.length > 1 && (
-            <select aria-label="Property" className={`${field} sm:w-48`} value={building} onChange={(e) => setBuilding(e.target.value)}>
-              <option value="">All properties</option>
-              {d.buildings.map((b) => <option key={b.building.id} value={b.building.id}>{b.building.name}</option>)}
-            </select>
+            <Select aria-label="Property" className="sm:w-48" value={building} onChange={setBuilding} options={[["", "All properties"], ...buildingOptions(d)]} />
           )}
           <input type="search" aria-label="Search tenants" placeholder="Name or phone" className={`${field} sm:w-56`} value={q} onChange={(e) => setQ(e.target.value)} />
         </span>
