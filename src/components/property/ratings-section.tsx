@@ -1,5 +1,6 @@
 import { BadgeCheck } from "lucide-react";
 import Link from "next/link";
+import { InfoTip } from "@/components/ui/info-tip";
 import { FactorBar, StarIcon, StarRow } from "@/components/ui/primitives";
 import { RATING_FACTOR_LABEL, RATING_RELATION_LABEL } from "@/lib/domain/catalog";
 import type { RatingItem, RatingsResponse } from "@/types/api";
@@ -36,7 +37,13 @@ export function RatingsSection({
   return (
     <section id="ratings" className="flex scroll-mt-24 flex-col gap-5">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-base font-extrabold">Overall rating</h3>
+        <h3 className="flex items-center gap-1 text-base font-extrabold">
+          Overall rating
+          <InfoTip label="Who can rate">
+            Only people who contacted the owner through EasyStay, or lived here, can rate: one rating each, editable anytime. A verified tenant
+            stayed a month or more with rent paid, and their rating counts double. <Link href="/help#ratings">How ratings work</Link>
+          </InfoTip>
+        </h3>
         <button type="button" onClick={onRate} className="text-sm font-bold text-brand hover:text-brand-dark">
           Rate this property
         </button>
@@ -49,9 +56,7 @@ export function RatingsSection({
               <span className="text-[44px] leading-none font-extrabold">{ratings.average!.toFixed(1)}</span>
               <StarRow value={ratings.average!} />
               <span className="text-xs font-semibold text-muted-foreground">
-                Combined rating
-                <br />
-                from {ratings.count} {ratings.count === 1 ? "person" : "people"} who contacted the owner or lived here
+                {ratings.count} {ratings.count === 1 ? "rating" : "ratings"}
               </span>
             </>
           ) : (
@@ -69,11 +74,6 @@ export function RatingsSection({
           ))}
         </div>
       </div>
-
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-relaxed text-muted-foreground">
-        <VerifiedTenantBadge />
-        <span>means the person lived here a month or more with rent paid, checked by EasyStay. Their rating counts double.</span>
-      </p>
 
       {ratings.items.length > 0 && (
         <ul className="flex flex-col divide-y divide-line">
@@ -97,11 +97,6 @@ export function RatingsSection({
           ))}
         </ul>
       )}
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        Only people who contacted the owner through EasyStay, and tenants linked to this place in the EasyStay app, can rate. One rating
-        per person, editable anytime.{" "}
-        <Link href="/help#ratings">How ratings work</Link>
-      </p>
     </section>
   );
 }
