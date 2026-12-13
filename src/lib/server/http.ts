@@ -69,13 +69,14 @@ export interface PublicCache {
 export const MAX_S_MAXAGE = 60;
 
 /**
- * Lists of listings (search, featured, top owners, suggestions): 30 s fresh + 30 s stale here, on
- * top of up to 30 s of `findCandidates`. A CDN serves a stale copy for the whole stale window, so
- * it counts towards "about a minute" too.
+ * Lists of listings (search, featured, top owners, suggestions) and a listing's ratings. The data
+ * behind them is in the shared cache (src/lib/server/cache.ts), expired the moment Firestore
+ * changes; but a CDN copy isn't, so it is kept short and never served stale: a change reaches
+ * these within 10 s, and each refresh costs a cache read, not a Firestore query.
  */
-export const LISTINGS_CACHE: PublicCache = { sMaxAge: 30, staleWhileRevalidate: 30 };
-/** A listing's public ratings. */
-export const RATINGS_CACHE: PublicCache = { sMaxAge: 30, staleWhileRevalidate: 30 };
+export const LISTINGS_CACHE: PublicCache = { sMaxAge: 10, staleWhileRevalidate: 0 };
+/** A listing's public ratings (see LISTINGS_CACHE). */
+export const RATINGS_CACHE: PublicCache = { sMaxAge: 10, staleWhileRevalidate: 0 };
 /** Cities and home content, edited rarely. */
 export const CATALOG_CACHE: PublicCache = { sMaxAge: 60, staleWhileRevalidate: 600 };
 

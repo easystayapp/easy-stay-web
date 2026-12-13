@@ -1,0 +1,34 @@
+version: 2
+system_name: "EasyStay caching with database sync"
+generated_by_skill: "architect-plan"
+mode: "initial"
+evidence_basis: "mixed"
+architecture_state: "proposed"
+repo_archetype: "full_stack_product"
+modeling_style:
+  primary: "C4"
+  supplemental: []
+scope:
+  in_scope:
+    - "Read caching for public pages and public JSON routes of easy-stay-web (Next.js 16 on Vercel)"
+    - "Cache invalidation when Firestore changes, whoever writes (website, Android app, Worker)"
+  out_of_scope:
+    - "Signed-in, per-person data (owner dashboards, inbox, admin): stays uncached"
+    - "Android app and Worker internals (unchanged)"
+audiences: ["senior_architects", "new_hires"]
+artifacts:
+  - { id: "model", path: "architecture/model.yaml", type: "canonical_model", status: "complete" }
+  - { id: "system-context", path: "architecture/views/system-context.yaml", type: "view", status: "complete" }
+  - { id: "container", path: "architecture/views/container.yaml", type: "view", status: "complete" }
+  - { id: "component-web-app", path: "architecture/views/component-web-app.yaml", type: "view", status: "complete" }
+  - { id: "summary", path: "architecture/summary.md", type: "summary", status: "complete" }
+  - { id: "diagram", path: "architecture/diagram.html", type: "diagram", status: "complete" }
+assumptions:
+  - text: "The Firebase project is on (or can move to) the Blaze plan, which Cloud Functions need."
+    confidence: "weak_inference"
+  - text: "Vercel's Data Cache is shared by all function instances in the region and revalidateTag reaches all of them."
+    confidence: "strong_inference"
+unknowns:
+  - "How many live listings exist today (sizes the candidate-set cache entry against the 2 MB item limit)."
+  - "Whether every Android/Worker write that should refresh the site touches a watched collection."
+overall_summary: "Public reads move from per-instance timers to Vercel's shared, tagged Data Cache. Every Firestore write to a watched collection fires a Cloud Function that sends the affected tags to a signed website endpoint, which expires them at once; the website's own writes expire their tags directly. A long fallback lifetime heals any missed signal."

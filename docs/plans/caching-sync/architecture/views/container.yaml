@@ -1,0 +1,17 @@
+version: 2
+id: "container"
+type: "container"
+title: "Caching and sync"
+audience: ["senior_architects", "new_hires"]
+purpose: "Where is data cached, and how does a Firestore change expire it?"
+scope: "CDN, website, Data Cache, Firestore, the cache sync function, and the outside writers."
+source_model: "architecture/model.yaml"
+element_ids: ["person-seeker", "person-owner", "ext-android-app", "ext-worker", "cdn", "web-app", "data-cache", "firestore", "cache-sync-fn"]
+relationship_ids: ["r-seeker-cdn", "r-owner-web", "r-owner-app", "r-cdn-web", "r-web-datacache", "r-web-firestore", "r-app-firestore", "r-worker-firestore", "r-firestore-fn", "r-fn-web"]
+assumptions:
+  - text: "Firestore triggers fire within a few seconds of a write."
+    confidence: "strong_inference"
+unknowns:
+  - "Blaze plan status."
+notes:
+  - "Any writer → Firestore → cache sync function → website expires tags → next request reads fresh."

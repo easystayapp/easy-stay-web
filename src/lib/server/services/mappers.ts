@@ -71,7 +71,7 @@ export function contactChannelsFor(p: Pick<Property, "contact">): ContactChannel
 
 export function toDetail(
   p: Property,
-  owner: User | null,
+  owner: Pick<User, "displayName" | "createdAt"> | null,
   viewerId: string | null,
   ownerStats: Pick<OwnerProfile, "ownerRating" | "ratingCount" | "listings">,
   safety: SafetyBadge | null,

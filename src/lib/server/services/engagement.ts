@@ -18,6 +18,7 @@ import { greeting } from "./content";
 import { sendEvent } from "./events";
 import { contactChannelsFor, factorAverages, toCard, toRatingItem } from "./mappers";
 import { getUser } from "./users";
+import { cachedRead, TAGS } from "../cache";
 
 async function loadVisible(repos: Repositories, id: string): Promise<Property> {
   const p = await repos.properties.get(id);
@@ -74,7 +75,15 @@ export async function contactOwner(
 
 /* -------------------------------------------------------------- ratings */
 
-export async function listRatings(repos: Repositories, propertyId: string): Promise<RatingsResponse> {
+/** A listing's public ratings, through the shared cache until a rating or the listing changes. */
+export function listRatings(repos: Repositories, propertyId: string): Promise<RatingsResponse> {
+  return cachedRead(
+    { key: ["ratings", "v1", propertyId], tags: [TAGS.ratings(propertyId), TAGS.listing(propertyId)], revalidate: 3600 },
+    () => readRatings(repos, propertyId),
+  );
+}
+
+async function readRatings(repos: Repositories, propertyId: string): Promise<RatingsResponse> {
   const p = await repos.properties.get(propertyId);
   if (!p) throw new DomainError("not_found", "This property no longer exists.");
   const ratings = await repos.ratings.listByProperty(propertyId);

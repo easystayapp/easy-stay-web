@@ -1,0 +1,99 @@
+<svg viewBox="0 0 947 570" width="947" height="570" xmlns="http://www.w3.org/2000/svg" data-routing-version="2">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="var(--color-border-strong)" />
+    </marker>
+  </defs>
+  <rect x="64.0" y="130.0" width="516.6" height="446.0" rx="14" fill="var(--color-bg-sidebar)" stroke="var(--color-border-default)" stroke-width="1" stroke-dasharray="4 4" />
+  <text x="80.0" y="152.0" font-size="11" fill="var(--color-text-tertiary)" font-weight="700" letter-spacing="0.08em">Website (Next.js) [Container Boundary]</text>
+  <g data-relationship-id="r-pub-cached" data-view-id="component-web-app" data-target-label="Reads public data">
+    <path d="M 92.0 199.0 L 80.0 199.0 Q 70.0 199.0 70.0 209.0 L 70.0 455.0 Q 70.0 465.0 80.0 465.0 L 92.0 465.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 92.0 199.0 L 80.0 199.0 Q 70.0 199.0 70.0 209.0 L 70.0 455.0 Q 70.0 465.0 80.0 465.0 L 92.0 465.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-cached-datacache" data-view-id="component-web-app" data-target-label="Get or fill tagged entries">
+    <path d="M 229.7 420.0 L 229.7 411.0 Q 229.7 402.0 238.7 402.0 L 425.1 402.0 Q 435.1 402.0 435.1 392.0 L 435.1 321.5 Q 435.1 311.5 445.1 311.5 L 620.6 311.5 Q 630.6 311.5 630.6 301.5 L 630.6 230.0 Q 630.6 221.0 639.6 221.0 L 648.6 221.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 229.7 420.0 L 229.7 411.0 Q 229.7 402.0 238.7 402.0 L 425.1 402.0 Q 435.1 402.0 435.1 392.0 L 435.1 321.5 Q 435.1 311.5 445.1 311.5 L 620.6 311.5 Q 630.6 311.5 630.6 301.5 L 630.6 230.0 Q 630.6 221.0 639.6 221.0 L 648.6 221.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-cached-firestore" data-view-id="component-web-app" data-target-label="Loads on miss">
+    <path d="M 169.8 420.0 L 169.8 411.0 Q 169.8 402.0 178.8 402.0 L 331.5 402.0 Q 341.5 402.0 341.5 392.0 L 341.5 383.5 Q 341.5 373.5 351.5 373.5 L 620.6 373.5 Q 630.6 373.5 630.6 363.5 L 630.6 354.0 Q 630.6 345.0 639.6 345.0 L 648.6 345.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 169.8 420.0 L 169.8 411.0 Q 169.8 402.0 178.8 402.0 L 331.5 402.0 Q 341.5 402.0 341.5 392.0 L 341.5 383.5 Q 341.5 373.5 351.5 373.5 L 620.6 373.5 Q 630.6 373.5 630.6 363.5 L 630.6 354.0 Q 630.6 345.0 639.6 345.0 L 648.6 345.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-writes-firestore" data-view-id="component-web-app" data-target-label="Writes">
+    <path d="M 548.6 199.0 L 610.6 199.0 Q 620.6 199.0 620.6 209.0 L 620.6 282.0 Q 620.6 292.0 630.6 292.0 L 836.6 292.0 Q 846.6 292.0 846.6 302.0 L 846.6 336.0 Q 846.6 345.0 837.6 345.0 L 828.6 345.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 548.6 199.0 L 610.6 199.0 Q 620.6 199.0 620.6 209.0 L 620.6 282.0 Q 620.6 292.0 630.6 292.0 L 836.6 292.0 Q 846.6 292.0 846.6 302.0 L 846.6 336.0 Q 846.6 345.0 837.6 345.0 L 828.6 345.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-writes-invalidator" data-view-id="component-web-app" data-target-label="Expire affected tags after a write">
+    <path d="M 458.6 244.0 L 458.6 253.0 Q 458.6 262.0 467.6 262.0 L 544.6 262.0 Q 554.6 262.0 554.6 272.0 L 554.6 466.0 Q 554.6 474.0 562.6 474.0 L 562.6 474.0 Q 570.6 474.0 562.6 474.0 L 552.6 474.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 458.6 244.0 L 458.6 253.0 Q 458.6 262.0 467.6 262.0 L 544.6 262.0 Q 554.6 262.0 554.6 272.0 L 554.6 466.0 Q 554.6 474.0 562.6 474.0 L 562.6 474.0 Q 570.6 474.0 562.6 474.0 L 552.6 474.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-route-invalidator" data-view-id="component-web-app" data-target-label="Expire verified tags">
+    <path d="M 322.6 328.0 L 331.6 328.0 Q 340.6 328.0 340.6 337.0 L 340.6 520.0 Q 340.6 530.0 350.6 530.0 L 440.1 530.0 Q 448.1 530.0 448.1 538.0 L 448.1 538.0 Q 448.1 546.0 448.1 538.0 L 448.1 528.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 322.6 328.0 L 331.6 328.0 Q 340.6 328.0 340.6 337.0 L 340.6 520.0 Q 340.6 530.0 350.6 530.0 L 440.1 530.0 Q 448.1 530.0 448.1 538.0 L 448.1 538.0 Q 448.1 546.0 448.1 538.0 L 448.1 528.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-invalidator-datacache" data-view-id="component-web-app" data-target-label="revalidateTag(tag, { expire: 0 })">
+    <path d="M 448.1 420.0 L 448.1 411.0 Q 448.1 402.0 457.1 402.0 L 597.0 402.0 Q 607.0 402.0 607.0 392.0 L 607.0 168.0 Q 607.0 158.0 617.0 158.0 L 756.9 158.0 Q 765.9 158.0 765.9 167.0 L 765.9 176.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 448.1 420.0 L 448.1 411.0 Q 448.1 402.0 457.1 402.0 L 597.0 402.0 Q 607.0 402.0 607.0 392.0 L 607.0 168.0 Q 607.0 158.0 617.0 158.0 L 756.9 158.0 Q 765.9 158.0 765.9 167.0 L 765.9 176.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-fn-route" data-view-id="component-web-app" data-target-label="POST tags (signed)">
+    <path d="M 648.6 469.0 L 590.6 469.0 Q 580.6 469.0 580.6 459.0 L 580.6 405.0 Q 580.6 395.0 570.6 395.0 L 88.1 395.0 Q 78.1 395.0 78.1 385.0 L 78.1 337.0 Q 78.1 328.0 87.1 328.0 L 96.1 328.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 648.6 469.0 L 590.6 469.0 Q 580.6 469.0 580.6 459.0 L 580.6 405.0 Q 580.6 395.0 570.6 395.0 L 88.1 395.0 Q 78.1 395.0 78.1 385.0 L 78.1 337.0 Q 78.1 328.0 87.1 328.0 L 96.1 328.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g class="diagram-node" data-element="teal" data-element-id="web-public-reads" data-view-id="component-web-app" data-target-label="Pages and public API">
+    <rect x="92.0" y="154.0" width="234.6" height="90.0" rx="12" fill="var(--color-element-teal-fill)" stroke="var(--color-element-teal)" stroke-width="2" />
+    <path d="M 104.0 154.0 H 314.6 Q 326.6 154.0 326.6 166.0 V 173.0 H 92.0 V 166.0 Q 92.0 154.0 104.0 154.0 Z" data-node-header="true" fill="var(--color-element-teal)" fill-opacity="0.18" />
+    <text x="209.3" y="164.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Component</text>
+    <text x="209.3" y="206.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Pages and public API</text>
+    <text x="209.3" y="224.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">App Router pages, route han…</text>
+  </g>
+  <g class="diagram-node" data-element="teal" data-element-id="web-cached-reads" data-view-id="component-web-app" data-target-label="Cached reads">
+    <rect x="92.0" y="420.0" width="215.5" height="90.0" rx="12" fill="var(--color-element-teal-fill)" stroke="var(--color-element-teal)" stroke-width="2" />
+    <path d="M 104.0 420.0 H 295.5 Q 307.5 420.0 307.5 432.0 V 439.0 H 92.0 V 432.0 Q 92.0 420.0 104.0 420.0 Z" data-node-header="true" fill="var(--color-element-teal)" fill-opacity="0.18" />
+    <text x="199.8" y="430.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Component</text>
+    <text x="199.8" y="472.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Cached reads</text>
+    <text x="199.8" y="490.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">next/cache unstable_cache</text>
+  </g>
+  <g class="diagram-node" data-element="teal" data-element-id="web-write-services" data-view-id="component-web-app" data-target-label="Write services">
+    <rect x="368.6" y="154.0" width="180.0" height="90.0" rx="12" fill="var(--color-element-teal-fill)" stroke="var(--color-element-teal)" stroke-width="2" />
+    <path d="M 380.6 154.0 H 536.6 Q 548.6 154.0 548.6 166.0 V 173.0 H 368.6 V 166.0 Q 368.6 154.0 380.6 154.0 Z" data-node-header="true" fill="var(--color-element-teal)" fill-opacity="0.18" />
+    <text x="458.6" y="164.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Component</text>
+    <text x="458.6" y="206.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Write services</text>
+    <text x="458.6" y="224.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Firebase Admin SDK</text>
+  </g>
+  <g class="diagram-node" data-element="teal" data-element-id="web-invalidator" data-view-id="component-web-app" data-target-label="Cache tags and invalidator">
+    <rect x="343.5" y="420.0" width="209.1" height="108.0" rx="12" fill="var(--color-element-teal-fill)" stroke="var(--color-element-teal)" stroke-width="2" />
+    <path d="M 355.5 420.0 H 540.6 Q 552.6 420.0 552.6 432.0 V 439.0 H 343.5 V 432.0 Q 343.5 420.0 355.5 420.0 Z" data-node-header="true" fill="var(--color-element-teal)" fill-opacity="0.18" />
+    <text x="448.1" y="430.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Component</text>
+    <text x="448.1" y="472.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Cache tags and</text>
+    <text x="448.1" y="490.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">invalidator</text>
+    <text x="448.1" y="508.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">next/cache revalidateTag</text>
+  </g>
+  <g class="diagram-node" data-element="teal" data-element-id="web-invalidate-route" data-view-id="component-web-app" data-target-label="POST /api/cache/invalidate">
+    <rect x="96.1" y="274.0" width="226.5" height="108.0" rx="12" fill="var(--color-element-teal-fill)" stroke="var(--color-element-teal)" stroke-width="2" />
+    <path d="M 108.1 274.0 H 310.6 Q 322.6 274.0 322.6 286.0 V 293.0 H 96.1 V 286.0 Q 96.1 274.0 108.1 274.0 Z" data-node-header="true" fill="var(--color-element-teal)" fill-opacity="0.18" />
+    <text x="209.3" y="284.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Component</text>
+    <text x="209.3" y="326.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">POST</text>
+    <text x="209.3" y="344.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">/api/cache/invalidate</text>
+    <text x="209.3" y="362.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Route handler, HMAC-SHA256</text>
+  </g>
+  <g class="diagram-node" data-element="teal" data-element-id="data-cache" data-view-id="component-web-app" data-target-label="Vercel Data Cache">
+    <rect x="648.6" y="176.0" width="234.6" height="90.0" rx="12" fill="var(--color-element-teal-fill)" stroke="var(--color-element-teal)" stroke-width="2" />
+    <path d="M 660.6 176.0 H 871.3 Q 883.3 176.0 883.3 188.0 V 195.0 H 648.6 V 188.0 Q 648.6 176.0 660.6 176.0 Z" data-node-header="true" fill="var(--color-element-teal)" fill-opacity="0.18" />
+    <text x="765.9" y="186.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Cache</text>
+    <text x="765.9" y="228.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Vercel Data Cache</text>
+    <text x="765.9" y="246.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Next.js unstable_cache + re…</text>
+  </g>
+  <g class="diagram-node" data-element="slate" data-element-id="firestore" data-view-id="component-web-app" data-target-label="Cloud Firestore">
+    <rect x="648.6" y="300.0" width="180.0" height="90.0" rx="12" fill="var(--color-element-slate-fill)" stroke="var(--color-element-slate)" stroke-width="2" />
+    <path d="M 660.6 300.0 H 816.6 Q 828.6 300.0 828.6 312.0 V 319.0 H 648.6 V 312.0 Q 648.6 300.0 660.6 300.0 Z" data-node-header="true" fill="var(--color-element-slate)" fill-opacity="0.18" />
+    <text x="738.6" y="310.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Database</text>
+    <text x="738.6" y="352.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Cloud Firestore</text>
+    <text x="738.6" y="370.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Cloud Firestore</text>
+  </g>
+  <g class="diagram-node" data-element="plum" data-element-id="cache-sync-fn" data-view-id="component-web-app" data-target-label="Cache sync function">
+    <rect x="648.6" y="424.0" width="234.6" height="90.0" rx="12" fill="var(--color-element-plum-fill)" stroke="var(--color-element-plum)" stroke-width="2" />
+    <path d="M 660.6 424.0 H 871.3 Q 883.3 424.0 883.3 436.0 V 443.0 H 648.6 V 436.0 Q 648.6 424.0 660.6 424.0 Z" data-node-header="true" fill="var(--color-element-plum)" fill-opacity="0.18" />
+    <text x="765.9" y="434.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Container</text>
+    <text x="765.9" y="476.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Cache sync function</text>
+    <text x="765.9" y="494.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Cloud Functions for Firebas…</text>
+  </g>
+</svg>

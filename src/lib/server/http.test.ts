@@ -12,16 +12,16 @@ const none = { params: Promise.resolve({}) };
 const get = (url = "https://easystay.test/api/x", headers?: Record<string, string>) => new Request(url, { headers });
 
 test("a public response is fresh for at most a minute, whatever a route asks for", () => {
-  expect(publicCacheControl(LISTINGS_CACHE)).toBe("public, s-maxage=30, stale-while-revalidate=30");
-  expect(publicCacheControl(RATINGS_CACHE)).toBe("public, s-maxage=30, stale-while-revalidate=30");
-  // A CDN keeps serving the stale copy for the whole window: a blocked listing leaves lists within a minute.
-  for (const c of [LISTINGS_CACHE, RATINGS_CACHE]) expect(c.sMaxAge + c.staleWhileRevalidate).toBeLessThanOrEqual(60);
+  expect(publicCacheControl(LISTINGS_CACHE)).toBe("public, s-maxage=10, stale-while-revalidate=0");
+  expect(publicCacheControl(RATINGS_CACHE)).toBe("public, s-maxage=10, stale-while-revalidate=0");
+  // The CDN copy isn't expired with the data cache: a change has to reach lists within 10 s.
+  for (const c of [LISTINGS_CACHE, RATINGS_CACHE]) expect(c.sMaxAge + c.staleWhileRevalidate).toBeLessThanOrEqual(10);
   expect(publicCacheControl({ sMaxAge: 3600, staleWhileRevalidate: 600 })).toBe(`public, s-maxage=${MAX_S_MAXAGE}, stale-while-revalidate=600`);
   expect(publicCacheControl({ sMaxAge: -5, staleWhileRevalidate: -1 })).toBe("public, s-maxage=0, stale-while-revalidate=0");
 });
 
 test("only a successful read is shareable", () => {
-  expect(cacheControlFor("GET", 200, LISTINGS_CACHE)).toMatch(/^public, s-maxage=30/);
+  expect(cacheControlFor("GET", 200, LISTINGS_CACHE)).toMatch(/^public, s-maxage=10/);
   expect(cacheControlFor("HEAD", 200, LISTINGS_CACHE)).toMatch(/^public/);
   for (const method of ["POST", "PUT", "PATCH", "DELETE"]) expect(cacheControlFor(method, 200, LISTINGS_CACHE)).toBe(PRIVATE);
   for (const status of [201, 204, 302, 401, 404, 500]) expect(cacheControlFor("GET", status, LISTINGS_CACHE)).toBe(PRIVATE);
@@ -35,7 +35,7 @@ test("a public route never sees who is asking, so a sign-in token changes nothin
   expect(await anonymous.json()).toEqual({ keys: ["repos", "req"] });
   expect(await signedIn.json()).toEqual({ keys: ["repos", "req"] });
   expect(signedIn.status).toBe(200);
-  expect(signedIn.headers.get("cache-control")).toBe("public, s-maxage=30, stale-while-revalidate=30");
+  expect(signedIn.headers.get("cache-control")).toBe("public, s-maxage=10, stale-while-revalidate=0");
 });
 
 test("errors of a public route are never cached", async () => {

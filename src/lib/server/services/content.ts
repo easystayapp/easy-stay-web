@@ -1,11 +1,9 @@
-/** Reference data and content from the database, cached briefly per server instance. */
+/** Reference data and content from the database, through the shared cache (see ../cache.ts). */
 import { greetingFor, popularLocalities, type Catalog, type Page } from "@/lib/domain/content";
 import type { PropertyType } from "@/lib/domain/types";
 import type { Repositories } from "../repositories";
 import { LEGAL_PAGES } from "../seed/legal";
-
-const TTL_MS = 60_000;
-const g = globalThis as unknown as { __easyStayCatalog?: { at: number; value: Promise<Catalog> } };
+import { cachedRead, TAGS } from "../cache";
 
 async function loadCatalog(repos: Repositories): Promise<Catalog> {
   const [allCities, app, home, welcome] = await Promise.all([
@@ -26,19 +24,12 @@ async function loadCatalog(repos: Repositories): Promise<Catalog> {
   };
 }
 
-/** Cities, default city, home sections, welcome cards and greetings. */
+/**
+ * Cities, default city, home sections, welcome cards and greetings, through the shared cache
+ * until any of them changes (tag `catalog`).
+ */
 export function getCatalog(repos: Repositories): Promise<Catalog> {
-  const cached = g.__easyStayCatalog;
-  if (cached && Date.now() - cached.at < TTL_MS) return cached.value;
-  const value = loadCatalog(repos);
-  g.__easyStayCatalog = { at: Date.now(), value };
-  value.catch(() => (g.__easyStayCatalog = undefined));
-  return value;
-}
-
-/** Drops the cache, e.g. after the content seed/migration writes. */
-export function invalidateCatalog() {
-  g.__easyStayCatalog = undefined;
+  return cachedRead({ key: ["catalog", "v1"], tags: [TAGS.catalog], revalidate: 3600 }, () => loadCatalog(repos));
 }
 
 export async function defaultCity(repos: Repositories): Promise<string> {

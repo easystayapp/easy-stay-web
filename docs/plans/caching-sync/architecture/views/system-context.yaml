@@ -1,0 +1,14 @@
+version: 2
+id: "system-context"
+type: "system_context"
+title: "Who changes the data, and who reads it"
+audience: ["senior_architects", "new_hires"]
+purpose: "Which people and systems read and write the data the website caches?"
+scope: "Seekers, owners, the Android app and the Worker around the EasyStay web platform."
+source_model: "architecture/model.yaml"
+element_ids: ["person-seeker", "person-owner", "sys-easystay", "ext-android-app", "ext-worker"]
+relationship_ids: ["r-seeker-system", "r-owner-system", "r-owner-app", "r-app-system", "r-worker-system"]
+assumptions: []
+unknowns: []
+notes:
+  - "Three writers change Firestore; only the website's own writes are visible to it today."
