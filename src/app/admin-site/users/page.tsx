@@ -29,7 +29,7 @@ import {
 import { PlanDates } from "@/components/admin/team/plan-dates";
 import { ActivatePlan } from "@/components/admin/team/activate-plan";
 import { BlockListing } from "@/components/admin/team/block-listing";
-import { ACCESS_LABEL, LISTING_STATUS, accessTone, accountTags, listingStatusTone, planName, planText } from "@/components/admin/team/labels";
+import { ACCESS_LABEL, LISTING_STATUS, accessTone, accountTags, hasOwnerTools, listingStatusTone, planName, planText } from "@/components/admin/team/labels";
 import { OwnerRequestActions } from "@/components/admin/team/owner-request-actions";
 import { adminFetch, dateIN, istDayStart, rupees, toDateInput } from "@/lib/client/admin-api";
 import { formatPhone } from "@/lib/domain/format";
@@ -64,35 +64,41 @@ function Access({ u, reload }: { u: AdminUserDetail["user"]; reload: () => void 
         Today: <span className="font-bold text-ink">{ACCESS_LABEL[u.access]}</span>
         {u.banned && <>, account banned</>}.
       </p>
+      {u.access === "superAdmin" && (
+        <p className="mt-1 text-sm text-muted-2">Uses the admin console with no plan or payment: plans are only for owner tools.</p>
+      )}
       {u.role === "rejected" && u.rejectReason && <p className="mt-1 text-sm text-muted-2">Told: “{u.rejectReason}”</p>}
 
-      <div className="mt-4">
-        <h3 className="text-sm font-bold">Owner tools</h3>
-        {u.role === "blocked" ? (
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Button size="sm" disabled={role.busy} onClick={() => setRole("owner")}>
-              Unblock as owner
-            </Button>
-            <Button size="sm" variant="neutral" disabled={role.busy} onClick={() => setRole("pending")}>
-              Unblock and verify again
-            </Button>
-          </div>
-        ) : (
-          <>
-            <p className="mt-1 text-xs text-muted-2">
-              Blocking turns owner tools off at once and stops them asking again. Their live listings stay until they expire, so block those below too.
-            </p>
-            <div className="mt-2">
-              <ConfirmButton confirmText="Block this person" disabled={role.busy} onConfirm={() => setRole("blocked")}>
-                Block
-              </ConfirmButton>
+      {/* Only owners have owner tools to block; a blocked owner keeps this to be unblocked. */}
+      {hasOwnerTools(u.role, u.requestsStopped) && (
+        <div className="mt-4">
+          <h3 className="text-sm font-bold">Owner tools</h3>
+          {u.role === "blocked" ? (
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button size="sm" disabled={role.busy} onClick={() => setRole("owner")}>
+                Unblock as owner
+              </Button>
+              <Button size="sm" variant="neutral" disabled={role.busy} onClick={() => setRole("pending")}>
+                Unblock and verify again
+              </Button>
             </div>
-          </>
-        )}
-        <Note error={role.error} done={role.done} />
-      </div>
+          ) : (
+            <>
+              <p className="mt-1 text-xs text-muted-2">
+                Blocking turns owner tools off at once and stops them asking again. Their live listings stay until they expire, so block those below too.
+              </p>
+              <div className="mt-2">
+                <ConfirmButton confirmText="Block this person" disabled={role.busy} onConfirm={() => setRole("blocked")}>
+                  Block
+                </ConfirmButton>
+              </div>
+            </>
+          )}
+          <Note error={role.error} done={role.done} />
+        </div>
+      )}
 
-      <div className="mt-5 border-t border-ink/[0.07] pt-4">
+      <div className={hasOwnerTools(u.role, u.requestsStopped) ? "mt-5 border-t border-ink/[0.07] pt-4" : "mt-4"}>
         <h3 className="text-sm font-bold">Account</h3>
         {u.banned ? (
           <Button className="mt-2" size="sm" variant="neutral" disabled={ban.busy} onClick={() => setBan(false)}>
@@ -129,6 +135,9 @@ function Plan({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
   const now = useNow();
   return (
     <Panel icon={CreditCard} title="Plan and free premium">
+      {u.access === "superAdmin" && (
+        <p className="mb-3 text-sm text-muted-2">This plan only switches on their owner tools. The admin console needs no plan.</p>
+      )}
       <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[9rem_1fr]">
         <dt className="text-muted-2">Paid plan</dt>
         <dd className="font-semibold">{planText(u.plan, now)}</dd>
@@ -349,16 +358,16 @@ function Detail({ uid }: { uid: string }) {
                   </>
                 )}
               </dl>
-              {u.role === "pending" && (
+              {(u.role === "pending" || u.role === "rejected" || u.requestsStopped) && (
                 <div className="mt-4 border-t border-ink/[0.07] pt-4">
-                  <OwnerRequestActions uid={u.id} onDone={reload} />
+                  <OwnerRequestActions uid={u.id} state={u.requestsStopped ? "stopped" : u.role === "rejected" ? "rejected" : "pending"} onDone={reload} />
                 </div>
               )}
             </Panel>
           )}
         </div>
         <div className="min-w-0">
-          <Plan d={d} reload={reload} />
+          {(u.access !== "superAdmin" || hasOwnerTools(u.role, u.requestsStopped) || !!u.plan || !!u.trialEndsAt) && <Plan d={d} reload={reload} />}
           <Listings d={d} reload={reload} />
         </div>
       </div>
@@ -417,6 +426,7 @@ const STATUSES = [
   ["pending", "Owner request waiting"],
   ["rejected", "Owner request declined"],
   ["blocked", "Owner tools blocked"],
+  ["stopped", "Can’t ask to be an owner"],
   ["banned", "Banned"],
 ] as const;
 const PLANS = [
@@ -448,11 +458,21 @@ const DAY = 86_400_000;
 const pick = <T extends string>(opts: readonly (readonly [T, string])[], v: string | null): T => (opts.find(([o]) => o === v) ?? opts[0])[0];
 
 const matchesWho = (u: AdminUserListRow, who: Who) => who === "all" || u.access === who;
-const matchesStatus = (u: AdminUserListRow, status: Status) => status === "any" || (status === "banned" ? u.banned : u.role === status);
+function matchesStatus(u: AdminUserListRow, status: Status) {
+  switch (status) {
+    case "any": return true;
+    case "banned": return u.banned;
+    case "stopped": return u.requestsStopped;
+    case "blocked": return u.role === "blocked" && !u.requestsStopped;
+    default: return u.role === status;
+  }
+}
 
 function matchesPlan(u: AdminUserListRow, plan: PlanFilter, now: number) {
   const paid = !!u.plan && u.plan.activeUntil > now;
   const trial = !!u.trialEndsAt && u.trialEndsAt > now;
+  // A super admin needs no plan, so one without a running plan is never "ended" or "never had one".
+  if (u.access === "superAdmin" && !paid && !trial && (plan === "ended" || plan === "none")) return false;
   switch (plan) {
     case "any": return true;
     case "paid": return paid;
@@ -488,6 +508,7 @@ const seenText = (at: number, now: number) => {
 function PlanCell({ u, now }: { u: AdminUserListRow; now: number }) {
   const plan = u.plan && u.plan.activeUntil > now ? u.plan : null;
   const trial = u.trialEndsAt && u.trialEndsAt > now ? u.trialEndsAt : null;
+  if (u.access === "superAdmin" && !plan && !trial) return <span className="text-muted-2" title="Super admins use the admin console without a plan">Not needed</span>;
   if (plan) return <><Pill tone="blue">{planName(plan.tier)}</Pill><span className="block text-xs text-muted-2">until {dateIN(plan.activeUntil)}</span></>;
   if (trial) return <><Pill tone="green">Free premium</Pill><span className="block text-xs text-muted-2">until {dateIN(trial)}</span></>;
   if (u.plan || u.trialEndsAt) return <span className="text-muted-2">Ended</span>;
@@ -495,7 +516,7 @@ function PlanCell({ u, now }: { u: AdminUserListRow; now: number }) {
 }
 
 /** The person's role, then anything else true of the account (an owner request, owner tools off, a ban). */
-function RolePills({ u }: { u: { access: AdminAccess; role: string | null; banned: boolean } }) {
+function RolePills({ u }: { u: { access: AdminAccess; role: string | null; banned: boolean; requestsStopped: boolean } }) {
   return (
     <span className="flex flex-wrap items-center gap-1.5">
       <Pill tone={accessTone(u.access)}>{ACCESS_LABEL[u.access]}</Pill>

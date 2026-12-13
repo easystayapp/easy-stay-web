@@ -46,7 +46,7 @@ export async function listUsers(repos: Repositories, auth: AuthUser): Promise<Ad
   const bannedIds = new Set(banned.map((m) => m.id));
   const items = rows.slice(0, USERS_LIMIT).map((u): AdminUserListRow => {
     const lastSignInAt = ms(u.lastSignInAt);
-    return { ...userRow(u), access: accessOf(u, facts), joinedAt: ms(u.createdAt) ?? lastSignInAt, lastSignInAt, banned: bannedIds.has(u.id) };
+    return { ...userRow(u), access: accessOf(u, facts), requestsStopped: facts.stopped.has(u.id), joinedAt: ms(u.createdAt) ?? lastSignInAt, lastSignInAt, banned: bannedIds.has(u.id) };
   });
   items.sort((a, b) => (b.joinedAt ?? 0) - (a.joinedAt ?? 0) || a.id.localeCompare(b.id));
   return { items, capped: rows.length > USERS_LIMIT };

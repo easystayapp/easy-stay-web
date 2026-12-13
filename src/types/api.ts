@@ -497,6 +497,8 @@ export type AdminAccess = "seeker" | "tenant" | "owner" | "superAdmin";
 
 export interface AdminUserWithAccess extends AdminUserRow {
   access: AdminAccess;
+  /** Stopped from asking to be an owner: role "blocked", but never an owner (userMeta.requestsStopped). */
+  requestsStopped: boolean;
 }
 
 /** A row of the All users table. */

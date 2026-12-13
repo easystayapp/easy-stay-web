@@ -28,6 +28,12 @@ export interface UserMeta {
   admin: boolean;
   /** Set when a caretaker sub-account is linked to an owner (Later). */
   caretakerOf: string | null;
+  /**
+   * EasyStay stopped this person asking to be an owner. users.role is then "blocked" (the
+   * shared rules keep a blocked person out of the queue), but they were never an owner.
+   */
+  requestsStopped: boolean;
+  requestsStoppedReason: string | null;
   consents: Consents;
   kyc: KycStatus;
   updatedAt: Ms;
@@ -48,6 +54,8 @@ export const defaultMeta = (now: Ms): UserMeta => ({
   bannedReason: null,
   admin: false,
   caretakerOf: null,
+  requestsStopped: false,
+  requestsStoppedReason: null,
   consents: { ...DEFAULT_CONSENTS, updatedAt: now },
   kyc: "none",
   updatedAt: now,

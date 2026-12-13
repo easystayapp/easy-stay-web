@@ -18,12 +18,19 @@ export const roleTone = (role: string | null) =>
 export const ACCESS_LABEL: Record<AdminAccess, string> = { seeker: "Seeker", tenant: "Tenant", owner: "Owner", superAdmin: "Super admin" };
 export const accessTone = (a: AdminAccess) => ({ seeker: "gray", tenant: "blue", owner: "green", superAdmin: "ink" } as const)[a];
 
+/**
+ * An approved or blocked owner: someone whose owner tools a plan can switch on. A person stopped
+ * from asking is also role "blocked", but was never an owner.
+ */
+export const hasOwnerTools = (role: string | null, requestsStopped = false) =>
+  role === "owner" || role === "admin" || (role === "blocked" && !requestsStopped);
+
 /** What else is true of the account, beside its role: an owner request, owner tools off, a ban. */
-export function accountTags(u: { role: string | null; banned: boolean }): [label: string, tone: "amber" | "gray" | "red"][] {
+export function accountTags(u: { role: string | null; banned: boolean; requestsStopped: boolean }): [label: string, tone: "amber" | "gray" | "red"][] {
   const tags: [string, "amber" | "gray" | "red"][] = [];
   if (u.role === "pending") tags.push(["Owner request waiting", "amber"]);
   if (u.role === "rejected") tags.push(["Owner request declined", "gray"]);
-  if (u.role === "blocked") tags.push(["Owner tools blocked", "red"]);
+  if (u.role === "blocked") tags.push(u.requestsStopped ? ["Can’t ask to be an owner", "red"] : ["Owner tools blocked", "red"]);
   if (u.banned) tags.push(["Banned", "red"]);
   return tags;
 }

@@ -4,7 +4,8 @@
  *
  *   superAdmin  can open the admin console: the `admin` custom claim, userMeta.admin or
  *               users.superAdmin (the same test as `requireAdmin`)
- *   owner       users.role owner or admin (approved), or blocked (an owner whose tools are off)
+ *   owner       users.role owner or admin (approved), or blocked (an owner whose tools are off),
+ *               unless userMeta.requestsStopped: then "blocked" only keeps them from asking
  *   tenant      linked to a stay that hasn't ended (tenancies.linkedUid, leftAt null)
  *   seeker      everyone else
  *
@@ -30,25 +31,36 @@ const chunk = <T>(xs: T[], n: number) => Array.from({ length: Math.ceil(xs.lengt
 export interface AccessFacts {
   admins: Set<string>;
   tenants: Set<string>;
+  /** Stopped from asking to be an owner (userMeta.requestsStopped): blocked, but never an owner. */
+  stopped: Set<string>;
 }
 
 export function accessOf(u: Raw, facts: AccessFacts): AdminAccess {
   if (u.superAdmin === true || facts.admins.has(u.id)) return "superAdmin";
-  if (typeof u.role === "string" && OWNER_ROLES.has(u.role)) return "owner";
+  if (typeof u.role === "string" && OWNER_ROLES.has(u.role) && !facts.stopped.has(u.id)) return "owner";
   if (facts.tenants.has(u.id)) return "tenant";
   return "seeker";
 }
 
 /** The facts for these people, or for everyone when `uids` is left out (the All users table). */
 export async function accessFacts(repos: Repositories, uids?: string[]): Promise<AccessFacts> {
-  const [metaAdmins, claimAdmins, tenants] = await Promise.all([metaAdminIds(repos, uids), claimAdminIds(uids), tenantIds(repos, uids)]);
-  return { admins: new Set([...metaAdmins, ...claimAdmins]), tenants };
+  const [meta, claimAdmins, tenants] = await Promise.all([metaFlags(repos, uids), claimAdminIds(uids), tenantIds(repos, uids)]);
+  return { admins: new Set([...meta.admins, ...claimAdmins]), tenants, stopped: new Set(meta.stopped) };
 }
 
-async function metaAdminIds(repos: Repositories, uids?: string[]): Promise<string[]> {
+/** userMeta.admin and userMeta.requestsStopped: read for these people, or queried flag by flag for everyone. */
+async function metaFlags(repos: Repositories, uids?: string[]): Promise<{ admins: string[]; stopped: string[] }> {
   const meta = repos.docs<Raw>(PATHS.userMeta);
-  const rows = uids ? await meta.getMany(uids) : await meta.query({ where: [["admin", "==", true]], limit: ALL_MAX });
-  return rows.filter((m) => m.admin === true).map((m) => m.id);
+  const ids = (rows: Raw[], flag: string) => rows.filter((m) => m[flag] === true).map((m) => m.id);
+  if (uids) {
+    const rows = await meta.getMany(uids);
+    return { admins: ids(rows, "admin"), stopped: ids(rows, "requestsStopped") };
+  }
+  const [admins, stopped] = await Promise.all([
+    meta.query({ where: [["admin", "==", true]], limit: ALL_MAX }),
+    meta.query({ where: [["requestsStopped", "==", true]], limit: ALL_MAX }),
+  ]);
+  return { admins: ids(admins, "admin"), stopped: ids(stopped, "requestsStopped") };
 }
 
 /** Admins made with `npm run admin:create` carry the claim only in Firebase Auth. */

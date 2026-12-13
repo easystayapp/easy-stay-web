@@ -103,7 +103,8 @@ export async function requestOwnerAccess(repos: Repositories, auth: AuthUser, bo
   await assertActive(repos, auth);
   const user = await getUser(repos, auth);
   if (user.role === "blocked") {
-    throw new DomainError("forbidden", "Your owner account has been stopped by EasyStay. Contact support to know more.");
+    // Also someone EasyStay stopped asking who was never an owner, so not "your owner account".
+    throw new DomainError("forbidden", "EasyStay can’t take owner requests from this account. Contact support to know more.");
   }
   const request = assertOwnerRequest(body);
   const now = new Date();

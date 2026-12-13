@@ -3,7 +3,7 @@
 import { CircleCheck, CircleHelp, CircleX, MapPin, Phone, UserRoundPlus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { OwnerRequestActions } from "@/components/admin/team/owner-request-actions";
+import { type Decision, OwnerRequestActions } from "@/components/admin/team/owner-request-actions";
 import { CardHead, useAdminGet } from "@/components/admin/ui";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,8 +12,6 @@ import { formatPhone } from "@/lib/domain/format";
 import type { AdminOwnerRequest } from "@/types/api";
 
 const SHOWN = 5;
-
-type Decision = "approve" | "reject";
 
 /**
  * The people waiting to become owners, oldest first, with Approve and Reject right
@@ -150,7 +148,7 @@ function OwnerRequestRow({ r, decided, onDone }: { r: AdminOwnerRequest; decided
         {decided ? (
           <p role="status" className={`flex items-center gap-1.5 text-sm font-semibold md:justify-end ${decided === "approve" ? "text-ok" : "text-muted-2"}`}>
             {decided === "approve" ? <CircleCheck className="size-4 shrink-0" aria-hidden /> : <CircleX className="size-4 shrink-0" aria-hidden />}
-            {decided === "approve" ? "Approved. They’re told within 15 minutes." : "Rejected. They see your reason."}
+            {decided === "approve" ? "Approved. They’re told within 15 minutes." : decided === "stop" ? "Stopped. They can’t ask again." : "Rejected. They see your reason."}
           </p>
         ) : (
           <OwnerRequestActions uid={r.uid} align="end" onDone={onDone} />

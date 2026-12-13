@@ -22,6 +22,8 @@ const ACTION: Record<string, string> = {
   "women_first.set": "Recorded a Women-First visit",
   "owner_request.approve": "Approved an owner request",
   "owner_request.reject": "Rejected an owner request",
+  "owner_request.stop": "Stopped someone asking to be an owner",
+  "owner_request.allow": "Let someone ask to be an owner again",
   "user.block": "Blocked a person",
   "user.unblock": "Unblocked a person",
   "trial.set": "Changed free premium",

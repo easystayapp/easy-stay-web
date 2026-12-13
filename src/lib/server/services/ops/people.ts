@@ -41,7 +41,7 @@ export async function searchUsers(repos: Repositories, auth: AuthUser, query: un
   for (const rows of await Promise.all(lookups)) add(rows);
   const rows = [...found.values()].slice(0, 20);
   const facts = await accessFacts(repos, rows.map((r) => r.id));
-  return { items: rows.map((r) => ({ ...userRow(r), access: accessOf(r, facts) })) };
+  return { items: rows.map((r) => ({ ...userRow(r), access: accessOf(r, facts), requestsStopped: facts.stopped.has(r.id) })) };
 }
 
 export async function userDetail(repos: Repositories, auth: AuthUser, uid: string): Promise<AdminUserDetail> {
@@ -63,7 +63,7 @@ export async function userDetail(repos: Repositories, auth: AuthUser, uid: strin
   return {
     planChange: change && { ...change, byName: str(changer?.name) ?? str(changer?.email) },
     team: { caretakers: caretakers.size, until: teamUntil.length ? Math.max(...teamUntil) : null },
-    user: { ...userRow(u), access: accessOf(u, facts), ownerRequest: u.ownerRequest ? ownerRequestRow(u) : null, rejectReason: str(u.rejectReason), banned: meta.banned },
+    user: { ...userRow(u), access: accessOf(u, facts), requestsStopped: facts.stopped.has(u.id), ownerRequest: u.ownerRequest ? ownerRequestRow(u) : null, rejectReason: str(u.rejectReason), banned: meta.banned },
     listings: listings.map(listingRow).sort(newestFirst((l) => l.publishedAt)),
     payments: payments
       .map((p) => ({
@@ -77,9 +77,11 @@ export async function userDetail(repos: Repositories, auth: AuthUser, uid: strin
 }
 
 const UNBLOCK_TO = ["owner", "pending"];
+/** Only an approved owner (role owner, or admin: an owner who gets admin alerts) has owner tools to block. */
+const BLOCKABLE = ["owner", "admin"];
 
 /**
- * Block: role "blocked" (owner tools off at once; listings stay until they expire).
+ * Block: role "blocked" (owner tools off at once; listings stay until they expire). Owners only.
  * Unblock: back to "owner", or "pending" to verify again.
  */
 export async function setUserRole(repos: Repositories, auth: AuthUser, uid: string, body: { role?: unknown }) {
@@ -87,14 +89,19 @@ export async function setUserRole(repos: Repositories, auth: AuthUser, uid: stri
   const role = body.role;
   if (role !== "blocked" && !UNBLOCK_TO.includes(role as string)) throw new DomainError("invalid_input", "Choose blocked, owner or pending.");
   if (uid === auth.uid) throw new DomainError("forbidden", "You can't block or unblock yourself.");
-  type Outcome = { error: "missing" | "state" } | { before: string | null };
+  if (role !== "blocked" && (await getMeta(repos, uid)).requestsStopped) {
+    throw new DomainError("conflict", "This person was stopped from asking, not blocked as an owner. Let them ask again from their owner request.");
+  }
+  type Outcome = { error: "missing" | "state" | "not_owner" } | { before: string | null };
   const outcome = await usersRaw(repos).update<Outcome>(uid, (cur) => {
     if (!cur) return { result: { error: "missing" } };
     if (role === "blocked" ? cur.role === "blocked" : cur.role !== "blocked") return { result: { error: "state" } };
+    if (role === "blocked" && !BLOCKABLE.includes(cur.role as string)) return { result: { error: "not_owner" } };
     return { next: { ...withoutId(cur), role }, result: { before: (cur.role as string | undefined) ?? null } };
   });
   if ("error" in outcome) {
     if (outcome.error === "missing") throw new DomainError("not_found", "User not found.");
+    if (outcome.error === "not_owner") throw new DomainError("conflict", "Only an owner can be blocked. To stop someone using EasyStay at all, ban the account.");
     throw new DomainError("conflict", role === "blocked" ? "This person is already blocked." : "Only a blocked person can be unblocked.");
   }
   await audit(repos, { actorId: auth.uid, action: role === "blocked" ? "user.block" : "user.unblock", targetType: "user", targetId: uid, before: outcome.before, after: role });

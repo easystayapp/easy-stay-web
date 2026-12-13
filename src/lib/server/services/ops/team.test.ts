@@ -87,6 +87,39 @@ test("a request someone already handled can't be decided twice", async () => {
   await expect(decideOwnerRequest(repos, admin, "p1", { decision: "reject", reason: "late" })).rejects.toThrow("no longer waiting");
 });
 
+test("stop keeps someone from asking: role blocked, marked stopped, shown as a seeker, not an owner", async () => {
+  await expect(decideOwnerRequest(repos, admin, "p1", { decision: "stop", reason: "" })).rejects.toThrow("reason");
+  const before = await users().get("p1");
+  await decideOwnerRequest(repos, admin, "p1", { decision: "stop", reason: "Fake documents, three times" });
+  // Only the role changes on the user: the request and the notice stay as they were.
+  expect(await users().get("p1")).toEqual({ ...before, role: "blocked" });
+  expect(await repos.docs<Raw>("userMeta").get("p1")).toMatchObject({ requestsStopped: true, requestsStoppedReason: "Fake documents, three times" });
+  expect(await audits()).toContain("owner_request.stop");
+  const d = await userDetail(repos, admin, "p1");
+  expect(d.user).toMatchObject({ access: "seeker", requestsStopped: true, role: "blocked" });
+  // Never unblocked into an owner from their page; letting them ask again is the only way back.
+  await expect(setUserRole(repos, admin, "p1", { role: "owner" })).rejects.toThrow("stopped from asking");
+  await expect(decideOwnerRequest(repos, admin, "p1", { decision: "stop", reason: "again" })).rejects.toThrow("Only someone waiting");
+});
+
+test("someone turned down can be stopped too, and let ask again", async () => {
+  await decideOwnerRequest(repos, admin, "p1", { decision: "reject", reason: "Blurry photo" });
+  await decideOwnerRequest(repos, admin, "p1", { decision: "stop", reason: "Keeps sending the same photo" });
+  await decideOwnerRequest(repos, admin, "p1", { decision: "allow" });
+  expect(await users().get("p1")).toMatchObject({ role: "rejected", rejectReason: "Blurry photo" });
+  expect(await repos.docs<Raw>("userMeta").get("p1")).toMatchObject({ requestsStopped: false, requestsStoppedReason: null });
+  expect((await userDetail(repos, admin, "p1")).user).toMatchObject({ access: "seeker", requestsStopped: false });
+  await expect(decideOwnerRequest(repos, admin, "p1", { decision: "allow" })).rejects.toThrow("wasn't stopped");
+});
+
+test("allow never unblocks a blocked owner, and stop never touches an owner or a seeker", async () => {
+  await setUserRole(repos, admin, "o1", { role: "blocked" });
+  await expect(decideOwnerRequest(repos, admin, "o1", { decision: "allow" })).rejects.toThrow("wasn't stopped");
+  expect((await users().get("o1"))?.role).toBe("blocked");
+  await expect(decideOwnerRequest(repos, admin, "s1", { decision: "stop", reason: "x" })).rejects.toThrow("Only someone waiting");
+  await expect(decideOwnerRequest(repos, admin, "p1", { decision: "ban" })).rejects.toThrow("Choose approve, reject, stop or allow.");
+});
+
 /* ------------------------------------------------------------------ users */
 
 test("find people by email (any case), phone in any format, name or id", async () => {
@@ -116,6 +149,14 @@ test("block sets role blocked; unblock returns them to owner or pending only", a
   expect((await users().get("o1"))?.role).toBe("pending");
   await expect(setUserRole(repos, admin, "a1", { role: "blocked" })).rejects.toThrow("yourself");
   expect(await audits()).toEqual(expect.arrayContaining(["user.block", "user.unblock"]));
+});
+
+test("only an owner can be blocked: seekers and people with an owner request can't", async () => {
+  for (const uid of ["s1", "p1", "boss"]) {
+    const before = await users().get(uid);
+    await expect(setUserRole(repos, admin, uid, { role: "blocked" })).rejects.toThrow("Only an owner can be blocked.");
+    expect(await users().get(uid)).toEqual(before);
+  }
 });
 
 test("free premium end can be changed, and nothing else on the user moves", async () => {
