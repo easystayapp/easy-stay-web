@@ -29,11 +29,11 @@ import {
 import { PlanDates } from "@/components/admin/team/plan-dates";
 import { ActivatePlan } from "@/components/admin/team/activate-plan";
 import { BlockListing } from "@/components/admin/team/block-listing";
-import { LISTING_STATUS, listingStatusTone, planName, planText, roleLabel, roleTone } from "@/components/admin/team/labels";
+import { ACCESS_LABEL, LISTING_STATUS, accessTone, accountTags, listingStatusTone, planName, planText } from "@/components/admin/team/labels";
 import { OwnerRequestActions } from "@/components/admin/team/owner-request-actions";
 import { adminFetch, dateIN, istDayStart, rupees, toDateInput } from "@/lib/client/admin-api";
 import { formatPhone } from "@/lib/domain/format";
-import type { AdminCappedList, AdminUserDetail, AdminUserListRow, AdminUserRow } from "@/types/api";
+import type { AdminAccess, AdminCappedList, AdminUserDetail, AdminUserListRow, AdminUserWithAccess } from "@/types/api";
 
 /* ------------------------------------------------------------------ access */
 
@@ -61,7 +61,7 @@ function Access({ u, reload }: { u: AdminUserDetail["user"]; reload: () => void 
   return (
     <Panel icon={KeyRound} title="Access">
       <p className="text-sm text-muted-2">
-        Today: <span className="font-bold text-ink">{roleLabel(u.role)}</span>
+        Today: <span className="font-bold text-ink">{ACCESS_LABEL[u.access]}</span>
         {u.banned && <>, account banned</>}.
       </p>
       {u.role === "rejected" && u.rejectReason && <p className="mt-1 text-sm text-muted-2">Told: “{u.rejectReason}”</p>}
@@ -305,9 +305,7 @@ function Detail({ uid }: { uid: string }) {
         title={
           <span className="flex flex-wrap items-center gap-2">
             {u.name || "No name"}
-            <Pill tone={roleTone(u.role)}>{roleLabel(u.role)}</Pill>
-            {u.banned && <Pill tone="red">Banned</Pill>}
-            {u.superAdmin && <Pill tone="blue">Super admin</Pill>}
+            <RolePills u={u} />
           </span>
         }
       >
@@ -371,7 +369,7 @@ function Detail({ uid }: { uid: string }) {
 /* ------------------------------------------------------------ exact lookup */
 
 function Results({ q, back }: { q: string; back: string }) {
-  const { data, error, loading } = useAdminGet<{ items: AdminUserRow[] }>(`/users?q=${encodeURIComponent(q)}`);
+  const { data, error, loading } = useAdminGet<{ items: AdminUserWithAccess[] }>(`/users?q=${encodeURIComponent(q)}`);
   const now = useNow();
   if (error) return <ErrorCallout>Couldn’t search: {error}</ErrorCallout>;
   if (loading && !data) return <ListSkeleton rows={1} />;
@@ -392,7 +390,7 @@ function Results({ q, back }: { q: string; back: string }) {
               </span>
               <span className="flex items-center gap-2">
                 {u.plan && u.plan.activeUntil > now && <Pill tone="blue">{planName(u.plan.tier)}</Pill>}
-                <Pill tone={roleTone(u.role)}>{roleLabel(u.role)}</Pill>
+                <Pill tone={accessTone(u.access)}>{ACCESS_LABEL[u.access]}</Pill>
               </span>
             </Link>
           </li>
@@ -409,11 +407,16 @@ function Results({ q, back }: { q: string; back: string }) {
 
 const WHO = [
   ["all", "Everyone"],
-  ["seekers", "Seekers"],
-  ["owners", "Owners"],
-  ["pending", "Waiting"],
-  ["rejected", "Not approved"],
-  ["blocked", "Blocked"],
+  ["seeker", "Seekers"],
+  ["tenant", "Tenants"],
+  ["owner", "Owners"],
+  ["superAdmin", "Super admins"],
+] as const satisfies readonly (readonly ["all" | AdminAccess, string])[];
+const STATUSES = [
+  ["any", "Any status"],
+  ["pending", "Owner request waiting"],
+  ["rejected", "Owner request declined"],
+  ["blocked", "Owner tools blocked"],
   ["banned", "Banned"],
 ] as const;
 const PLANS = [
@@ -437,21 +440,15 @@ const SORTS = [
 ] as const;
 type Opt<T extends readonly (readonly [string, string])[]> = T[number][0];
 type Who = Opt<typeof WHO>;
+type Status = Opt<typeof STATUSES>;
 type PlanFilter = Opt<typeof PLANS>;
 type Sort = Opt<typeof SORTS>;
 
 const DAY = 86_400_000;
 const pick = <T extends string>(opts: readonly (readonly [T, string])[], v: string | null): T => (opts.find(([o]) => o === v) ?? opts[0])[0];
 
-function matchesWho(u: AdminUserListRow, who: Who) {
-  switch (who) {
-    case "all": return true;
-    case "seekers": return u.role === null;
-    case "owners": return u.role === "owner" || u.role === "admin";
-    case "banned": return u.banned;
-    default: return u.role === who;
-  }
-}
+const matchesWho = (u: AdminUserListRow, who: Who) => who === "all" || u.access === who;
+const matchesStatus = (u: AdminUserListRow, status: Status) => status === "any" || (status === "banned" ? u.banned : u.role === status);
 
 function matchesPlan(u: AdminUserListRow, plan: PlanFilter, now: number) {
   const paid = !!u.plan && u.plan.activeUntil > now;
@@ -497,13 +494,15 @@ function PlanCell({ u, now }: { u: AdminUserListRow; now: number }) {
   return <span className="text-muted-2">None</span>;
 }
 
-const RoleCell = ({ u }: { u: AdminUserListRow }) => (
-  <span className="flex flex-wrap items-center gap-1.5">
-    <Pill tone={roleTone(u.role)}>{roleLabel(u.role)}</Pill>
-    {u.banned && <Pill tone="red">Banned</Pill>}
-    {u.superAdmin && <Pill tone="blue">Super admin</Pill>}
-  </span>
-);
+/** The person's role, then anything else true of the account (an owner request, owner tools off, a ban). */
+function RolePills({ u }: { u: { access: AdminAccess; role: string | null; banned: boolean } }) {
+  return (
+    <span className="flex flex-wrap items-center gap-1.5">
+      <Pill tone={accessTone(u.access)}>{ACCESS_LABEL[u.access]}</Pill>
+      {accountTags(u).map(([label, tone]) => <Pill key={label} tone={tone}>{label}</Pill>)}
+    </span>
+  );
+}
 
 function UserTable({ rows, now, href }: { rows: AdminUserListRow[]; now: number; href: (id: string) => string }) {
   return (
@@ -532,7 +531,7 @@ function UserTable({ rows, now, href }: { rows: AdminUserListRow[]; now: number;
                 <span className="block truncate text-xs text-muted-2">{u.email ?? "No email"}</span>
               </td>
               <td className="px-3 py-3 whitespace-nowrap">{u.phone ? formatPhone(u.phone) : <span className="text-muted-2">Not given</span>}</td>
-              <td className="px-3 py-3"><RoleCell u={u} /></td>
+              <td className="px-3 py-3"><RolePills u={u} /></td>
               <td className="px-3 py-3 whitespace-nowrap"><PlanCell u={u} now={now} /></td>
               <td className="px-3 py-3 whitespace-nowrap tabular-nums">{u.joinedAt ? dateIN(u.joinedAt) : <span className="text-muted-2">Unknown</span>}</td>
               <td className="px-5 py-3 whitespace-nowrap tabular-nums">{ago(u.lastSignInAt, now) ?? <span className="text-muted-2">Never</span>}</td>
@@ -552,7 +551,7 @@ function UserCards({ rows, now, href }: { rows: AdminUserListRow[]; now: number;
           <Link href={href(u.id)} className="block px-4 py-3 text-ink no-underline hover:bg-surface focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
             <span className="flex items-center justify-between gap-2">
               <span className="min-w-0 truncate font-bold">{u.name || "No name"}</span>
-              <RoleCell u={u} />
+              <RolePills u={u} />
             </span>
             <span className="block truncate text-xs text-muted-2">{[u.phone && formatPhone(u.phone), u.email].filter(Boolean).join(", ") || "No contact"}</span>
             <span className="block text-xs text-muted-2">
@@ -571,6 +570,7 @@ function AllUsers() {
   const router = useRouter();
   const path = usePathname();
   const who = pick(WHO, sp.get("who"));
+  const status = pick(STATUSES, sp.get("status"));
   const plan = pick(PLANS, sp.get("plan"));
   const joined = pick(JOINED, sp.get("joined"));
   const sort = pick(SORTS, sp.get("sort"));
@@ -594,9 +594,9 @@ function AllUsers() {
   const base = useMemo(() => {
     const since = joined === "any" ? null : now - Number(joined) * DAY;
     return (data?.items ?? []).filter(
-      (u) => matchesPlan(u, plan, now) && (since === null || (u.joinedAt ?? 0) >= since) && (!q || haystack(u).includes(q)),
+      (u) => matchesStatus(u, status) && matchesPlan(u, plan, now) && (since === null || (u.joinedAt ?? 0) >= since) && (!q || haystack(u).includes(q)),
     );
-  }, [data, plan, joined, q, now]);
+  }, [data, status, plan, joined, q, now]);
   const counts = useMemo(() => Object.fromEntries(WHO.map(([w]) => [w, base.filter((u) => matchesWho(u, w)).length])) as Record<Who, number>, [base]);
   const rows = useMemo(() => base.filter((u) => matchesWho(u, who)).sort((a, b) => SORTERS[sort](a, b) || a.id.localeCompare(b.id)), [base, who, sort]);
 
@@ -608,7 +608,7 @@ function AllUsers() {
     p.set("uid", id);
     return `/users?${p}`;
   };
-  const filtered = who !== "all" || plan !== "any" || joined !== "any" || !!q;
+  const filtered = who !== "all" || status !== "any" || plan !== "any" || joined !== "any" || !!q;
   const lookup = filter.trim() && (
     <Link href={`/users?q=${encodeURIComponent(filter.trim())}`} className="font-semibold">
       Look up “{filter.trim()}” across every account
@@ -629,9 +629,9 @@ function AllUsers() {
             set({ f: e.target.value.trim() });
           }}
         />
-        <Select aria-label="Plan" className="min-w-40 flex-1 sm:flex-none sm:min-w-44" options={PLANS} value={plan} onChange={(v) => set({ plan: v })} />
-        <Select aria-label="Joined" className="min-w-40 flex-1 sm:flex-none sm:min-w-44" options={JOINED} value={joined} onChange={(v) => set({ joined: v })} />
-        <Select aria-label="Sort" className="min-w-40 flex-1 sm:flex-none sm:min-w-44" options={SORTS} value={sort} onChange={(v) => set({ sort: v })} />
+        <Select aria-label="Status" className="min-w-40 flex-1 sm:w-auto sm:flex-none sm:min-w-52" options={STATUSES} value={status} onChange={(v) => set({ status: v })} />
+        <Select aria-label="Plan" className="min-w-40 flex-1 sm:w-auto sm:flex-none sm:min-w-44" options={PLANS} value={plan} onChange={(v) => set({ plan: v })} />
+        <Select aria-label="Joined" className="min-w-40 flex-1 sm:w-auto sm:flex-none sm:min-w-44" options={JOINED} value={joined} onChange={(v) => set({ joined: v })} />
         {filtered && (
           <Button
             size="sm"
@@ -646,13 +646,14 @@ function AllUsers() {
           </Button>
         )}
       </div>
-      <div className="mb-5">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <Segmented
-          label="Who"
+          label="Role"
           options={WHO.map(([w, text]) => [w, data ? `${text} ${counts[w].toLocaleString("en-IN")}` : text] as const)}
           value={who}
           onChange={(w) => set({ who: w })}
         />
+        <Select aria-label="Sort" className="w-full sm:w-auto sm:min-w-48" options={SORTS} value={sort} onChange={(v) => set({ sort: v })} />
       </div>
 
       {error ? (

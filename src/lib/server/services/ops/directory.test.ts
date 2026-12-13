@@ -123,3 +123,36 @@ test("all users says when there are more accounts than it reads", async () => {
   expect(items).toHaveLength(USERS_LIMIT);
   expect(capped).toBe(true);
 });
+
+test("all users shows four roles: seeker, tenant, owner and super admin", async () => {
+  await put("users", {
+    sa1: { name: "Flag Admin", superAdmin: true },
+    ma1: { name: "Meta Admin", role: "owner" },
+    x9: { name: "Former Tenant" },
+  });
+  await put("userMeta", { ma1: { admin: true } });
+  // x9 stayed once but moved out: a seeker again.
+  await put("tenancies", { ty9: { ownerId: "o1", buildingId: "bd1", name: "Former", rent: 1, deposit: 0, joinedAt: 1, leftAt: 2, linkedUid: "x9" } });
+  const access = Object.fromEntries((await listUsers(repos, admin)).items.map((u) => [u.id, u.access]));
+  expect(access).toMatchObject({
+    sa1: "superAdmin", // users.superAdmin
+    ma1: "superAdmin", // userMeta.admin wins over being an owner
+    o1: "owner",
+    o2: "owner", // role "admin": an owner who gets admin alerts
+    b1: "owner", // a blocked owner is still an owner, shown with a tag
+    t1: "tenant", // linked to a current stay
+    p1: "seeker", // an owner request is not a role
+    r1: "seeker",
+    s1: "seeker",
+    x9: "seeker",
+  });
+});
+
+test("roles can be worked out for a few people at a time", async () => {
+  const { accessFacts, accessOf } = await import("./access");
+  await put("userMeta", { s1: { admin: true } });
+  const facts = await accessFacts(repos, ["t1", "s1", "p1"]);
+  expect(accessOf({ id: "t1" }, facts)).toBe("tenant");
+  expect(accessOf({ id: "s1" }, facts)).toBe("superAdmin");
+  expect(accessOf({ id: "p1", role: "pending" }, facts)).toBe("seeker");
+});

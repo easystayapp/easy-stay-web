@@ -1,6 +1,6 @@
 import { PLAN_LABEL, type PlanTier } from "@/lib/domain/plans";
 import { dateIN } from "@/lib/client/admin-api";
-import type { AdminPlan } from "@/types/api";
+import type { AdminAccess, AdminPlan } from "@/types/api";
 
 /** users.role in the team's words. */
 export const ROLE_LABEL: Record<string, string> = {
@@ -13,6 +13,20 @@ export const ROLE_LABEL: Record<string, string> = {
 export const roleLabel = (role: string | null) => (role ? ROLE_LABEL[role] ?? role : "Seeker");
 export const roleTone = (role: string | null) =>
   role === "blocked" ? ("red" as const) : role === "pending" ? ("amber" as const) : role === "owner" || role === "admin" ? ("green" as const) : ("gray" as const);
+
+/** The four roles the console shows (worked out on the server: services/ops/access.ts). */
+export const ACCESS_LABEL: Record<AdminAccess, string> = { seeker: "Seeker", tenant: "Tenant", owner: "Owner", superAdmin: "Super admin" };
+export const accessTone = (a: AdminAccess) => ({ seeker: "gray", tenant: "blue", owner: "green", superAdmin: "ink" } as const)[a];
+
+/** What else is true of the account, beside its role: an owner request, owner tools off, a ban. */
+export function accountTags(u: { role: string | null; banned: boolean }): [label: string, tone: "amber" | "gray" | "red"][] {
+  const tags: [string, "amber" | "gray" | "red"][] = [];
+  if (u.role === "pending") tags.push(["Owner request waiting", "amber"]);
+  if (u.role === "rejected") tags.push(["Owner request declined", "gray"]);
+  if (u.role === "blocked") tags.push(["Owner tools blocked", "red"]);
+  if (u.banned) tags.push(["Banned", "red"]);
+  return tags;
+}
 
 export const planName = (tier: string) => PLAN_LABEL[tier as PlanTier] ?? tier;
 

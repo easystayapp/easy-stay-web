@@ -156,10 +156,10 @@ export function ConfirmButton({ children, confirmText, onConfirm, disabled, size
   );
 }
 
-export const Pill = ({ children, tone = "gray" }: { children: React.ReactNode; tone?: "gray" | "red" | "green" | "amber" | "blue" }) => (
+export const Pill = ({ children, tone = "gray" }: { children: React.ReactNode; tone?: "gray" | "red" | "green" | "amber" | "blue" | "ink" }) => (
   <span
     className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-      { gray: "bg-pause-bg text-pause", red: "bg-blush-2 text-brand-dark", green: "bg-ok-bg text-ok", amber: "bg-warn-bg text-warn", blue: "bg-info-bg text-info" }[tone]
+      { gray: "bg-pause-bg text-pause", red: "bg-blush-2 text-brand-dark", green: "bg-ok-bg text-ok", amber: "bg-warn-bg text-warn", blue: "bg-info-bg text-info", ink: "bg-ink text-white" }[tone]
     }`}
   >
     {children}

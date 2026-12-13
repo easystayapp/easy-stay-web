@@ -492,8 +492,15 @@ export interface AdminUserRow {
   superAdmin: boolean;
 }
 
+/** The role the console shows a person as (worked out, not stored: see services/ops/access.ts). */
+export type AdminAccess = "seeker" | "tenant" | "owner" | "superAdmin";
+
+export interface AdminUserWithAccess extends AdminUserRow {
+  access: AdminAccess;
+}
+
 /** A row of the All users table. */
-export interface AdminUserListRow extends AdminUserRow {
+export interface AdminUserListRow extends AdminUserWithAccess {
   /** When the account was made (users.createdAt, else its first known sign-in). */
   joinedAt: number | null;
   lastSignInAt: number | null;
@@ -562,7 +569,7 @@ export interface AdminPlanPayment {
 }
 
 export interface AdminUserDetail {
-  user: AdminUserRow & { ownerRequest: AdminOwnerRequest | null; rejectReason: string | null; banned: boolean };
+  user: AdminUserWithAccess & { ownerRequest: AdminOwnerRequest | null; rejectReason: string | null; banned: boolean };
   listings: AdminListingRow[];
   payments: AdminPlanPayment[];
   planRequest: { tier: string; createdAt: number | null } | null;

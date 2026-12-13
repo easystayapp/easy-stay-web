@@ -2,18 +2,19 @@
 import { getAuth } from "firebase-admin/auth";
 import { DomainError } from "@/lib/domain/errors";
 import { formatPhone, normalizeIndianMobile } from "@/lib/domain/format";
-import type { AdminUserDetail, AdminUserRow } from "@/types/api";
+import type { AdminUserDetail, AdminUserWithAccess } from "@/types/api";
 import type { AuthUser } from "../../auth";
 import { getAdminApp } from "../../firebase-admin";
 import { dataBackend } from "../../repositories";
 import type { Repositories, Where } from "../../repositories/types";
+import { accessFacts, accessOf } from "./access";
 import { audit, getMeta, requireAdmin } from "./guard";
 import { historyOf } from "./payments";
 import { lastPlanChange } from "./plans";
 import { listingRow, ms, newestFirst, ownerRequestRow, propertiesRaw, str, text, userRow, usersRaw, withoutId, type Raw } from "./team-shared";
 
 /** Find people by id, email, Indian mobile number (any format) or exact name. */
-export async function searchUsers(repos: Repositories, auth: AuthUser, query: unknown): Promise<{ items: AdminUserRow[] }> {
+export async function searchUsers(repos: Repositories, auth: AuthUser, query: unknown): Promise<{ items: AdminUserWithAccess[] }> {
   await requireAdmin(repos, auth);
   const q = text(query, 200);
   if (!q) return { items: [] };
@@ -38,19 +39,22 @@ export async function searchUsers(repos: Repositories, auth: AuthUser, query: un
   }
   lookups.push(...where.map((w) => store.query({ where: w, limit: 20 })));
   for (const rows of await Promise.all(lookups)) add(rows);
-  return { items: [...found.values()].slice(0, 20).map(userRow) };
+  const rows = [...found.values()].slice(0, 20);
+  const facts = await accessFacts(repos, rows.map((r) => r.id));
+  return { items: rows.map((r) => ({ ...userRow(r), access: accessOf(r, facts) })) };
 }
 
 export async function userDetail(repos: Repositories, auth: AuthUser, uid: string): Promise<AdminUserDetail> {
   await requireAdmin(repos, auth);
   const u = await usersRaw(repos).get(uid);
   if (!u) throw new DomainError("not_found", "User not found.");
-  const [listings, payments, request, meta, buildings] = await Promise.all([
+  const [listings, payments, request, meta, buildings, facts] = await Promise.all([
     propertiesRaw(repos).query({ where: [["ownerId", "==", uid]], limit: 100 }),
     repos.docs<Raw>("planPayments").query({ where: [["uid", "==", uid]], limit: 50 }),
     repos.docs<Raw>("planRequests").get(uid),
     getMeta(repos, uid),
     repos.docs<Raw>("buildings").query({ where: [["ownerId", "==", uid]], limit: 500 }),
+    accessFacts(repos, [uid]),
   ]);
   const caretakers = new Set(buildings.flatMap((b) => Object.entries((b.members ?? {}) as Record<string, unknown>).filter(([, r]) => r === "caretaker").map(([id]) => id)));
   const teamUntil = buildings.map((b) => ms(b.teamUntil)).filter((t): t is number => t !== null);
@@ -59,7 +63,7 @@ export async function userDetail(repos: Repositories, auth: AuthUser, uid: strin
   return {
     planChange: change && { ...change, byName: str(changer?.name) ?? str(changer?.email) },
     team: { caretakers: caretakers.size, until: teamUntil.length ? Math.max(...teamUntil) : null },
-    user: { ...userRow(u), ownerRequest: u.ownerRequest ? ownerRequestRow(u) : null, rejectReason: str(u.rejectReason), banned: meta.banned },
+    user: { ...userRow(u), access: accessOf(u, facts), ownerRequest: u.ownerRequest ? ownerRequestRow(u) : null, rejectReason: str(u.rejectReason), banned: meta.banned },
     listings: listings.map(listingRow).sort(newestFirst((l) => l.publishedAt)),
     payments: payments
       .map((p) => ({
