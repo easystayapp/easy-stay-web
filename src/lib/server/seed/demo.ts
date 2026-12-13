@@ -128,6 +128,7 @@ export async function seedDemoData(repos: Repositories, now = new Date()): Promi
       contactMethod: "both",
       greeting: null,
       notify: { expiryReminders: true, newRating: true, weeklySummary: false },
+      visitSlots: [],
     },
     createdAt: now,
     updatedAt: now,

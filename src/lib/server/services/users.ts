@@ -9,6 +9,7 @@ import type { Repositories } from "../repositories";
 import { sendEvent, sendListingEvent } from "./events";
 import { toMe } from "./mappers";
 import { assertActive } from "./ops/guard";
+import { VISIT_SLOT_OPTIONS, visitSlotsIn } from "@/lib/manage/models";
 
 /** Accounts already ensured in this process, to skip repeat reads. */
 const synced = new Set<string>();
@@ -93,6 +94,13 @@ async function syncListingContacts(repos: Repositories, uid: string, owner: Owne
   );
 }
 
+/** Copies the owner's visit times onto every listing (seekers can only book a time the listing offers). */
+async function syncListingVisitSlots(repos: Repositories, uid: string, slots: string[]) {
+  const listings = await repos.properties.listByOwner(uid);
+  const same = (a: string[] = []) => a.length === slots.length && a.every((s, i) => s === slots[i]);
+  await Promise.all(listings.filter((p) => !same(p.visitSlots)).map((p) => repos.properties.update(p.id, { visitSlots: slots })));
+}
+
 /**
  * Asks to become an owner with name, mobile and property address. EasyStay
  * calls to verify and then sets the role in the Firebase console. The same
@@ -114,6 +122,7 @@ export async function requestOwnerAccess(repos: Repositories, auth: AuthUser, bo
     greeting: null,
     notify: { expiryReminders: true, newRating: true, weeklySummary: false },
     ...user.owner,
+    visitSlots: user.owner?.visitSlots ?? [],
     enabled: true,
     enabledAt: user.owner?.enabledAt ?? now,
     contactPhone: request.phone,
@@ -151,6 +160,13 @@ export async function updateOwnerSettings(
   const user = await requireOwner(repos, auth);
   const next: OwnerSettings = { ...user.owner, notify: { ...user.owner.notify } };
 
+  if (body.visitSlots !== undefined) {
+    if (!Array.isArray(body.visitSlots) || body.visitSlots.some((s) => !(VISIT_SLOT_OPTIONS as readonly string[]).includes(s))) {
+      throw new DomainError("invalid_input", "Choose visit times from the list.", { visitSlots: "invalid" });
+    }
+    next.visitSlots = visitSlotsIn(body.visitSlots);
+  }
+
   if (body.contactPhone !== undefined) next.contactPhone = contactNumber(body.contactPhone);
 
   if (body.whatsappPhone !== undefined) {
@@ -178,5 +194,6 @@ export async function updateOwnerSettings(
   if (next.contactPhone !== user.owner.contactPhone || next.contactMethod !== user.owner.contactMethod) {
     await syncListingContacts(repos, auth.uid, next);
   }
+  if (body.visitSlots !== undefined) await syncListingVisitSlots(repos, auth.uid, next.visitSlots);
   return getMe(repos, auth);
 }

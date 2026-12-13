@@ -38,6 +38,17 @@ export const CONTACT_METHOD_CODES = ["CALL", "WHATSAPP", "BOTH"] as const;
 export type ContactMethodCode = (typeof CONTACT_METHOD_CODES)[number];
 export const VISIT_SLOT_OPTIONS = ["8-10", "10-12", "12-14", "14-16", "16-18", "18-20"] as const;
 
+/** The times a listing takes visits in: its own, or any time 8 am – 8 pm when none are set (firestore.rules agrees). */
+export function offeredVisitSlots(slots: readonly string[] | undefined): string[] {
+  return slots && slots.length > 0 ? [...slots] : [...VISIT_SLOT_OPTIONS];
+}
+
+/** The app's visit times only ("10-12"), in the app's order, each once. */
+export function visitSlotsIn(v: unknown): string[] {
+  const given = new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+  return VISIT_SLOT_OPTIONS.filter((s) => given.has(s));
+}
+
 export interface Location {
   /** The city's canonical name, as the app and the Worker's feeds store it. */
   city: string;

@@ -222,6 +222,8 @@ function buildFields(input: PropertyInput, owner: User & { owner: NonNullable<Us
       whatsapp: input.whatsapp ? normalizeIndianMobile(input.whatsapp) : null,
       method: owner.owner.contactMethod,
     },
+    // Visit times are set once in owner settings (web or app) and copied onto every listing.
+    visitSlots: owner.owner.visitSlots,
     furnishing: input.furnishing,
     food: input.food,
     amenities: input.amenities,

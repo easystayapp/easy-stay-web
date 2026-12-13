@@ -1,4 +1,5 @@
 /** Domain entity → API DTO mapping. The only place DTOs are built. */
+import { offeredVisitSlots } from "@/lib/manage/models";
 import type {
   CardSafety,
   EditableProperty,
@@ -89,6 +90,8 @@ export function toDetail(
     contactChannels: contactChannelsFor(p),
     availableBeds: p.type === "pg" && p.availableBeds != null && p.availableBeds > 0 ? p.availableBeds : null,
     managedInApp: !!p.unitId,
+    visitSlots: offeredVisitSlots(p.visitSlots),
+    ownerId: p.ownerId,
     owner: {
       name: firstName(owner?.displayName ?? "Owner"),
       ...ownerStats,

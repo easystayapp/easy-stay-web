@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Bath, BadgeCheck, BedDouble, Building2, CalendarClock, Car, ChevronLeft, Flag, Heart, Info, MapPin, MessageCircle, Phone, PhoneCall,
+  Bath, BadgeCheck, BedDouble, Building2, CalendarClock, CalendarPlus, Car, ChevronLeft, Flag, Heart, Info, MapPin, MessageCircle, Phone, PhoneCall,
   ShieldCheck, Snowflake, Sofa, User, Users, Utensils, Wallet, Wifi, Zap, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -39,6 +39,8 @@ import type { ContactInfo, PropertyDetail, RatingsResponse } from "@/types/api";
 import { availabilityLabel, formatDate, formatRupees } from "@/lib/domain/format";
 import type { Amenity, ContactChannel } from "@/lib/domain/types";
 import { BlockedNotice } from "@/components/property/blocked-notice";
+import { BookVisitDialog, VisitStatus, VisitStatusDialog, takesVisits, useMyVisit, visitButtonLabel } from "@/components/property/visit-booking";
+import { visitIsOpen } from "@/lib/manage/community";
 
 const AMENITY_ICON: Record<Amenity, LucideIcon> = { wifi: Wifi, ac: Snowflake, parking: Car, attached_bath: Bath };
 
@@ -60,7 +62,9 @@ export function PropertyDetails() {
   const [contact, setContact] = useState<ContactInfo | null>(null);
   const [busy, setBusy] = useState<ContactChannel | null>(null);
   const [reporting, setReporting] = useState(false);
+  const [visitDialog, setVisitDialog] = useState<"book" | "status" | null>(null);
   const viewed = useRef(false);
+  const visit = useMyVisit(p);
 
   useEffect(() => {
     let cancelled = false;
@@ -126,6 +130,14 @@ export function PropertyDetails() {
   const canCall = p.contactChannels.includes("call");
   const canWa = p.contactChannels.includes("whatsapp");
   const saved = isSaved(p.id);
+  const openVisit = visit && visitIsOpen(visit) ? visit : null;
+  /** The visit button shows while the listing takes visits, or while the person has one open here. */
+  const showVisit = !p.viewerIsOwner && (!!openVisit || takesVisits(p));
+  const bookVisit = async () => {
+    if (openVisit) return setVisitDialog("status");
+    if (!(await requireLogin({ title: "Log in to book a visit", subtitle: "Pick a time that suits you. The owner confirms or suggests another." }))) return;
+    setVisitDialog("book");
+  };
 
   /** Headline numbers in the highlights card. */
   const stats: [LucideIcon, string, string][] = [
@@ -195,9 +207,22 @@ export function PropertyDetails() {
 
   const contactButtons = () =>
     !live ? (
-      soldOutPanel
+      <>
+        {openVisit && <VisitStatus v={openVisit} propertyId={p.id} />}
+        {soldOutPanel}
+      </>
     ) : (
       <>
+        {openVisit ? (
+          <VisitStatus v={openVisit} propertyId={p.id} />
+        ) : (
+          showVisit && (
+            <Button size="lg" block onClick={bookVisit}>
+              <CalendarPlus aria-hidden className="size-5" />
+              Book a visit
+            </Button>
+          )
+        )}
         {canWa && (
           <Button variant="whatsapp" size="lg" block loading={busy === "whatsapp"} onClick={() => connect("whatsapp")}>
             {busy !== "whatsapp" && <MessageCircle aria-hidden className="size-5" />}
@@ -480,23 +505,47 @@ export function PropertyDetails() {
               <span className="text-[19px] font-extrabold text-brand">{formatRupees(p.rent)}</span>
               <span className="text-[11px] font-semibold text-muted-foreground">per month</span>
             </div>
-            {canWa && (
-              <Button variant="whatsapp" size="lg" className="h-12 min-w-0 flex-1 px-3" loading={busy === "whatsapp"} onClick={() => connect("whatsapp")}>
-                {busy !== "whatsapp" && <MessageCircle aria-hidden className="size-5" />}
-                WhatsApp
-              </Button>
-            )}
-            {canCall && (
-              <Button variant={canWa ? "outline" : "primary"} size="lg" className="h-12 min-w-0 flex-1 px-3" loading={busy === "call"} onClick={() => connect("call")}>
-                {busy !== "call" && <Phone aria-hidden className="size-5" />}
-                Call
-              </Button>
+            {showVisit ? (
+              <>
+                {/* With a visit button, WhatsApp and Call shrink to icons so all three fit. */}
+                <Button variant={openVisit ? "outline" : "primary"} size="lg" className="h-12 min-w-0 flex-1 px-3" onClick={bookVisit}>
+                  {!openVisit && <CalendarPlus aria-hidden className="size-5" />}
+                  {visitButtonLabel(openVisit)}
+                </Button>
+                {canWa && (
+                  <Button variant="whatsapp" size="icon-lg" aria-label="WhatsApp owner" className="shrink-0" loading={busy === "whatsapp"} onClick={() => connect("whatsapp")}>
+                    {busy !== "whatsapp" && <MessageCircle aria-hidden className="size-5" />}
+                  </Button>
+                )}
+                {canCall && (
+                  <Button variant="outline" size="icon-lg" aria-label="Call owner" className="shrink-0" loading={busy === "call"} onClick={() => connect("call")}>
+                    {busy !== "call" && <Phone aria-hidden className="size-5" />}
+                  </Button>
+                )}
+              </>
+            ) : (
+              <>
+                {canWa && (
+                  <Button variant="whatsapp" size="lg" className="h-12 min-w-0 flex-1 px-3" loading={busy === "whatsapp"} onClick={() => connect("whatsapp")}>
+                    {busy !== "whatsapp" && <MessageCircle aria-hidden className="size-5" />}
+                    WhatsApp
+                  </Button>
+                )}
+                {canCall && (
+                  <Button variant={canWa ? "outline" : "primary"} size="lg" className="h-12 min-w-0 flex-1 px-3" loading={busy === "call"} onClick={() => connect("call")}>
+                    {busy !== "call" && <Phone aria-hidden className="size-5" />}
+                    Call
+                  </Button>
+                )}
+              </>
             )}
           </>
         )}
       </div>
 
       {reporting && <ReportDialog propertyId={p.id} onClose={() => setReporting(false)} />}
+      {visitDialog === "book" && <BookVisitDialog p={p} onClose={() => setVisitDialog(null)} />}
+      {visitDialog === "status" && openVisit && <VisitStatusDialog v={openVisit} p={p} onClose={() => setVisitDialog(null)} />}
 
       {contact && (
         <ContactSheet
