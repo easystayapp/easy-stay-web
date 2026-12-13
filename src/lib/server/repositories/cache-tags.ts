@@ -17,7 +17,7 @@ import { PATHS, type DocStore, type Repositories } from "./types";
 export function tagsForDoc(path: string, id: string): string[] {
   switch (path) {
     case PATHS.safety:
-      return [TAGS.listing(id)];
+      return [TAGS.listing(id), TAGS.safety];
     case COLLECTIONS.properties:
       return [TAGS.listings, TAGS.listing(id)];
     case COLLECTIONS.users:

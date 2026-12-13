@@ -23,6 +23,7 @@ import { toCard } from "../mappers";
 import { randomUUID } from "node:crypto";
 import { PATHS, getPrivateStorage, type Repositories } from "../../repositories";
 import { assertActive, audit, notify, patchMeta, requireAdmin, requireVerifiedEmail } from "./guard";
+import { cacheEnabled, cachedRead, TAGS } from "../../cache";
 
 const MAX_DOC_BYTES = 10 * 1024 * 1024;
 const DOC_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
@@ -109,15 +110,43 @@ export async function myVerifications(repos: Repositories, auth: AuthUser) {
   return rows.map(({ files: _f, ...rest }) => rest);
 }
 
-/** Public safety badge for one listing. */
-export async function getSafety(repos: Repositories, propertyId: string) {
-  return safetyBadge(await safetyStore(repos).get(propertyId), Date.now());
+/** Up to this many safety documents are kept as one shared cache entry. */
+const SHARED_SAFETY_MAX = 5000;
+/** Fallback lifetime of that entry, in case an invalidation is lost. */
+const SAFETY_REVALIDATE_S = 3600;
+let safetyTooBigUntil = 0;
+
+/**
+ * Every listing's safety facts from the shared cache (tag `safety`, expired by any write to
+ * them), so a page of cards or the Women-First filter costs no reads. Null when the shared cache
+ * is off or can't hold them all: callers then read Firestore as before. Badges are worked out
+ * from these afterwards, as they depend on the time.
+ */
+async function sharedSafety(repos: Repositories): Promise<Map<string, PropertySafety> | null> {
+  if (!cacheEnabled() || safetyTooBigUntil > Date.now()) return null;
+  const rows = await cachedRead(
+    {
+      key: ["safety", "v1"],
+      tags: [TAGS.safety],
+      revalidate: SAFETY_REVALIDATE_S,
+      onTooBig: () => (safetyTooBigUntil = Date.now() + 10 * 60_000),
+    },
+    () => safetyStore(repos).query({ limit: SHARED_SAFETY_MAX + 1 }),
+  );
+  return rows.length > SHARED_SAFETY_MAX ? null : new Map(rows.map((s) => [s.id, s]));
 }
 
-/** Batched badge lookup for lists: one getAll, not N reads. */
+/** Public safety badge for one listing. */
+export async function getSafety(repos: Repositories, propertyId: string) {
+  const all = await sharedSafety(repos);
+  return safetyBadge(all ? (all.get(propertyId) ?? null) : await safetyStore(repos).get(propertyId), Date.now());
+}
+
+/** Batched badge lookup for lists: the shared copy, or one getAll, never N reads. */
 export async function getSafetyMany(repos: Repositories, ids: string[]) {
   if (!ids.length) return {};
-  const rows = await safetyStore(repos).getMany(ids);
+  const all = await sharedSafety(repos);
+  const rows = all ? ids.map((id) => all.get(id)).filter((s): s is PropertySafety => !!s) : await safetyStore(repos).getMany(ids);
   return Object.fromEntries(rows.map((s) => [s.id, safetyBadge(s, Date.now())]));
 }
 
@@ -129,7 +158,11 @@ export async function cardsWithSafety(repos: Repositories, list: Property[]): Pr
 
 /** Ids of every listing with a current Women-First verification (one range query). */
 export async function womenFirstIds(repos: Repositories): Promise<Set<string>> {
-  const rows = await safetyStore(repos).query({ where: [["womenFirstUntil", ">", Date.now()]], limit: 2000 });
+  const now = Date.now();
+  const all = await sharedSafety(repos);
+  const rows = all
+    ? [...all.values()].filter((s) => typeof s.womenFirstUntil === "number" && s.womenFirstUntil > now)
+    : await safetyStore(repos).query({ where: [["womenFirstUntil", ">", now]], limit: 2000 });
   return new Set(rows.filter((s) => !s.hidden).map((s) => s.id));
 }
 

@@ -34,7 +34,7 @@ it("expires an owner, a listing's ratings, safety facts and the catalog", async 
   await repos.docs(PATHS.safety).merge("p1", { hidden: true });
   await repos.batch([{ op: "merge", path: PATHS.safety, id: "p2", data: { hidden: false } }]);
   await repos.content.putDoc("welcome", { roles: [] });
-  expect(expired).toEqual([["owner:u1"], ["listing:p1"], ["listing:p2"], ["catalog"]]);
+  expect(expired).toEqual([["owner:u1"], ["listing:p1", "safety"], ["listing:p2", "safety"], ["catalog"]]);
 });
 
 it("expires tags for generic writes to listings, users and reviews (admin tools)", async () => {

@@ -7,6 +7,7 @@
  *   owner:{uid}   an owner as shown on their listings (name, join date, their listings' stats)
  *   ratings:{id}  one listing's public ratings
  *   catalog       cities, home sections, welcome cards, greetings
+ *   safety        every listing's safety facts (badges on cards, the Women-First filter)
  */
 
 export type Data = Record<string, unknown> | undefined;
@@ -22,7 +23,7 @@ export type Write =
   | { kind: "content"; id: string };
 
 /** Same as the website's TAG_PATTERN; a tag with any other id is left to the cache's fallback lifetime. */
-export const TAG_PATTERN = /^(?:listings|catalog|(?:listing|owner|ratings):[A-Za-z0-9_-]{1,128})$/;
+export const TAG_PATTERN = /^(?:listings|catalog|safety|(?:listing|owner|ratings):[A-Za-z0-9_-]{1,128})$/;
 
 /** View counters, bumped on every page view; nothing cached shows them. */
 const PROPERTY_COUNTERS = new Set(["totalViews", "periodViews", "dailyViews"]);
@@ -74,7 +75,7 @@ export function tagsFor(w: Write, before: Data, after: Data): string[] {
       for (const pid of [str(before?.propertyId), str(after?.propertyId)]) if (pid) tags.push(`ratings:${pid}`);
       break;
     case "safety":
-      if (changedExcept(before, after, new Set())) tags.push(`listing:${w.id}`);
+      if (changedExcept(before, after, new Set())) tags.push(`listing:${w.id}`, "safety");
       break;
     case "city":
       // City names are written into every listing the website reads.

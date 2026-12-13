@@ -49,8 +49,8 @@ export const CANDIDATES_TTL_MS = 30_000;
 
 /** Lists up to this long go through the shared cache (tag `listings`); longer ones are read here. */
 export const SHARED_CANDIDATES_MAX = 1000;
-/** Fallback lifetime of the shared list, in case an invalidation is lost. */
-const CANDIDATES_REVALIDATE_S = 300;
+/** Fallback lifetime of the shared list, in case an invalidation is lost (each refresh reads it all). */
+const CANDIDATES_REVALIDATE_S = 3600;
 /** After a list was too big to share, how long to keep it per instance before trying again. */
 const TOO_BIG_RETRY_MS = 10 * 60_000;
 
