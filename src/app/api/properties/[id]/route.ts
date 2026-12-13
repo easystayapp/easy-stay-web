@@ -3,6 +3,10 @@ import { deleteProperty, getPropertyDetail, updateProperty } from "@/lib/server/
 
 type P = { id: string };
 
+/**
+ * Not shared-cacheable: the owner sees their own paused, expired or blocked listing here, with
+ * `viewerIsOwner` and the block reason, and everyone else gets "not found". So it stays private.
+ */
 export const GET = route<P>(async (ctx, { id }) => getPropertyDetail(ctx.repos, id, ctx.auth));
 
 /** Body: { input: PropertyInput } */

@@ -1,0 +1,31 @@
+version: 2
+mode: "update"
+baseline_artifacts:
+  model: "architecture/current-state (rendered as architecture/current-state.html; generated 2026-12-11 by architect-init)"
+changes:
+  added_elements: ["tenant", "owner-app", "admin-app", "owner-gate", "owner-listings-ui", "manage-ui", "premium-ui", "owner-data-layer", "owner-worker-relay", "seeker-actions-ui", "my-stay-ui", "web-data-layer", "web-worker-relay", "fcm"]
+  removed_elements: ["host-router", "owner-tools-ui", "client-auth", "user-api", "auth-verifier", "domain-services", "repositories"]
+  changed_elements:
+    - { id: "web-app", changed_fields: ["name", "description", "responsibility", "technology"] }
+    - { id: "android-app", changed_fields: ["name", "description", "technology", "confidence"] }
+    - { id: "admin-console-ui", changed_fields: ["parent_id", "description"] }
+    - { id: "admin-api", changed_fields: ["parent_id", "name", "description"] }
+    - { id: "public-site-ui", changed_fields: ["description"] }
+    - { id: "easystay-admin", changed_fields: ["name", "description"] }
+    - { id: "owner", changed_fields: ["name", "description"] }
+    - { id: "cloud-firestore", changed_fields: ["description", "owned_data"] }
+    - { id: "cloudflare-r2", changed_fields: ["description"] }
+    - { id: "easystay-worker", changed_fields: ["description", "owned_data", "confidence"] }
+    - { id: "easystay-web", changed_fields: ["description", "technology"] }
+  added_relationships: ["r-tenant-web", "r-tenant-android", "r-worker-r2", "r-worker-fcm", "r-fcm-android", "r-tenant-webapp", "r-owner-ownerapp", "r-admin-adminapp", "r-ownerapp-firestore", "r-ownerapp-worker", "r-ownerapp-auth", "r-adminapp-firestore", "r-adminapp-auth"]
+  removed_relationships: ["r-owner-webapp", "r-admin-webapp", "r-webapp-r2", "r-seeker-router", "r-owner-router", "r-admin-router", "r-router-public", "r-router-owner", "r-router-admin", "r-public-client", "r-owner-client", "r-admin-client", "r-client-userapi", "r-client-adminapi", "r-client-fbauth", "r-userapi-verifier", "r-adminapi-verifier", "r-verifier-fbauth", "r-userapi-services", "r-adminapi-services", "r-services-repos", "r-services-worker", "r-repos-firestore", "r-repos-r2"]
+  changed_relationships:
+    - { id: "r-webapp-firestore", changed_fields: ["label", "data_objects"] }
+    - { id: "r-webapp-worker", changed_fields: ["label", "interaction_type", "sync_async"] }
+  added_views: ["component-owner-app", "component-admin-app"]
+  removed_views: []
+notes:
+  - "android-app keeps its ID: the Flutter app replaces the native Android app as the same 'EasyStay mobile app' concept (name changed, ID stable on purpose)."
+  - "web-app keeps its ID: apps/web is the successor of the single deployment (same Vercel project)."
+  - "The single web deployment splits into three apps; the host router goes away."
+  - "Web writes move from Admin SDK services to the client SDK under the shared rules; R2 is reached only through the Worker."

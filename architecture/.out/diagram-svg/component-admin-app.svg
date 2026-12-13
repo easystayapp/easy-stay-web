@@ -1,0 +1,63 @@
+<svg viewBox="0 0 944 620" width="944" height="620" xmlns="http://www.w3.org/2000/svg" data-routing-version="2">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="var(--color-border-strong)" />
+    </marker>
+  </defs>
+  <rect x="366.6" y="130.0" width="420.0" height="308.0" rx="14" fill="var(--color-bg-sidebar)" stroke="var(--color-border-default)" stroke-width="1" stroke-dasharray="4 4" />
+  <text x="382.6" y="152.0" font-size="11" fill="var(--color-text-tertiary)" font-weight="700" letter-spacing="0.08em">Admin App (apps/admin) [Container Boundary]</text>
+  <g data-relationship-id="r-admin-console" data-view-id="component-admin-app" data-target-label="Operate">
+    <path d="M 298.6 198.0 L 316.6 198.0 Q 326.6 198.0 326.6 208.0 L 326.6 335.0 Q 326.6 345.0 336.6 345.0 L 394.6 345.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 298.6 198.0 L 316.6 198.0 Q 326.6 198.0 326.6 208.0 L 326.6 335.0 Q 326.6 345.0 336.6 345.0 L 394.6 345.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-console-adminapi" data-view-id="component-admin-app" data-target-label="fetch with Bearer ID token">
+    <path d="M 484.6 300.0 L 484.6 290.5 Q 484.6 281.0 494.1 281.0 L 502.5 281.0 Q 512.0 281.0 512.0 271.5 L 512.0 262.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 484.6 300.0 L 484.6 290.5 Q 484.6 281.0 494.1 281.0 L 502.5 281.0 Q 512.0 281.0 512.0 271.5 L 512.0 262.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-adminapi-firestore" data-view-id="component-admin-app" data-target-label="superAdmin check, then guide's writes">
+    <path d="M 394.6 208.0 L 378.6 208.0 Q 368.6 208.0 368.6 218.0 L 368.6 428.0 Q 368.6 438.0 378.6 438.0 L 487.0 438.0 Q 496.0 438.0 496.0 447.0 L 496.0 456.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 394.6 208.0 L 378.6 208.0 Q 368.6 208.0 368.6 218.0 L 368.6 428.0 Q 368.6 438.0 378.6 438.0 L 487.0 438.0 Q 496.0 438.0 496.0 447.0 L 496.0 456.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-adminapi-auth" data-view-id="component-admin-app" data-target-label="verifyIdToken">
+    <path d="M 629.3 208.0 L 638.3 208.0 Q 647.3 208.0 647.3 217.0 L 647.3 323.0 Q 647.3 333.0 657.3 333.0 L 760.7 333.0 Q 770.7 333.0 770.7 343.0 L 770.7 456.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 629.3 208.0 L 638.3 208.0 Q 647.3 208.0 647.3 217.0 L 647.3 323.0 Q 647.3 333.0 657.3 333.0 L 760.7 333.0 Q 770.7 333.0 770.7 343.0 L 770.7 456.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g class="diagram-node" data-element="sage" data-element-id="easystay-admin" data-view-id="component-admin-app" data-target-label="EasyStay Team (super admin)">
+    <rect x="64.0" y="144.0" width="234.6" height="108.0" rx="12" fill="var(--color-element-sage-fill)" stroke="var(--color-element-sage)" stroke-width="2" />
+    <path d="M 76.0 144.0 H 286.6 Q 298.6 144.0 298.6 156.0 V 163.0 H 64.0 V 156.0 Q 64.0 144.0 76.0 144.0 Z" data-node-header="true" fill="var(--color-element-sage)" fill-opacity="0.18" />
+    <text x="181.3" y="154.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Person</text>
+    <text x="181.3" y="196.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">EasyStay Team (super</text>
+    <text x="181.3" y="214.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">admin)</text>
+    <text x="181.3" y="232.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Team member with users.supe…</text>
+  </g>
+  <g class="diagram-node" data-element="teal" data-element-id="admin-console-ui" data-view-id="component-admin-app" data-target-label="Admin Screens">
+    <rect x="394.6" y="300.0" width="180.0" height="90.0" rx="12" fill="var(--color-element-teal-fill)" stroke="var(--color-element-teal)" stroke-width="2" />
+    <path d="M 406.6 300.0 H 562.6 Q 574.6 300.0 574.6 312.0 V 319.0 H 394.6 V 312.0 Q 394.6 300.0 406.6 300.0 Z" data-node-header="true" fill="var(--color-element-teal)" fill-opacity="0.18" />
+    <text x="484.6" y="310.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Component</text>
+    <text x="484.6" y="352.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Admin Screens</text>
+    <text x="484.6" y="370.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">React</text>
+  </g>
+  <g class="diagram-node" data-element="teal" data-element-id="admin-api" data-view-id="component-admin-app" data-target-label="Admin API (superAdmin-checked)">
+    <rect x="394.6" y="154.0" width="234.6" height="108.0" rx="12" fill="var(--color-element-teal-fill)" stroke="var(--color-element-teal)" stroke-width="2" />
+    <path d="M 406.6 154.0 H 617.3 Q 629.3 154.0 629.3 166.0 V 173.0 H 394.6 V 166.0 Q 394.6 154.0 406.6 154.0 Z" data-node-header="true" fill="var(--color-element-teal)" fill-opacity="0.18" />
+    <text x="512.0" y="164.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Component</text>
+    <text x="512.0" y="206.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Admin API</text>
+    <text x="512.0" y="224.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">(superAdmin-checked)</text>
+    <text x="512.0" y="242.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Next.js Route Handlers, fir…</text>
+  </g>
+  <g class="diagram-node" data-element="ochre" data-element-id="cloud-firestore" data-view-id="component-admin-app" data-target-label="Cloud Firestore (easy-stay-b8014)">
+    <rect x="378.6" y="456.0" width="234.6" height="108.0" rx="12" fill="var(--color-element-ochre-fill)" stroke="var(--color-element-ochre)" stroke-width="2" />
+    <path d="M 390.6 456.0 H 601.3 Q 613.3 456.0 613.3 468.0 V 475.0 H 378.6 V 468.0 Q 378.6 456.0 390.6 456.0 Z" data-node-header="true" fill="var(--color-element-ochre)" fill-opacity="0.18" />
+    <text x="496.0" y="466.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">External System</text>
+    <text x="496.0" y="508.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Cloud Firestore</text>
+    <text x="496.0" y="526.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">(easy-stay-b8014)</text>
+    <text x="496.0" y="544.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Cloud Firestore + Security …</text>
+  </g>
+  <g class="diagram-node" data-element="ochre" data-element-id="firebase-auth" data-view-id="component-admin-app" data-target-label="Firebase Authentication">
+    <rect x="649.3" y="456.0" width="242.8" height="90.0" rx="12" fill="var(--color-element-ochre-fill)" stroke="var(--color-element-ochre)" stroke-width="2" />
+    <path d="M 661.3 456.0 H 880.0 Q 892.0 456.0 892.0 468.0 V 475.0 H 649.3 V 468.0 Q 649.3 456.0 661.3 456.0 Z" data-node-header="true" fill="var(--color-element-ochre)" fill-opacity="0.18" />
+    <text x="770.7" y="466.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">External System</text>
+    <text x="770.7" y="508.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Firebase Authentication</text>
+    <text x="770.7" y="526.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Firebase Auth</text>
+  </g>
+</svg>

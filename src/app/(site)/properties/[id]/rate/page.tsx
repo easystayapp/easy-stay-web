@@ -40,6 +40,8 @@ function RateForm({ id }: { id: string }) {
           setScores(s);
           setRelation(r.rating.relation);
           setReview(r.rating.review);
+        } else if (r.basis === "tenant") {
+          setRelation("living");
         }
       })
       .catch((e) => setError(errorMessage(e)));
@@ -147,7 +149,11 @@ function RateForm({ id }: { id: string }) {
       </Field>
 
       <p className="text-xs leading-relaxed text-muted-foreground">
-        You can rate because you contacted this owner through EasyStay. Your name shows as first name only; your number is never shown.
+        {data.basis === "tenant"
+          ? "You can rate because you are, or were, a tenant linked to this place in the EasyStay app."
+          : "You can rate because you contacted this owner through EasyStay."}{" "}
+        Your name shows as first name only; your number is never shown.
+        {data.basis === "tenant" && " A rating saved after a month's stay with rent paid shows as “Verified tenant”. Rated earlier? Save it again then."}
       </p>
       {error && <ErrorNote>{error}</ErrorNote>}
 
@@ -164,7 +170,7 @@ function RateForm({ id }: { id: string }) {
 export default function RatePropertyPage() {
   const { id } = useParams<{ id: string }>();
   return (
-    <RequireAuth title="Log in to rate this property" subtitle="Ratings come only from people who contacted the owner.">
+    <RequireAuth title="Log in to rate this property" subtitle="Ratings come only from people who contacted the owner, and from its tenants.">
       {() => <RateForm id={id} />}
     </RequireAuth>
   );

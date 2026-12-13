@@ -1,6 +1,6 @@
 "use client";
 
-import { Heart, MapPin } from "lucide-react";
+import { Heart, MapPin, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useSaved } from "@/hooks/use-saved";
@@ -77,12 +77,20 @@ export function PropertyCard({ p, imageHeight = "h-[180px]" }: { p: Card; imageH
       <div className={cx("relative", imageHeight)}>
         <PhotoSlider photos={p.photos} alt={p.title} seed={p.id} className="size-full" playing={hovered || focused} />
         {/* Info, not an action: flat translucent label with a status dot */}
-        <span className="pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-ink/55 py-1 pr-2.5 pl-2 text-[11px] leading-none font-semibold text-white backdrop-blur-sm">
-          <span
-            aria-hidden
-            className={cx("size-1.5 rounded-full", avail === "Available now" ? "bg-emerald-400" : "bg-amber-400")}
-          />
-          {avail}
+        <span className="pointer-events-none absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
+          {p.featured && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-white py-1 pr-2.5 pl-2 text-[11px] leading-none font-bold text-brand-dark shadow-sm">
+              <Sparkles aria-hidden className="size-3" />
+              Featured
+            </span>
+          )}
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-ink/55 py-1 pr-2.5 pl-2 text-[11px] leading-none font-semibold text-white backdrop-blur-sm">
+            <span
+              aria-hidden
+              className={cx("size-1.5 rounded-full", avail === "Available now" ? "bg-emerald-400" : "bg-amber-400")}
+            />
+            {avail}
+          </span>
         </span>
         {/* Action: solid round button that reacts to hover and press */}
         <SaveButton

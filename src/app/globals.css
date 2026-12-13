@@ -224,3 +224,80 @@ html {
     transform: none;
   }
 }
+
+/* -------------------------------------------------------------------------
+ * Admin console (admin.easystay.in): EasyStay glass, split 60-30-10.
+ *   60%  frosted white: cards and panels (admin-card) over a warm canvas.
+ *   30%  blush glass and ink: sidebar, top bar, selected states, text.
+ *   10%  brand red: main actions, the active marker, urgent counts.
+ * Status colours (ok, warn, info) stay small and only label state.
+ * Every text surface is at least 70% opaque so contrast holds over the glows.
+ * ------------------------------------------------------------------------- */
+
+/* A denser type scale for the admin, one step under the public site. Set on body so the
+   pop-ups portalled out of the shell (menu drawer, search, popovers) shrink with it. */
+body:has(.admin-ui) {
+  font-size: 0.875rem; /* 14px for text with no size of its own */
+  --text-xs: 0.71875rem; /* 11.5px */
+  --text-sm: 0.8125rem; /* 13px */
+  --text-base: 0.875rem; /* 14px */
+  --text-lg: 1rem; /* 16px */
+  --text-xl: 1.125rem; /* 18px */
+  --text-2xl: 1.3125rem; /* 21px */
+  --text-4xl: 1.875rem; /* 30px */
+}
+
+/* The warm canvas the glass frosts: blush base with soft coral and peach light. */
+@utility admin-canvas {
+  background-color: #fbf4f5;
+  background-image:
+    radial-gradient(42rem 30rem at 92% 4%, rgb(255 77 99 / 0.26), transparent 65%),
+    radial-gradient(38rem 28rem at 2% 30%, rgb(251 227 230 / 0.95), transparent 62%),
+    radial-gradient(46rem 34rem at 70% 100%, rgb(246 234 224 / 0.95), transparent 64%),
+    radial-gradient(30rem 24rem at 30% 92%, rgb(214 40 67 / 0.1), transparent 62%);
+}
+
+/* 30%: blush glass for the frame (sidebar, top bar). */
+@utility admin-chrome {
+  background-color: rgb(255 241 242 / 0.7);
+  border: 1px solid rgb(255 255 255 / 0.85);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    0 18px 40px -26px rgb(168 30 51 / 0.35);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
+}
+
+/* 60%: frosted white cards and panels. */
+@utility admin-card {
+  background-color: rgb(255 255 255 / 0.74);
+  border: 1px solid rgb(255 255 255 / 0.9);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255),
+    0 1px 2px rgb(30 27 31 / 0.04),
+    0 16px 36px -24px rgb(168 30 51 / 0.28);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+}
+
+/* A quieter well inside a card: table heads, footers, nested notes. */
+@utility admin-well {
+  background-color: rgb(255 241 242 / 0.55);
+}
+
+/* Floating layers: the command palette, the sign-in card, the phone menu. */
+@utility admin-float {
+  background-color: rgb(255 255 255 / 0.88);
+  border: 1px solid rgb(255 255 255 / 0.95);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255),
+    0 30px 70px -24px rgb(168 30 51 / 0.35);
+  -webkit-backdrop-filter: blur(28px) saturate(170%);
+  backdrop-filter: blur(28px) saturate(170%);
+}
+
+/* Form controls: near-solid so typed text keeps full contrast. */
+@utility admin-field {
+  background-color: rgb(255 255 255 / 0.9);
+  border: 1px solid var(--color-line-2);
+}

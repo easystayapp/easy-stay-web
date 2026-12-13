@@ -23,7 +23,7 @@ import type {
   OwnerListingsResponse,
   FeaturedStay,
   OwnerSettingsUpdate,
-  OwnerToolsRequest,
+  OwnerRequestInput,
   ProfileUpdate,
   PropertyDetail,
   PropertyStats,
@@ -66,19 +66,15 @@ export class ApiError extends Error {
 
 async function authHeader(): Promise<Record<string, string>> {
   if (!firebaseConfigured()) return {};
-  const user = firebaseAuth().currentUser;
+  const auth = firebaseAuth();
+  // On a fresh page load the saved sign-in is restored a moment after the first requests are made.
+  // Without this wait they go out anonymous, e.g. an owner isn't recognised on their own listing.
+  await auth.authStateReady();
+  const user = auth.currentUser;
   return user ? { Authorization: `Bearer ${await user.getIdToken()}` } : {};
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const headers: Record<string, string> = await authHeader();
-  let payload: BodyInit | undefined;
-  if (body instanceof FormData) payload = body;
-  else if (body !== undefined) {
-    headers["Content-Type"] = "application/json";
-    payload = JSON.stringify(body);
-  }
-  const res = await fetch(path, { method, headers, body: payload, cache: "no-store" });
+async function parsed<T>(res: Response): Promise<T> {
   const json = await res.json().catch(() => null);
   if (!res.ok) {
     const e = json?.error;
@@ -87,26 +83,74 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return json as T;
 }
 
+/** Everything that depends on who is asking, and every write: sent as the signed-in person and never cached. */
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = await authHeader();
+  let payload: BodyInit | undefined;
+  if (body instanceof FormData) payload = body;
+  else if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    payload = JSON.stringify(body);
+  }
+  return parsed<T>(await fetch(path, { method, headers, body: payload, cache: "no-store" }));
+}
+
+/**
+ * A public read that is the same for everyone (the server's `publicRoute`). No sign-in is sent
+ * and the browser's normal cache applies, so the response's Cache-Control decides how long the
+ * browser and the CDN may reuse it. Only for the routes listed under "public" below.
+ */
+async function publicGet<T>(path: string): Promise<T> {
+  return parsed<T>(await fetch(path, { method: "GET" }));
+}
+
+/* After rating a place, the person's own looks at its ratings skip every cache, so their rating is there. */
+const RATED_FRESH_MS = 10 * 60_000;
+const ratedKey = (id: string) => `es.rated.${id}`;
+function markRated(id: string) {
+  try {
+    sessionStorage.setItem(ratedKey(id), String(Date.now()));
+  } catch {
+    // No storage (private mode, server render): the cached list catches up within a minute or so.
+  }
+}
+function justRated(id: string): boolean {
+  try {
+    const at = Number(sessionStorage.getItem(ratedKey(id)));
+    return at > 0 && Date.now() - at < RATED_FRESH_MS;
+  } catch {
+    return false;
+  }
+}
+
 const enc = encodeURIComponent;
 
 export const api = {
-  /* public */
-  search: (f: SearchFilters) => request<SearchResponse>("GET", `/api/properties?${serializeFilters(f)}`),
+  /* public: the same for every visitor, cached briefly by the browser and the CDN */
+  search: (f: SearchFilters) => publicGet<SearchResponse>(`/api/properties?${serializeFilters(f)}`),
   suggestions: (q: string, city: string) =>
-    request<{ items: Suggestion[] }>("GET", `/api/properties/suggestions?q=${enc(q)}&city=${enc(city)}`),
-  topOwners: (city: string) => request<{ items: TopOwner[] }>("GET", `/api/owners/top?city=${enc(city)}`),
-  featured: (city: string) => request<{ items: FeaturedStay[] }>("GET", `/api/properties/featured?city=${enc(city)}`),
+    publicGet<{ items: Suggestion[] }>(`/api/properties/suggestions?q=${enc(q)}&city=${enc(city)}`),
+  topOwners: (city: string) => publicGet<{ items: TopOwner[] }>(`/api/owners/top?city=${enc(city)}`),
+  featured: (city: string) => publicGet<{ items: FeaturedStay[] }>(`/api/properties/featured?city=${enc(city)}`),
+  ratings: (id: string) =>
+    justRated(id)
+      ? request<RatingsResponse>("GET", `/api/properties/${enc(id)}/ratings?fresh=${Date.now()}`)
+      : publicGet<RatingsResponse>(`/api/properties/${enc(id)}/ratings`),
+
+  /* a listing: its owner sees more than a visitor does, so it is asked as the signed-in person */
   property: (id: string) => request<PropertyDetail>("GET", `/api/properties/${enc(id)}`),
   recordView: (id: string, deviceId: string) =>
     request<{ counted: boolean }>("POST", `/api/properties/${enc(id)}/views`, { deviceId }),
-  ratings: (id: string) => request<RatingsResponse>("GET", `/api/properties/${enc(id)}/ratings`),
 
   /* seeker */
   contact: (id: string, channel: ContactChannel) =>
     request<ContactInfo>("POST", `/api/properties/${enc(id)}/contact`, { channel }),
   myRating: (id: string) => request<MyRatingResponse>("GET", `/api/properties/${enc(id)}/ratings/mine`),
-  rate: (id: string, input: RatingInput) =>
-    request<MyRatingResponse>("PUT", `/api/properties/${enc(id)}/ratings`, input),
+  rate: async (id: string, input: RatingInput) => {
+    const saved = await request<MyRatingResponse>("PUT", `/api/properties/${enc(id)}/ratings`, input);
+    markRated(id);
+    return saved;
+  },
   savedIds: () => request<{ ids: string[] }>("GET", "/api/me/saved?ids=1"),
   saved: () => request<{ items: SavedItem[] }>("GET", "/api/me/saved"),
   save: (id: string) => request<{ ok: true }>("PUT", `/api/me/saved/${enc(id)}`),
@@ -149,7 +193,7 @@ export const api = {
   /* account */
   me: () => request<Me>("GET", "/api/me"),
   updateProfile: (body: ProfileUpdate) => request<Me>("PATCH", "/api/me", body),
-  enableOwnerTools: (body: OwnerToolsRequest) => request<Me>("POST", "/api/me/owner-tools", body),
+  requestOwner: (body: OwnerRequestInput) => request<Me>("POST", "/api/me/owner-tools", body),
   disableOwnerTools: () => request<Me>("DELETE", "/api/me/owner-tools"),
   updateOwnerSettings: (body: OwnerSettingsUpdate) => request<Me>("PATCH", "/api/me/owner-settings", body),
 
@@ -194,7 +238,7 @@ function firebaseErrorMessage(code: string): string {
     "auth/cancelled-popup-request": "Sign-in was cancelled.",
     "auth/popup-blocked": "Your browser blocked the sign-in window. Allow pop-ups and try again.",
     "auth/too-many-requests": "Too many attempts. Please wait a few minutes and try again.",
-    "auth/account-exists-with-different-credential": "This email is already used by another EasyStay account.",
+    "auth/account-exists-with-different-credential": "This email already has an EasyStay account. Try the other sign-in button (Google or Apple).",
     "auth/unauthorized-domain": "Sign-in isn't allowed on this domain yet. Add it under Firebase Authentication → Settings → Authorized domains.",
     "auth/network-request-failed": "Network error. Check your connection and try again.",
   };

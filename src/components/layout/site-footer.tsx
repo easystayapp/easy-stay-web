@@ -60,13 +60,18 @@ export function SiteFooter() {
 
         <Column title="For owners">
           <li>
-            <Link href={ownerOn ? "/my-listings/new" : "/owner"} className={linkClass}>
+            <Link href={ownerOn ? "/manage/listings/new" : "/owner"} className={linkClass}>
               List your property
             </Link>
           </li>
           {ownerOn && (
             <li>
-              <Link href="/my-listings" className={linkClass}>My listings</Link>
+              <Link href="/manage/listings" className={linkClass}>My listings</Link>
+            </li>
+          )}
+          {ownerOn && (
+            <li>
+              <Link href="/manage" className={linkClass}>Manage rooms, tenants and rent</Link>
             </li>
           )}
           <li><Link href="/help" className={linkClass}>How listing works</Link></li>
@@ -78,6 +83,7 @@ export function SiteFooter() {
           <li><Link href="/help" className={linkClass}>Help &amp; support</Link></li>
           <li><Link href="/terms" className={linkClass}>Terms of use</Link></li>
           <li><Link href="/privacy" className={linkClass}>Privacy policy</Link></li>
+          <li><Link href="/delete-account" className={linkClass}>Delete your account</Link></li>
         </Column>
       </div>
 

@@ -1,0 +1,127 @@
+<svg viewBox="0 0 1221 740" width="1221" height="740" xmlns="http://www.w3.org/2000/svg" data-routing-version="2">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="var(--color-border-strong)" />
+    </marker>
+  </defs>
+  <rect x="326.6" y="130.0" width="567.3" height="428.0" rx="14" fill="var(--color-bg-sidebar)" stroke="var(--color-border-default)" stroke-width="1" stroke-dasharray="4 4" />
+  <text x="342.6" y="152.0" font-size="11" fill="var(--color-text-tertiary)" font-weight="700" letter-spacing="0.08em">Public Web App (apps/web) [Container Boundary]</text>
+  <g data-relationship-id="r-seeker-public" data-view-id="component-web-app" data-target-label="Browse">
+    <path d="M 258.6 189.0 L 267.6 189.0 Q 276.6 189.0 276.6 180.0 L 276.6 134.0 Q 276.6 124.0 286.6 124.0 L 738.6 124.0 Q 748.6 124.0 748.6 134.0 L 748.6 154.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 258.6 189.0 L 267.6 189.0 Q 276.6 189.0 276.6 180.0 L 276.6 134.0 Q 276.6 124.0 286.6 124.0 L 738.6 124.0 Q 748.6 124.0 748.6 134.0 L 748.6 154.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-seeker-actions" data-view-id="component-web-app" data-target-label="Signed-in actions">
+    <path d="M 141.3 144.0 L 141.3 135.0 Q 141.3 126.0 150.3 126.0 L 276.6 126.0 Q 286.6 126.0 286.6 136.0 L 286.6 455.0 Q 286.6 465.0 296.6 465.0 L 354.6 465.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 141.3 144.0 L 141.3 135.0 Q 141.3 126.0 150.3 126.0 L 276.6 126.0 Q 286.6 126.0 286.6 136.0 L 286.6 455.0 Q 286.6 465.0 296.6 465.0 L 354.6 465.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-tenant-mystay" data-view-id="component-web-app" data-target-label="My Stay">
+    <path d="M 258.6 313.0 L 314.6 313.0 Q 324.6 313.0 324.6 323.0 L 324.6 327.0 Q 324.6 337.0 334.6 337.0 L 370.6 337.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 258.6 313.0 L 314.6 313.0 Q 324.6 313.0 324.6 323.0 L 324.6 327.0 Q 324.6 337.0 334.6 337.0 L 370.6 337.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-public-relay" data-view-id="component-web-app" data-target-label="City feed (cached)">
+    <path d="M 631.3 199.0 L 622.3 199.0 Q 613.3 199.0 613.3 190.0 L 613.3 164.0 Q 613.3 154.0 603.3 154.0 L 481.0 154.0 Q 472.0 154.0 472.0 145.0 L 472.0 145.0 Q 472.0 136.0 472.0 145.0 L 472.0 154.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 631.3 199.0 L 622.3 199.0 Q 613.3 199.0 613.3 190.0 L 613.3 164.0 Q 613.3 154.0 603.3 154.0 L 481.0 154.0 Q 472.0 154.0 472.0 145.0 L 472.0 145.0 Q 472.0 136.0 472.0 145.0 L 472.0 154.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-public-firestore" data-view-id="component-web-app" data-target-label="Read one listing + reviews (server, read-only)">
+    <path d="M 865.9 199.0 L 874.9 199.0 Q 883.9 199.0 883.9 208.0 L 883.9 686.0 Q 883.9 696.0 873.9 696.0 L 459.0 696.0 Q 456.0 696.0 456.0 699.0 L 456.0 699.0 Q 456.0 702.0 456.0 699.0 L 456.0 684.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 865.9 199.0 L 874.9 199.0 Q 883.9 199.0 883.9 208.0 L 883.9 686.0 Q 883.9 696.0 873.9 696.0 L 459.0 696.0 Q 456.0 696.0 456.0 699.0 L 456.0 699.0 Q 456.0 702.0 456.0 699.0 L 456.0 684.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-actions-data" data-view-id="component-web-app" data-target-label="Seeker writes">
+    <path d="M 557.4 465.0 L 566.4 465.0 Q 575.4 465.0 575.4 456.0 L 575.4 447.5 Q 575.4 437.5 585.4 437.5 L 762.6 437.5 Q 772.6 437.5 772.6 427.5 L 772.6 382.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 557.4 465.0 L 566.4 465.0 Q 575.4 465.0 575.4 456.0 L 575.4 447.5 Q 575.4 437.5 585.4 437.5 L 762.6 437.5 Q 772.6 437.5 772.6 427.5 L 772.6 382.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-mystay-data" data-view-id="component-web-app" data-target-label="Tenant reads/writes">
+    <path d="M 573.3 337.0 L 646.6 337.0 Q 656.6 337.0 656.6 347.0 L 656.6 374.0 Q 656.6 384.0 666.6 384.0 L 846.6 384.0 Q 856.6 384.0 856.6 374.0 L 856.6 337.0 Q 856.6 328.0 847.6 328.0 L 838.6 328.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 573.3 337.0 L 646.6 337.0 Q 656.6 337.0 656.6 347.0 L 656.6 374.0 Q 656.6 384.0 666.6 384.0 L 846.6 384.0 Q 856.6 384.0 856.6 374.0 L 856.6 337.0 Q 856.6 328.0 847.6 328.0 L 838.6 328.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-webdata-firestore" data-view-id="component-web-app" data-target-label="Client SDK under rules">
+    <path d="M 724.6 382.0 L 724.6 524.0 Q 724.6 534.0 714.6 534.0 L 466.0 534.0 Q 456.0 534.0 456.0 544.0 L 456.0 576.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 724.6 382.0 L 724.6 524.0 Q 724.6 534.0 714.6 534.0 L 466.0 534.0 Q 456.0 534.0 456.0 544.0 L 456.0 576.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-webdata-relay" data-view-id="component-web-app" data-target-label="Events, uploads, stay actions">
+    <path d="M 658.6 316.0 L 617.3 316.0 Q 607.3 316.0 607.3 306.0 L 607.3 217.0 Q 607.3 208.0 598.3 208.0 L 589.3 208.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 658.6 316.0 L 617.3 316.0 Q 607.3 316.0 607.3 306.0 L 607.3 217.0 Q 607.3 208.0 598.3 208.0 L 589.3 208.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-webdata-auth" data-view-id="component-web-app" data-target-label="Sign-in, ID token">
+    <path d="M 658.6 340.0 L 649.6 340.0 Q 640.6 340.0 640.6 349.0 L 640.6 444.0 Q 640.6 454.0 650.6 454.0 L 720.7 454.0 Q 730.7 454.0 730.7 464.0 L 730.7 576.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 658.6 340.0 L 649.6 340.0 Q 640.6 340.0 640.6 349.0 L 640.6 444.0 Q 640.6 454.0 650.6 454.0 L 720.7 454.0 Q 730.7 454.0 730.7 464.0 L 730.7 576.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-webrelay-worker" data-view-id="component-web-app" data-target-label="Forward with caller's token; GET /feed">
+    <path d="M 354.6 208.0 L 345.6 208.0 Q 336.6 208.0 336.6 199.0 L 336.6 134.0 Q 336.6 124.0 346.6 124.0 L 1069.2 124.0 Q 1079.2 124.0 1079.2 134.0 L 1079.2 176.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 354.6 208.0 L 345.6 208.0 Q 336.6 208.0 336.6 199.0 L 336.6 134.0 Q 336.6 124.0 346.6 124.0 L 1069.2 124.0 Q 1079.2 124.0 1079.2 134.0 L 1079.2 176.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g class="diagram-node" data-element="sage" data-element-id="seeker" data-view-id="component-web-app" data-target-label="Seeker">
+    <rect x="24.0" y="144.0" width="234.6" height="90.0" rx="12" fill="var(--color-element-sage-fill)" stroke="var(--color-element-sage)" stroke-width="2" />
+    <path d="M 36.0 144.0 H 246.6 Q 258.6 144.0 258.6 156.0 V 163.0 H 24.0 V 156.0 Q 24.0 144.0 36.0 144.0 Z" data-node-header="true" fill="var(--color-element-sage)" fill-opacity="0.18" />
+    <text x="141.3" y="154.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Person</text>
+    <text x="141.3" y="196.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Seeker</text>
+    <text x="141.3" y="214.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Someone looking for a PG / …</text>
+  </g>
+  <g class="diagram-node" data-element="sage" data-element-id="tenant" data-view-id="component-web-app" data-target-label="Tenant">
+    <rect x="24.0" y="268.0" width="234.6" height="90.0" rx="12" fill="var(--color-element-sage-fill)" stroke="var(--color-element-sage)" stroke-width="2" />
+    <path d="M 36.0 268.0 H 246.6 Q 258.6 268.0 258.6 280.0 V 287.0 H 24.0 V 280.0 Q 24.0 268.0 36.0 268.0 Z" data-node-header="true" fill="var(--color-element-sage)" fill-opacity="0.18" />
+    <text x="141.3" y="278.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Person</text>
+    <text x="141.3" y="320.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Tenant</text>
+    <text x="141.3" y="338.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">A person linked to their st…</text>
+  </g>
+  <g class="diagram-node" data-element="teal" data-element-id="public-site-ui" data-view-id="component-web-app" data-target-label="Public Pages (SSR/ISR)">
+    <rect x="631.3" y="154.0" width="234.6" height="90.0" rx="12" fill="var(--color-element-teal-fill)" stroke="var(--color-element-teal)" stroke-width="2" />
+    <path d="M 643.3 154.0 H 853.9 Q 865.9 154.0 865.9 166.0 V 173.0 H 631.3 V 166.0 Q 631.3 154.0 643.3 154.0 Z" data-node-header="true" fill="var(--color-element-teal)" fill-opacity="0.18" />
+    <text x="748.6" y="164.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Component</text>
+    <text x="748.6" y="206.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Public Pages (SSR/ISR)</text>
+    <text x="748.6" y="224.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">React Server Components</text>
+  </g>
+  <g class="diagram-node" data-element="teal" data-element-id="seeker-actions-ui" data-view-id="component-web-app" data-target-label="Seeker Actions">
+    <rect x="354.6" y="420.0" width="202.7" height="90.0" rx="12" fill="var(--color-element-teal-fill)" stroke="var(--color-element-teal)" stroke-width="2" />
+    <path d="M 366.6 420.0 H 545.4 Q 557.4 420.0 557.4 432.0 V 439.0 H 354.6 V 432.0 Q 354.6 420.0 366.6 420.0 Z" data-node-header="true" fill="var(--color-element-teal)" fill-opacity="0.18" />
+    <text x="456.0" y="430.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Component</text>
+    <text x="456.0" y="472.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Seeker Actions</text>
+    <text x="456.0" y="490.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">React client components</text>
+  </g>
+  <g class="diagram-node" data-element="teal" data-element-id="my-stay-ui" data-view-id="component-web-app" data-target-label="My Stay">
+    <rect x="370.6" y="292.0" width="202.7" height="90.0" rx="12" fill="var(--color-element-teal-fill)" stroke="var(--color-element-teal)" stroke-width="2" />
+    <path d="M 382.6 292.0 H 561.3 Q 573.3 292.0 573.3 304.0 V 311.0 H 370.6 V 304.0 Q 370.6 292.0 382.6 292.0 Z" data-node-header="true" fill="var(--color-element-teal)" fill-opacity="0.18" />
+    <text x="472.0" y="302.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Component</text>
+    <text x="472.0" y="344.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">My Stay</text>
+    <text x="472.0" y="362.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">React client components</text>
+  </g>
+  <g class="diagram-node" data-element="teal" data-element-id="web-data-layer" data-view-id="component-web-app" data-target-label="Data Layer (packages/data)">
+    <rect x="658.6" y="274.0" width="180.0" height="108.0" rx="12" fill="var(--color-element-teal-fill)" stroke="var(--color-element-teal)" stroke-width="2" />
+    <path d="M 670.6 274.0 H 826.6 Q 838.6 274.0 838.6 286.0 V 293.0 H 658.6 V 286.0 Q 658.6 274.0 670.6 274.0 Z" data-node-header="true" fill="var(--color-element-teal)" fill-opacity="0.18" />
+    <text x="748.6" y="284.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Component</text>
+    <text x="748.6" y="326.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Data Layer</text>
+    <text x="748.6" y="344.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">(packages/data)</text>
+    <text x="748.6" y="362.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Firebase JS SDK</text>
+  </g>
+  <g class="diagram-node" data-element="teal" data-element-id="web-worker-relay" data-view-id="component-web-app" data-target-label="Worker Relay + Feed Cache">
+    <rect x="354.6" y="154.0" width="234.6" height="108.0" rx="12" fill="var(--color-element-teal-fill)" stroke="var(--color-element-teal)" stroke-width="2" />
+    <path d="M 366.6 154.0 H 577.3 Q 589.3 154.0 589.3 166.0 V 173.0 H 354.6 V 166.0 Q 354.6 154.0 366.6 154.0 Z" data-node-header="true" fill="var(--color-element-teal)" fill-opacity="0.18" />
+    <text x="472.0" y="164.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Component</text>
+    <text x="472.0" y="206.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Worker Relay + Feed</text>
+    <text x="472.0" y="224.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Cache</text>
+    <text x="472.0" y="242.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Next.js Route Handler, fetc…</text>
+  </g>
+  <g class="diagram-node" data-element="ochre" data-element-id="cloud-firestore" data-view-id="component-web-app" data-target-label="Cloud Firestore (easy-stay-b8014)">
+    <rect x="338.6" y="576.0" width="234.6" height="108.0" rx="12" fill="var(--color-element-ochre-fill)" stroke="var(--color-element-ochre)" stroke-width="2" />
+    <path d="M 350.6 576.0 H 561.3 Q 573.3 576.0 573.3 588.0 V 595.0 H 338.6 V 588.0 Q 338.6 576.0 350.6 576.0 Z" data-node-header="true" fill="var(--color-element-ochre)" fill-opacity="0.18" />
+    <text x="456.0" y="586.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">External System</text>
+    <text x="456.0" y="628.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Cloud Firestore</text>
+    <text x="456.0" y="646.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">(easy-stay-b8014)</text>
+    <text x="456.0" y="664.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Cloud Firestore + Security …</text>
+  </g>
+  <g class="diagram-node" data-element="ochre" data-element-id="firebase-auth" data-view-id="component-web-app" data-target-label="Firebase Authentication">
+    <rect x="609.3" y="576.0" width="242.8" height="90.0" rx="12" fill="var(--color-element-ochre-fill)" stroke="var(--color-element-ochre)" stroke-width="2" />
+    <path d="M 621.3 576.0 H 840.0 Q 852.0 576.0 852.0 588.0 V 595.0 H 609.3 V 588.0 Q 609.3 576.0 621.3 576.0 Z" data-node-header="true" fill="var(--color-element-ochre)" fill-opacity="0.18" />
+    <text x="730.7" y="586.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">External System</text>
+    <text x="730.7" y="628.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Firebase Authentication</text>
+    <text x="730.7" y="646.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Firebase Auth</text>
+  </g>
+  <g class="diagram-node" data-element="plum" data-element-id="easystay-worker" data-view-id="component-web-app" data-target-label="EasyStay Worker (apps/worker)">
+    <rect x="961.9" y="176.0" width="234.6" height="108.0" rx="12" fill="var(--color-element-plum-fill)" stroke="var(--color-element-plum)" stroke-width="2" />
+    <path d="M 973.9 176.0 H 1184.6 Q 1196.6 176.0 1196.6 188.0 V 195.0 H 961.9 V 188.0 Q 961.9 176.0 973.9 176.0 Z" data-node-header="true" fill="var(--color-element-plum)" fill-opacity="0.18" />
+    <text x="1079.2" y="186.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Container</text>
+    <text x="1079.2" y="228.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">EasyStay Worker</text>
+    <text x="1079.2" y="246.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">(apps/worker)</text>
+    <text x="1079.2" y="264.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Cloudflare Workers, Firesto…</text>
+  </g>
+</svg>

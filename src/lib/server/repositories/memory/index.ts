@@ -5,6 +5,8 @@
  *
  * Data lives for the lifetime of the server process.
  */
+import { roleAfterRequest } from "@/lib/domain/owner";
+import { summarize } from "@/lib/domain/rating";
 import { memoryBatch, memoryDocStore } from "../docstore";
 import { randomUUID } from "node:crypto";
 import type { City, Page } from "@/lib/domain/content";
@@ -92,6 +94,21 @@ export function createMemoryRepositories(): Repositories {
         const cur = s.users.get(id);
         if (cur) s.users.set(id, { ...cur, ...clone(patch) });
       },
+      async saveOwnerRequest(id, { request, owner, at }) {
+        const cur = s.users.get(id);
+        if (!cur) return null;
+        const role = roleAfterRequest(cur.role);
+        s.users.set(id, {
+          ...cur,
+          phone: request.phone,
+          owner: clone(owner),
+          ownerRequest: clone(request),
+          role,
+          ownerRequestedAt: role !== cur.role ? at : cur.ownerRequestedAt,
+          updatedAt: at,
+        });
+        return role;
+      },
     },
 
     properties: {
@@ -126,9 +143,9 @@ export function createMemoryRepositories(): Repositories {
           .slice(0, limit)
           .map(clone);
       },
-      async setRatingSummary(id, summary) {
+      async refreshRatingSummary(id) {
         const cur = s.properties.get(id);
-        if (cur) cur.ratingSummary = clone(summary);
+        if (cur) cur.ratingSummary = summarize([...s.ratings.values()].filter((r) => r.propertyId === id));
       },
     },
 
@@ -138,7 +155,8 @@ export function createMemoryRepositories(): Repositories {
         return r ? clone(r) : null;
       },
       async upsert(rating) {
-        const r: Rating = { ...clone(rating), id: `${rating.propertyId}_${rating.userId}` };
+        // As in Firestore, a save drops `verified`; only the Worker (here: a test) sets it.
+        const r: Rating = { ...clone(rating), verified: false, id: `${rating.propertyId}_${rating.userId}` };
         s.ratings.set(r.id, r);
         return clone(r);
       },
@@ -165,6 +183,16 @@ export function createMemoryRepositories(): Repositories {
         } else {
           s.contacts.set(id, { id, propertyId, ownerId, userId, channels: [channel], count: 1, firstAt: at, lastAt: at });
         }
+      },
+    },
+
+    stays: {
+      async stayedAt(unitId, userId) {
+        // The app's collections live in the generic document store here.
+        const unit = await memoryDocStore<{ id: string; buildingId?: unknown }>("units").get(unitId);
+        if (typeof unit?.buildingId !== "string" || !unit.buildingId) return false;
+        const building = await memoryDocStore<{ id: string; tenantUids?: unknown }>("buildings").get(unit.buildingId);
+        return Array.isArray(building?.tenantUids) && building.tenantUids.includes(userId);
       },
     },
 

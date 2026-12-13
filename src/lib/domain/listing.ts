@@ -15,8 +15,14 @@ export function effectiveStatus(p: Pick<Property, "status" | "expiresAt">, now =
   return p.status;
 }
 
-export function isPubliclyVisible(p: Pick<Property, "status" | "expiresAt">, now = new Date()): boolean {
-  return effectiveStatus(p, now) === "active";
+/** Live, not expired and not blocked by EasyStay (guide §3). */
+export function isPubliclyVisible(p: Pick<Property, "status" | "expiresAt" | "adminBlocked">, now = new Date()): boolean {
+  return !p.adminBlocked && effectiveStatus(p, now) === "active";
+}
+
+/** Featured while `featuredUntil` is in the future (guide §6). Never overrides visibility. */
+export function isFeatured(p: Pick<Property, "featuredUntil">, now = new Date()): boolean {
+  return !!p.featuredUntil && p.featuredUntil.getTime() > now.getTime();
 }
 
 /** Whole days left before expiry (rounded up), or null when not live. */

@@ -1,11 +1,14 @@
 "use client";
 
-import { Bell, BellOff, CalendarClock, Clock, MessageCircle, ShieldCheck, TriangleAlert, UserRound } from "lucide-react";
+import { Bell, BellOff, Building2, CalendarClock, Clock, IndianRupee, Megaphone, MessageCircle, MessageSquareWarning, ShieldCheck, TriangleAlert, UserRound } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useStay } from "@/components/stay/stay-provider";
+import { useAuth } from "@/hooks/use-auth";
 import { api, type InboxNotification } from "@/lib/client/api";
 import { cx } from "@/lib/client/cx";
+import { type InboxNotice, inboxHref } from "@/lib/stay/stay";
 import type { ReminderItem } from "@/types/api";
 
 type Row = {
@@ -34,7 +37,7 @@ function reminderRow(r: ReminderItem): Row {
     at: new Date(r.at).getTime(),
     title: r.propertyTitle,
     body: expired ? "Expired · hidden from search" : r.kind === "expires_tomorrow" ? "Expires tomorrow · repost to keep enquiries" : `Expires in ${r.daysLeft} days · still available?`,
-    href: "/profile?tab=notifications",
+    href: "/manage/notifications",
     tone: expired ? "warn" : "brand",
     icon: expired ? TriangleAlert : r.kind === "expires_tomorrow" ? Clock : CalendarClock,
     unread: true, // reminders stay until acted on
@@ -63,16 +66,51 @@ function inboxRow(n: InboxNotification): Row {
   };
 }
 
+const RENT_KINDS = new Set(["rent_due", "rent_confirmed", "rent_not_received", "rent", "rent_sent"]);
+
+/**
+ * What EasyStay sent the person, the same list the app's notification screen shows: rent due and
+ * the owner's answer to "I've paid", complaints, the owner's notices, new places near them…
+ */
+function sentRow(n: InboxNotice, manager: boolean): Row {
+  const rent = RENT_KINDS.has(n.kind);
+  return {
+    id: `w_${n.id}`,
+    at: n.at,
+    title: n.title || "EasyStay",
+    body: n.body,
+    href: inboxHref(n, manager),
+    tone: n.kind === "rent_due" || n.kind === "rent_not_received" ? "warn" : rent ? "brand" : "plain",
+    icon: rent ? IndianRupee : n.kind === "complaint" ? MessageSquareWarning : n.kind === "notice" ? Megaphone : n.propertyId ? Building2 : Bell,
+    unread: !n.read,
+  };
+}
+
+/** An enquiry or visit made on the website is told twice (by the site and by EasyStay's notifier): keep the site's. */
+const DOUBLED: Record<string, string> = { enquiry: "new_enquiry", visit: "visit_update" };
+const TWO_MINUTES = 120_000;
+/** Rows the popover lists. */
+const SHOWN = 20;
+
 /** Header bell: a popover with the latest notifications, newest first. */
 export function NotificationBell() {
-  const [rows, setRows] = useState<Row[] | null>(null);
+  const [rows, setRows] = useState<(Row & { type?: string })[] | null>(null);
   const [open, setOpen] = useState(false);
+  const { me } = useAuth();
+  const { inbox, markRead } = useStay();
+  const manager = !!me?.ownerToolsOn;
+
+  const all = useMemo(() => {
+    if (rows === null) return null;
+    const sent = (inbox ?? []).filter((n) => !rows.some((r) => r.type !== undefined && r.type === DOUBLED[n.kind] && Math.abs(r.at - n.at) < TWO_MINUTES));
+    return [...rows, ...sent.map((n) => sentRow(n, manager))].sort((a, b) => b.at - a.at);
+  }, [rows, inbox, manager]);
 
   const load = useCallback(async () => {
     const [rem, inbox] = await Promise.allSettled([api.notifications(), api.inbox()]);
     const list = [
       ...(rem.status === "fulfilled" ? rem.value.items.map(reminderRow) : []),
-      ...(inbox.status === "fulfilled" ? inbox.value.items.map(inboxRow) : []),
+      ...(inbox.status === "fulfilled" ? inbox.value.items.map((n) => ({ ...inboxRow(n), type: n.type })) : []),
     ].sort((a, b) => b.at - a.at);
     setRows(list);
     return inbox.status === "fulfilled" ? inbox.value.items.filter((n) => !n.read).map((n) => n.id) : [];
@@ -83,11 +121,14 @@ export function NotificationBell() {
     void load();
   }, [load]);
 
-  const unread = rows?.filter((r) => r.unread).length ?? 0;
+  const unread = all?.filter((r) => r.unread).length ?? 0;
 
   async function onOpenChange(next: boolean) {
     setOpen(next);
     if (!next) return;
+    // What EasyStay sent is read once it was shown in the opened list (the app's list is the same documents).
+    const shown = new Set((all ?? []).slice(0, SHOWN).map((r) => r.id));
+    void markRead((inbox ?? []).filter((n) => !n.read && shown.has(`w_${n.id}`)).map((n) => n.id)).catch(() => {});
     const unreadIds = await load();
     if (unreadIds.length) {
       // Opening the popover counts as reading the in-app ones (reminders stay until handled).
@@ -114,24 +155,29 @@ export function NotificationBell() {
       <PopoverContent align="end" className="w-[min(380px,calc(100vw-24px))] gap-0 p-0">
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <span className="text-[15px] font-extrabold">Notifications</span>
-          <Link href="/profile?tab=notifications" onClick={() => setOpen(false)} className="text-xs font-bold">
-            View all
-          </Link>
+          {/* Listing reminders are an owner's, and live in the Manage dashboard. */}
+          {manager && (
+            <Link href="/manage/notifications" onClick={() => setOpen(false)} className="text-xs font-bold">
+              View all
+            </Link>
+          )}
         </div>
         <div className="max-h-[420px] overflow-y-auto overscroll-contain">
-          {rows === null ? (
+          {all === null ? (
             <div className="flex flex-col gap-2 p-4">
               {[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-xl bg-surface" />)}
             </div>
-          ) : rows.length === 0 ? (
+          ) : all.length === 0 ? (
             <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
               <span className="flex size-11 items-center justify-center rounded-2xl bg-surface text-muted-foreground"><BellOff aria-hidden className="size-5" /></span>
               <span className="text-sm font-bold">You&apos;re all caught up</span>
-              <span className="text-xs text-muted-foreground">New enquiries and reminders will show up here.</span>
+              <span className="text-xs text-muted-foreground">
+                {manager ? "New enquiries, rent your tenants report and reminders show up here." : "Rent reminders, replies from your owner and new places near you show up here."}
+              </span>
             </div>
           ) : (
             <ul className="divide-y divide-line">
-              {rows.slice(0, 8).map((r) => {
+              {all.slice(0, SHOWN).map((r) => {
                 const inner = (
                   <>
                     <span

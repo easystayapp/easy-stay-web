@@ -447,7 +447,7 @@ export function HomeView() {
               ))}
             </ol>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-3 pt-1">
-              <ButtonLink href={me?.ownerToolsOn ? "/my-listings/new" : "/owner"} size="lg">
+              <ButtonLink href={me?.ownerToolsOn ? "/manage/listings/new" : "/owner"} size="lg">
                 List your property
               </ButtonLink>
               <Link href="/help" className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-dark hover:text-brand">
@@ -517,7 +517,7 @@ export function HomeView() {
               Turn on owner tools on your account and list in about 2 minutes. Free 15-day listings, repost in one click.
             </span>
           </div>
-          <ButtonLink href={me?.ownerToolsOn ? "/my-listings/new" : "/owner"} variant="coral" size="lg" className="text-base">
+          <ButtonLink href={me?.ownerToolsOn ? "/manage/listings/new" : "/owner"} variant="coral" size="lg" className="text-base">
             List your property
           </ButtonLink>
         </div>

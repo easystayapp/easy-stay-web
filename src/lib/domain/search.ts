@@ -5,7 +5,7 @@
  */
 import { MIN_RATINGS_TO_SHOW, PROPERTY_TYPE_LABEL, SHARING_BY_TYPE, SHARING_LABEL } from "./catalog";
 import { factorAverage } from "./rating";
-import { isPubliclyVisible } from "./listing";
+import { isFeatured, isPubliclyVisible } from "./listing";
 import { addDays, parseDayKey, startOfDayIST } from "./time";
 import {
   AMENITIES,
@@ -268,7 +268,12 @@ export function distanceKm(a: GeoPoint, b: GeoPoint): number {
   return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-export function sortProperties(items: Property[], sort: SearchSort, from: GeoPoint | null = null): Property[] {
+export function sortProperties(
+  items: Property[],
+  sort: SearchSort,
+  from: GeoPoint | null = null,
+  now = new Date(),
+): Property[] {
   const by = [...items];
   const newest = (a: Property, b: Property) =>
     (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0);
@@ -280,7 +285,8 @@ export function sortProperties(items: Property[], sort: SearchSort, from: GeoPoi
   else if (sort === "top_rated")
     by.sort((a, b) => (b.ratingSummary.average ?? 0) - (a.ratingSummary.average ?? 0) || newest(a, b));
   else by.sort(newest);
-  return by;
+  // Featured listings first, keeping the chosen order inside each group (guide §6).
+  return [...by.filter((p) => isFeatured(p, now)), ...by.filter((p) => !isFeatured(p, now))];
 }
 
 /**

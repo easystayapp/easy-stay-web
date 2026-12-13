@@ -1,0 +1,14 @@
+version: 2
+id: "component-admin-app"
+type: "component"
+parent_container_id: "admin-app"
+title: "Admin App — Components"
+audience: ["senior_architects"]
+purpose: "Where the team's privileged writes happen and how they are guarded."
+scope: "Components of admin-app."
+source_model: "architecture/model.yaml"
+element_ids: ["easystay-admin", "admin-console-ui", "admin-api", "cloud-firestore", "firebase-auth"]
+relationship_ids: ["r-admin-console", "r-console-adminapi", "r-adminapi-firestore", "r-adminapi-auth"]
+assumptions: []
+unknowns: ["Q2: Next server routes (proposed) vs Worker /admin routes (admin guide)."]
+notes: ["The browser never reads or writes Firestore; every request is checked for users.superAdmin."]

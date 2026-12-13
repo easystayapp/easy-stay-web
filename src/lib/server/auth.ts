@@ -17,6 +17,11 @@ export interface AuthUser {
   admin: boolean;
   /** When the user last actually signed in (ms). */
   authTime: number;
+  /**
+   * The verified Firebase ID token, forwarded as the caller's identity to the
+   * EasyStay Worker (events). Never stored or logged.
+   */
+  idToken: string;
 }
 
 export async function verifyBearer(header: string | null): Promise<AuthUser | null> {
@@ -34,6 +39,7 @@ export async function verifyBearer(header: string | null): Promise<AuthUser | nu
       emailVerified: t.email_verified === true,
       admin: t.admin === true,
       authTime: (t.auth_time ?? 0) * 1000,
+      idToken: token,
     };
   } catch {
     throw new DomainError("unauthenticated", "Your session has expired. Please log in again.");

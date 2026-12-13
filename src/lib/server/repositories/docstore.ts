@@ -22,11 +22,15 @@ function applyPatch(cur: Record<string, unknown>, patch: Record<string, unknown>
   for (const [k, v] of Object.entries(patch)) cur[k] = isInc(v) ? ((cur[k] as number) ?? 0) + v.__inc : clone(v);
 }
 
+/** Reads `a.b.c` the way Firestore field paths do. */
+const at = (doc: Record<string, unknown>, path: string) =>
+  path.split(".").reduce<unknown>((o, k) => (o && typeof o === "object" ? (o as Record<string, unknown>)[k] : undefined), doc);
+
 function matches(doc: Record<string, unknown>, [f, op, v]: Where): boolean {
-  const x = doc[f] as never;
+  const x = at(doc, f) as never;
   switch (op) {
     case "==": return x === v;
-    case "!=": return x !== v;
+    case "!=": return x !== undefined && x !== v; // Firestore leaves out documents without the field
     case "<": return x < (v as never);
     case "<=": return x <= (v as never);
     case ">": return x > (v as never);
@@ -60,10 +64,14 @@ export function memoryDocStore<T extends { id: string }>(path: string): DocStore
       if (q.orderBy) {
         const [f, dir] = q.orderBy;
         const sign = dir === "asc" ? 1 : -1;
-        rows.sort((a, b) => ((a[f] as number) > (b[f] as number) ? sign : (a[f] as number) < (b[f] as number) ? -sign : String(a.id) < String(b.id) ? -sign : String(a.id) > String(b.id) ? sign : 0));
-        if (q.after !== undefined) rows = rows.filter((r) => (dir === "asc" ? (r[f] as number) > (q.after as number) : (r[f] as number) < (q.after as number)));
+        const key = (r: Record<string, unknown>) => at(r, f) as number;
+        rows.sort((a, b) => (key(a) > key(b) ? sign : key(a) < key(b) ? -sign : String(a.id) < String(b.id) ? -sign : String(a.id) > String(b.id) ? sign : 0));
+        if (q.after !== undefined) rows = rows.filter((r) => (dir === "asc" ? key(r) > (q.after as number) : key(r) < (q.after as number)));
       }
       return clone(rows.slice(0, q.limit ?? 50)) as unknown as T[];
+    },
+    async count(where = []) {
+      return [...t.values()].filter((d) => where.every((w) => matches(d, w))).length;
     },
     async update(id, fn) {
       const { next, result } = fn(out(id));
@@ -123,6 +131,11 @@ export function firestoreDocStore<T extends { id: string }>(fs: Firestore, path:
         if (q.after !== undefined) ref = ref.startAfter(q.after);
       }
       return (await ref.limit(q.limit ?? 50).get()).docs.map(row);
+    },
+    async count(where = []) {
+      let ref: FirebaseFirestore.Query = col;
+      for (const [f, op, v] of where) ref = ref.where(f, op, v);
+      return (await ref.count().get()).data().count;
     },
     async update(id, fn) {
       const ref = col.doc(id);

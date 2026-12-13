@@ -1,6 +1,6 @@
 import { ContentPage, contentMetadata } from "@/components/content/content-page";
 
-/** Text lives in the database (pages/terms); edits show up within a minute. */
+/** The app's text, from code (seed/legal.ts), so the site and the app say the same. */
 export const revalidate = 60;
 
 export const generateMetadata = () => contentMetadata("terms");

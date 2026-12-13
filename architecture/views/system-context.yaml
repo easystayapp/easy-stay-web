@@ -1,0 +1,34 @@
+version: 2
+id: system-context
+type: system_context
+title: EasyStay — System Context (target)
+audience:
+- pms
+- senior_architects
+- new_hires
+purpose: Who uses the EasyStay web platform, and what does it share with the mobile app?
+scope: Web platform, four audiences, the Flutter app, and the shared backends.
+source_model: architecture/model.yaml
+element_ids:
+- seeker
+- tenant
+- owner
+- easystay-admin
+- easystay-web
+- firebase-auth
+- cloud-firestore
+- cloudflare-r2
+- fcm
+relationship_ids:
+- r-seeker-web
+- r-tenant-web
+- r-owner-web
+- r-admin-web
+- r-platform-firestore
+- r-platform-auth
+- r-platform-r2
+- r-platform-fcm
+assumptions: []
+unknowns: []
+notes:
+- 'The platform now includes the Flutter app and the Worker (Shyam: Q1 = c); the web and the app write the same data the same way.'

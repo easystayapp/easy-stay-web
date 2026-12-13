@@ -4,25 +4,30 @@
  * Services never see this format: they get and give domain entities.
  */
 import { FieldValue, type DocumentSnapshot, type Firestore } from "firebase-admin/firestore";
+import { mapLink, parseRole, roleAfterRequest } from "@/lib/domain/owner";
 import { summarize } from "@/lib/domain/rating";
 import type { SearchFilters } from "@/lib/domain/search";
 import type { ContactEvent, DailyViews, Property, Rating, SavedProperty, User } from "@/lib/domain/types";
 import { adminDb } from "../../firebase-admin";
 import type { NewProperty, PropertyPatch, Repositories, UserPatch } from "../types";
 import { firestoreBatch, firestoreDocStore } from "../docstore";
+import { ttlCache } from "../ttl-cache";
 import { createFirestoreContent } from "./content";
 import {
+  APP_OWNER_DEFAULTS,
   COLLECTIONS,
   cityIndex,
   contactOut,
   contactedIds,
   ms,
   ownerOut,
+  ownerRequestOut,
   phoneOut,
   propertyIn,
   propertyOut,
   ratingIn,
   ratingOut,
+  ratingSummaryOut,
   reviewId,
   savedIds,
   STATUS,
@@ -34,6 +39,12 @@ import {
 } from "./schema";
 
 export { COLLECTIONS } from "./schema";
+
+/**
+ * How long one read of the live listings is reused. With the public routes' `s-maxage` (30 s) a
+ * paused, expired or blocked listing leaves the lists within about a minute.
+ */
+export const CANDIDATES_TTL_MS = 30_000;
 
 const firestore = (): Firestore => adminDb();
 
@@ -68,22 +79,6 @@ export function createFirestoreRepositories(): Repositories {
     return out;
   }
 
-  /** Ratings come from `reviews`, which Android writes too, so aggregates are derived on read. */
-  async function withRatings(list: Property[]): Promise<Property[]> {
-    if (!list.length) return list;
-    const ids = list.map((p) => p.id);
-    const snaps =
-      ids.length > 30
-        ? (await reviews.get()).docs
-        : (await Promise.all(chunks(ids, 30).map((part) => reviews.where("propertyId", "in", part).get()))).flatMap((s) => s.docs);
-    const byProperty = new Map<string, Rating[]>();
-    for (const s of snaps) {
-      const r = ratingIn(s.id, s.data());
-      if (r) byProperty.set(r.propertyId, [...(byProperty.get(r.propertyId) ?? []), r]);
-    }
-    return list.map((p) => ({ ...p, ratingSummary: summarize(byProperty.get(p.id) ?? []) }));
-  }
-
   const fromSnaps = async (snaps: DocumentSnapshot[]) => {
     const idx = await cities();
     return snaps.filter((s) => s.exists).map((s) => propertyIn(s.id, s.data()!, null, idx)).filter((p): p is Property => !!p);
@@ -94,12 +89,14 @@ export function createFirestoreRepositories(): Repositories {
     const [snap, contact, idx] = await Promise.all([props.doc(id).get(), contactRef(id).get(), cities()]);
     if (snap.exists) {
       const p = propertyIn(id, snap.data()!, contact.exists ? contact.data()! : null, idx);
-      return p ? { property: (await withRatings([p]))[0], draft: false } : null;
+      return p ? { property: p, draft: false } : null;
     }
     const d = await drafts.doc(id).get();
     const p = d.exists ? propertyIn(id, d.data()!, null, idx) : null;
     return p ? { property: p, draft: true } : null;
   }
+
+  const candidates = ttlCache<Property[]>(CANDIDATES_TTL_MS);
 
   const draftDoc = (p: Omit<Property, "id">, idx: CityIndex) => ({ ...propertyOut(p, idx), contact: contactOut(p) });
 
@@ -150,6 +147,29 @@ export function createFirestoreRepositories(): Repositories {
         });
       },
       update: writeUser,
+      async saveOwnerRequest(id, { request, owner, at }) {
+        const ref = users.doc(id);
+        return fs.runTransaction(async (tx) => {
+          const snap = await tx.get(ref);
+          const role = parseRole(snap.get("role"));
+          const next = roleAfterRequest(role);
+          // Always a merge: a full overwrite would drop `role`, `saved` and the app's fields.
+          const data: Doc = {
+            phone: phoneOut(request.phone),
+            // App-only switches get their defaults once, never overwriting a choice made in the app.
+            ownerSettings: { ...(snap.get("ownerSettings") ? {} : APP_OWNER_DEFAULTS), ...ownerOut(owner) },
+            ownerSettingsOff: FieldValue.delete(),
+            ownerRequest: ownerRequestOut(request, mapLink(request.geo)),
+            updatedAt: at.getTime(),
+          };
+          if (next !== role) {
+            // The Worker sends the admins a notice and changes this to "sent".
+            Object.assign(data, { role: next, ownerRequestedAt: at.getTime(), approvalNotice: "waiting" });
+          }
+          tx.set(ref, data, { merge: true });
+          return next;
+        });
+      },
     },
 
     properties: {
@@ -158,7 +178,7 @@ export function createFirestoreRepositories(): Repositories {
       },
       async getMany(ids) {
         const unique = [...new Set(ids)].filter(Boolean);
-        return withRatings(await fromSnaps(await getAll(unique.map((id) => props.doc(id)))));
+        return fromSnaps(await getAll(unique.map((id) => props.doc(id))));
       },
       async create(input: NewProperty) {
         const idx = await cities();
@@ -222,16 +242,27 @@ export function createFirestoreRepositories(): Repositories {
           props.where("ownerId", "==", ownerId).get(),
           drafts.where("ownerId", "==", ownerId).get(),
         ]);
-        return [...(await withRatings(await fromSnaps(live.docs))), ...(await fromSnaps(unpublished.docs))];
+        return [...(await fromSnaps(live.docs)), ...(await fromSnaps(unpublished.docs))];
       },
       async findCandidates(_f: SearchFilters, limit) {
         // City and text are matched in memory: Android stores display names
-        // ("Mumbai Metropolitan Region (MMR)") and no search tokens.
-        const snap = await props.where("status", "==", STATUS.out("active")).orderBy("publishedAt", "desc").limit(limit).get();
-        return withRatings(await fromSnaps(snap.docs));
+        // ("Mumbai Metropolitan Region (MMR)") and no search tokens. So the query depends on
+        // `limit` alone, and home, featured, top owners, search, suggestions and the landing
+        // pages all share one read of it for CANDIDATES_TTL_MS. These documents carry no
+        // contact numbers (those are in `private/contact`, which this never loads).
+        const list = await candidates.get(String(limit), async () => {
+          const snap = await props.where("status", "==", STATUS.out("active")).orderBy("publishedAt", "desc").limit(limit).get();
+          return fromSnaps(snap.docs);
+        });
+        return [...list]; // each caller sorts and slices a list of its own
       },
-      async setRatingSummary() {
-        // Derived from `reviews` on every read (Android writes reviews directly).
+      async refreshRatingSummary(id) {
+        // Live: the Worker owns `rating` (the shared rules refuse it from clients too).
+        // Emulators have no Worker, so the server stands in for it there.
+        if (!process.env.FIRESTORE_EMULATOR_HOST) return;
+        const snap = await reviews.where("propertyId", "==", id).get();
+        const list = snap.docs.map((d) => ratingIn(d.id, d.data())).filter((r): r is Rating => !!r);
+        await props.doc(id).update({ rating: ratingSummaryOut(summarize(list)) });
       },
     },
 
@@ -242,11 +273,13 @@ export function createFirestoreRepositories(): Repositories {
       },
       async upsert(rating) {
         const id = reviewId(rating.propertyId, rating.userId);
+        // A full overwrite, so a stored `verified` goes with it; the Worker checks the stay again.
         await reviews.doc(id).set(ratingOut(rating));
-        return { ...rating, id };
+        return { ...rating, id, verified: false };
       },
       async listByProperty(propertyId) {
-        const snap = await reviews.where("propertyId", "==", propertyId).get();
+        // Equality filter only (no composite index); newest-first sorting happens in the service.
+        const snap = await reviews.where("propertyId", "==", propertyId).limit(100).get();
         return snap.docs.map((d) => ratingIn(d.id, d.data())).filter((r): r is Rating => !!r);
       },
       async listByUser(userId) {
@@ -267,6 +300,15 @@ export function createFirestoreRepositories(): Repositories {
       async record({ propertyId, userId }) {
         // `users.contacted` is also what the shared rules check before a rating.
         await users.doc(userId).set({ contacted: FieldValue.arrayUnion(propertyId) }, { merge: true });
+      },
+    },
+
+    stays: {
+      async stayedAt(unitId, userId) {
+        const buildingId: unknown = (await fs.collection(COLLECTIONS.units).doc(unitId).get()).get("buildingId");
+        if (typeof buildingId !== "string" || !buildingId) return false;
+        const uids: unknown = (await fs.collection(COLLECTIONS.buildings).doc(buildingId).get()).get("tenantUids");
+        return Array.isArray(uids) && uids.includes(userId);
       },
     },
 

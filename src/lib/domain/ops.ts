@@ -28,6 +28,12 @@ export interface UserMeta {
   admin: boolean;
   /** Set when a caretaker sub-account is linked to an owner (Later). */
   caretakerOf: string | null;
+  /**
+   * EasyStay stopped this person asking to be an owner. users.role is then "blocked" (the
+   * shared rules keep a blocked person out of the queue), but they were never an owner.
+   */
+  requestsStopped: boolean;
+  requestsStoppedReason: string | null;
   consents: Consents;
   kyc: KycStatus;
   updatedAt: Ms;
@@ -48,6 +54,8 @@ export const defaultMeta = (now: Ms): UserMeta => ({
   bannedReason: null,
   admin: false,
   caretakerOf: null,
+  requestsStopped: false,
+  requestsStoppedReason: null,
   consents: { ...DEFAULT_CONSENTS, updatedAt: now },
   kyc: "none",
   updatedAt: now,
@@ -273,6 +281,14 @@ export type CaseKind = (typeof CASE_KINDS)[number];
 
 export const REPORT_REASONS = ["fake", "wrong_info", "unavailable", "unsafe", "scam", "abusive", "other"] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
+
+/** The app's `reports.reason` values (firestore.rules `match /reports`). */
+export type AppReportReason = "FAKE" | "WRONG_INFO" | "SCAM" | "OTHER";
+
+/** Maps the web's finer report reasons onto the app's four. */
+export function toAppReportReason(r: ReportReason): AppReportReason {
+  return r === "fake" ? "FAKE" : r === "wrong_info" ? "WRONG_INFO" : r === "scam" ? "SCAM" : "OTHER";
+}
 
 export const CASE_STATUSES = ["open", "acknowledged", "resolved", "rejected"] as const;
 export type CaseStatus = (typeof CASE_STATUSES)[number];

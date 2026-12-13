@@ -10,11 +10,12 @@ import type {
 import { DomainError } from "@/lib/domain/errors";
 import { firstName } from "@/lib/domain/format";
 import { isPubliclyVisible } from "@/lib/domain/listing";
-import { combinedScore, summarize, validateScores } from "@/lib/domain/rating";
+import { combinedScore, validateScores } from "@/lib/domain/rating";
 import { CONTACT_CHANNELS, RATING_RELATIONS, type ContactChannel, type Property } from "@/lib/domain/types";
 import type { AuthUser } from "../auth";
 import type { Repositories } from "../repositories";
 import { greeting } from "./content";
+import { sendEvent } from "./events";
 import { contactChannelsFor, factorAverages, toCard, toRatingItem } from "./mappers";
 import { getUser } from "./users";
 
@@ -30,7 +31,7 @@ async function loadVisible(repos: Repositories, id: string): Promise<Property> {
 
 /**
  * Reveals the owner's number to a logged-in seeker and records the contact,
- * which is what later allows that seeker to rate the property.
+ * which is one of the two things that later allow rating the property (see `eligibility`).
  */
 export async function contactOwner(
   repos: Repositories,
@@ -43,7 +44,7 @@ export async function contactOwner(
   }
   const p = await loadVisible(repos, propertyId);
   const owner = await repos.users.get(p.ownerId);
-  if (!contactChannelsFor(owner).includes(channel as ContactChannel)) {
+  if (!contactChannelsFor(p).includes(channel as ContactChannel)) {
     throw new DomainError("forbidden", "The owner prefers a different contact method.");
   }
   const phone = owner?.owner?.contactPhone ?? p.contact.phone;
@@ -58,6 +59,8 @@ export async function contactOwner(
       channel: channel as ContactChannel,
       at: new Date(),
     });
+    // Tells the owner about the enquiry.
+    sendEvent(auth, { type: "contact", id: p.id });
   }
   return {
     channel: channel as ContactChannel,
@@ -84,20 +87,37 @@ export async function listRatings(repos: Repositories, propertyId: string): Prom
   };
 }
 
-async function eligibility(repos: Repositories, auth: AuthUser, p: Property): Promise<string | null> {
-  if (p.ownerId === auth.uid) return "You can't rate your own property.";
-  const contact = await repos.contacts.get(p.id, auth.uid);
-  if (!contact) return "Only people who contacted the owner through EasyStay can rate this property.";
-  return null;
+export const NOT_ELIGIBLE =
+  "Only people who contacted the owner through EasyStay, and tenants linked to this place in the EasyStay app, can rate it.";
+
+/**
+ * Who may rate, as in the shared rules: someone who contacted the owner (`users.contacted`), or a
+ * tenant linked to a stay in the listing's building, now or before (`stayedAt`). "Verified tenant"
+ * is not a condition here: the Worker marks those ratings afterwards.
+ */
+async function eligibility(
+  repos: Repositories,
+  auth: AuthUser,
+  p: Property,
+): Promise<{ reason: string | null; basis: MyRatingResponse["basis"] }> {
+  if (p.ownerId === auth.uid) return { reason: "You can't rate your own property.", basis: null };
+  const [contact, stayed] = await Promise.all([
+    repos.contacts.get(p.id, auth.uid),
+    p.unitId ? repos.stays.stayedAt(p.unitId, auth.uid) : false,
+  ]);
+  if (stayed) return { reason: null, basis: "tenant" };
+  if (contact) return { reason: null, basis: "contact" };
+  return { reason: NOT_ELIGIBLE, basis: null };
 }
 
 export async function getMyRating(repos: Repositories, auth: AuthUser, propertyId: string): Promise<MyRatingResponse> {
   const p = await repos.properties.get(propertyId);
   if (!p) throw new DomainError("not_found", "This property no longer exists.");
-  const [reason, rating] = await Promise.all([eligibility(repos, auth, p), repos.ratings.get(p.id, auth.uid)]);
+  const [{ reason, basis }, rating] = await Promise.all([eligibility(repos, auth, p), repos.ratings.get(p.id, auth.uid)]);
   return {
     eligible: !reason,
     reason,
+    basis,
     foodServed: p.food,
     rating: rating ? toRatingItem(rating) : null,
     property: { id: p.id, title: p.title, locality: p.location.locality },
@@ -113,7 +133,7 @@ export async function upsertRating(
   // Ratings stay with a property across reposts, so rented/expired listings can still be rated.
   const p = await repos.properties.get(propertyId);
   if (!p) throw new DomainError("not_found", "This property no longer exists.");
-  const reason = await eligibility(repos, auth, p);
+  const { reason } = await eligibility(repos, auth, p);
   if (reason) throw new DomainError("not_eligible", reason);
   if (!RATING_RELATIONS.includes(body?.relation)) {
     throw new DomainError("invalid_input", "Tell us how you know this place.", { relation: "required" });
@@ -121,6 +141,7 @@ export async function upsertRating(
   const scores = validateScores(body.scores ?? {}, p.food);
   const [user, existing] = await Promise.all([getUser(repos, auth), repos.ratings.get(p.id, auth.uid)]);
   const now = new Date();
+  // No `verified` here: the Worker decides it after the "rating" event below.
   await repos.ratings.upsert({
     propertyId: p.id,
     userId: auth.uid,
@@ -132,8 +153,9 @@ export async function upsertRating(
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
   });
-  // Recompute from source so the aggregate can never drift.
-  await repos.properties.setRatingSummary(p.id, summarize(await repos.ratings.listByProperty(p.id)));
+  await repos.properties.refreshRatingSummary(p.id);
+  // The Worker recomputes the listing's stars and tells the owner.
+  sendEvent(auth, { type: "rating", id: p.id });
   return getMyRating(repos, auth, propertyId);
 }
 
@@ -162,7 +184,9 @@ export async function listSaved(repos: Repositories, auth: AuthUser): Promise<Sa
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
     .map((s) => {
       const p = props.get(s.propertyId)!;
-      return { property: toCard(p), available: isPubliclyVisible(p, now), savedAt: s.createdAt.toISOString() };
+      // A listing EasyStay blocked (often for its photos) keeps none of its photos here.
+      const card = p.adminBlocked ? { ...toCard(p), coverUrl: null, photos: [] } : toCard(p);
+      return { property: card, available: isPubliclyVisible(p, now), savedAt: s.createdAt.toISOString() };
     });
 }
 

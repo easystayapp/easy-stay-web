@@ -1,31 +1,44 @@
 "use client";
 
-import { Heart, House, LayoutGrid, Search, User } from "lucide-react";
+import { Heart, House, IndianRupee, KeyRound, LayoutGrid, Search, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useStay } from "@/components/stay/stay-provider";
 import { useAuth } from "@/hooks/use-auth";
 import { cx } from "@/lib/client/cx";
 
 /** Screens with their own sticky action bar. */
-const HIDE_ON = [/^\/properties\/[^/]+(\/rate)?$/, /^\/my-listings\/new$/, /^\/my-listings\/[^/]+\/edit$/, /^\/inbox\/[^/]+$/];
+const HIDE_ON = [/^\/properties\/[^/]+(\/rate)?$/, /^\/inbox\/[^/]+$/];
 
-/** Phone navigation. Adds "My listings" when owner tools are on. */
+/**
+ * Phone navigation, as in the app. Someone living in a place gets "Rent" where Saved was (Saved
+ * stays in their profile), and My Stay is the fourth option. An owner gets "My listings", which
+ * like their profile opens in the Manage dashboard, and My Stay only while they are someone's tenant.
+ */
 export function BottomNav() {
   const pathname = usePathname();
   const { me } = useAuth();
+  const { stay, living } = useStay();
   if (HIDE_ON.some((re) => re.test(pathname))) return null;
   const items = [
     { href: "/", label: "Home", icon: House, active: pathname === "/" },
     { href: "/search", label: "Search", icon: Search, active: pathname === "/search" || pathname === "/properties" },
     me?.ownerToolsOn
-      ? { href: "/my-listings", label: "My listings", icon: LayoutGrid, active: pathname.startsWith("/my-listings") }
-      : { href: "/saved", label: "Saved", icon: Heart, active: pathname === "/saved" },
-    { href: "/profile", label: "Profile", icon: User, active: pathname.startsWith("/profile") },
+      ? { href: "/manage/listings", label: "My listings", icon: LayoutGrid, active: false }
+      : living
+        ? { href: "/my-stay/rent", label: "Rent", icon: IndianRupee, active: pathname === "/my-stay/rent" }
+        : { href: "/saved", label: "Saved", icon: Heart, active: pathname === "/saved" },
+    ...(stay !== null || !me?.ownerToolsOn ? [{ href: "/my-stay", label: "My Stay", icon: KeyRound, active: pathname === "/my-stay" }] : []),
+    // An owner's profile is in the Manage dashboard.
+    { href: me?.ownerToolsOn ? "/manage/profile" : "/profile", label: "Profile", icon: User, active: pathname.startsWith("/profile") },
   ];
   return (
     <nav
       aria-label="App"
-      className="fixed inset-x-0 bottom-0 z-40 grid h-[76px] grid-cols-4 items-center border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
+      className={cx(
+        "fixed inset-x-0 bottom-0 z-40 grid h-[76px] items-center border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden",
+        items.length === 5 ? "grid-cols-5" : "grid-cols-4",
+      )}
     >
       {items.map(({ href, label, icon: Icon, active }) => (
         <Link

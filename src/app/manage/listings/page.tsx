@@ -1,0 +1,224 @@
+"use client";
+
+import { Bell, BedDouble, Megaphone, Plus } from "lucide-react";
+import Link from "next/link";
+import { CardHead, EmptyState, Segmented } from "@/components/admin/ui";
+import { AccountScreen, LoadNote, useLoaded } from "@/components/manage/account";
+import { OwnerOnly } from "@/components/manage/caretaking";
+import { ListingStatusPill } from "@/components/manage/listing-ui";
+import { useManage } from "@/components/manage/manage-context";
+import { useView } from "@/components/manage/parts";
+import { Figure } from "@/components/manage/premium-ui";
+import { RowButtons, Table, Toolbar, rupees, td } from "@/components/manage/ui";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { PropertyImage } from "@/components/ui/property-image";
+import { useListingActions } from "@/hooks/use-listing-actions";
+import { api } from "@/lib/client/api";
+import { LISTING_DAYS, MIN_RATINGS_TO_SHOW } from "@/lib/domain/catalog";
+import type { OwnerListing } from "@/types/api";
+
+const FILTERS = ["all", "active", "expired", "rented", "paused", "draft"] as const;
+type Filter = (typeof FILTERS)[number];
+const FILTER_LABEL: Record<Filter, string> = { all: "All", active: "Active", expired: "Expired", rented: "Rented", paused: "Paused", draft: "Drafts" };
+/** The view count opens the listing's statistics: it reads as a figure first, a link second. */
+const statsLink = "font-semibold text-ink underline decoration-ink/25 underline-offset-2 hover:text-brand-dark hover:decoration-brand/50";
+
+/** " · 2 beds available" for a PG room that follows a room in Rooms & beds. */
+const bedsNote = (l: OwnerListing) => (l.managedInApp && l.type === "pg" && l.availableBeds ? ` · ${l.availableBeds} ${l.availableBeds === 1 ? "bed" : "beds"} available` : "");
+
+/** How long an active listing stays up. The other states are already said by the status itself. */
+const timeLeft = (l: OwnerListing) => (l.status === "active" && l.daysLeft != null ? (l.daysLeft === 1 ? "1 day left" : `${l.daysLeft} days left`) : null);
+/** Close enough to the end that it is worth a second look. */
+const endingSoon = (l: OwnerListing) => l.status === "active" && l.daysLeft != null && l.daysLeft <= 3;
+const views = (n: number) => `${n} ${n === 1 ? "view" : "views"}`;
+const ratingOf = (l: OwnerListing) => (l.rating.count >= MIN_RATINGS_TO_SHOW && l.rating.average != null ? `★ ${l.rating.average.toFixed(1)}` : null);
+
+export default function Listings() {
+  const { isOwner } = useManage();
+  return (
+    <AccountScreen title="My listings" description={`What seekers see on EasyStay. Each listing stays live for ${LISTING_DAYS} days; repost anytime.`}>
+      {isOwner ? <Body /> : <OwnerOnly title="Listings are the owner’s">The owner of each place you look after lists it on EasyStay. Put a room online from Rooms & beds.</OwnerOnly>}
+    </AccountScreen>
+  );
+}
+
+function Body() {
+  const listings = useLoaded(api.myListings);
+  const actions = useListingActions(() => void listings.reload());
+  const [filter, setFilter] = useView(FILTERS, "all");
+  const data = listings.data;
+  if (!data) return <LoadNote loaded={listings} what="your listings" />;
+
+  const shown = filter === "all" ? data.items : data.items.filter((l) => l.status === filter);
+  const filters = FILTERS.filter((f) => f !== "draft" || data.counts.draft > 0 || filter === "draft");
+  const r = data.reminder;
+  const reminded = r && data.items.find((l) => l.id === r.propertyId);
+
+  return (
+    <>
+      <Toolbar>
+        <Segmented label="Which listings" options={filters.map((f) => [f, `${FILTER_LABEL[f]} ${f === "all" ? data.counts.total : data.counts[f]}`] as const)} value={filter} onChange={setFilter} />
+        <ButtonLink href="/manage/listings/new" size="sm">
+          <Plus aria-hidden /> Add a listing
+        </ButtonLink>
+      </Toolbar>
+
+      <section className="admin-card mb-4 rounded-2xl p-5">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-4">
+          <Figure label="Total listings" value={String(data.counts.total)} />
+          <Figure label="Active" value={String(data.counts.active)} tone="ok" hint="Seekers can find these" />
+          <Figure label="Expired" value={String(data.counts.expired)} hint="Repost to bring them back" />
+          <Figure label="Rented" value={String(data.counts.rented)} />
+        </dl>
+      </section>
+
+      {r && (
+        <section className="admin-card mb-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border-warn/20 bg-warn-bg px-5 py-4">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-warn" aria-hidden>
+            <Bell className="size-4" />
+          </span>
+          {/* A basis, so on a phone the buttons drop below the question instead of squeezing it to a word a line. */}
+          <p className="min-w-0 flex-1 basis-48 text-sm">
+            <span className="block font-bold">
+              {r.propertyTitle} {r.kind === "expires_tomorrow" ? "expires tomorrow" : `expires in ${r.daysLeft} days`}
+            </span>
+            <span className="block text-muted-2">Is it still available?</span>
+          </p>
+          <span className="flex gap-2 max-sm:w-full">
+            <Button size="sm" variant="neutral" className="max-sm:flex-1" loading={actions.isBusy(r.propertyId, "confirm_available")} onClick={() => void actions.run(r.propertyId, "confirm_available")}>
+              Still available
+            </Button>
+            {reminded && <Button size="sm" className="max-sm:flex-1" onClick={() => actions.ask("mark_rented", reminded)}>Mark as rented</Button>}
+          </span>
+        </section>
+      )}
+
+      {data.items.length === 0 ? (
+        <EmptyState title="No listings yet">
+          Add your first PG, room or flat. It takes about 2 minutes and stays live for {LISTING_DAYS} days. Rooms you add under Properties can be put online from Rooms & beds.
+        </EmptyState>
+      ) : (
+        <section className="admin-card mb-4 rounded-2xl">
+          <CardHead title={filter === "all" ? "Listings" : `${FILTER_LABEL[filter]} listings`} icon={Megaphone} right={<span className="text-xs text-muted-2">{shown.length}</span>} />
+          {shown.length === 0 ? (
+            <p className="px-5 py-8 text-center text-sm text-muted-2">No {FILTER_LABEL[filter].toLowerCase()} listings.</p>
+          ) : (
+            <div className="@container">
+              {/* A narrow column: one block per listing, so its actions are in reach without scrolling sideways. */}
+              <ul className="divide-y divide-ink/[0.07] @[44rem]:hidden">
+                {shown.map((l) => (
+                  <li key={l.id} className="px-5 py-4">
+                    <div className="flex items-start gap-3">
+                      <PropertyImage src={l.coverUrl} alt="" seed={l.id} className="size-12 shrink-0 rounded-xl" iconSize={18} />
+                      <div className="min-w-0 flex-1 text-sm">
+                        <Link href={`/properties/${l.id}`} className="block truncate font-bold text-ink">{l.title}</Link>
+                        <span className="block truncate text-muted-2">{l.locality}, {l.city}{bedsNote(l)}</span>
+                      </div>
+                      <ListingStatusPill status={l.status} blocked={!!l.adminBlockReason} />
+                    </div>
+                    {l.adminBlockReason && <p className="mt-2 text-sm font-semibold text-brand-dark">{l.adminBlockReason}</p>}
+                    <p className="mt-2 text-sm text-muted-2">
+                      <span className="font-semibold text-ink tabular-nums">{rupees(l.rent)}</span>/month ·{" "}
+                      {l.status === "draft" ? "Not published yet" : <Link href={`/manage/listings/${l.id}/stats`} className={statsLink}>{views(l.viewCount)}</Link>}
+                      {ratingOf(l) && ` · ${ratingOf(l)}`}
+                      {timeLeft(l) && <> · <span className={endingSoon(l) ? "font-semibold text-warn" : ""}>{timeLeft(l)}</span></>}
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-1.5"><RowActions l={l} actions={actions} /></div>
+                  </li>
+                ))}
+              </ul>
+              {/* Five columns, so the actions stay on screen at laptop width: how long is left sits under the status, the rating under the views. */}
+              <div className="hidden @[44rem]:block">
+              <Table head={["Listing", "Status", "Rent", "Views", "Actions"]} min="44rem">
+                {shown.map((l) => (
+                  <tr key={l.id}>
+                    <td className={`${td("first")} min-w-[14rem]`}>
+                      <div className="flex items-center gap-3">
+                        <PropertyImage src={l.coverUrl} alt="" seed={l.id} className="size-11 shrink-0 rounded-xl" iconSize={18} />
+                        <div className="min-w-0">
+                          <Link href={`/properties/${l.id}`} className="line-clamp-2 max-w-[20rem] font-bold text-ink hover:text-brand-dark">{l.title}</Link>
+                          <span className="block text-muted-2">
+                            {l.locality}, {l.city}
+                            {bedsNote(l)}
+                          </span>
+                          {l.adminBlockReason && <span className="mt-0.5 block max-w-[24rem] font-semibold text-brand-dark">{l.adminBlockReason}</span>}
+                        </div>
+                      </div>
+                    </td>
+                    <td className={`${td()} whitespace-nowrap`}>
+                      <ListingStatusPill status={l.status} blocked={!!l.adminBlockReason} />
+                      {timeLeft(l) && <span className={`mt-1 block text-xs ${endingSoon(l) ? "font-semibold text-warn" : "text-muted-2"}`}>{timeLeft(l)}</span>}
+                    </td>
+                    <td className={`${td()} whitespace-nowrap`}>
+                      <span className="font-semibold tabular-nums">{rupees(l.rent)}</span>
+                      <span className="block text-xs text-muted-2">a month</span>
+                    </td>
+                    <td className={`${td()} whitespace-nowrap`}>
+                      {/* Nobody has seen a draft, so it has no figures to open. */}
+                      {l.status === "draft" ? (
+                        <span className="text-xs text-muted-2">Not published yet</span>
+                      ) : (
+                        <>
+                          <Link href={`/manage/listings/${l.id}/stats`} className={`${statsLink} tabular-nums`} title="See statistics">{views(l.viewCount)}</Link>
+                          <span className="mt-1 block text-xs text-muted-2 tabular-nums">{ratingOf(l) ?? "No ratings yet"}</span>
+                        </>
+                      )}
+                    </td>
+                    <td className={td("last")}>
+                      <RowButtons><RowActions l={l} actions={actions} size="xs" /></RowButtons>
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+      {actions.dialog}
+    </>
+  );
+}
+
+/** What the owner may do with a listing from here; a room's listing follows the room instead. */
+function RowActions({ l, actions, size = "sm" }: { l: OwnerListing; actions: ReturnType<typeof useListingActions>; size?: "sm" | "xs" }) {
+  // A row's one main action is soft in the table and solid in a phone's block; the rest are neutral.
+  const main = size === "xs" ? "soft" : "primary";
+  if (l.managedInApp) {
+    return (
+      <ButtonLink href="/manage/rooms" size={size} variant="neutral" title="This listing follows a room: it is changed from Rooms & beds">
+        <BedDouble aria-hidden /> Manage in Rooms & beds
+      </ButtonLink>
+    );
+  }
+  const edit = <ButtonLink href={`/manage/listings/${l.id}/edit`} size={size} variant="neutral">Edit</ButtonLink>;
+  if (l.status === "draft") return <ButtonLink href={`/manage/listings/${l.id}/edit`} size={size} variant={main}>Finish & publish</ButtonLink>;
+  const pause = <Button size={size} variant="neutral" loading={actions.isBusy(l.id, "pause")} onClick={() => void actions.run(l.id, "pause")}>Pause</Button>;
+  const rented = <Button size={size} variant={l.status === "active" ? "soft" : "neutral"} onClick={() => actions.ask("mark_rented", l)}>Mark rented</Button>;
+  // Blocked by EasyStay: the owner may edit, pause or mark rented, but not bring it back.
+  if (l.adminBlockReason) {
+    return (
+      <>
+        {edit}
+        {l.status === "active" && pause}
+        {l.status !== "rented" && rented}
+      </>
+    );
+  }
+  if (l.status === "active") return <>{edit}{pause}{rented}</>;
+  if (l.status === "paused") {
+    return (
+      <>
+        {edit}
+        <Button size={size} variant={main} loading={actions.isBusy(l.id, "resume")} onClick={() => void actions.run(l.id, "resume")}>Resume</Button>
+        {rented}
+      </>
+    );
+  }
+  return (
+    <>
+      {edit}
+      <Button size={size} variant={main} onClick={() => actions.ask("repost", l)}>Repost</Button>
+    </>
+  );
+}

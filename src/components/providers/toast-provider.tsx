@@ -15,7 +15,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const show = useCallback<Toast>((message, tone = "success") => {
     if (timer.current) clearTimeout(timer.current);
     setToast({ id: Date.now(), message, tone });
-    timer.current = setTimeout(() => setToast(null), 3200);
+    // An error needs reading (and often acting on), so it stays a little longer.
+    timer.current = setTimeout(() => setToast(null), tone === "error" ? 5000 : 3200);
   }, []);
 
   return (

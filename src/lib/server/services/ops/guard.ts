@@ -44,13 +44,22 @@ export function requireVerifiedEmail(auth: AuthUser) {
 /** Admin sessions must be recent so a stolen old token can't be used for long. */
 export const ADMIN_SESSION_MAX_MS = 12 * 3_600_000;
 
+/**
+ * Admin access: the `admin` custom claim or userMeta.admin (today's console), or
+ * users/{uid}.superAdmin == true (the admin guide's flag, set only in the Firebase console).
+ */
 export async function requireAdmin(repos: Repositories, auth: AuthUser): Promise<void> {
   const meta = await getMeta(repos, auth.uid);
-  if (!(auth.admin || meta.admin) || meta.banned) throw new DomainError("forbidden", "Admin access required.");
+  const allowed = auth.admin || meta.admin || (await isSuperAdmin(repos, auth.uid));
+  if (!allowed || meta.banned) throw new DomainError("forbidden", "Admin access required.");
   if (!auth.emailVerified) throw new DomainError("forbidden", "Verify your email to use the admin console.");
   if (Date.now() - auth.authTime > ADMIN_SESSION_MAX_MS) {
     throw new DomainError("unauthenticated", "Your admin session expired. Please sign in again.");
   }
+}
+
+async function isSuperAdmin(repos: Repositories, uid: string): Promise<boolean> {
+  return (await repos.docs<{ id: string; superAdmin?: unknown }>("users").get(uid))?.superAdmin === true;
 }
 
 export async function audit(

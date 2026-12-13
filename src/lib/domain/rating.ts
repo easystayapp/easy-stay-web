@@ -2,8 +2,10 @@
  * Rating rules.
  * - Combined rating = average of Property, Owner, Environment, Value for money
  *   and Food (Food only when the place serves meals).
- * - Only people who contacted the owner via EasyStay can rate; one rating per
- *   person, editable. Ratings stay with the property across reposts.
+ * - People who contacted the owner via EasyStay, and tenants linked to a stay in
+ *   the listing's building, can rate; one rating per person, editable. Ratings
+ *   stay with the property across reposts.
+ * - A "verified tenant" (checked by the Worker) counts double in the average.
  * - Show "New" until a property has MIN_RATINGS_TO_SHOW ratings.
  */
 import { MIN_RATINGS_TO_SHOW } from "./catalog";
@@ -41,21 +43,40 @@ export function emptySummary(): RatingSummary {
   return { count: 0, average: null, factors };
 }
 
-export function summarize(ratings: Pick<Rating, "scores" | "combined">[]): RatingSummary {
+/** A verified tenant's rating counts double, as in the Worker's `refreshRating` and the app's `Review.weight`. */
+export const VERIFIED_WEIGHT = 2;
+export const ratingWeight = (r: Pick<Rating, "verified">) => (r.verified ? VERIFIED_WEIGHT : 1);
+
+/**
+ * The aggregate the Worker keeps on the listing (`properties.rating`), for backends without a
+ * Worker (in-memory, emulators). Same arithmetic as its `refreshRating`: `count` is the number of
+ * ratings, and each average is weighted, so a verified tenant counts double.
+ */
+export function summarize(ratings: Pick<Rating, "scores" | "verified">[]): RatingSummary {
   const s = emptySummary();
   let total = 0;
+  let weights = 0;
+  const byFactor = {} as Record<RatingFactor, { sum: number; weight: number; count: number }>;
+  for (const f of RATING_FACTORS) byFactor[f] = { sum: 0, weight: 0, count: 0 };
   for (const r of ratings) {
+    const rated = RATING_FACTORS.filter((f) => typeof r.scores[f] === "number" && (r.scores[f] as number) > 0);
+    if (!rated.length) continue;
+    const w = ratingWeight(r);
     s.count += 1;
-    total += r.combined;
-    for (const f of RATING_FACTORS) {
-      const v = r.scores[f];
-      if (typeof v === "number" && v > 0) {
-        s.factors[f].sum += v;
-        s.factors[f].count += 1;
-      }
+    total += (rated.reduce((a, f) => a + (r.scores[f] as number), 0) / rated.length) * w;
+    weights += w;
+    for (const f of rated) {
+      byFactor[f].sum += (r.scores[f] as number) * w;
+      byFactor[f].weight += w;
+      byFactor[f].count += 1;
     }
   }
-  s.average = s.count ? round1(total / s.count) : null;
+  // Stored as { sum, count } with count = people who rated the factor; sum / count is the weighted average.
+  for (const f of RATING_FACTORS) {
+    const t = byFactor[f];
+    if (t.count) s.factors[f] = { sum: (t.sum / t.weight) * t.count, count: t.count };
+  }
+  s.average = weights ? round1(total / weights) : null;
   return s;
 }
 

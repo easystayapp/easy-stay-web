@@ -13,9 +13,29 @@ export interface RequestContext {
 
 type Handler<P> = (ctx: RequestContext, params: P) => Promise<unknown>;
 
+/** For everything that may depend on who is asking, and for every error. */
+const PRIVATE = "private, no-store";
+
+function failure(err: unknown): NextResponse {
+  // Errors are never stored by a browser or CDN, on a public route either.
+  const headers = { "Cache-Control": PRIVATE };
+  if (err instanceof DomainError) {
+    return NextResponse.json(
+      { error: { code: err.code, message: err.message, details: err.details ?? null } },
+      { status: HTTP_STATUS[err.code], headers },
+    );
+  }
+  console.error(err);
+  return NextResponse.json(
+    { error: { code: "internal", message: "Something went wrong. Please try again.", details: null } },
+    { status: 500, headers },
+  );
+}
+
 /**
  * Wraps a route handler: resolves repositories and the caller, serialises
- * the result as JSON and maps DomainErrors to HTTP responses.
+ * the result as JSON and maps DomainErrors to HTTP responses. What it returns may depend
+ * on who is asking, so it is marked private: no browser or CDN keeps it.
  */
 export function route<P = Record<string, never>>(handler: Handler<P>) {
   return async (req: Request, ctx: { params: Promise<P> }) => {
@@ -25,19 +45,71 @@ export function route<P = Record<string, never>>(handler: Handler<P>) {
       if (auth) await ensureUser(repos, auth);
       const result = await handler({ req, repos, auth }, await ctx.params);
       if (result instanceof Response) return result;
-      return NextResponse.json(result ?? { ok: true });
+      return NextResponse.json(result ?? { ok: true }, { headers: { "Cache-Control": PRIVATE } });
     } catch (err) {
-      if (err instanceof DomainError) {
-        return NextResponse.json(
-          { error: { code: err.code, message: err.message, details: err.details ?? null } },
-          { status: HTTP_STATUS[err.code] },
-        );
-      }
-      console.error(err);
-      return NextResponse.json(
-        { error: { code: "internal", message: "Something went wrong. Please try again.", details: null } },
-        { status: 500 },
-      );
+      return failure(err);
+    }
+  };
+}
+
+/* ------------------------------------------------------------ public caching */
+
+/** How long a shared cache (the CDN) may keep a public response, in seconds. */
+export interface PublicCache {
+  /** Answered from the cache without asking the server. */
+  sMaxAge: number;
+  /** After that: answered from the cache once more while a fresh copy is fetched. */
+  staleWhileRevalidate: number;
+}
+
+/**
+ * The longest any public response is served as fresh. A paused, expired or blocked listing has to
+ * leave every list within about a minute, so nothing may claim more than this.
+ */
+export const MAX_S_MAXAGE = 60;
+
+/**
+ * Lists of listings (search, featured, top owners, suggestions): 30 s fresh + 30 s stale here, on
+ * top of up to 30 s of `findCandidates`. A CDN serves a stale copy for the whole stale window, so
+ * it counts towards "about a minute" too.
+ */
+export const LISTINGS_CACHE: PublicCache = { sMaxAge: 30, staleWhileRevalidate: 30 };
+/** A listing's public ratings. */
+export const RATINGS_CACHE: PublicCache = { sMaxAge: 30, staleWhileRevalidate: 30 };
+/** Cities and home content, edited rarely. */
+export const CATALOG_CACHE: PublicCache = { sMaxAge: 60, staleWhileRevalidate: 600 };
+
+export function publicCacheControl({ sMaxAge, staleWhileRevalidate }: PublicCache): string {
+  const fresh = Math.max(0, Math.min(Math.floor(sMaxAge), MAX_S_MAXAGE));
+  return `public, s-maxage=${fresh}, stale-while-revalidate=${Math.max(0, Math.floor(staleWhileRevalidate))}`;
+}
+
+/**
+ * The Cache-Control for a response of a public route: shareable only for a successful read.
+ * Anything else (a write, an error, a redirect) stays out of every cache.
+ */
+export function cacheControlFor(method: string, status: number, cache: PublicCache): string {
+  const read = method === "GET" || method === "HEAD";
+  return read && status === 200 ? publicCacheControl(cache) : PRIVATE;
+}
+
+/** A public request: no caller. What a handler can't see, its response can't depend on. */
+export type PublicContext = Omit<RequestContext, "auth">;
+
+/**
+ * Wraps a public, non-personalised GET handler whose JSON is the same for every caller, and lets
+ * the CDN keep it for `cache`. The sign-in token is not read at all (the handler gets no `auth`),
+ * so a response can't vary by who asked, and a shared copy is safe to hand to anyone.
+ * Never use it for anything that carries contact numbers, a person's own data, or admin or owner data.
+ */
+export function publicRoute<P = Record<string, never>>(cache: PublicCache, handler: (ctx: PublicContext, params: P) => Promise<unknown>) {
+  return async (req: Request, ctx: { params: Promise<P> }) => {
+    try {
+      const result = await handler({ req, repos: await getRepositories() }, await ctx.params);
+      if (result instanceof Response) return result;
+      return NextResponse.json(result ?? { ok: true }, { headers: { "Cache-Control": cacheControlFor(req.method, 200, cache) } });
+    } catch (err) {
+      return failure(err);
     }
   };
 }
