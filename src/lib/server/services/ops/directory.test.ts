@@ -2,7 +2,7 @@ import { beforeEach, expect, test } from "vitest";
 import { makeAuth } from "@/test/factories";
 import { createMemoryRepositories } from "@/lib/server/repositories/memory";
 import type { Repositories } from "@/lib/server/repositories/types";
-import { LIST_LIMIT, listOwners, listTenancies } from "./directory";
+import { LIST_LIMIT, USERS_LIMIT, listOwners, listTenancies, listUsers } from "./directory";
 
 const admin = { ...makeAuth("a1"), admin: true };
 const stranger = makeAuth("x1");
@@ -45,6 +45,7 @@ beforeEach(async () => {
 });
 
 test("the owner and tenant lists refuse someone who isn't an admin", async () => {
+  await expect(listUsers(repos, stranger)).rejects.toThrow("Admin access required.");
   await expect(listOwners(repos, stranger, "approved")).rejects.toThrow("Admin access required.");
   await expect(listTenancies(repos, stranger, "current")).rejects.toThrow("Admin access required.");
 });
@@ -96,5 +97,29 @@ test(`lists stop at ${LIST_LIMIT} and say so`, async () => {
   await put("users", many);
   const { items, capped } = await listOwners(repos, admin, "approved");
   expect(items).toHaveLength(LIST_LIMIT);
+  expect(capped).toBe(true);
+});
+
+test("all users lists every account, seekers included, newest first, with sign-in and ban", async () => {
+  await put("users", {
+    n1: { name: "New Nisha", createdAt: NOW - DAY, lastSignInAt: NOW },
+    n2: { name: "App Arun", lastSignInAt: NOW - 3 * DAY },
+  });
+  await put("userMeta", { n1: { banned: true }, s1: { banned: false } });
+  const { items, capped } = await listUsers(repos, admin);
+  expect(items).toHaveLength(9);
+  expect(capped).toBe(false);
+  expect(items.slice(0, 2).map((u) => u.id)).toEqual(["n1", "n2"]);
+  expect(items[0]).toMatchObject({ name: "New Nisha", role: null, joinedAt: NOW - DAY, lastSignInAt: NOW, banned: true });
+  // No createdAt (an app-made account): joined is its first known sign-in.
+  expect(items[1]).toMatchObject({ joinedAt: NOW - 3 * DAY, banned: false });
+  expect(items.find((u) => u.id === "s1")).toMatchObject({ role: null, joinedAt: null, lastSignInAt: null, banned: false });
+  expect(items.find((u) => u.id === "o1")?.plan).toEqual({ tier: "PREMIUM", activeUntil: NOW + 10 * DAY });
+});
+
+test("all users says when there are more accounts than it reads", async () => {
+  await put("users", Object.fromEntries(Array.from({ length: USERS_LIMIT }, (_, i) => [`x${i}`, { name: `X${i}` }])));
+  const { items, capped } = await listUsers(repos, admin);
+  expect(items).toHaveLength(USERS_LIMIT);
   expect(capped).toBe(true);
 });

@@ -4,7 +4,7 @@ import { CalendarClock, ChartColumn, Download, Hourglass, IndianRupee, Phone, Re
 import Link from "next/link";
 import { Fragment, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pill, Segmented, field, useAdminGet } from "@/components/admin/ui";
+import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pager, Pill, Segmented, field, useAdminGet, usePaged } from "@/components/admin/ui";
 import { Select } from "@/components/admin/select";
 import { PaymentFix } from "@/components/admin/revenue/payment-fix";
 import { PLAN_SERIES, RevenueChart, monthLong, monthTotal } from "@/components/admin/revenue/revenue-chart";
@@ -267,6 +267,7 @@ function Ledger({ r, month, setMonth, reload }: { r: AdminRevenue; month: string
   const monthOf = (p: AdminRevenuePayment) => new Date(p.paidOn + 19_800_000).toISOString().slice(0, 7);
   const rows = r.payments.filter((p) => (!month || monthOf(p) === month) && (tier === "all" || p.tier === tier) && (!q || haystack(p).includes(q)));
   const counted = rows.filter((p) => !p.voided);
+  const paged = usePaged(rows, `${month}|${tier}|${q}`);
   const voided = rows.length - counted.length;
   const total = counted.reduce((a, p) => a + p.amount, 0);
   const file = `easystay-plan-payments-${month ?? "last-12-months"}${tier === "all" ? "" : `-${tier.toLowerCase()}`}.csv`;
@@ -319,7 +320,7 @@ function Ledger({ r, month, setMonth, reload }: { r: AdminRevenue; month: string
       ) : (
         <>
           <ul className="mt-2 divide-y divide-ink/[0.07] md:hidden">
-            {rows.map((p) => (
+            {paged.rows.map((p) => (
               <li key={p.id} className="px-4 py-3 text-sm">
                 <div className="flex items-start justify-between gap-3">
                   <Link href={userHref(p.uid)} className="min-w-0 font-bold text-ink">{p.ownerName || "No name"}</Link>
@@ -353,7 +354,7 @@ function Ledger({ r, month, setMonth, reload }: { r: AdminRevenue; month: string
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink/[0.07]">
-                {rows.map((p) => (
+                {paged.rows.map((p) => (
                   <Fragment key={p.id}>
                     <tr className={`align-top ${p.voided ? "text-muted-2" : ""}`}>
                       <td className="px-4 py-2.5 tabular-nums whitespace-nowrap">{dateIN(p.paidOn)}</td>
@@ -385,6 +386,7 @@ function Ledger({ r, month, setMonth, reload }: { r: AdminRevenue; month: string
               </tbody>
             </table>
           </div>
+          <Pager {...paged} />
         </>
       )}
     </section>

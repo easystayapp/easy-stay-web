@@ -1,7 +1,7 @@
 "use client";
 
-import { Check, Copy, type LucideIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Check, ChevronLeft, ChevronRight, Copy, type LucideIcon } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { adminFetch } from "@/lib/client/admin-api";
@@ -248,3 +248,59 @@ export function useAction() {
 
 export const Note = ({ error, done }: { error?: string | null; done?: string | null }) =>
   error ? <p role="alert" className="mt-2 text-sm font-semibold text-brand-dark">{error}</p> : done ? <p role="status" className="mt-2 text-sm font-semibold text-ok">{done}</p> : null;
+
+/* ------------------------------------------------------------- pagination */
+
+/** Rows per page in every admin table. */
+export const PAGE_SIZE = 50;
+
+/**
+ * One page of `rows`. The page goes back to 1 whenever `resetKey` changes (pass the
+ * filters, so a new filter starts at the top) and is clamped when the list shrinks.
+ */
+export function usePaged<T>(rows: readonly T[], resetKey = "", size = PAGE_SIZE) {
+  const [at, setAt] = useState({ key: resetKey, page: 1 });
+  // Reset during render, not in an effect, so a filtered list never flashes an empty page.
+  if (at.key !== resetKey) setAt({ key: resetKey, page: 1 });
+  const pages = Math.max(1, Math.ceil(rows.length / size));
+  const page = Math.min(at.key === resetKey ? at.page : 1, pages);
+  return {
+    page,
+    pages,
+    size,
+    total: rows.length,
+    rows: rows.slice((page - 1) * size, page * size),
+    setPage: (p: number) => setAt({ key: resetKey, page: p }),
+  };
+}
+
+/** The footer of a paged table: "51–100 of 312", and Previous / Next. Hidden when everything fits on one page. */
+export function Pager({ page, pages, size, total, setPage }: { page: number; pages: number; size: number; total: number; setPage: (p: number) => void }) {
+  const ref = useRef<HTMLElement>(null);
+  if (pages <= 1) return null;
+  const go = (p: number) => {
+    setPage(p);
+    // Keep the top of the table in view: the rows above the footer just changed.
+    const card = ref.current?.closest("section") ?? ref.current;
+    if (card && card.getBoundingClientRect().top < 0) card.scrollIntoView({ block: "start" });
+  };
+  const from = (page - 1) * size + 1;
+  return (
+    <nav ref={ref} aria-label="Pages" className="flex flex-wrap items-center justify-between gap-3 border-t border-ink/[0.07] px-5 py-3">
+      <span className="text-xs text-muted-2 tabular-nums">
+        {from.toLocaleString("en-IN")}–{Math.min(total, page * size).toLocaleString("en-IN")} of {total.toLocaleString("en-IN")}
+      </span>
+      <span className="flex items-center gap-2">
+        <Button size="sm" variant="neutral" disabled={page <= 1} onClick={() => go(page - 1)}>
+          <ChevronLeft aria-hidden />
+          Previous
+        </Button>
+        <span className="text-xs text-muted-2 tabular-nums" aria-live="polite">Page {page} of {pages}</span>
+        <Button size="sm" variant="neutral" disabled={page >= pages} onClick={() => go(page + 1)}>
+          Next
+          <ChevronRight aria-hidden />
+        </Button>
+      </span>
+    </nav>
+  );
+}

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Select, type SelectOption } from "@/components/admin/select";
 import { Button } from "@/components/ui/button";
-import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pill, field, useAdminGet } from "@/components/admin/ui";
+import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pager, Pill, field, useAdminGet, usePaged } from "@/components/admin/ui";
 import { dateIN, rupees } from "@/lib/client/admin-api";
 import { formatPhone } from "@/lib/domain/format";
 import type { AdminCappedList, AdminTenancyRow } from "@/types/api";
@@ -208,6 +208,7 @@ export function Stays({ status }: { status: "current" | "past" }) {
   const scoped = ofOwner.filter((t) => !building || t.buildingId === building);
   const rows = scoped.filter((t) => active.test(t) && (!q || haystack(t).includes(q)) && (!reason || t.endReason === reason));
   const filtered = q !== "" || owner !== "" || building !== "" || reason !== "";
+  const paged = usePaged(rows, [status, view, q, owner, building, reason].join("|"));
   const clear = () => {
     setFilter("");
     setOwner("");
@@ -312,8 +313,9 @@ export function Stays({ status }: { status: "current" | "past" }) {
               title={current ? "Current stays" : "Moved out"}
               right={<span className="shrink-0 text-xs text-muted-2 tabular-nums">{rows.length} shown</span>}
             />
-            <StayCards rows={rows} current={current} />
-            {current ? <CurrentTable rows={rows} /> : <PastTable rows={rows} />}
+            <StayCards rows={paged.rows} current={current} />
+            {current ? <CurrentTable rows={paged.rows} /> : <PastTable rows={paged.rows} />}
+            <Pager {...paged} />
           </section>
           {data?.capped && <p className="mt-3 px-1 text-xs text-muted-2">Showing the first 200 stays.</p>}
         </>

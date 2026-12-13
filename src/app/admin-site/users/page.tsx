@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowLeft, Building2, CreditCard, KeyRound, MapPin, Phone, Search, UserRound, UserRoundPlus, UsersRound } from "lucide-react";
+import { ArrowLeft, Building2, CreditCard, KeyRound, MapPin, Phone, UserRound, UserRoundPlus, UsersRound, X } from "lucide-react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/admin/select";
 import {
   CardHead,
   ConfirmButton,
@@ -14,9 +15,12 @@ import {
   Field,
   ListSkeleton,
   Note,
+  PAGE_SIZE,
   PageHeader,
+  Pager,
   Panel,
   Pill,
+  Segmented,
   field,
   useAction,
   useAdminGet,
@@ -29,7 +33,7 @@ import { LISTING_STATUS, listingStatusTone, planName, planText, roleLabel, roleT
 import { OwnerRequestActions } from "@/components/admin/team/owner-request-actions";
 import { adminFetch, dateIN, istDayStart, rupees, toDateInput } from "@/lib/client/admin-api";
 import { formatPhone } from "@/lib/domain/format";
-import type { AdminUserDetail, AdminUserRow } from "@/types/api";
+import type { AdminCappedList, AdminUserDetail, AdminUserListRow, AdminUserRow } from "@/types/api";
 
 /* ------------------------------------------------------------------ access */
 
@@ -364,22 +368,22 @@ function Detail({ uid }: { uid: string }) {
   );
 }
 
-/* ------------------------------------------------------------------ search */
+/* ------------------------------------------------------------ exact lookup */
 
-function Results({ q }: { q: string }) {
+function Results({ q, back }: { q: string; back: string }) {
   const { data, error, loading } = useAdminGet<{ items: AdminUserRow[] }>(`/users?q=${encodeURIComponent(q)}`);
   const now = useNow();
   if (error) return <ErrorCallout>Couldn’t search: {error}</ErrorCallout>;
   if (loading && !data) return <ListSkeleton rows={1} />;
-  if (!data?.items.length) return <EmptyState title="No one found">Search needs the full email, the mobile number, the exact name or the user id.</EmptyState>;
+  if (!data?.items.length) return <EmptyState title="No one found">Lookup needs the full email, the mobile number, the exact name or the user id.</EmptyState>;
   return (
     <section className="admin-card overflow-hidden rounded-2xl">
-      <CardHead icon={UsersRound} title="People found" right={<span className="shrink-0 text-xs text-muted-2 tabular-nums">{data.items.length}</span>} />
+      <CardHead icon={UsersRound} title={`Lookup: “${q}”`} right={<span className="shrink-0 text-xs text-muted-2 tabular-nums">{data.items.length}</span>} />
       <ul className="divide-y divide-ink/[0.07]">
         {data.items.map((u) => (
           <li key={u.id}>
             <Link
-              href={`/users?uid=${encodeURIComponent(u.id)}`}
+              href={`/users?q=${encodeURIComponent(q)}&uid=${encodeURIComponent(u.id)}`}
               className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-ink no-underline hover:bg-surface"
             >
               <span className="min-w-0">
@@ -394,52 +398,325 @@ function Results({ q }: { q: string }) {
           </li>
         ))}
       </ul>
+      <p className="border-t border-ink/[0.07] px-5 py-3 text-sm">
+        <Link href={back} className="font-semibold">Back to all users</Link>
+      </p>
     </section>
+  );
+}
+
+/* ------------------------------------------------------------- the table */
+
+const WHO = [
+  ["all", "Everyone"],
+  ["seekers", "Seekers"],
+  ["owners", "Owners"],
+  ["pending", "Waiting"],
+  ["rejected", "Not approved"],
+  ["blocked", "Blocked"],
+  ["banned", "Banned"],
+] as const;
+const PLANS = [
+  ["any", "Any plan"],
+  ["paid", "Paid plan, active"],
+  ["trial", "Free premium, active"],
+  ["ended", "Plan ended"],
+  ["none", "Never had a plan"],
+] as const;
+const JOINED = [
+  ["any", "Joined any time"],
+  ["7", "Joined in the last 7 days"],
+  ["30", "Joined in the last 30 days"],
+  ["90", "Joined in the last 90 days"],
+] as const;
+const SORTS = [
+  ["new", "Newest first"],
+  ["old", "Oldest first"],
+  ["seen", "Signed in recently"],
+  ["name", "Name, A to Z"],
+] as const;
+type Opt<T extends readonly (readonly [string, string])[]> = T[number][0];
+type Who = Opt<typeof WHO>;
+type PlanFilter = Opt<typeof PLANS>;
+type Sort = Opt<typeof SORTS>;
+
+const DAY = 86_400_000;
+const pick = <T extends string>(opts: readonly (readonly [T, string])[], v: string | null): T => (opts.find(([o]) => o === v) ?? opts[0])[0];
+
+function matchesWho(u: AdminUserListRow, who: Who) {
+  switch (who) {
+    case "all": return true;
+    case "seekers": return u.role === null;
+    case "owners": return u.role === "owner" || u.role === "admin";
+    case "banned": return u.banned;
+    default: return u.role === who;
+  }
+}
+
+function matchesPlan(u: AdminUserListRow, plan: PlanFilter, now: number) {
+  const paid = !!u.plan && u.plan.activeUntil > now;
+  const trial = !!u.trialEndsAt && u.trialEndsAt > now;
+  switch (plan) {
+    case "any": return true;
+    case "paid": return paid;
+    case "trial": return trial;
+    case "ended": return !paid && !trial && (!!u.plan || !!u.trialEndsAt);
+    case "none": return !u.plan && !u.trialEndsAt;
+  }
+}
+
+/** Lowercase name, email, id and phone digits, so a filter matches however the number was typed. */
+const haystack = (u: AdminUserListRow) => `${u.name} ${u.email ?? ""} ${u.id} ${u.phone ?? ""} ${(u.phone ?? "").replace(/\D/g, "")}`.toLowerCase();
+
+const SORTERS: Record<Sort, (a: AdminUserListRow, b: AdminUserListRow) => number> = {
+  new: (a, b) => (b.joinedAt ?? 0) - (a.joinedAt ?? 0),
+  old: (a, b) => (a.joinedAt ?? Infinity) - (b.joinedAt ?? Infinity),
+  seen: (a, b) => (b.lastSignInAt ?? 0) - (a.lastSignInAt ?? 0),
+  name: (a, b) => (a.name || "￿").localeCompare(b.name || "￿"),
+};
+
+/** "Today", "Yesterday", "5 days ago", then the date. */
+function ago(at: number | null, now: number) {
+  if (at === null) return null;
+  const days = Math.floor((now - at) / DAY);
+  return days < 1 ? "Today" : days < 2 ? "Yesterday" : days < 30 ? `${days} days ago` : dateIN(at);
+}
+
+/** `ago` inside a sentence: "today", "3 days ago", "10 Nov 2026". */
+const seenText = (at: number, now: number) => {
+  const t = ago(at, now) ?? "";
+  return /^\d/.test(t) ? t : t.toLowerCase();
+};
+
+function PlanCell({ u, now }: { u: AdminUserListRow; now: number }) {
+  const plan = u.plan && u.plan.activeUntil > now ? u.plan : null;
+  const trial = u.trialEndsAt && u.trialEndsAt > now ? u.trialEndsAt : null;
+  if (plan) return <><Pill tone="blue">{planName(plan.tier)}</Pill><span className="block text-xs text-muted-2">until {dateIN(plan.activeUntil)}</span></>;
+  if (trial) return <><Pill tone="green">Free premium</Pill><span className="block text-xs text-muted-2">until {dateIN(trial)}</span></>;
+  if (u.plan || u.trialEndsAt) return <span className="text-muted-2">Ended</span>;
+  return <span className="text-muted-2">None</span>;
+}
+
+const RoleCell = ({ u }: { u: AdminUserListRow }) => (
+  <span className="flex flex-wrap items-center gap-1.5">
+    <Pill tone={roleTone(u.role)}>{roleLabel(u.role)}</Pill>
+    {u.banned && <Pill tone="red">Banned</Pill>}
+    {u.superAdmin && <Pill tone="blue">Super admin</Pill>}
+  </span>
+);
+
+function UserTable({ rows, now, href }: { rows: AdminUserListRow[]; now: number; href: (id: string) => string }) {
+  return (
+    <div className="hidden overflow-x-auto md:block">
+      <table className="w-full min-w-[56rem] text-left text-sm">
+        <thead>
+          <tr className="border-b border-ink/[0.07] text-xs text-muted-2">
+            <th scope="col" className="px-5 py-3 font-semibold">Person</th>
+            <th scope="col" className="px-3 py-3 font-semibold">Phone</th>
+            <th scope="col" className="px-3 py-3 font-semibold">Role</th>
+            <th scope="col" className="px-3 py-3 font-semibold">Plan</th>
+            <th scope="col" className="px-3 py-3 font-semibold">Joined</th>
+            <th scope="col" className="px-5 py-3 font-semibold">Last sign-in</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-ink/[0.07]">
+          {rows.map((u) => (
+            <tr key={u.id} className="relative focus-within:bg-surface hover:bg-surface">
+              <td className="max-w-[18rem] px-5 py-3">
+                <Link
+                  href={href(u.id)}
+                  className="block truncate font-bold text-ink no-underline after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand"
+                >
+                  {u.name || "No name"}
+                </Link>
+                <span className="block truncate text-xs text-muted-2">{u.email ?? "No email"}</span>
+              </td>
+              <td className="px-3 py-3 whitespace-nowrap">{u.phone ? formatPhone(u.phone) : <span className="text-muted-2">Not given</span>}</td>
+              <td className="px-3 py-3"><RoleCell u={u} /></td>
+              <td className="px-3 py-3 whitespace-nowrap"><PlanCell u={u} now={now} /></td>
+              <td className="px-3 py-3 whitespace-nowrap tabular-nums">{u.joinedAt ? dateIN(u.joinedAt) : <span className="text-muted-2">Unknown</span>}</td>
+              <td className="px-5 py-3 whitespace-nowrap tabular-nums">{ago(u.lastSignInAt, now) ?? <span className="text-muted-2">Never</span>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function UserCards({ rows, now, href }: { rows: AdminUserListRow[]; now: number; href: (id: string) => string }) {
+  return (
+    <ul className="divide-y divide-ink/[0.07] md:hidden">
+      {rows.map((u) => (
+        <li key={u.id}>
+          <Link href={href(u.id)} className="block px-4 py-3 text-ink no-underline hover:bg-surface focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
+            <span className="flex items-center justify-between gap-2">
+              <span className="min-w-0 truncate font-bold">{u.name || "No name"}</span>
+              <RoleCell u={u} />
+            </span>
+            <span className="block truncate text-xs text-muted-2">{[u.phone && formatPhone(u.phone), u.email].filter(Boolean).join(", ") || "No contact"}</span>
+            <span className="block text-xs text-muted-2">
+              {u.joinedAt ? `Joined ${dateIN(u.joinedAt)}` : "Joined: unknown"}
+              {u.lastSignInAt ? `, last signed in ${seenText(u.lastSignInAt, now)}` : ""}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function AllUsers() {
+  const sp = useSearchParams();
+  const router = useRouter();
+  const path = usePathname();
+  const who = pick(WHO, sp.get("who"));
+  const plan = pick(PLANS, sp.get("plan"));
+  const joined = pick(JOINED, sp.get("joined"));
+  const sort = pick(SORTS, sp.get("sort"));
+  const [filter, setFilter] = useState(sp.get("f") ?? "");
+  const { data, error, loading } = useAdminGet<AdminCappedList<AdminUserListRow>>("/users");
+  const now = useNow();
+
+  /** Change some list params in the URL (defaults are left out), going back to page 1 unless the page is what changed. */
+  const set = (next: Record<string, string>) => {
+    const p = new URLSearchParams(sp.toString());
+    if (!("page" in next)) p.delete("page");
+    for (const [k, v] of Object.entries(next)) {
+      if (!v || v === "all" || v === "any" || v === "new" || (k === "page" && v === "1")) p.delete(k);
+      else p.set(k, v);
+    }
+    const s = p.toString();
+    router.replace(s ? `${path}?${s}` : path, { scroll: false });
+  };
+
+  const q = filter.trim().toLowerCase();
+  const base = useMemo(() => {
+    const since = joined === "any" ? null : now - Number(joined) * DAY;
+    return (data?.items ?? []).filter(
+      (u) => matchesPlan(u, plan, now) && (since === null || (u.joinedAt ?? 0) >= since) && (!q || haystack(u).includes(q)),
+    );
+  }, [data, plan, joined, q, now]);
+  const counts = useMemo(() => Object.fromEntries(WHO.map(([w]) => [w, base.filter((u) => matchesWho(u, w)).length])) as Record<Who, number>, [base]);
+  const rows = useMemo(() => base.filter((u) => matchesWho(u, who)).sort((a, b) => SORTERS[sort](a, b) || a.id.localeCompare(b.id)), [base, who, sort]);
+
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const page = Math.min(pages, Math.max(1, Number(sp.get("page")) || 1));
+  const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const href = (id: string) => {
+    const p = new URLSearchParams(sp.toString());
+    p.set("uid", id);
+    return `/users?${p}`;
+  };
+  const filtered = who !== "all" || plan !== "any" || joined !== "any" || !!q;
+  const lookup = filter.trim() && (
+    <Link href={`/users?q=${encodeURIComponent(filter.trim())}`} className="font-semibold">
+      Look up “{filter.trim()}” across every account
+    </Link>
+  );
+
+  return (
+    <>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <input
+          type="search"
+          aria-label="Filter by name, email, phone or user id"
+          placeholder="Filter by name, email, phone or user id"
+          className={`${field} w-full rounded-full px-4 sm:max-w-sm`}
+          value={filter}
+          onChange={(e) => {
+            setFilter(e.target.value);
+            set({ f: e.target.value.trim() });
+          }}
+        />
+        <Select aria-label="Plan" className="min-w-40 flex-1 sm:flex-none sm:min-w-44" options={PLANS} value={plan} onChange={(v) => set({ plan: v })} />
+        <Select aria-label="Joined" className="min-w-40 flex-1 sm:flex-none sm:min-w-44" options={JOINED} value={joined} onChange={(v) => set({ joined: v })} />
+        <Select aria-label="Sort" className="min-w-40 flex-1 sm:flex-none sm:min-w-44" options={SORTS} value={sort} onChange={(v) => set({ sort: v })} />
+        {filtered && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setFilter("");
+              router.replace(sort === "new" ? path : `${path}?sort=${sort}`, { scroll: false });
+            }}
+          >
+            <X aria-hidden />
+            Clear filters
+          </Button>
+        )}
+      </div>
+      <div className="mb-5">
+        <Segmented
+          label="Who"
+          options={WHO.map(([w, text]) => [w, data ? `${text} ${counts[w].toLocaleString("en-IN")}` : text] as const)}
+          value={who}
+          onChange={(w) => set({ who: w })}
+        />
+      </div>
+
+      {error ? (
+        <ErrorCallout>Couldn’t load users: {error}</ErrorCallout>
+      ) : loading && !data ? (
+        <ListSkeleton />
+      ) : !data?.items.length ? (
+        <EmptyState title="No accounts yet">People appear here once they sign in on the app or the website.</EmptyState>
+      ) : !rows.length ? (
+        <EmptyState title="No match">
+          No one fits these filters.{lookup && <> {lookup}: the lookup also finds emails typed in a different case.</>}
+        </EmptyState>
+      ) : (
+        <>
+          <section className="admin-card overflow-hidden rounded-2xl">
+            <CardHead
+              icon={UsersRound}
+              title={WHO.find(([w]) => w === who)?.[1] ?? "Everyone"}
+              right={
+                <span className="shrink-0 text-xs text-muted-2 tabular-nums">
+                  {rows.length.toLocaleString("en-IN")}
+                  {filtered ? ` of ${data.items.length.toLocaleString("en-IN")}${data.capped ? "+" : ""}` : data.capped ? "+" : ""}
+                </span>
+              }
+            />
+            <UserCards rows={shown} now={now} href={href} />
+            <UserTable rows={shown} now={now} href={href} />
+            <Pager page={page} pages={pages} size={PAGE_SIZE} total={rows.length} setPage={(p) => set({ page: String(p) })} />
+          </section>
+          {data.capped && (
+            <p className="mt-3 px-1 text-xs text-muted-2">
+              Only the first {data.items.length.toLocaleString("en-IN")} accounts are listed. Find anyone else by typing their email, phone or user id above and choosing the lookup.
+              {lookup && <> {lookup}.</>}
+            </p>
+          )}
+        </>
+      )}
+    </>
   );
 }
 
 function Users() {
   const sp = useSearchParams();
-  const router = useRouter();
   const uid = sp.get("uid");
-  const q = sp.get("q") ?? "";
-  const [input, setInput] = useState(q);
+  const q = sp.get("q");
+  const list = new URLSearchParams(sp.toString());
+  list.delete("uid");
+  list.delete("q");
+  const back = list.size ? `/users?${list}` : "/users";
   return (
     <>
-      <PageHeader
-        title="All users"
-        description="Find any tenant or owner to block them or activate a plan."
-      />
-      <form
-        role="search"
-        className="mb-5 flex max-w-xl items-end gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (input.trim()) router.push(`/users?q=${encodeURIComponent(input.trim())}`);
-        }}
-      >
-        <Field label="Email, mobile number, exact name or user id" className="flex-1">
-          <input className={field} value={input} onChange={(e) => setInput(e.target.value)} spellCheck={false} />
-        </Field>
-        <Button type="submit" size="sm" disabled={!input.trim()}>
-          <Search aria-hidden />
-          Find
-        </Button>
-      </form>
+      <PageHeader title="All users" description="Every tenant and owner. Filter the list, then open someone to block them or activate a plan." />
       {uid ? (
         <>
-          {q && (
-            <Link href={`/users?q=${encodeURIComponent(q)}`} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold">
-              <ArrowLeft className="size-4" aria-hidden />
-              Back to results
-            </Link>
-          )}
+          <Link href={q ? `/users?q=${encodeURIComponent(q)}` : back} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold">
+            <ArrowLeft className="size-4" aria-hidden />
+            {q ? "Back to lookup" : "Back to all users"}
+          </Link>
           <Detail key={uid} uid={uid} />
         </>
-      ) : q ? (
-        <Results q={q} />
+      ) : q !== null ? (
+        <Results q={q} back={back} />
       ) : (
-        <EmptyState title="Find someone">Owner requests, plan requests and reports link straight to the person too.</EmptyState>
+        <AllUsers />
       )}
     </>
   );

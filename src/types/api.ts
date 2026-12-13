@@ -492,6 +492,14 @@ export interface AdminUserRow {
   superAdmin: boolean;
 }
 
+/** A row of the All users table. */
+export interface AdminUserListRow extends AdminUserRow {
+  /** When the account was made (users.createdAt, else its first known sign-in). */
+  joinedAt: number | null;
+  lastSignInAt: number | null;
+  banned: boolean;
+}
+
 export interface AdminListingRow {
   id: string;
   name: string;

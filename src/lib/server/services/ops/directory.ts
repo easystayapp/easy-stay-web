@@ -6,9 +6,9 @@
  * happens in memory over at most LIST_LIMIT rows.
  */
 import { DomainError } from "@/lib/domain/errors";
-import type { AdminCappedList, AdminTenancyRow, AdminUserRow } from "@/types/api";
+import type { AdminCappedList, AdminTenancyRow, AdminUserListRow, AdminUserRow } from "@/types/api";
 import type { AuthUser } from "../../auth";
-import type { Repositories, Where } from "../../repositories/types";
+import { PATHS, type Repositories, type Where } from "../../repositories/types";
 import { requireAdmin } from "./guard";
 import { ms, str, userRow, usersRaw, type Raw } from "./team-shared";
 
@@ -25,6 +25,29 @@ export async function listOwners(repos: Repositories, auth: AuthUser, status: un
   const rows = await usersRaw(repos).query({ where: [where], limit: LIST_LIMIT + 1 });
   const items = rows.slice(0, LIST_LIMIT).map(userRow).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
   return { items, capped: rows.length > LIST_LIMIT };
+}
+
+/** All users reads at most this many accounts in one go; the page filters and sorts them. */
+export const USERS_LIMIT = 2000;
+
+/**
+ * Every account for the All users table, with when it joined and last signed in, and
+ * whether it is banned (`userMeta`). A seeker has no role, which Firestore can't query,
+ * so filtering by role, plan and dates happens on the page over these rows.
+ */
+export async function listUsers(repos: Repositories, auth: AuthUser): Promise<AdminCappedList<AdminUserListRow>> {
+  await requireAdmin(repos, auth);
+  const [rows, banned] = await Promise.all([
+    usersRaw(repos).query({ limit: USERS_LIMIT + 1 }),
+    repos.docs<Raw>(PATHS.userMeta).query({ where: [["banned", "==", true]], limit: USERS_LIMIT }),
+  ]);
+  const bannedIds = new Set(banned.map((m) => m.id));
+  const items = rows.slice(0, USERS_LIMIT).map((u): AdminUserListRow => {
+    const lastSignInAt = ms(u.lastSignInAt);
+    return { ...userRow(u), joinedAt: ms(u.createdAt) ?? lastSignInAt, lastSignInAt, banned: bannedIds.has(u.id) };
+  });
+  items.sort((a, b) => (b.joinedAt ?? 0) - (a.joinedAt ?? 0) || a.id.localeCompare(b.id));
+  return { items, capped: rows.length > USERS_LIMIT };
 }
 
 export type StayStatus = "current" | "past";

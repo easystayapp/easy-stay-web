@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { UserRoundCheck } from "lucide-react";
-import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pill, Segmented, field, useAdminGet, useNow } from "@/components/admin/ui";
+import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pager, Pill, Segmented, field, useAdminGet, useNow, usePaged } from "@/components/admin/ui";
 import { planName } from "@/components/admin/team/labels";
 import { dateIN } from "@/lib/client/admin-api";
 import { formatPhone } from "@/lib/domain/format";
@@ -99,6 +99,7 @@ function Owners() {
   const now = useNow();
   const q = filter.trim().toLowerCase();
   const rows = (data?.items ?? []).filter((u) => !q || haystack(u).includes(q));
+  const paged = usePaged(rows, `${status}|${q}`);
 
   return (
     <>
@@ -130,8 +131,9 @@ function Owners() {
               title={STATUSES.find(([s]) => s === status)?.[1] ?? "Owners"}
               right={<span className="shrink-0 text-xs text-muted-2 tabular-nums">{q ? `${rows.length} of ${data.items.length}` : `${data.items.length}${data.capped ? "+" : ""}`} shown</span>}
             />
-            <OwnerCards rows={rows} now={now} />
-            <OwnerTable rows={rows} now={now} />
+            <OwnerCards rows={paged.rows} now={now} />
+            <OwnerTable rows={paged.rows} now={now} />
+            <Pager {...paged} />
           </section>
           {data.capped && <p className="mt-3 px-1 text-xs text-muted-2">Showing the first 200. Find anyone else by email or phone in All users.</p>}
         </>

@@ -4,7 +4,7 @@ import { Ban, Building, IndianRupee, MessageSquareWarning, UsersRound, type Luci
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pill, field, useAdminGet, useNow } from "@/components/admin/ui";
+import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pager, Pill, field, useAdminGet, useNow, usePaged } from "@/components/admin/ui";
 import { KIND_LABEL, Occupancy, teamPaused } from "@/components/admin/team/building-parts";
 import { planText } from "@/components/admin/team/labels";
 import { rupees } from "@/lib/client/admin-api";
@@ -122,6 +122,7 @@ function Buildings() {
   const all = data?.items ?? [];
   const active = VIEWS.find((v) => v.id === view)!;
   const rows = all.filter((b) => active.test(b, now) && (!q || haystack(b).includes(q)));
+  const paged = usePaged(rows, `${owner}|${view}|${q}`);
   const ownerName = owner ? all[0]?.ownerName : null;
 
   return (
@@ -189,8 +190,9 @@ function Buildings() {
         <>
           <section className="admin-card overflow-hidden rounded-2xl">
             <CardHead icon={active.icon} title={active.label} right={<span className="shrink-0 text-xs text-muted-2 tabular-nums">{rows.length} shown</span>} />
-            <Cards rows={rows} now={now} />
-            <TableView rows={rows} now={now} />
+            <Cards rows={paged.rows} now={now} />
+            <TableView rows={paged.rows} now={now} />
+            <Pager {...paged} />
           </section>
           {data?.capped && <p className="mt-3 px-1 text-xs text-muted-2">Showing the first 200. Open an owner’s properties to see all of theirs.</p>}
         </>

@@ -18,11 +18,13 @@ import {
   ListSkeleton,
   Note,
   PageHeader,
+  Pager,
   Panel,
   Pill,
   field,
   useAction,
   useAdminGet,
+  usePaged,
 } from "@/components/admin/ui";
 import { adminFetch } from "@/lib/client/admin-api";
 import { PROPERTY_TYPE_LABEL } from "@/lib/domain/catalog";
@@ -288,6 +290,7 @@ function Results() {
   const qs = new URLSearchParams(Object.entries(filters).filter(([, v]) => v));
   const { data, error, loading } = useAdminGet<{ items: AdminListingRow[] }>(`/properties?${qs}`);
   const cityLabel = (name: string) => cities.find((c) => c.name === name)?.label ?? name;
+  const paged = usePaged(data?.items ?? [], qs.toString());
 
   return (
     <>
@@ -355,7 +358,7 @@ function Results() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink/[0.07]">
-                {data?.items.map((l) => (
+                {paged.rows.map((l) => (
                   <tr key={l.id} className="relative focus-within:bg-surface hover:bg-surface">
                     <td className="px-4 py-2.5">
                       {/* The link's ::after covers the row, so the whole row opens the listing. */}
@@ -385,6 +388,7 @@ function Results() {
               <p className="border-t px-4 py-2 text-xs text-muted-2">Showing the first {data.items.length}. Narrow the filters to see the rest.</p>
             )}
           </div>
+          <Pager {...paged} />
         </section>
       )}
     </>
