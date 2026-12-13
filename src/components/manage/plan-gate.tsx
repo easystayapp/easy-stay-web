@@ -1,50 +1,20 @@
 "use client";
 
 import { LockKeyhole, Sparkles } from "lucide-react";
-import { useEffect, useState } from "react";
 import { ButtonLink } from "@/components/ui/button";
 import { DAY_MS } from "@/lib/manage/models";
-import { type Entitlement, PLAN_NAME, PLAN_OFFERS, type PlanOffer, TRIAL_BANNER_DAYS, discountPercent, entitlementAt, nextPlanChange, premiumEnded } from "@/lib/manage/plans";
+import { type Entitlement, PLAN_NAME, PLAN_OFFERS, type PlanOffer, TRIAL_BANNER_DAYS, discountPercent, premiumEnded } from "@/lib/manage/plans";
 import type { Dashboard } from "@/lib/manage/views";
 import { useManage } from "./manage-context";
 import { Screen, dateIN, rupees } from "./ui";
 
-/** The longest a browser timer can wait (about 24 days). */
-const MAX_TIMER_MS = 2 ** 31 - 1;
-
 /**
- * The owner's plan as it stands right now. The context works it out when the owner's account
- * changes, but the free premium and a paid plan end by the clock: this looks again at that moment
- * (and when a sleeping tab wakes up), so a page left open locks on time instead of at the next reload.
+ * The owner's plan as it stands right now. The context looks again the moment the free premium or a
+ * plan runs out, so a page left open locks on time instead of at the next reload.
  */
 export function usePlanNow(): { plan: Entitlement; premiumLocked: boolean } {
-  const { plan: loaded, isOwner } = useManage();
-  // From the moment the page opened: the account may have loaded hours before.
-  const [now, setNow] = useState(() => Date.now());
-  const plan = entitlementAt(loaded, now);
-  const next = nextPlanChange(plan);
-
-  useEffect(() => {
-    if (next === null) return;
-    let timer: ReturnType<typeof setTimeout>;
-    const look = () => {
-      if (Date.now() >= next) setNow(Date.now());
-    };
-    const wait = () => {
-      timer = setTimeout(() => (Date.now() >= next ? look() : wait()), Math.min(Math.max(0, next - Date.now()) + 250, MAX_TIMER_MS));
-    };
-    wait();
-    // A laptop that slept, or a tab in the background, runs its timers late.
-    document.addEventListener("visibilitychange", look);
-    window.addEventListener("focus", look);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("visibilitychange", look);
-      window.removeEventListener("focus", look);
-    };
-  }, [next]);
-
-  return { plan, premiumLocked: isOwner && !plan.premiumOn };
+  const { plan, premiumLocked } = useManage();
+  return { plan, premiumLocked };
 }
 
 /** "Your free premium ended on 1 Jul 2027", or the paid plan that ran out after it. Null while the trial or a plan runs. */
@@ -78,7 +48,8 @@ export function PlanPrice({ tier = "PREMIUM" }: { tier?: PlanOffer["tier"] }) {
  * the free premium (or a paid plan) has run out it says so, with the date: that the records are
  * kept, what a plan unlocks and what it costs.
  */
-export function PlanLocked({ feature, team = false, records = true }: { feature: string; team?: boolean; records?: boolean }) {
+/** `cared`: they also look after someone else's place, which their owner's plan covers, so the page stays open for it. */
+export function PlanLocked({ feature, team = false, records = true, cared = false }: { feature: string; team?: boolean; records?: boolean; cared?: boolean }) {
   const { plan } = usePlanNow();
   const ended = endedTitle(plan);
   const tier = team ? "MULTI" : "PREMIUM";
@@ -102,6 +73,7 @@ export function PlanLocked({ feature, team = false, records = true }: { feature:
                 ? "What you recorded is kept, and you can still delete it. Adding and changing needs an active plan."
                 : "It opens again as soon as a plan is active. Nothing you recorded is deleted."}
         </p>
+        {cared && <p className="text-muted-2">This is for your own properties. The places you look after still work here: their owner’s plan covers them.</p>}
         {ended && <p className="text-muted-2">{UNLOCKS[tier]}</p>}
         <p className="mt-1 text-muted-2"><PlanPrice tier={tier} /></p>
       </div>
@@ -117,7 +89,11 @@ export function PlanLocked({ feature, team = false, records = true }: { feature:
  * `teaser` replaces both while locked: the free part of the page, with its own lock card.
  */
 export function PremiumScreen({ title, description, worksOnlyWithPlan = false, teaser, children }: { title: string; description?: string; worksOnlyWithPlan?: boolean; teaser?: (d: Dashboard) => React.ReactNode; children: (d: Dashboard, locked: boolean) => React.ReactNode }) {
-  const { premiumLocked: locked } = usePlanNow();
+  const { premiumLocked: locked, scope } = useManage();
+  // Someone who also looks after another owner's place keeps the page for it: that owner's plan
+  // decides there (the rules check it). Writes to their own properties are still refused with
+  // planRequired by the repo, so the controls stay on and the card says why.
+  const cared = locked && !worksOnlyWithPlan && !teaser && scope.cared.length > 0;
   return (
     <Screen title={title} description={description}>
       {(d) =>
@@ -125,8 +101,8 @@ export function PremiumScreen({ title, description, worksOnlyWithPlan = false, t
           teaser(d)
         ) : (
           <>
-            {locked && <PlanLocked feature={title} records={!worksOnlyWithPlan} />}
-            {locked && worksOnlyWithPlan ? null : children(d, locked)}
+            {locked && <PlanLocked feature={title} records={!worksOnlyWithPlan} cared={cared} />}
+            {locked && worksOnlyWithPlan ? null : children(d, locked && !cared)}
           </>
         )
       }

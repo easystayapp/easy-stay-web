@@ -7,7 +7,7 @@ import { firebaseAuth, firestoreDb } from "@/lib/client/firebase";
 import type { Complaint, Visit } from "@/lib/manage/community";
 import type { RentMonth } from "@/lib/manage/extras";
 import type { Invite } from "@/lib/manage/models";
-import { type Entitlement, type PlanRequest, entitlement } from "@/lib/manage/plans";
+import { type Entitlement, type PlanRequest, entitlement, entitlementAt, nextPlanChange } from "@/lib/manage/plans";
 import { type Account, type Caretaking, type ManageRepo, type OwnerData, type Scope, WorkerError, type WorkerEvent, createManageRepo, scopeKey } from "@/lib/manage/repo";
 import { type ToolsRepo, createToolsRepo } from "@/lib/manage/repo-tools";
 import { type Dashboard, joinDashboard } from "@/lib/manage/views";
@@ -33,11 +33,15 @@ interface ManageValue {
   error: string | null;
   /** The time the data was last joined: what "today" and "this month" mean on screen. */
   now: number;
-  /** What the owner's plan unlocks. Until their account has loaded, the free trial is assumed (nothing flashes as locked). */
+  /**
+   * What the owner's plan unlocks, right now: it is looked at again the moment the free premium or a
+   * plan runs out, so a page left open locks on time. Until their account has loaded, the free trial
+   * is assumed (nothing flashes as locked).
+   */
   plan: Entitlement;
   /**
-   * The premium tools are locked: an owner without the free trial or a plan. Never for someone who
-   * only looks after other owners' places: there the rules check each owner's plan.
+   * The premium tools are locked for the signed-in owner's own places: no free trial or plan. Never
+   * for someone who only looks after other owners' places: there the rules check each owner's plan.
    */
   premiumLocked: boolean;
   /** The numbers that go on listings; null until loaded or when the owner hasn't set them. */
@@ -98,6 +102,39 @@ const trialAssumed = () => entitlement(Date.now(), null, null);
 
 const NOT_CARING: Caretaking = { working: [], paused: [] };
 
+/** The longest a browser timer can wait (about 24 days). */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
+/**
+ * `loaded` as it stands now. The free premium and a paid plan end by the clock, not by a change to the
+ * account, so this looks again at that moment (and when a sleeping laptop or a background tab wakes up,
+ * as their timers run late).
+ */
+function useEntitlementNow(loaded: Entitlement): Entitlement {
+  const [now, setNow] = useState(() => Date.now());
+  const plan = entitlementAt(loaded, now);
+  const next = nextPlanChange(plan);
+  useEffect(() => {
+    if (next === null) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const look = () => {
+      if (Date.now() >= next) setNow(Date.now());
+    };
+    const wait = () => {
+      timer = setTimeout(() => (Date.now() >= next ? look() : wait()), Math.min(Math.max(0, next - Date.now()) + 250, MAX_TIMER_MS));
+    };
+    wait();
+    document.addEventListener("visibilitychange", look);
+    window.addEventListener("focus", look);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", look);
+      window.removeEventListener("focus", look);
+    };
+  }, [next]);
+  return plan;
+}
+
 /**
  * Subscribes to everything the signed-in person manages and offers the repository to change it:
  * what they own (when `isOwner`) and the buildings other owners asked them to look after.
@@ -154,8 +191,8 @@ export function ManageProvider({ uid, isOwner, children }: { uid: string; isOwne
   const { raw, error, now } = state;
   const data = useMemo(() => (raw ? joinDashboard([...raw.buildings, ...(working ?? [])], raw.units, raw.tenancies, raw.listings, now) : null), [raw, working, now]);
 
+  const plan = useEntitlementNow(account?.entitlement ?? assumed);
   const value = useMemo(() => {
-    const plan = account?.entitlement ?? assumed;
     return {
       uid,
       isOwner,
@@ -178,7 +215,7 @@ export function ManageProvider({ uid, isOwner, children }: { uid: string; isOwne
       complaints,
       visits,
     };
-  }, [uid, isOwner, caring, scope, repo, tools, data, error, now, account, assumed, planRequest, invites, rentToConfirm, complaints, visits]);
+  }, [uid, isOwner, caring, scope, repo, tools, data, error, now, account, plan, planRequest, invites, rentToConfirm, complaints, visits]);
   return <ManageCtx.Provider value={value}>{children}</ManageCtx.Provider>;
 }
 

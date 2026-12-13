@@ -20,7 +20,9 @@ const docTitle = (d: TenantDoc) => (d.type === "ID_PROOF" && d.idKind ? ID_LABEL
 
 /** A tenant's ID proof, agreement and photos, kept with their consent and opened only by the owner's side. */
 export function TenantDocsCard({ t, building }: { t: Tenancy; building: Building }) {
-  const { tools, scope, scopeKey, premiumLocked: locked, owns } = useManage();
+  const { tools, scope, scopeKey, premiumLocked, owns } = useManage();
+  // The owner's own plan only locks their own buildings; for a place they look after, its owner's plan decides.
+  const locked = premiumLocked && owns(building);
   const { busy, run } = useManageAction();
   const all = useLive<TenantDoc[]>((onData, onError) => tools.observeTenantDocs(scope, onData, onError), `docs:${scopeKey}`);
   const docs = (all.data ?? []).filter((d) => d.tenancyId === t.id).sort((a, b) => b.createdAt - a.createdAt);

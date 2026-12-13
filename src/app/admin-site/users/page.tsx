@@ -22,6 +22,7 @@ import {
   useAdminGet,
   useNow,
 } from "@/components/admin/ui";
+import { PlanDates } from "@/components/admin/team/plan-dates";
 import { ActivatePlan } from "@/components/admin/team/activate-plan";
 import { BlockListing } from "@/components/admin/team/block-listing";
 import { LISTING_STATUS, listingStatusTone, planName, planText, roleLabel, roleTone } from "@/components/admin/team/labels";
@@ -117,7 +118,9 @@ function Access({ u, reload }: { u: AdminUserDetail["user"]; reload: () => void 
 function Plan({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
   const u = d.user;
   const [trial, setTrial] = useState(u.trialEndsAt ? toDateInput(u.trialEndsAt) : "");
-  const [activating, setActivating] = useState(!!d.planRequest);
+  const [open, setOpen] = useState<"activate" | "dates" | null>(d.planRequest ? "activate" : null);
+  const [changed, setChanged] = useState<string | null>(null);
+  const paid = !!u.plan && ["PREMIUM", "MULTI"].includes(u.plan.tier);
   const t = useAction();
   const now = useNow();
   return (
@@ -127,6 +130,14 @@ function Plan({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
         <dd className="font-semibold">{planText(u.plan, now)}</dd>
         <dt className="text-muted-2">Free premium</dt>
         <dd className="font-semibold">{u.trialEndsAt ? `${u.trialEndsAt > now ? "Until" : "Ended"} ${dateIN(u.trialEndsAt)}` : "None"}</dd>
+        {d.planChange && (
+          <>
+            <dt className="text-muted-2">Dates changed</dt>
+            <dd className="text-muted-2">
+              {dateIN(d.planChange.at)} by {d.planChange.byName ?? "the team"}: {dateIN(d.planChange.from)} to <span className="font-semibold text-ink">{dateIN(d.planChange.to)}</span>. “{d.planChange.reason}”
+            </dd>
+          </>
+        )}
         {d.planRequest && (
           <>
             <dt className="text-muted-2">Asked for</dt>
@@ -157,18 +168,42 @@ function Plan({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
       <Note error={t.error} done={t.done} />
 
       <div className="mt-5 border-t border-ink/[0.07] pt-4">
-        {activating ? (
+        {open === "activate" ? (
           <ActivatePlan uid={u.id} current={u.plan} defaultTier={d.planRequest?.tier ?? u.plan?.tier ?? "PREMIUM"} onDone={reload} />
+        ) : open === "dates" && u.plan ? (
+          <PlanDates
+            uid={u.id}
+            plan={u.plan}
+            trialEndsAt={u.trialEndsAt}
+            team={d.team}
+            onCancel={() => setOpen(null)}
+            onDone={(message) => {
+              setOpen(null);
+              setChanged(message);
+              reload();
+            }}
+          />
         ) : (
-          <Button size="sm" onClick={() => setActivating(true)}>
-            Record a payment
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => { setChanged(null); setOpen("activate"); }}>
+              Record a payment
+            </Button>
+            {paid && (
+              <Button size="sm" variant="neutral" onClick={() => { setChanged(null); setOpen("dates"); }}>
+                Change plan dates
+              </Button>
+            )}
+          </div>
         )}
+        <Note done={changed} />
       </div>
 
       {d.payments.length > 0 && (
         <div className="mt-5 overflow-x-auto border-t border-ink/[0.07] pt-4">
-          <h3 className="mb-2 text-sm font-bold">Payments</h3>
+          <div className="mb-2 flex items-baseline justify-between gap-3">
+            <h3 className="text-sm font-bold">Payments</h3>
+            <Link href="/revenue" className="text-xs font-bold">Correct or void in Payments &amp; revenue</Link>
+          </div>
           <table className="w-full min-w-[480px] text-sm">
             <thead className="text-left text-xs text-muted-2">
               <tr>
@@ -186,7 +221,10 @@ function Plan({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
                   <td className="py-1.5">
                     {planName(p.tier)}, {p.months} {p.months === 1 ? "month" : "months"}
                   </td>
-                  <td className="py-1.5 text-right tabular-nums">{rupees(p.amount)}</td>
+                  <td className="py-1.5 text-right tabular-nums">
+                    <span className={p.voided ? "text-muted-2 line-through" : ""}>{rupees(p.amount)}</span>
+                    {(p.voided || p.corrected) && <span className="ml-1.5"><Pill tone={p.voided ? "red" : "amber"}>{p.voided ? "Voided" : "Corrected"}</Pill></span>}
+                  </td>
                   <td className="py-1.5 pl-4 font-mono text-xs">{p.utr ?? "—"}</td>
                   <td className="py-1.5 tabular-nums">{dateIN(p.activeUntil)}</td>
                 </tr>
@@ -204,7 +242,15 @@ function Plan({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
 function Listings({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
   return (
-    <Panel icon={Building2} title={`Listings (${d.listings.length})`}>
+    <Panel
+      icon={Building2}
+      title={`Listings (${d.listings.length})`}
+      right={
+        d.user.role && d.user.role !== "pending" ? (
+          <Link href={`/buildings?owner=${encodeURIComponent(d.user.id)}`} className="text-sm font-bold">PGs & buildings</Link>
+        ) : undefined
+      }
+    >
       {d.listings.length === 0 ? (
         <p className="text-sm text-muted-2">No listings.</p>
       ) : (
@@ -273,8 +319,9 @@ function Detail({ uid }: { uid: string }) {
         </p>
       </Panel>
 
+      {/* min-w-0: a wide table (payments, listings) scrolls inside its card instead of widening the column past the screen. */}
       <div className="grid items-start gap-x-4 xl:grid-cols-2">
-        <div>
+        <div className="min-w-0">
           <Access u={u} reload={reload} />
           {r && (
             <Panel icon={UserRoundPlus} title="Owner request">
@@ -308,7 +355,7 @@ function Detail({ uid }: { uid: string }) {
             </Panel>
           )}
         </div>
-        <div>
+        <div className="min-w-0">
           <Plan d={d} reload={reload} />
           <Listings d={d} reload={reload} />
         </div>

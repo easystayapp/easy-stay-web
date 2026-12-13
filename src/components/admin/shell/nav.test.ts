@@ -39,15 +39,16 @@ test("palette lookups: email and phone find a user, a bare id opens a user or a 
   expect(lookupActions("ljJI093sVxpiYjCqzp4J")).toEqual([
     { label: "Open listing ljJI093sVxpiYjCqzp4J", href: "/listings?id=ljJI093sVxpiYjCqzp4J" },
     { label: "Open user ljJI093sVxpiYjCqzp4J", href: "/users?uid=ljJI093sVxpiYjCqzp4J" },
+    { label: "Open property ljJI093sVxpiYjCqzp4J", href: "/buildings/ljJI093sVxpiYjCqzp4J" },
   ]);
   expect(lookupActions("Asha Rao")).toEqual([{ label: "Find user named Asha Rao", href: "/users?q=Asha%20Rao" }]);
   expect(lookupActions("ow")).toEqual([]);
 });
 
-test("owners and tenants each have their own section with their own pages", () => {
+test("owners, and PGs with their tenants, each have their own section with their own pages", () => {
   const hrefs = (title: string) => SECTIONS.find((s) => s.title === title)?.items.map((i) => i.href);
-  expect(hrefs("Owners")).toEqual(["/owners", "/owner-requests", "/plan-requests", "/verifications"]);
-  expect(hrefs("Tenants")).toEqual(["/tenants", "/tenants/moved-out"]);
+  expect(hrefs("Owners")).toEqual(["/owners", "/owner-requests", "/plan-requests", "/revenue", "/verifications"]);
+  expect(hrefs("PGs & tenants")).toEqual(["/buildings", "/tenants", "/tenants/moved-out"]);
 });
 
 test("a nested page lights up only its own item, not its parent", () => {

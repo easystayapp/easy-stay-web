@@ -8,6 +8,8 @@ import { getAdminApp } from "../../firebase-admin";
 import { dataBackend } from "../../repositories";
 import type { Repositories, Where } from "../../repositories/types";
 import { audit, getMeta, requireAdmin } from "./guard";
+import { historyOf } from "./payments";
+import { lastPlanChange } from "./plans";
 import { listingRow, ms, newestFirst, ownerRequestRow, propertiesRaw, str, text, userRow, usersRaw, withoutId, type Raw } from "./team-shared";
 
 /** Find people by id, email, Indian mobile number (any format) or exact name. */
@@ -43,19 +45,27 @@ export async function userDetail(repos: Repositories, auth: AuthUser, uid: strin
   await requireAdmin(repos, auth);
   const u = await usersRaw(repos).get(uid);
   if (!u) throw new DomainError("not_found", "User not found.");
-  const [listings, payments, request, meta] = await Promise.all([
+  const [listings, payments, request, meta, buildings] = await Promise.all([
     propertiesRaw(repos).query({ where: [["ownerId", "==", uid]], limit: 100 }),
     repos.docs<Raw>("planPayments").query({ where: [["uid", "==", uid]], limit: 50 }),
     repos.docs<Raw>("planRequests").get(uid),
     getMeta(repos, uid),
+    repos.docs<Raw>("buildings").query({ where: [["ownerId", "==", uid]], limit: 500 }),
   ]);
+  const caretakers = new Set(buildings.flatMap((b) => Object.entries((b.members ?? {}) as Record<string, unknown>).filter(([, r]) => r === "caretaker").map(([id]) => id)));
+  const teamUntil = buildings.map((b) => ms(b.teamUntil)).filter((t): t is number => t !== null);
+  const change = lastPlanChange(u);
+  const changer = change ? await usersRaw(repos).get(change.by) : null;
   return {
+    planChange: change && { ...change, byName: str(changer?.name) ?? str(changer?.email) },
+    team: { caretakers: caretakers.size, until: teamUntil.length ? Math.max(...teamUntil) : null },
     user: { ...userRow(u), ownerRequest: u.ownerRequest ? ownerRequestRow(u) : null, rejectReason: str(u.rejectReason), banned: meta.banned },
     listings: listings.map(listingRow).sort(newestFirst((l) => l.publishedAt)),
     payments: payments
       .map((p) => ({
         id: p.id, tier: String(p.tier ?? ""), months: Number(p.months ?? 0), amount: Number(p.amount ?? 0),
         utr: str(p.utr), paidOn: ms(p.paidOn) ?? 0, activeUntil: ms(p.activeUntil) ?? 0, by: String(p.by ?? ""),
+        voided: p.voided === true, corrected: historyOf(p).some((h) => h.kind === "correct"),
       }))
       .sort(newestFirst((p) => p.paidOn)),
     planRequest: request ? { tier: String(request.tier ?? ""), createdAt: ms(request.createdAt) } : null,

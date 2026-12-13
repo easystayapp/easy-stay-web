@@ -64,6 +64,7 @@ export async function listTenancies(
       phone: str(t.phone),
       ownerId: String(t.ownerId ?? ""),
       ownerName: str(ownerOf.get(String(t.ownerId))?.name),
+      buildingId: buildingOf.has(String(t.buildingId)) ? String(t.buildingId) : null,
       building: str(buildingOf.get(String(t.buildingId))?.name),
       unit: str(unitOf.get(String(t.unitId))?.number),
       bed: str(t.bed),

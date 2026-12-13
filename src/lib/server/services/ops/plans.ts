@@ -134,3 +134,81 @@ export async function activatePlan(
   await audit(repos, { actorId: auth.uid, action: "plan.activate", targetType: "user", targetId: uid, before, after: { tier, activeUntil }, note: notes.length ? notes.join("; ") : null });
   return { ok: true, activeUntil };
 }
+
+/* ------------------------------------------------------------ plan dates */
+
+const PLAN_END_MAX_MS = 5 * 366 * 86_400_000;
+
+type DatesOutcome =
+  | { error: "missing" | "none" | "changed" | "same" | "ended" }
+  | { before: AdminPlan; activeUntil: number };
+
+/**
+ * Moves a paid plan's end date, or ends it now, without a payment: for a plan activated with the
+ * wrong months, a goodwill extension, or a refund. Only users.plan.activeUntil changes (plus a note
+ * of the change on users.plan); the tier, the payment records and `planNotified` stay as they are.
+ *
+ * What follows, by the Worker's rules (backend/worker/src/plans.ts): the app and the rules read
+ * activeUntil, so premium follows the new date at once. A plan that still runs ends on a date other
+ * than the one the owner was told about, so the Worker's morning job tells them "… is active until
+ * <date>" and moves caretaker access (buildings.teamUntil) to match. For a plan ended now, the
+ * Worker's 15-minute job (runEarlyEnds) moves that access instead: the caretakers are paused, not
+ * removed, and work again if Multi-user is activated later.
+ *
+ * Body: { activeUntil: 00:00 India time on the new end date } or { endNow: true }, plus `reason`
+ * and `seenUntil` (the end date the form showed), so it never overwrites a change made meanwhile.
+ */
+export async function changePlanEnd(
+  repos: Repositories,
+  auth: AuthUser,
+  uid: string,
+  body: { activeUntil?: unknown; endNow?: unknown; reason?: unknown; seenUntil?: unknown },
+  { now = Date.now() }: { now?: number } = {},
+) {
+  await requireAdmin(repos, auth);
+  const reason = text(body.reason, 300);
+  if (reason.length < 3) throw new DomainError("invalid_input", "Say why, so the team can see it later.", { reason: "required" });
+  if (typeof body.seenUntil !== "number") throw new DomainError("invalid_input", "Reload the owner’s plan, then try again.");
+  const seenUntil = body.seenUntil;
+  const endNow = body.endNow === true;
+  let target = now;
+  if (!endNow) {
+    target = Number(body.activeUntil);
+    if (!Number.isFinite(target) || target <= now) throw new DomainError("invalid_input", "Choose an end date from tomorrow on, or end the plan now.", { activeUntil: "invalid" });
+    if (target > now + PLAN_END_MAX_MS) throw new DomainError("invalid_input", "Choose an end date within the next five years.", { activeUntil: "invalid" });
+  }
+
+  const outcome = await usersRaw(repos).update<DatesOutcome>(uid, (cur) => {
+    if (!cur) return { result: { error: "missing" } };
+    const current = planOf(cur);
+    if (!current || !PLAN_TIERS.includes(current.tier as PlanTier)) return { result: { error: "none" } };
+    if (current.activeUntil !== seenUntil) return { result: { error: "changed" } };
+    if (endNow && current.activeUntil <= now) return { result: { error: "ended" } };
+    if (target === current.activeUntil) return { result: { error: "same" } };
+    const lastChange = { at: now, by: auth.uid, reason, from: current.activeUntil, to: target };
+    return { next: { ...withoutId(cur), plan: { ...planNotes(cur), activeUntil: target, lastChange } }, result: { before: current, activeUntil: target } };
+  });
+
+  if ("error" in outcome) {
+    if (outcome.error === "missing") throw new DomainError("not_found", "User not found.");
+    if (outcome.error === "none") throw new DomainError("not_eligible", "This owner has no paid plan to change. Record a payment to give them one.");
+    if (outcome.error === "changed") throw new DomainError("conflict", "This owner’s plan changed while the form was open. Reload it and check the dates before trying again.");
+    if (outcome.error === "ended") throw new DomainError("invalid_input", "This plan has already ended.");
+    throw new DomainError("invalid_input", "That is already the plan’s end date.");
+  }
+  const { before, activeUntil } = outcome;
+  await audit(repos, {
+    actorId: auth.uid, action: endNow ? "plan.end" : "plan.dates", targetType: "user", targetId: uid,
+    before, after: { tier: before.tier, activeUntil }, note: reason,
+  });
+  return { ok: true, activeUntil };
+}
+
+/** The last time the team moved this owner's plan dates, as users.plan keeps it. */
+export function lastPlanChange(u: Raw | null): { at: number; by: string; reason: string; from: number; to: number } | null {
+  const c = planNotes(u).lastChange as Record<string, unknown> | undefined;
+  const at = ms(c?.at);
+  const from = ms(c?.from);
+  const to = ms(c?.to);
+  return c && at !== null && from !== null && to !== null ? { at, by: String(c.by ?? ""), reason: String(c.reason ?? ""), from, to } : null;
+}

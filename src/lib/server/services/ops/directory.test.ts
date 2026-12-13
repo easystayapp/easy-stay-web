@@ -70,13 +70,13 @@ test("current stays show the owner, the place, rent due day and the months not y
   expect(items.map((t) => t.id).sort()).toEqual(["ty1", "ty2"]);
   const tara = items.find((t) => t.id === "ty1")!;
   expect(tara).toMatchObject({
-    name: "Tara", phone: "+919222222222", ownerId: "o1", ownerName: "Meena", building: "Sunrise PG", unit: "101", bed: "A",
+    name: "Tara", phone: "+919222222222", ownerId: "o1", ownerName: "Meena", buildingId: "bd1", building: "Sunrise PG", unit: "101", bed: "A",
     rent: 7000, deposit: 14000, dueDay: 3, linkedUid: "t1", leftAt: null,
     notice: { date: ist(2026, 12, 31), byTenant: true, confirmed: false },
   });
   expect(tara.unpaid).toEqual(["202612", "202611"]);
   const kiran = items.find((t) => t.id === "ty2")!;
-  expect(kiran).toMatchObject({ ownerName: "Arjun", building: null, unit: null, dueDay: 5, linkedUid: null, notice: null });
+  expect(kiran).toMatchObject({ ownerName: "Arjun", buildingId: null, building: null, unit: null, dueDay: 5, linkedUid: null, notice: null });
   expect(kiran.unpaid).toEqual(["202612"]);
 });
 

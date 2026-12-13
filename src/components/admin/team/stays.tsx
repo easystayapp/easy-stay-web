@@ -24,7 +24,7 @@ const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 =
 const monthName = (key: string) =>
   new Date(Date.UTC(Number(key.slice(0, 4)), Number(key.slice(4)) - 1, 1)).toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
 
-const place = (t: AdminTenancyRow) => [t.building ?? "Building removed", t.unit && `Room ${t.unit}`, t.bed && `Bed ${t.bed}`].filter(Boolean).join(", ");
+const room = (t: AdminTenancyRow) => [t.unit && `Room ${t.unit}`, t.bed && t.bed !== "UNIT" && `Bed ${t.bed}`].filter(Boolean).join(", ");
 
 const haystack = (t: AdminTenancyRow) =>
   `${t.name} ${t.phone ?? ""} ${(t.phone ?? "").replace(/\D/g, "")} ${t.ownerName ?? ""} ${t.building ?? ""}`.toLowerCase();
@@ -40,7 +40,10 @@ const VIEWS: { id: View; label: string; icon: LucideIcon; test: (t: AdminTenancy
 function Where({ t }: { t: AdminTenancyRow }) {
   return (
     <>
-      <span className="block">{place(t)}</span>
+      <span className="block">
+        {t.buildingId ? <Link href={`/buildings/${encodeURIComponent(t.buildingId)}`} className="font-semibold">{t.building || "No name"}</Link> : "Building removed"}
+        {room(t) && `, ${room(t)}`}
+      </span>
       <span className="block text-xs text-muted-2">
         Owner:{" "}
         <Link href={`/users?uid=${encodeURIComponent(t.ownerId)}`} className="font-semibold">

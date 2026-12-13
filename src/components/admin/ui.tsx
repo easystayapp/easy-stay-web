@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { adminFetch } from "@/lib/client/admin-api";
+import { useBarTitle } from "./shell/bar-title";
 
 /**
  * The heading row every admin card shares: a small tinted icon, the title, and an
@@ -46,8 +47,11 @@ export const Panel = ({ title, icon, children, right }: { title?: React.ReactNod
   </section>
 );
 
-/** Page title, one line on what the page is for, and page-level actions on the right. */
-export const PageHeader = ({
+/**
+ * Page title, what the page is for, and page-level actions on the right. On wider screens the title and
+ * description go in the top bar (useBarTitle) and only the actions stay here; phones keep it all.
+ */
+export function PageHeader({
   title,
   description,
   actions,
@@ -57,15 +61,18 @@ export const PageHeader = ({
   description?: React.ReactNode;
   actions?: React.ReactNode;
   className?: string;
-}) => (
-  <header className={`mb-7 flex flex-wrap items-end justify-between gap-3 ${className}`}>
-    <div className="min-w-0">
-      <h1 className="text-[1.5rem] leading-tight font-bold tracking-tight text-balance md:text-[1.625rem]">{title}</h1>
-      {description && <p className="mt-1.5 max-w-[65ch] text-base text-muted-2">{description}</p>}
-    </div>
-    {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-  </header>
-);
+}) {
+  useBarTitle(title, description);
+  return (
+    <header className={`mb-7 flex flex-wrap items-end justify-between gap-3 md:mb-5 ${actions ? "" : "md:hidden"} ${className}`}>
+      <div className="min-w-0 md:hidden">
+        <h1 className="text-[1.5rem] leading-tight font-bold tracking-tight text-balance">{title}</h1>
+        {description && <p className="mt-1.5 max-w-[65ch] text-base text-muted-2">{description}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2 md:ml-auto">{actions}</div>}
+    </header>
+  );
+}
 
 /** A labelled form control. The label wraps the control, so clicking it focuses the input. */
 export const Field = ({ label, hint, optional, children, className = "" }: { label: string; hint?: string; optional?: boolean; children: React.ReactNode; className?: string }) => (

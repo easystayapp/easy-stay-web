@@ -20,8 +20,9 @@ import type { Me } from "@/types/api";
 import { CaretakingPanel } from "./caretaking";
 import { ManageProvider, useManage } from "./manage-context";
 
-/** `owner`: only for someone with properties of their own (plans, visits, listings and owner settings aren't a caretaker's). */
-type NavItem = { href: string; label: string; icon: LucideIcon; premium?: boolean; owner?: boolean };
+/** `owner`: only for someone with properties of their own (plans, visits, listings and owner settings aren't a caretaker's).
+ * `whole`: a premium page that is closed entirely without a plan, not just read-only. */
+type NavItem = { href: string; label: string; icon: LucideIcon; premium?: boolean; whole?: boolean; owner?: boolean };
 const SECTIONS: { title?: string; items: NavItem[] }[] = [
   { items: [{ href: "/manage", label: "Overview", icon: LayoutDashboard }] },
   {
@@ -49,8 +50,8 @@ const SECTIONS: { title?: string; items: NavItem[] }[] = [
       { href: "/manage/rent", label: "Rent", icon: IndianRupee },
       { href: "/manage/expenses", label: "Expenses & profit", icon: ReceiptIndianRupee, premium: true },
       { href: "/manage/electricity", label: "Electricity", icon: Zap, premium: true },
-      { href: "/manage/analytics", label: "Analytics", icon: ChartNoAxesCombined, premium: true },
-      { href: "/manage/reports", label: "Reports", icon: FileDown, premium: true },
+      { href: "/manage/analytics", label: "Analytics", icon: ChartNoAxesCombined, premium: true, whole: true },
+      { href: "/manage/reports", label: "Reports", icon: FileDown, premium: true, whole: true },
     ],
   },
   {
@@ -314,7 +315,7 @@ function useBadges(): Record<string, { text: string; urgent: boolean } | undefin
 
 function NavList({ path, compact = false, className = "" }: { path: string; compact?: boolean; className?: string }) {
   const badges = useBadges();
-  const { premiumLocked, isOwner, data } = useManage();
+  const { premiumLocked, isOwner, data, scope } = useManage();
   const here = navPath(path, data);
   return (
     <nav aria-label="Manage" className={className}>
@@ -323,10 +324,10 @@ function NavList({ path, compact = false, className = "" }: { path: string; comp
           {section.title &&
             (compact ? <hr className="mx-3 mb-2 border-line" /> : <p className="px-3 pb-1.5 text-xs font-semibold text-muted-2">{section.title}</p>)}
           <ul className="space-y-0.5">
-            {section.items.filter((i) => isOwner || !i.owner).map(({ href, label, icon: Icon, premium }) => {
+            {section.items.filter((i) => isOwner || !i.owner).map(({ href, label, icon: Icon, premium, whole }) => {
               const active = isActive(here, href);
               const badge = badges[href];
-              const locked = premium === true && premiumLocked;
+              const locked = premium === true && premiumLocked && (whole === true || scope.cared.length === 0);
               return (
                 <li key={href}>
                   <Link

@@ -1,5 +1,5 @@
 import {
-  BedDouble, Building2, CreditCard, DoorOpen, Flag, LayoutDashboard, Scale, ScrollText, ShieldCheck, UserPlus, UserRoundCheck, UsersRound, type LucideIcon,
+  BedDouble, Building, Building2, CreditCard, DoorOpen, Flag, IndianRupee, LayoutDashboard, Scale, ScrollText, ShieldCheck, UserPlus, UserRoundCheck, UsersRound, type LucideIcon,
 } from "lucide-react";
 import type { AdminAttention } from "@/types/api";
 
@@ -14,12 +14,14 @@ export const SECTIONS: { title?: string; items: NavItem[] }[] = [
       { href: "/owners", label: "Owners", icon: UserRoundCheck },
       { href: "/owner-requests", label: "Owner requests", icon: UserPlus },
       { href: "/plan-requests", label: "Plan requests", icon: CreditCard },
+      { href: "/revenue", label: "Payments & revenue", icon: IndianRupee },
       { href: "/verifications", label: "Verification queue", icon: ShieldCheck },
     ],
   },
   {
-    title: "Tenants",
+    title: "PGs & tenants",
     items: [
+      { href: "/buildings", label: "PGs & buildings", icon: Building },
       { href: "/tenants", label: "Current stays", icon: BedDouble },
       { href: "/tenants/moved-out", label: "Moved out", icon: DoorOpen },
     ],
@@ -82,6 +84,7 @@ export function lookupActions(raw: string): Lookup[] {
     return [
       { label: `Open listing ${q}`, href: `/listings?id=${id}` },
       { label: `Open user ${q}`, href: `/users?uid=${id}` },
+      { label: `Open property ${q}`, href: `/buildings/${id}` },
     ];
   }
   return [find(`Find user named ${q}`)];

@@ -64,8 +64,9 @@ export function memoryDocStore<T extends { id: string }>(path: string): DocStore
       if (q.orderBy) {
         const [f, dir] = q.orderBy;
         const sign = dir === "asc" ? 1 : -1;
-        rows.sort((a, b) => ((a[f] as number) > (b[f] as number) ? sign : (a[f] as number) < (b[f] as number) ? -sign : String(a.id) < String(b.id) ? -sign : String(a.id) > String(b.id) ? sign : 0));
-        if (q.after !== undefined) rows = rows.filter((r) => (dir === "asc" ? (r[f] as number) > (q.after as number) : (r[f] as number) < (q.after as number)));
+        const key = (r: Record<string, unknown>) => at(r, f) as number;
+        rows.sort((a, b) => (key(a) > key(b) ? sign : key(a) < key(b) ? -sign : String(a.id) < String(b.id) ? -sign : String(a.id) > String(b.id) ? sign : 0));
+        if (q.after !== undefined) rows = rows.filter((r) => (dir === "asc" ? key(r) > (q.after as number) : key(r) < (q.after as number)));
       }
       return clone(rows.slice(0, q.limit ?? 50)) as unknown as T[];
     },

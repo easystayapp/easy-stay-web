@@ -10,6 +10,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { adminFetch } from "@/lib/client/admin-api";
 import { firebaseAuth, firebaseConfigured } from "@/lib/client/firebase";
+import { type BarTitle, BarTitleCtx } from "./shell/bar-title";
 import { CommandPalette, ShortcutHint, useCommandShortcut } from "./shell/command-palette";
 import { SECTIONS, isActive } from "./shell/nav";
 import { CountBadge, QueueCountsProvider, useQueueBadges } from "./shell/queue-counts";
@@ -18,17 +19,8 @@ type Admin = { uid: string; email: string | null; name: string | null };
 const AdminCtx = createContext<Admin | null>(null);
 export const useAdmin = () => useContext(AdminCtx)!;
 
-/** A page's title and one line about it, shown at the left of the top bar on wider screens. */
-type BarTitle = { title: string; description?: string };
-const BarTitleCtx = createContext<(t: BarTitle | null) => void>(() => {});
-/** Puts this page's title in the top bar while the page is open. */
-export function useBarTitle(title: string, description?: string) {
-  const set = useContext(BarTitleCtx);
-  useEffect(() => {
-    set({ title, description });
-    return () => set(null);
-  }, [set, title, description]);
-}
+export { useBarTitle } from "./shell/bar-title";
+
 
 const COLLAPSED_KEY = "easystay-admin:sidebar-collapsed";
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
@@ -93,6 +85,15 @@ function Frame({ admin, children }: { admin: Admin; children: React.ReactNode })
   const path = usePathname();
   useCommandShortcut(setPaletteOpen);
 
+  // Scrolled down, the sticky bar keeps just the title: the description is for the top of the page.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   // Navigating from the phone drawer closes it.
   const [lastPath, setLastPath] = useState(path);
   if (path !== lastPath) {
@@ -129,7 +130,7 @@ function Frame({ admin, children }: { admin: Admin; children: React.ReactNode })
 
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         {/* Top bar on the same blush glass: search across the console. */}
-        <header className="admin-chrome sticky top-2 z-30 flex h-16 items-center gap-3 rounded-2xl px-3 md:top-4 md:px-4">
+        <header className="admin-chrome sticky top-2 z-30 flex min-h-16 items-center gap-3 rounded-2xl px-3 md:top-4 md:px-4 md:py-2.5">
           <DialogPrimitive.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
             <DialogPrimitive.Trigger asChild>
               <button type="button" className={`relative flex size-10 shrink-0 items-center justify-center rounded-xl text-ink hover:bg-white/60 md:hidden ${focusRing}`}>
@@ -167,7 +168,7 @@ function Frame({ admin, children }: { admin: Admin; children: React.ReactNode })
             {barTitle && (
               <>
                 <h1 className="truncate text-lg leading-tight font-bold tracking-tight">{barTitle.title}</h1>
-                {barTitle.description && <p className="truncate text-xs text-muted-2">{barTitle.description}</p>}
+                {barTitle.description && !scrolled && <p className="mt-0.5 max-w-[75ch] text-[13px] leading-snug text-pretty text-muted-2">{barTitle.description}</p>}
               </>
             )}
           </div>
@@ -175,7 +176,7 @@ function Frame({ admin, children }: { admin: Admin; children: React.ReactNode })
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className={`flex h-10 min-w-0 flex-1 items-center gap-3 rounded-full border border-white bg-white/80 px-4 text-left text-sm text-muted-2 shadow-[inset_0_1px_2px_rgb(30_27_31/0.05)] hover:bg-white md:w-full md:max-w-md md:flex-none ${focusRing}`}
+            className={`flex h-10 min-w-0 flex-1 items-center gap-3 rounded-full border border-white bg-white/80 px-4 text-left text-sm text-muted-2 shadow-[inset_0_1px_2px_rgb(30_27_31/0.05)] hover:bg-white md:w-64 md:flex-none lg:w-80 xl:w-full xl:max-w-md ${focusRing}`}
           >
             <Search className="size-4 shrink-0 text-brand" aria-hidden />
             <span className="min-w-0 flex-1 truncate">

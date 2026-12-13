@@ -1,7 +1,8 @@
 "use client";
 
 import { History } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { useAdmin } from "@/components/admin/admin-shell";
 import { CardHead, CopyId, EmptyState, ErrorCallout, Field, ListSkeleton, PageHeader, field, useAdminGet } from "@/components/admin/ui";
 import type { AuditEntry } from "@/lib/domain/ops";
@@ -25,9 +26,15 @@ const ACTION: Record<string, string> = {
   "user.unblock": "Unblocked a person",
   "trial.set": "Changed free premium",
   "plan.activate": "Activated a plan",
+  "plan.dates": "Changed a plan’s end date",
+  "plan.end": "Ended a plan early",
+  "payment.correct": "Corrected a plan payment",
+  "payment.void": "Voided a plan payment",
+  "payment.restore": "Restored a plan payment",
   "report.close": "Closed reports",
   "listing.block": "Blocked a listing",
   "listing.unblock": "Unblocked a listing",
+  "building.block": "Blocked a property’s listings",
 };
 
 const when = (ms: number) =>
@@ -35,7 +42,15 @@ const when = (ms: number) =>
 
 /** Before → after, readable: plain values as they are, objects as the keys that changed. */
 function Change({ before, after }: { before: unknown; after: unknown }) {
-  const show = (v: unknown) => (v === null || v === undefined ? "none" : typeof v === "object" ? JSON.stringify(v) : String(v));
+  // A time saved as epoch ms (paidOn, trialEndsAt, activeUntil…) reads as an India-time date.
+  const show = (v: unknown, key = "") =>
+    v === null || v === undefined
+      ? "none"
+      : typeof v === "number" && v > 1e12 && /(On|At|Until)$/.test(key)
+        ? new Date(v).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })
+        : typeof v === "object"
+          ? JSON.stringify(v)
+          : String(v);
   if (before && after && typeof before === "object" && typeof after === "object") {
     const b = before as Record<string, unknown>;
     const a = after as Record<string, unknown>;
@@ -45,7 +60,7 @@ function Change({ before, after }: { before: unknown; after: unknown }) {
       <ul className="mt-1 space-y-0.5">
         {keys.map((k) => (
           <li key={k}>
-            <span className="text-muted-2">{k}:</span> {show(b[k])} <span className="text-muted-2">to</span> {show(a[k])}
+            <span className="text-muted-2">{k}:</span> {show(b[k], k)} <span className="text-muted-2">to</span> {show(a[k], k)}
           </li>
         ))}
       </ul>
@@ -59,10 +74,12 @@ function Change({ before, after }: { before: unknown; after: unknown }) {
   );
 }
 
-export default function Audit() {
+function Audit() {
   const me = useAdmin();
-  const [input, setInput] = useState("");
-  const [target, setTarget] = useState("");
+  // Other pages link here with ?target=<id> to show the actions on one item.
+  const linked = useSearchParams().get("target")?.trim() ?? "";
+  const [input, setInput] = useState(linked);
+  const [target, setTarget] = useState(linked);
   useEffect(() => {
     const t = setTimeout(() => setTarget(input.trim()), 300);
     return () => clearTimeout(t);
@@ -72,7 +89,7 @@ export default function Audit() {
   return (
     <>
       <PageHeader title="Audit log" description="Every action taken in this console, newest first." />
-      <Field label="Show actions on one listing, user or case" hint="Paste its id." className="mb-4 max-w-md">
+      <Field label="Show actions on one listing, property, user, case or payment" hint="Paste its id." className="mb-4 max-w-md">
         <input className={`${field} font-mono`} value={input} onChange={(e) => setInput(e.target.value)} spellCheck={false} />
       </Field>
       {error && <ErrorCallout>Couldn’t load the log: {error}</ErrorCallout>}
@@ -106,5 +123,13 @@ export default function Audit() {
         </section>
       )}
     </>
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense>
+      <Audit />
+    </Suspense>
   );
 }
