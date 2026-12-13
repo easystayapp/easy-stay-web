@@ -75,8 +75,8 @@ test("a request is clearing once the plan covers it and ends later than when the
   expect(planRequestState(asked, null, NOW)).toBe("waiting");
   expect(planRequestState(asked, plan("PREMIUM", IST("2027-01-05")), NOW)).toBe("waiting"); // the plan they already had
   expect(planRequestState(asked, plan("PREMIUM", IST("2027-02-05")), NOW)).toBe("clearing"); // also when activated in the Firebase console
-  expect(planRequestState(asked, plan("MULTI", IST("2027-02-05")), NOW)).toBe("clearing"); // Multi-user covers Premium
-  expect(planRequestState({ ...asked, tier: "MULTI" }, plan("PREMIUM", IST("2027-02-05"), NOW), NOW)).toBe("waiting"); // Premium doesn't cover Multi-user
+  expect(planRequestState(asked, plan("MULTI", IST("2027-02-05")), NOW)).toBe("clearing"); // Pro covers Premium
+  expect(planRequestState({ ...asked, tier: "MULTI" }, plan("PREMIUM", IST("2027-02-05"), NOW), NOW)).toBe("waiting"); // Premium doesn't cover Pro
   expect(planRequestState({ ...asked, before: null }, plan("PREMIUM", NOW - 1, NOW - 5), NOW)).toBe("waiting"); // ended
 });
 

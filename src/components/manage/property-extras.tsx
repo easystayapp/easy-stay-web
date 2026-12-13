@@ -186,7 +186,7 @@ export function CaretakersCard({ building }: { building: Building }) {
         icon={UsersRound}
         right={
           !plan.teamOn ? (
-            <Pill>Multi-user</Pill>
+            <Pill>Pro</Pill>
           ) : people.length + building.caretakerEmails.length > 0 ? (
             <span className="text-xs text-muted-2">{[people.length > 0 ? `${people.length} with access` : "", building.caretakerEmails.length > 0 ? `${building.caretakerEmails.length} invited` : ""].filter(Boolean).join(" · ")}</span>
           ) : undefined

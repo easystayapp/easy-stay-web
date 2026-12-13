@@ -9,8 +9,8 @@ import { ActivatePlan } from "@/components/admin/team/activate-plan";
 import { planName, planText, roleLabel, roleTone } from "@/components/admin/team/labels";
 import { ago, dateIN } from "@/lib/client/admin-api";
 import { formatPhone } from "@/lib/domain/format";
-import { PLAN_PRICE, type PlanTier } from "@/lib/domain/plans";
-import type { AdminPlanRequest } from "@/types/api";
+import { byPrice, type CatalogPlan } from "@/lib/domain/plan-catalog";
+import type { AdminPlanCatalog, AdminPlanRequest } from "@/types/api";
 
 /** Why an activated request is still in the list, and what happens to it next. */
 const ACTIVATED_NOTE = {
@@ -18,7 +18,8 @@ const ACTIVATED_NOTE = {
   activated: "The owner is told by tomorrow morning. This request stays until they withdraw it in the app: the 15-minute job only clears a request when the plan ends later than it did when they asked.",
 } as const;
 
-function Request({ r, onDone }: { r: AdminPlanRequest; onDone: () => void }) {
+/** `wanted`: the offered plans with the access they asked for. The app sends only the access, so with several the call settles which. */
+function Request({ r, wanted, onDone }: { r: AdminPlanRequest; wanted: CatalogPlan[]; onDone: () => void }) {
   // "more": the team chose to add months to a request that is already activated.
   const [open, setOpen] = useState<"activate" | "more" | null>(null);
   const now = useNow();
@@ -38,8 +39,18 @@ function Request({ r, onDone }: { r: AdminPlanRequest; onDone: () => void }) {
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="text-sm text-muted-2">
-          Wants <span className="font-semibold text-ink">{planName(r.tier)}</span>
-          {PLAN_PRICE[r.tier as PlanTier] && <> at ₹{PLAN_PRICE[r.tier as PlanTier]} a month</>}. Today: {planText(r.current, now)}.
+          Wants {wanted.length > 1 ? "one of " : ""}
+          {wanted.length ? (
+            wanted.map((p, i) => (
+              <span key={p.id}>
+                {i > 0 && (i === wanted.length - 1 ? " or " : ", ")}
+                <span className="font-semibold text-ink">{p.name}</span> at ₹{p.price} a month
+              </span>
+            ))
+          ) : (
+            <span className="font-semibold text-ink">{planName(r.tier)}</span>
+          )}
+          . Today: {planText(r.current, now)}.
           {r.trialEndsAt !== null && <> Free premium {r.trialEndsAt > now ? "runs until" : "ended on"} {dateIN(r.trialEndsAt)}.</>}
         </p>
         {r.phone && (
@@ -68,11 +79,12 @@ function Request({ r, onDone }: { r: AdminPlanRequest; onDone: () => void }) {
 
 export default function PlanRequests() {
   const { data, error, loading, reload } = useAdminGet<{ items: AdminPlanRequest[] }>("/plan-requests");
+  const prices = useAdminGet<AdminPlanCatalog>("/plans");
   return (
     <>
       <PageHeader
         title="Plan requests"
-        description="Owners asking for Premium or Multi-user. Activate once they’ve paid."
+        description="Owners asking for a paid plan. Activate once they’ve paid."
       />
       {error && <ErrorCallout>Couldn’t load plan requests: {error}</ErrorCallout>}
       {loading && !data ? (
@@ -80,7 +92,7 @@ export default function PlanRequests() {
       ) : data?.items.length === 0 ? (
         <EmptyState title="No plan requests">Requests appear here when an owner asks for a plan in the app.</EmptyState>
       ) : (
-        data?.items.map((r) => <Request key={r.uid} r={r} onDone={reload} />)
+        data?.items.map((r) => <Request key={r.uid} r={r} wanted={prices.data ? byPrice(prices.data.catalog.plans.filter((p) => p.access === r.tier && p.offered)) : []} onDone={reload} />)
       )}
     </>
   );

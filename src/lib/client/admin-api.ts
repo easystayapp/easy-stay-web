@@ -3,7 +3,8 @@
 import { firebaseAuth } from "./firebase";
 
 export class AdminApiError extends Error {
-  constructor(public status: number, message: string) {
+  /** Problems by field, when the server sent them (a refused form). */
+  constructor(public status: number, message: string, public details: Record<string, string> | null = null) {
     super(message);
   }
 }
@@ -19,7 +20,7 @@ export async function adminFetch<T>(path: string, init?: { method?: string; body
     cache: "no-store",
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new AdminApiError(res.status, data?.error?.message ?? "Request failed.");
+  if (!res.ok) throw new AdminApiError(res.status, data?.error?.message ?? "Request failed.", data?.error?.details ?? null);
   return data as T;
 }
 

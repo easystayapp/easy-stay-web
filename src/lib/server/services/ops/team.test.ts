@@ -188,6 +188,17 @@ test("activate writes users.plan and a payment record, and leaves the request fo
   expect(await audits()).toContain("plan.activate");
 });
 
+test("activate by plan: the plan's access becomes the tier, and the plan is kept with the payment", async () => {
+  await repos.docs("config").delete("plans");
+  const r = await activatePlan(repos, admin, "o1", { planId: "pro", months: 1, amount: 999, paidOn: Date.now() });
+  const u = await users().get("o1");
+  expect(u?.plan).toMatchObject({ tier: "MULTI", planId: "pro", planName: "Pro", activeUntil: r.activeUntil });
+  const pays = await repos.docs<Raw>("planPayments").query({ where: [["uid", "==", "o1"]] });
+  expect(pays.at(-1)).toMatchObject({ tier: "MULTI", planId: "pro", planName: "Pro" });
+  await expect(activatePlan(repos, admin, "o1", { planId: "free", months: 1, amount: 0, paidOn: 1 })).rejects.toMatchObject({ code: "invalid_input" });
+  await expect(activatePlan(repos, admin, "o1", { planId: "gone", months: 1, amount: 0, paidOn: 1 })).rejects.toMatchObject({ code: "invalid_input" });
+});
+
 test("activate checks its input", async () => {
   await expect(activatePlan(repos, admin, "o1", { tier: "GOLD", months: 1, amount: 1, paidOn: 1 })).rejects.toThrow();
   await expect(activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 0, amount: 1, paidOn: 1 })).rejects.toThrow();
@@ -262,7 +273,7 @@ test("a switch of plan that keeps the end date still counts as a change", async 
   const seen = { seenUntil: before.activeUntil as number, seenActivatedAt: 0 };
   const premium = await activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 1, amount: 499, paidOn: 1, ...seen });
   const multi = await activatePlan(repos, admin, "o1", { tier: "MULTI", months: 1, amount: 999, paidOn: 1, seenUntil: premium.activeUntil, seenActivatedAt: ((await users().get("o1"))!.plan as Raw).activatedAt as number });
-  // A form still showing the Premium activation can't replace the Multi-user one unseen, even with the same end.
+  // A form still showing the Premium activation can't replace the Pro one unseen, even with the same end.
   await expect(activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 1, amount: 499, paidOn: 1, seenUntil: multi.activeUntil, seenActivatedAt: 0 })).rejects.toThrow("changed while the form was open");
 });
 
@@ -276,7 +287,7 @@ test("the form reads the owner's role, free premium end and plan before anyone c
 test("an activated request says so until the Worker clears it", async () => {
   const state = async () => (await listPlanRequests(repos, admin)).items[0];
   expect(await state()).toMatchObject({ state: "waiting", activatedAt: null, trialEndsAt: expect.any(Number) });
-  // Premium doesn't cover the Multi-user they asked for.
+  // Premium doesn't cover the Pro they asked for.
   await activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 1, amount: 499, paidOn: 1 });
   expect((await state()).state).toBe("waiting");
   await activatePlan(repos, admin, "o1", { tier: "MULTI", months: 1, amount: 999, paidOn: 1 });

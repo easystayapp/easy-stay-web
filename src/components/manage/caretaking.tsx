@@ -135,7 +135,7 @@ export function CaretakingPanel({ links = true }: { links?: boolean }) {
         <section className="admin-card mb-4 rounded-2xl">
           <CardHead title="Paused" icon={PauseCircle} tint="#6b7280" right={<span className="text-xs text-muted-2">{paused.length} {paused.length === 1 ? "place" : "places"}</span>} />
           <div className="border-b border-ink/[0.07] px-5 py-3">
-            <p className="max-w-[65ch] text-sm text-muted-2">The owner’s Multi-user plan isn’t active, so you can’t manage these places for now. They open again by themselves when it is.</p>
+            <p className="max-w-[65ch] text-sm text-muted-2">The owner’s Pro plan isn’t active, so you can’t manage these places for now. They open again by themselves when it is.</p>
           </div>
           <ul className="divide-y divide-ink/[0.07]">
             {paused.map((b) => (

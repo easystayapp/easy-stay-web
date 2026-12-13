@@ -3,7 +3,9 @@
 import { LockKeyhole, Sparkles } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { DAY_MS } from "@/lib/manage/models";
-import { type Entitlement, PLAN_NAME, PLAN_OFFERS, type PlanOffer, TRIAL_BANNER_DAYS, discountPercent, premiumEnded } from "@/lib/manage/plans";
+import { usePlanCatalog } from "@/lib/client/plan-catalog";
+import { cheapestFor, discountPercent } from "@/lib/domain/plan-catalog";
+import { type Entitlement, PLAN_NAME, type PaidTier, TRIAL_BANNER_DAYS, premiumEnded } from "@/lib/manage/plans";
 import type { Dashboard } from "@/lib/manage/views";
 import { useManage } from "./manage-context";
 import { Screen, dateIN, rupees } from "./ui";
@@ -24,21 +26,33 @@ export function endedTitle(plan: Entitlement): string | null {
 }
 
 /** What a plan brings back, in a few words. */
-const UNLOCKS: Record<PlanOffer["tier"], string> = {
+const UNLOCKS: Record<PaidTier, string> = {
   PREMIUM: "Premium unlocks expenses and profit, reports, analytics, the electricity split, staff, inventory, rent agreements and tenant documents.",
-  MULTI: "Multi-user is everything in Premium, plus caretakers who manage a property for you.",
+  MULTI: "Pro is everything in Premium, plus caretakers who manage a property for you.",
 };
 
-/** "₹499 a month ₹1,999 · 75% off": the price, the real price it is cut from, and the cut worked out from the two. */
-export function PlanPrice({ tier = "PREMIUM" }: { tier?: PlanOffer["tier"] }) {
-  const o = PLAN_OFFERS.find((x) => x.tier === tier)!;
+/**
+ * "₹499 a month ₹1,999 · 75% off": the price saved in the admin console, and, when there is an offer,
+ * the real price it is cut from with the cut worked out from the two. A short placeholder while it loads.
+ */
+export function PlanPrice({ tier = "PREMIUM" }: { tier?: PaidTier }) {
+  const { catalog } = usePlanCatalog();
+  // The cheapest plan owners can ask for that brings this access back.
+  const o = catalog && cheapestFor(catalog, tier);
+  if (!o) return <span className="inline-block h-[1em] w-28 animate-pulse rounded bg-ink/[0.07] align-middle" aria-label="Loading the price" />;
+  const off = discountPercent(o);
   return (
     <span>
-      <span className="font-bold text-ink tabular-nums">{rupees(o.price)}</span> a month{" "}
-      <span className="whitespace-nowrap">
-        <span className="sr-only">instead of </span>
-        <s className="tabular-nums">{rupees(o.was)}</s> · {discountPercent(o)}% off
-      </span>
+      <span className="font-bold text-ink tabular-nums">{rupees(o.price)}</span> a month
+      {off !== null && o.was !== null && (
+        <>
+          {" "}
+          <span className="whitespace-nowrap">
+            <span className="sr-only">instead of </span>
+            <s className="tabular-nums">{rupees(o.was)}</s> · {off}% off
+          </span>
+        </>
+      )}
     </span>
   );
 }
@@ -59,12 +73,12 @@ export function PlanLocked({ feature, team = false, records = true, cared = fals
         <LockKeyhole className="size-4" />
       </span>
       <div className="min-w-0 flex-1 basis-64 text-sm">
-        <p className="font-bold text-brand-dark">{ended ?? `${feature} ${team ? "come with the Multi-user plan" : "is a premium feature"}`}</p>
+        <p className="font-bold text-brand-dark">{ended ?? `${feature} ${team ? "come with the Pro plan" : "is a premium feature"}`}</p>
         <p className="text-muted-2">
           {team
             ? ended
-              ? "Your caretakers are paused, not removed. They get their access back as soon as Multi-user is active."
-              : "Your caretakers get their access back as soon as Multi-user is active."
+              ? "Your caretakers are paused, not removed. They get their access back as soon as Pro is active."
+              : "Your caretakers get their access back as soon as Pro is active."
             : ended
               ? records
                 ? `${feature}: everything you recorded is kept and nothing is deleted. You can still delete records; adding and changing needs a plan.`

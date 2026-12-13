@@ -11,7 +11,7 @@ export const COMPLAINT_CATEGORY: Record<string, string> = {
 export const COMPLAINT_STATUS: Record<string, string> = { OPEN: "Open", IN_PROGRESS: "Being fixed", RESOLVED: "Resolved" };
 export const complaintTone = (s: string) => (s === "RESOLVED" ? ("green" as const) : s === "IN_PROGRESS" ? ("blue" as const) : ("amber" as const));
 
-/** Caretakers were added but the owner's Multi-user plan has run out, so they can't work. */
+/** Caretakers were added but the owner's Pro plan has run out, so they can't work. */
 export const teamPaused = (b: Pick<AdminBuildingRow, "caretakers" | "teamUntil">, now: number) => b.caretakers > 0 && b.teamUntil <= now;
 
 /** "6 of 8" with a bar. */

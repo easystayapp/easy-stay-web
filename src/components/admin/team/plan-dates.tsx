@@ -48,7 +48,7 @@ export function PlanDates({
   const trialCovers = trialEndsAt !== null && target !== null && trialEndsAt > Math.max(now, target);
   const multi = plan.tier === "MULTI";
   // Caretakers work until buildings.teamUntil. The Worker sets it to the later of the free premium end and a
-  // Multi-user plan's end: the next morning for a plan that still runs, within 15 minutes for one ended now
+  // Pro plan's end: the next morning for a plan that still runs, within 15 minutes for one ended now
   // (runEarlyEnds). Until then it holds what it held before. Caretakers are paused, never removed.
   const hasTeam = team.caretakers > 0;
   const accessNow = team.until ?? 0;
@@ -103,7 +103,7 @@ export function PlanDates({
               <li>
                 {accessAfter > now
                   ? `${caretakerText} keep${team.caretakers === 1 ? "s" : ""} working until ${dateIN(accessAfter)}, when the free premium ends.`
-                  : `Within 15 minutes ${team.caretakers === 1 ? "their caretaker is" : "their caretakers are"} paused. They stay set up on the building and work again if Multi-user is activated.`}
+                  : `Within 15 minutes ${team.caretakers === 1 ? "their caretaker is" : "their caretakers are"} paused. They stay set up on the building and work again if Pro is activated.`}
               </li>
             )}
             <li>Payment records don’t change. To fix the money, use Payments &amp; revenue.</li>

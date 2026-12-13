@@ -163,7 +163,7 @@ export const scopeKey = (s: Scope) => `${s.owner ?? ""}|${s.cared.join(",")}`;
 
 /** The buildings someone looks after for other owners. */
 export interface Caretaking {
-  /** The owner's free trial or Multi-user plan runs: these can be managed. */
+  /** The owner's free trial or Pro plan runs: these can be managed. */
   working: Building[];
   /** The owner's plan lapsed: listed, but nothing in them can be read or changed for now. */
   paused: Building[];
@@ -349,7 +349,7 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
 
   /**
    * The buildings `uid` looks after for other owners, kept current. A caretaker works while the
-   * owner's free trial or Multi-user plan lasts (teamUntil, which the rules check too); when that
+   * owner's free trial or Pro plan lasts (teamUntil, which the rules check too); when that
    * time passes the building moves to `paused` without waiting for another change.
    */
   function observeCaretaking(uid: string, onData: (c: Caretaking) => void, onError: (e: Error) => void): Unsubscribe {
@@ -819,8 +819,8 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
     if (!EMAIL_PATTERN.test(e) || e === myEmail?.toLowerCase()) throw new ManageError("invalid", "Enter the caretaker’s email address (not your own).");
     if (b.caretakerEmails.includes(e)) return;
     if (b.caretakerEmails.length >= MAX_CARETAKER_INVITES) throw new ManageError("invalid", `Up to ${MAX_CARETAKER_INVITES} invites can wait at a time.`);
-    // Caretakers come with Multi-user (or the free trial).
-    if (!(await teamOn())) throw new ManageError("planRequired", "Caretakers come with the Multi-user plan.");
+    // Caretakers come with Pro (or the free trial).
+    if (!(await teamOn())) throw new ManageError("planRequired", "Caretakers come with the Pro plan.");
     await network(updateDoc(ref("buildings", b.id), { memberEmails: [...b.caretakerEmails, e] }));
     // So the caretaker can put rooms online with the owner's numbers.
     const c = who.settings.contact;

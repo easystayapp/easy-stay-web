@@ -158,9 +158,9 @@ describe("around the building", () => {
     await repo.removeCaretaker(b, "caretaker-1");
     expect((await read(`buildings/${buildingId}`))?.members).toEqual({});
 
-    // Trial over and no Multi-user plan: no new invites.
+    // Trial over and no Pro plan: no new invites.
     await trial(Date.now() - DAY_MS);
-    await expect(repo.inviteCaretaker(await building(), "sita@example.com", null)).rejects.toThrow(/Multi-user/);
+    await expect(repo.inviteCaretaker(await building(), "sita@example.com", null)).rejects.toThrow(/Pro/);
     await admin.doc(`users/${owner}`).update({ plan: { tier: "MULTI", activeUntil: Date.now() + DAY_MS } });
     await repo.inviteCaretaker(await building(), "sita@example.com", null);
     expect((await read(`buildings/${buildingId}`))?.memberEmails).toEqual(["sita@example.com"]);

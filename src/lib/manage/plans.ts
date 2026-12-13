@@ -13,23 +13,18 @@ export type PlanTier = "FREE" | "PREMIUM" | "MULTI";
 export interface PaidPlan {
   tier: PlanTier;
   activeUntil: number;
+  /** The catalog plan bought (users.plan.planId, set by the admin console); absent for older activations. */
+  planId?: string | null;
 }
 
-/** A plan's price per month. `was` is a real price (without the offer); the discount is worked out from the two. */
-export interface PlanOffer {
-  tier: Exclude<PlanTier, "FREE">;
-  price: number;
-  was: number;
-}
-export const PLAN_OFFERS: readonly PlanOffer[] = [
-  { tier: "PREMIUM", price: 499, was: 1999 },
-  { tier: "MULTI", price: 999, was: 3999 },
-];
-export const discountPercent = (o: PlanOffer) => Math.round(((o.was - o.price) * 100) / o.was);
-export const PLAN_NAME: Record<PlanOffer["tier"], string> = { PREMIUM: "Premium", MULTI: "Multi-user" };
+/** A paid tier. Prices, offers and what each lists come from the plan catalog (GET /api/plans, set in the admin console). */
+export type PaidTier = Exclude<PlanTier, "FREE">;
+export const PLAN_NAME: Record<PaidTier, string> = { PREMIUM: "Premium", MULTI: "Pro" };
 
 /** Trial banners show in the last 30 days, and "it ended" for as long after. */
 export const TRIAL_BANNER_DAYS = 30;
+/** A paid plan can be renewed only in its last 7 days. */
+export const RENEW_WINDOW_DAYS = 7;
 
 /** What an owner has at `now`: the free premium trial, a paid plan, or Free. */
 export interface Entitlement {
@@ -40,9 +35,9 @@ export interface Entitlement {
   activePlan: PaidPlan | null;
   /** A paid plan that has run out (null while one runs, and when there never was one). */
   endedPlan: PaidPlan | null;
-  /** Every premium feature: the trial, Premium or Multi-user. */
+  /** Every premium feature: the trial, Premium or Pro. */
   premiumOn: boolean;
-  /** Caretakers: the trial or Multi-user. */
+  /** Caretakers: the trial or Pro. */
   teamOn: boolean;
   /** Whole days left in the trial (the last day counts as 1). */
   trialDaysLeft: number;
@@ -85,7 +80,7 @@ export function nextPlanChange(e: Entitlement): number | null {
  * What ran out last, once nothing is unlocked: the free premium, or a paid plan that outlasted it.
  * Null while the trial or a plan is running.
  */
-export function premiumEnded(e: Entitlement): { what: "trial" | PlanOffer["tier"]; at: number } | null {
+export function premiumEnded(e: Entitlement): { what: "trial" | PaidTier; at: number } | null {
   if (e.premiumOn) return null;
   const p = e.endedPlan;
   return p && p.tier !== "FREE" && p.activeUntil > e.trialEnd ? { what: p.tier, at: p.activeUntil } : { what: "trial", at: e.trialEnd };
@@ -95,7 +90,7 @@ export function premiumEnded(e: Entitlement): { what: "trial" | PlanOffer["tier"
 export function entitlementFromUser(d: Record<string, unknown>, now: number): Entitlement {
   const p = d.plan && typeof d.plan === "object" ? (d.plan as Record<string, unknown>) : null;
   const tier: PlanTier | null = p?.tier === "PREMIUM" || p?.tier === "MULTI" || p?.tier === "FREE" ? p.tier : null;
-  const plan = tier && typeof p?.activeUntil === "number" ? { tier, activeUntil: Math.trunc(p.activeUntil) } : null;
+  const plan = tier && typeof p?.activeUntil === "number" ? { tier, activeUntil: Math.trunc(p.activeUntil), ...(typeof p.planId === "string" ? { planId: p.planId } : {}) } : null;
   return entitlement(now, typeof d.trialEndsAt === "number" ? Math.trunc(d.trialEndsAt) : null, plan);
 }
 

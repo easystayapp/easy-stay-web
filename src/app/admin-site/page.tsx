@@ -40,7 +40,7 @@ export default function Overview() {
               title="Plans"
               icon={CreditCard}
               figures={[
-                { label: "Paid plans", value: data.plans.active, hint: "Premium or Multi-user, not yet ended" },
+                { label: "Paid plans", value: data.plans.active, hint: "Premium or Pro, not yet ended" },
                 { label: "Free premium ending", value: data.plans.trialsEndingThisMonth, hint: "This calendar month" },
                 { label: "Tenants on the app", value: data.stays.linked, hint: "Current stays linked to a tenant account" },
               ]}

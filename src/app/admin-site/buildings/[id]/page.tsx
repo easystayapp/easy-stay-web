@@ -81,7 +81,7 @@ function OwnerPanel({ d, now }: { d: Detail; now: number }) {
       <div className="mt-4 border-t border-ink/[0.07] pt-3">
         <p className="mb-2 flex flex-wrap items-center gap-2 text-sm font-bold">
           Caretakers
-          {teamPaused(b, now) && <Pill tone="gray">Paused: the Multi-user plan ended {dateIN(b.teamUntil)}</Pill>}
+          {teamPaused(b, now) && <Pill tone="gray">Paused: the Pro plan ended {dateIN(b.teamUntil)}</Pill>}
         </p>
         {d.caretakers.length === 0 && d.invites.length === 0 ? (
           <p className="text-sm text-muted-2">None. The owner manages this property alone.</p>

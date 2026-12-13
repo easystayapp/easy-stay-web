@@ -4,6 +4,8 @@ import { PLAN_LABEL, PLAN_REPEAT_MS, PLAN_TIERS, planChange, planRequestState, t
 import type { AdminPlan, AdminPlanContext, AdminPlanRequest } from "@/types/api";
 import type { AuthUser } from "../../auth";
 import type { Repositories } from "../../repositories/types";
+import { planById } from "@/lib/domain/plan-catalog";
+import { freshPlanCatalog } from "../plan-catalog";
 import { audit, requireAdmin } from "./guard";
 import { ms, planOf, str, text, usersRaw, withoutId, type Raw } from "./team-shared";
 
@@ -77,11 +79,22 @@ export async function activatePlan(
   repos: Repositories,
   auth: AuthUser,
   uid: string,
-  body: { tier?: unknown; months?: unknown; amount?: unknown; utr?: unknown; paidOn?: unknown; renewal?: unknown; seenUntil?: unknown; seenActivatedAt?: unknown },
+  body: { planId?: unknown; tier?: unknown; months?: unknown; amount?: unknown; utr?: unknown; paidOn?: unknown; renewal?: unknown; seenUntil?: unknown; seenActivatedAt?: unknown },
 ) {
   await requireAdmin(repos, auth);
-  const tier = body.tier as PlanTier;
-  if (!PLAN_TIERS.includes(tier)) throw new DomainError("invalid_input", "Choose Premium or Multi-user.", { tier: "invalid" });
+  // The plan bought, from the catalog (Plans page): its access level is what users.plan.tier holds and the
+  // rules enforce. A console from before the catalog sends only the tier.
+  let tier = body.tier as PlanTier;
+  let bought: { id: string; name: string } | null = null;
+  if (typeof body.planId === "string") {
+    const plan = planById(await freshPlanCatalog(repos), body.planId);
+    if (!plan || plan.access === "FREE") throw new DomainError("invalid_input", "That plan no longer exists. Reload and choose another.", { planId: "invalid" });
+    tier = plan.access;
+    bought = { id: plan.id, name: plan.name };
+  }
+  if (!PLAN_TIERS.includes(tier)) throw new DomainError("invalid_input", "Choose a plan.", { planId: "invalid" });
+  /** Which catalog plan was bought, kept on users.plan and the payment record (left out when only a tier was sent). */
+  const boughtFields = bought ? { planId: bought.id, planName: bought.name } : {};
   const months = Number(body.months);
   if (!Number.isInteger(months) || months < 1 || months > 24) throw new DomainError("invalid_input", "Months must be between 1 and 24.", { months: "invalid" });
   const amount = Number(body.amount);
@@ -108,7 +121,7 @@ export async function activatePlan(
     const at = Math.max(now, (lastAt ?? 0) + 1);
     const kept = withoutId(cur);
     delete kept.planNotified;
-    return { next: { ...kept, plan: { tier, activeUntil: change.activeUntil, amount, utr, paidOn, months, activatedAt: at } }, result: { before: current, change, at } };
+    return { next: { ...kept, plan: { tier, activeUntil: change.activeUntil, amount, utr, paidOn, months, activatedAt: at, ...boughtFields } }, result: { before: current, change, at } };
   });
 
   if ("error" in outcome) {
@@ -129,9 +142,9 @@ export async function activatePlan(
 
   const { before, change, at } = outcome;
   const { activeUntil } = change;
-  await payments(repos).set(paymentId(at, uid), { uid, tier, months, amount, utr, paidOn, activeUntil, by: auth.uid, at });
-  const notes = [utr ? `UTR ${utr}` : null, change.replaces ? `replaced ${PLAN_LABEL[change.replaces.tier]} that ran until ${dateIN(change.replaces.activeUntil)}` : null, renewal ? "more months added" : null].filter(Boolean);
-  await audit(repos, { actorId: auth.uid, action: "plan.activate", targetType: "user", targetId: uid, before, after: { tier, activeUntil }, note: notes.length ? notes.join("; ") : null });
+  await payments(repos).set(paymentId(at, uid), { uid, tier, ...boughtFields, months, amount, utr, paidOn, activeUntil, by: auth.uid, at });
+  const notes = [bought ? bought.name : null, utr ? `UTR ${utr}` : null, change.replaces ? `replaced ${PLAN_LABEL[change.replaces.tier]} that ran until ${dateIN(change.replaces.activeUntil)}` : null, renewal ? "more months added" : null].filter(Boolean);
+  await audit(repos, { actorId: auth.uid, action: "plan.activate", targetType: "user", targetId: uid, before, after: { tier, planId: bought?.id ?? null, activeUntil }, note: notes.length ? notes.join("; ") : null });
   return { ok: true, activeUntil };
 }
 
@@ -153,7 +166,7 @@ type DatesOutcome =
  * than the one the owner was told about, so the Worker's morning job tells them "… is active until
  * <date>" and moves caretaker access (buildings.teamUntil) to match. For a plan ended now, the
  * Worker's 15-minute job (runEarlyEnds) moves that access instead: the caretakers are paused, not
- * removed, and work again if Multi-user is activated later.
+ * removed, and work again if Pro is activated later.
  *
  * Body: { activeUntil: 00:00 India time on the new end date } or { endNow: true }, plus `reason`
  * and `seenUntil` (the end date the form showed), so it never overwrites a change made meanwhile.

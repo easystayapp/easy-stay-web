@@ -16,6 +16,7 @@ import type {
   VerificationKind,
 } from "@/lib/domain/ops";
 import type { OwnerStatus } from "@/lib/domain/owner";
+import type { PlanCatalog } from "@/lib/domain/plan-catalog";
 import type { PropertyInput } from "@/lib/domain/validation";
 import type {
   Amenity,
@@ -411,7 +412,7 @@ export type Count = number | null;
 export interface AdminAttention {
   /** users.role == "pending": asked to become an owner. */
   ownerRequests: Count;
-  /** planRequests: owners who tapped "Ask for Premium / Multi-user". */
+  /** planRequests: owners who tapped "Ask for Premium / Pro". */
   planRequests: Count;
   /** reports with status OPEN (app and web "Report this listing"). */
   openReports: Count;
@@ -619,6 +620,14 @@ export interface AdminPlanContext {
   activatedAt: number | null;
 }
 
+/** GET /api/admin/plans: the plan catalog and who last saved it. */
+export interface AdminPlanCatalog {
+  catalog: PlanCatalog;
+  /** Null while the catalog has never been saved (the built-in defaults apply). */
+  updatedAt: number | null;
+  updatedBy: { uid: string; name: string | null } | null;
+}
+
 export interface AdminReportGroup {
   propertyId: string;
   listing: AdminListingRow | null;
@@ -772,7 +781,7 @@ export interface AdminRevenueMonth {
   start: number;
   premium: number;
   multi: number;
-  /** A record whose plan isn't Premium or Multi-user. */
+  /** A record whose plan isn't Premium or Pro. */
   other: number;
   payments: number;
 }

@@ -23,7 +23,7 @@ beforeEach(async () => {
   repos = createMemoryRepositories();
   await put("users", {
     a1: { name: "Asha (team)", email: "team@example.com", role: "seeker" },
-    // Multi-user for 3 months at ₹2,997: ₹999 a month. Ends in 10 days.
+    // Pro for 3 months at ₹2,997: ₹999 a month. Ends in 10 days.
     o1: { name: "Meena", phone: "+919111111111", role: "owner", plan: { tier: "MULTI", activeUntil: NOW + 10 * DAY, amount: 2997, months: 3, paidOn: ist(2026, 9, 25) } },
     // Premium for a year, ends in 200 days. Paid ₹4,990 for 12 months.
     o2: { name: "Arjun", phone: "+919222222222", role: "owner", plan: { tier: "PREMIUM", activeUntil: NOW + 200 * DAY, amount: 4990, months: 12 } },
@@ -96,7 +96,7 @@ test("the ledger lists the 12 months newest first, with names", async () => {
 test("active plans by tier, with what they bring in a month", async () => {
   const r = await revenueReport(repos, admin, { now: NOW });
   const tier = (t: string) => r.active.find((a) => a.tier === t)!;
-  expect(tier("MULTI")).toMatchObject({ label: "Multi-user", owners: 1, monthly: 999, unpriced: 0, notStarted: 0 });
+  expect(tier("MULTI")).toMatchObject({ label: "Pro", owners: 1, monthly: 999, unpriced: 0, notStarted: 0 });
   // Arjun 4990/12 = 415.83 + Converted 998/2 = 499; Old Plan has no amount.
   expect(tier("PREMIUM")).toMatchObject({ owners: 3, monthly: 915, unpriced: 1, notStarted: 1 });
 });

@@ -65,7 +65,7 @@ function MonthTable({ r }: { r: AdminRevenue }) {
           <tr className="border-b border-ink/[0.07] text-left text-xs text-muted-2">
             <th scope="col" className="py-2 font-semibold">Month</th>
             <th scope="col" className="py-2 text-right font-semibold">Premium</th>
-            <th scope="col" className="py-2 text-right font-semibold">Multi-user</th>
+            <th scope="col" className="py-2 text-right font-semibold">Pro</th>
             {r.months.some((m) => m.other > 0) && <th scope="col" className="py-2 text-right font-semibold">Other</th>}
             <th scope="col" className="py-2 text-right font-semibold">Payments</th>
             <th scope="col" className="py-2 text-right font-semibold">Total</th>
@@ -302,7 +302,7 @@ function Ledger({ r, month, setMonth, reload }: { r: AdminRevenue; month: string
           onChange={(v) => setMonth(v || null)}
           options={[["", "All 12 months"], ...[...r.months].reverse().map((m) => [m.month, monthLong(m.month)] as const)]}
         />
-        <Segmented label="Plan" value={tier} onChange={setTier} options={[["all", "All plans"], ["PREMIUM", "Premium"], ["MULTI", "Multi-user"]]} />
+        <Segmented label="Plan" value={tier} onChange={setTier} options={[["all", "All plans"], ["PREMIUM", "Premium"], ["MULTI", "Pro"]]} />
         <label className="relative w-full sm:ml-auto sm:w-64">
           <span className="sr-only">Search payments</span>
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-2" aria-hidden />

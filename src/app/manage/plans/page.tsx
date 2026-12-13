@@ -7,13 +7,13 @@ import { useManage, useManageAction } from "@/components/manage/manage-context";
 import { PlanPrice, endedTitle, usePlanNow } from "@/components/manage/plan-gate";
 import { Screen, dateIN, rupees } from "@/components/manage/ui";
 import { Button } from "@/components/ui/button";
-import { PLAN_NAME as NAME, PLAN_OFFERS, type PlanOffer, discountPercent } from "@/lib/manage/plans";
+import { usePlanCatalog } from "@/lib/client/plan-catalog";
+import { FREE_PLAN_ID, byPrice, cardLines, discountPercent, featureNames, planById, planFor, type CatalogPlan, type PlanCatalog } from "@/lib/domain/plan-catalog";
+import { DAY_MS } from "@/lib/manage/models";
+import { PLAN_NAME as NAME, RENEW_WINDOW_DAYS, type PaidTier } from "@/lib/manage/plans";
 
-const FREE = ["Listings on EasyStay", "Tenants and move-outs", "Rent dashboard, UPI Pay rent and reminders", "Complaints and the notice board", "Food menu, waitlist and tenant history"];
-const INCLUDES: Record<PlanOffer["tier"], string[]> = {
-  PREMIUM: ["Everything in Free", "Expenses, profit and export reports", "Analytics and listing insights", "Electricity bill split", "Staff and inventory", "Rent agreement and tenant documents", "Featured listing"],
-  MULTI: ["Everything in Premium", "Caretakers: invite people to manage a property for you", "See what each caretaker changed"],
-};
+/** Up to four cards side by side from lg up; more wrap. */
+const GRID_COLS = ["", "lg:grid-cols-1", "lg:grid-cols-2", "lg:grid-cols-3", "lg:grid-cols-4"] as const;
 
 export default function Plans() {
   const { isOwner } = useManage();
@@ -29,18 +29,30 @@ function Body() {
   // As it stands this minute: a page left open says "ended" when the free premium or the plan runs out.
   const { plan } = usePlanNow();
   const { busy, run } = useManageAction();
+  // The plans, prices and features saved in the admin console.
+  const { catalog, failed, retry } = usePlanCatalog();
   const active = plan.activePlan;
   const ended = endedTitle(plan);
+  // The plan they're on: the one bought, else the plan for their access level.
+  const mine = active && catalog ? planFor(catalog, active.tier, active.planId) : null;
+  const mineName = mine?.name ?? (active ? NAME[active.tier as PaidTier] : null);
+  // The app asks for an access level, not a plan: the team chooses the plan on the call.
+  const ask = (p: CatalogPlan) => void run(() => repo.requestPlan(p.access as PaidTier), `Asked for ${p.name}. EasyStay will call you.`);
+  const asked = (p: CatalogPlan) => planRequest?.tier === p.access;
+  const renewFrom = active ? active.activeUntil - RENEW_WINDOW_DAYS * DAY_MS : 0;
+  const tooEarly = !!active && plan.now < renewFrom;
+  // While a plan runs: renew it, or move up to an offered plan with more access.
+  const choices = active && catalog ? byPrice(catalog.plans.filter((p) => p.id === mine?.id || (active.tier === "PREMIUM" && p.access === "MULTI" && p.offered))) : [];
 
   return (
     <>
       <section className="admin-card mb-4 rounded-2xl">
-        <CardHead title="Your plan" icon={BadgeCheck} right={<Pill tone={plan.premiumOn ? "green" : "gray"}>{active ? NAME[active.tier as PlanOffer["tier"]] : plan.inTrial ? "Free premium" : "Free"}</Pill>} />
+        <CardHead title="Your plan" icon={BadgeCheck} right={<Pill tone={plan.premiumOn ? "green" : "gray"}>{mineName ?? (plan.inTrial ? "Free premium" : (catalog && planById(catalog, FREE_PLAN_ID)?.name) || "Free")}</Pill>} />
         <div className="space-y-2 p-5 text-sm">
           {active ? (
             <p>
-              <strong>{NAME[active.tier as PlanOffer["tier"]]}</strong> is active until <strong>{dateIN(active.activeUntil)}</strong>.
-              {active.tier === "PREMIUM" && " Caretakers need Multi-user."}
+              <strong>{mineName}</strong> is active until <strong>{dateIN(active.activeUntil)}</strong>.
+              {active.tier === "PREMIUM" && " Caretakers need a plan that includes them."}
             </p>
           ) : plan.inTrial ? (
             <p>
@@ -50,10 +62,32 @@ function Body() {
             <>
               <p className="text-base font-bold text-brand-dark">{ended}</p>
               <p>You are on the Free plan now. The premium tools are locked; everything you recorded with them is kept and nothing is deleted.</p>
-              <p className="text-muted-2">Premium brings them back for <PlanPrice />. Ask for it below and EasyStay calls you.</p>
+              <p className="text-muted-2">A plan brings them back from <PlanPrice />. Ask for one below and EasyStay calls you.</p>
             </>
           )}
           {plan.inTrial && active && <p className="text-muted-2">Your free premium also runs until {dateIN(plan.trialEnd)}.</p>}
+          {mine && catalog && <Includes items={featureNames(catalog, mine)} columns />}
+          {active && choices.length > 0 && (
+            <div className="flex flex-wrap gap-2 pt-3">
+              {choices.map((p) => {
+                const renew = p.id === mine?.id;
+                return (
+                  <Button
+                    key={p.id}
+                    size="sm"
+                    variant={renew ? "neutral" : "primary"}
+                    loading={busy}
+                    disabled={asked(p) || (renew && tooEarly)}
+                    title={renew && tooEarly ? `Renewing opens on ${dateIN(renewFrom)}` : undefined}
+                    onClick={() => ask(p)}
+                  >
+                    {asked(p) ? `${p.name} requested` : renew ? `Renew ${p.name}` : `Ask for ${p.name} · ${rupees(p.price)} a month`}
+                  </Button>
+                );
+              })}
+              {tooEarly && <p className="basis-full text-xs text-muted-2">You can renew from {dateIN(renewFrom)}, {RENEW_WINDOW_DAYS} days before it ends.</p>}
+            </div>
+          )}
         </div>
       </section>
 
@@ -63,57 +97,27 @@ function Body() {
             <PhoneCall className="size-4" />
           </span>
           <p className="min-w-0 flex-1 text-sm">
-            <span className="block font-bold">You asked for {NAME[planRequest.tier as PlanOffer["tier"]]}{planRequest.createdAt ? ` on ${dateIN(planRequest.createdAt)}` : ""}</span>
+            <span className="block font-bold">You asked for {(catalog && planFor(catalog, planRequest.tier)?.name) ?? NAME[planRequest.tier as PaidTier]}{planRequest.createdAt ? ` on ${dateIN(planRequest.createdAt)}` : ""}</span>
             <span className="block text-muted-2">EasyStay will call you to take the payment, then switch the plan on. You’ll see it here.</span>
           </p>
           <Button size="sm" variant="ghost" loading={busy} onClick={() => void run(() => repo.withdrawPlanRequest(), "Request withdrawn.")}>Withdraw request</Button>
         </section>
       )}
 
-      {/* Three cards of one height, their buttons on one line. */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <section className="admin-card flex flex-col rounded-2xl p-5">
-          <h2 className="flex items-center justify-between gap-2 text-base font-bold">
-            Free
-            {!plan.premiumOn && <Pill tone="green">Your plan now</Pill>}
-          </h2>
-          <p className="mt-2 text-[1.75rem] leading-none font-bold tracking-tight tabular-nums">₹0</p>
-          <p className="mt-1 text-xs text-muted-2">Always</p>
-          <Includes items={FREE} />
-          <p className="mt-auto pt-5 text-center text-xs text-muted-2">Included with every account</p>
-        </section>
-        {PLAN_OFFERS.map((o) => {
-          const mine = active?.tier === o.tier;
-          const asked = planRequest?.tier === o.tier;
-          return (
-            <section key={o.tier} className={`admin-card flex flex-col rounded-2xl p-5 ${o.tier === "PREMIUM" ? "border-coral/50 ring-4 ring-coral/10" : ""}`}>
-              <h2 className="flex items-center justify-between gap-2 text-base font-bold">
-                {NAME[o.tier]}
-                {mine && <Pill tone="green">Active</Pill>}
-              </h2>
-              <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
-                <span className="text-[1.75rem] leading-none font-bold tracking-tight tabular-nums">{rupees(o.price)}</span>
-                <span className="text-sm text-muted-2">a month</span>
-              </p>
-              <p className="mt-1 text-xs text-muted-2">
-                <s className="tabular-nums">{rupees(o.was)}</s> · <span className="font-semibold text-ok">{discountPercent(o)}% off</span>
-              </p>
-              <Includes items={INCLUDES[o.tier]} />
-              <span className="block pt-5" aria-hidden />
-              <Button
-                size="sm"
-                variant={o.tier === "PREMIUM" ? "primary" : "neutral"}
-                className="mt-auto w-full"
-                loading={busy}
-                disabled={asked}
-                onClick={() => void run(() => repo.requestPlan(o.tier), `Asked for ${NAME[o.tier]}. EasyStay will call you.`)}
-              >
-                {asked ? "Requested" : mine ? `Renew ${NAME[o.tier]}` : `Ask for ${NAME[o.tier]}`}
-              </Button>
-            </section>
-          );
-        })}
-      </div>
+      {/* Shown only while no plan is bought; an active plan is renewed from the card above. */}
+      {!active &&
+        (catalog ? (
+          <PlanCards catalog={catalog} premiumOn={plan.premiumOn} busy={busy} asked={asked} onAsk={ask} />
+        ) : failed ? (
+          <section role="alert" className="admin-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-4 text-sm">
+            <span className="font-semibold text-brand-dark">Couldn’t load the plans. Check your connection.</span>
+            <Button size="sm" variant="neutral" onClick={retry}>Try again</Button>
+          </section>
+        ) : (
+          <div aria-busy className="grid gap-4 lg:grid-cols-3">
+            {[0, 1, 2].map((i) => <div key={i} className="admin-card h-80 animate-pulse rounded-2xl" />)}
+          </div>
+        ))}
       <section className="admin-card mt-4 flex items-start gap-3 rounded-2xl px-5 py-4">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-blush text-brand" aria-hidden>
           <PhoneCall className="size-4" />
@@ -127,10 +131,52 @@ function Body() {
   );
 }
 
-const Includes = ({ items }: { items: string[] }) => (
-  <ul className="mt-4 space-y-2 text-sm">
-    {items.map((x) => (
-      <li key={x} className="flex gap-2">
+/** The plans owners can ask for, cheapest first: Free, then each offered paid plan. Cards of one height, their buttons on one line. */
+function PlanCards({ catalog, premiumOn, busy, asked, onAsk }: { catalog: PlanCatalog; premiumOn: boolean; busy: boolean; asked: (p: CatalogPlan) => boolean; onAsk: (p: CatalogPlan) => void }) {
+  const shown = byPrice(catalog.plans.filter((p) => p.offered || p.id === FREE_PLAN_ID));
+  // The cheapest paid plan is the one to look at first.
+  const featured = shown.find((p) => p.access !== "FREE")?.id;
+  return (
+    <div className={`grid gap-4 ${GRID_COLS[Math.min(shown.length, 4)]}`}>
+      {shown.map((p) => {
+        const off = discountPercent(p);
+        const free = p.access === "FREE";
+        return (
+          <section key={p.id} className={`admin-card flex flex-col rounded-2xl p-5 ${p.id === featured ? "border-coral/50 ring-4 ring-coral/10" : ""}`}>
+            <h2 className="flex items-center justify-between gap-2 text-base font-bold">
+              {p.name}
+              {free && !premiumOn && <Pill tone="green">Your plan now</Pill>}
+            </h2>
+            <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
+              <span className="text-[1.75rem] leading-none font-bold tracking-tight tabular-nums">{rupees(p.price)}</span>
+              {!free && <span className="text-sm text-muted-2">a month</span>}
+            </p>
+            {/* Same height with or without an offer, so the lists line up. */}
+            <p className="mt-1 min-h-4 text-xs text-muted-2">
+              {free ? "Always" : off !== null && p.was !== null && <><s className="tabular-nums">{rupees(p.was)}</s> · <span className="font-semibold text-ok">{off}% off</span></>}
+            </p>
+            <Includes items={cardLines(catalog, p)} />
+            {free ? (
+              <p className="mt-auto pt-5 text-center text-xs text-muted-2">Included with every account</p>
+            ) : (
+              <>
+                <span className="block pt-5" aria-hidden />
+                <Button size="sm" variant={p.id === featured ? "primary" : "neutral"} className="mt-auto w-full" loading={busy} disabled={asked(p)} onClick={() => onAsk(p)}>
+                  {asked(p) ? "Requested" : `Ask for ${p.name}`}
+                </Button>
+              </>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+const Includes = ({ items, columns }: { items: string[]; columns?: boolean }) => (
+  <ul className={`mt-4 text-sm ${columns ? "grid gap-x-8 gap-y-2 sm:grid-cols-2" : "space-y-2"}`}>
+    {items.map((x, i) => (
+      <li key={x} className={`flex gap-2 ${i === 0 && x.startsWith("Everything in") ? "font-semibold" : ""}`}>
         <Check className="mt-0.5 size-4 shrink-0 text-ok" aria-hidden />
         <span>{x}</span>
       </li>

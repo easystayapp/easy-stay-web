@@ -5,8 +5,8 @@ export type PlanTier = (typeof PLAN_TIERS)[number];
 
 /** Price per month in whole rupees. */
 export const PLAN_PRICE: Record<PlanTier, number> = { PREMIUM: 499, MULTI: 999 };
-export const PLAN_LABEL: Record<PlanTier, string> = { PREMIUM: "Premium", MULTI: "Multi-user" };
-/** Multi-user includes Premium: 2 covers 1. Anything else is 0 (the Worker's `rank`). */
+export const PLAN_LABEL: Record<PlanTier, string> = { PREMIUM: "Premium", MULTI: "Pro" };
+/** Pro includes Premium: 2 covers 1. Anything else is 0 (the Worker's `rank`). */
 export const planRank = (tier: unknown) => (tier === "MULTI" ? 2 : tier === "PREMIUM" ? 1 : 0);
 
 const IST_MS = 5.5 * 3_600_000;
@@ -55,7 +55,7 @@ export interface PlanChange {
   startsAt: number;
   /** A running plan of the other tier that this overwrites; its remaining time is not carried over. */
   replaces: { tier: PlanTier; activeUntil: number } | null;
-  /** Multi-user replaced by Premium: from when the owner's caretakers are paused (now, or the end of the free premium). */
+  /** Pro replaced by Premium: from when the owner's caretakers are paused (now, or the end of the free premium). */
   caretakersPausedAt: number | null;
 }
 

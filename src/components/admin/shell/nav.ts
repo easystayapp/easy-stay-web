@@ -1,5 +1,5 @@
 import {
-  BedDouble, Building, Building2, CreditCard, DoorOpen, Flag, IndianRupee, LayoutDashboard, Scale, ScrollText, ShieldCheck, UserPlus, UserRoundCheck, UsersRound, type LucideIcon,
+  BedDouble, BadgeIndianRupee, Building, Building2, CreditCard, DoorOpen, Flag, IndianRupee, LayoutDashboard, ListChecks, Scale, ScrollText, ShieldCheck, UserPlus, UserRoundCheck, UsersRound, type LucideIcon,
 } from "lucide-react";
 import type { AdminAttention } from "@/types/api";
 
@@ -38,6 +38,8 @@ export const SECTIONS: { title?: string; items: NavItem[] }[] = [
     items: [
       { href: "/listings", label: "Listings", icon: Building2 },
       { href: "/users", label: "All users", icon: UsersRound },
+      { href: "/plans", label: "Plans", icon: BadgeIndianRupee },
+      { href: "/plan-features", label: "Plan features", icon: ListChecks },
       { href: "/audit", label: "Audit log", icon: ScrollText },
     ],
   },

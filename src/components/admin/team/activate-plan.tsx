@@ -5,8 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/admin/select";
 import { Field, Note, field, useAction, useAdminGet, useNow } from "@/components/admin/ui";
 import { adminFetch, dateIN, istDayStart, toDateInput } from "@/lib/client/admin-api";
-import { PLAN_LABEL, PLAN_PRICE, PLAN_TIERS, planChange, trialEndOf, type PlanTier } from "@/lib/domain/plans";
-import type { AdminPlan, AdminPlanContext } from "@/types/api";
+import { byPrice, planById, planFor } from "@/lib/domain/plan-catalog";
+import { PLAN_LABEL, PLAN_TIERS, planChange, trialEndOf, type PlanTier } from "@/lib/domain/plans";
+import type { AdminPlan, AdminPlanCatalog, AdminPlanContext } from "@/types/api";
 import { planName, planText, roleLabel } from "./labels";
 
 const DAY = 86_400_000;
@@ -16,17 +17,18 @@ const monthsText = (n: number) => `${n} ${n === 1 ? "month" : "months"}`;
 const check = "flex items-start gap-2 text-sm font-semibold text-ink";
 
 /**
- * Activate or renew Premium / Multi-user after the payment arrives. Before anyone confirms it shows
+ * Activate or renew a paid plan (one of the Plans page's) after the payment arrives. Before anyone confirms it shows
  * when the owner's free premium ends, the plan they have, and the date the new plan will run to
  * (worked out with the server's own rule), so the team can say it on the call. Replacing a running
  * plan of the other tier, and activating again right after an activation, each need a tick.
  * `more`: opened on purpose to add months to a plan that was just activated.
  */
 export function ActivatePlan({ uid, current, defaultTier = "PREMIUM", more = false, onDone }: { uid: string; current: AdminPlan | null; defaultTier?: string; more?: boolean; onDone: () => void }) {
-  const [tier, setTier] = useState<PlanTier>(PLAN_TIERS.includes(defaultTier as PlanTier) ? (defaultTier as PlanTier) : "PREMIUM");
+  // The plan chosen; until someone picks, the cheapest offered plan with the access they asked for.
+  const [pickedId, setPickedId] = useState<string | null>(null);
   const [months, setMonths] = useState(1);
-  const [amount, setAmount] = useState<string>(String(PLAN_PRICE[tier]));
-  const [amountEdited, setAmountEdited] = useState(false);
+  // Until someone types an amount, it follows the chosen plan's price times the months.
+  const [typedAmount, setTypedAmount] = useState<string | null>(null);
   const [utr, setUtr] = useState("");
   const [replaceOk, setReplaceOk] = useState(false);
   const [again, setAgain] = useState(false);
@@ -35,12 +37,19 @@ export function ActivatePlan({ uid, current, defaultTier = "PREMIUM", more = fal
   const { busy, error, done, run } = useAction();
   // Read when the form opens, not taken from the list behind it: someone else may have activated since.
   const owner = useAdminGet<AdminPlanContext>(`/users/${encodeURIComponent(uid)}/plan`);
+  const plans = useAdminGet<AdminPlanCatalog>("/plans");
+  const catalog = plans.data?.catalog ?? null;
+  const paid = catalog ? byPrice(catalog.plans.filter((p) => p.access !== "FREE")) : [];
+  const askedTier: PlanTier = PLAN_TIERS.includes(defaultTier as PlanTier) ? (defaultTier as PlanTier) : "PREMIUM";
+  const chosen = catalog ? (planById(catalog, pickedId) ?? planFor(catalog, askedTier)) : null;
+  const tier: PlanTier = chosen && chosen.access !== "FREE" ? chosen.access : askedTier;
+  const tierName = chosen?.name ?? PLAN_LABEL[tier];
+  const amount = typedAmount ?? (chosen ? String(chosen.price * months) : "");
 
-  const pick = (t: PlanTier, m: number) => {
-    setTier(t);
+  const pick = (id: string | null, m: number) => {
+    if (id) setPickedId(id);
     setMonths(m);
     setReplaceOk(false);
-    if (!amountEdited) setAmount(String(PLAN_PRICE[t] * m));
   };
 
   const o = owner.data;
@@ -50,7 +59,7 @@ export function ActivatePlan({ uid, current, defaultTier = "PREMIUM", more = fal
   const replaces = change?.replaces ?? null;
   const justActivated = !!o && o.activatedAt !== null && o.activatedAt > now - JUST_ACTIVATED_MS;
   const askAgain = more || justActivated;
-  const ready = !!o && o.owner && !!change && amount !== "" && !!paidOn && (!replaces || replaceOk) && (!askAgain || again);
+  const ready = !!chosen && !!o && o.owner && !!change && amount !== "" && !!paidOn && (!replaces || replaceOk) && (!askAgain || again);
 
   return (
     <form
@@ -61,7 +70,7 @@ export function ActivatePlan({ uid, current, defaultTier = "PREMIUM", more = fal
           try {
             await adminFetch(`/users/${encodeURIComponent(uid)}/plan`, {
               method: "POST",
-              body: { tier, months, amount: Number(amount), utr, paidOn: istDayStart(paidOn), seenUntil: plan?.activeUntil ?? 0, seenActivatedAt: o?.activatedAt ?? 0, renewal: again },
+              body: { planId: chosen?.id, tier, months, amount: Number(amount), utr, paidOn: istDayStart(paidOn), seenUntil: plan?.activeUntil ?? 0, seenActivatedAt: o?.activatedAt ?? 0, renewal: again },
             });
           } finally {
             // Whether it worked or was refused, the dates below must be the owner's dates now.
@@ -75,13 +84,17 @@ export function ActivatePlan({ uid, current, defaultTier = "PREMIUM", more = fal
     >
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Field label="Plan">
-          <Select value={tier} onChange={(t) => pick(t, months)} options={PLAN_TIERS.map((t) => [t, `${PLAN_LABEL[t]} (₹${PLAN_PRICE[t]} a month)`] as const)} />
+          {chosen ? (
+            <Select value={chosen.id} onChange={(id) => pick(id, months)} options={paid.map((p) => [p.id, `${p.name} (₹${p.price} a month${p.offered ? "" : ", not offered"})`] as const)} />
+          ) : (
+            <p className="flex h-10 items-center text-sm text-muted-2">{plans.error ? "Couldn’t load the plans." : "Loading plans…"}</p>
+          )}
         </Field>
         <Field label="Months paid">
-          <input className={field} type="number" inputMode="numeric" min={1} max={24} value={months} onChange={(e) => pick(tier, Math.max(0, Math.floor(Number(e.target.value))))} />
+          <input className={field} type="number" inputMode="numeric" min={1} max={24} value={months} onChange={(e) => pick(null, Math.max(0, Math.floor(Number(e.target.value))))} />
         </Field>
         <Field label="Amount paid (₹)">
-          <input className={field} type="number" inputMode="numeric" min={0} value={amount} onChange={(e) => { setAmount(e.target.value); setAmountEdited(true); }} />
+          <input className={field} type="number" inputMode="numeric" min={0} value={amount} onChange={(e) => setTypedAmount(e.target.value)} />
         </Field>
         <Field label="UTR or reference">
           <input className={`${field} font-mono`} value={utr} onChange={(e) => setUtr(e.target.value)} maxLength={40} spellCheck={false} />
@@ -116,7 +129,7 @@ export function ActivatePlan({ uid, current, defaultTier = "PREMIUM", more = fal
             <dd aria-live="polite">
               {change ? (
                 <>
-                  {PLAN_LABEL[tier]} active until <span className="font-bold text-ink">{dateIN(change.activeUntil)}</span>
+                  {tierName} active until <span className="font-bold text-ink">{dateIN(change.activeUntil)}</span>
                   {change.from === "today"
                     ? `: ${monthsText(months)} counted from today.`
                     : change.from === "renewal"
@@ -134,16 +147,16 @@ export function ActivatePlan({ uid, current, defaultTier = "PREMIUM", more = fal
               <p className="font-bold text-ink">This replaces the {planName(replaces.tier)} plan they are on</p>
               <ul className="mt-1 list-disc space-y-0.5 pl-5 text-ink">
                 <li>Now: {planName(replaces.tier)}, paid until {dateIN(replaces.activeUntil)} ({Math.max(1, Math.ceil((replaces.activeUntil - now) / DAY))} days left).</li>
-                <li>After: {PLAN_LABEL[tier]} until {dateIN(change.activeUntil)}. The {planName(replaces.tier)} time left is not carried over or added on.</li>
+                <li>After: {tierName} until {dateIN(change.activeUntil)}. The {planName(replaces.tier)} time left is not carried over or added on.</li>
                 {change.caretakersPausedAt !== null && (
                   <li className="font-bold">
-                    Caretakers will be paused{change.caretakersPausedAt > now ? ` when the free premium ends on ${dateIN(change.caretakersPausedAt)}` : " (within a day, when the app picks up the change)"}: they only work with Multi-user.
+                    Caretakers will be paused{change.caretakersPausedAt > now ? ` when the free premium ends on ${dateIN(change.caretakersPausedAt)}` : " (within a day, when the app picks up the change)"}: they only work with Pro.
                   </li>
                 )}
               </ul>
               <label className={`${check} mt-2`}>
                 <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={replaceOk} onChange={(e) => setReplaceOk(e.target.checked)} />
-                The owner knows. Replace {planName(replaces.tier)} with {PLAN_LABEL[tier]}.
+                The owner knows. Replace {planName(replaces.tier)} with {tierName}.
               </label>
             </div>
           )}
@@ -164,7 +177,7 @@ export function ActivatePlan({ uid, current, defaultTier = "PREMIUM", more = fal
       )}
 
       <Button type="submit" className="mt-3" size="sm" disabled={busy || !ready}>
-        {askAgain && plan?.tier === tier ? `Add ${monthsText(months)} of ${PLAN_LABEL[tier]}` : `Activate ${PLAN_LABEL[tier]}`}
+        {askAgain && plan?.tier === tier ? `Add ${monthsText(months)} of ${tierName}` : `Activate ${tierName}`}
       </Button>
       <Note error={error} done={done} />
     </form>

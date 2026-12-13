@@ -11,7 +11,7 @@ import type { AdminRevenueMonth } from "@/types/api";
  */
 export const PLAN_SERIES = [
   { key: "premium", label: "Premium", color: "#257de0" },
-  { key: "multi", label: "Multi-user", color: "#f47230" },
+  { key: "multi", label: "Pro", color: "#f47230" },
   { key: "other", label: "Other", color: "#8a8a8a" },
 ] as const;
 
