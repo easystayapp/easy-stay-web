@@ -27,10 +27,12 @@ export const TAGS = {
   ratings: (id: string) => `ratings:${id}`,
   /** Cities, home sections, welcome cards, greetings. */
   catalog: "catalog",
+  /** Every listing's safety facts (badges on cards, the Women-First filter). */
+  safety: "safety",
 } as const;
 
 /** Every tag the invalidation endpoint accepts. Ids are Firestore ids (no "/"). */
-export const TAG_PATTERN = /^(?:listings|catalog|(?:listing|owner|ratings):[A-Za-z0-9_-]{1,128})$/;
+export const TAG_PATTERN = /^(?:listings|catalog|safety|(?:listing|owner|ratings):[A-Za-z0-9_-]{1,128})$/;
 
 export const isCacheTag = (t: unknown): t is string => typeof t === "string" && TAG_PATTERN.test(t);
 

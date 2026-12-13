@@ -29,7 +29,7 @@ afterEach(() => {
 
 describe("tags", () => {
   it("accepts only the tags the site uses", () => {
-    for (const t of [TAGS.listings, TAGS.catalog, TAGS.listing("aB3_-x"), TAGS.owner("uid123"), TAGS.ratings("p1")]) expect(isCacheTag(t)).toBe(true);
+    for (const t of [TAGS.listings, TAGS.catalog, TAGS.safety, TAGS.listing("aB3_-x"), TAGS.owner("uid123"), TAGS.ratings("p1")]) expect(isCacheTag(t)).toBe(true);
     for (const t of ["", "listing:", "listing:a/b", "owner:..", "foo", "listings ", `listing:${"a".repeat(129)}`, 5, null]) expect(isCacheTag(t)).toBe(false);
   });
 });

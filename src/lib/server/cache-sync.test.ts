@@ -83,7 +83,7 @@ describe("tagsFor (the Cloud Function)", () => {
 
   it("expires the page when its contact buttons or safety facts change", () => {
     expect(t({ kind: "propertyPrivate", id: "p1" }, { method: "Both" }, { method: "Call" })).toEqual(["listing:p1"]);
-    expect(t({ kind: "safety", id: "p1" }, undefined, { hidden: true })).toEqual(["listing:p1"]);
+    expect(t({ kind: "safety", id: "p1" }, undefined, { hidden: true })).toEqual(["listing:p1", "safety"]);
   });
 
   it("expires an owner only for what their pages show", () => {
