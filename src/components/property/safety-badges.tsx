@@ -13,6 +13,7 @@ import {
   type SafetyBadge,
 } from "@/lib/domain/ops";
 import type { CardSafety } from "@/types/api";
+import { InfoTip } from "@/components/ui/info-tip";
 
 const TIER_STYLE: Record<HealthTier, string> = {
   excellent: "bg-ok-bg text-ok",
@@ -130,8 +131,9 @@ export function SafetySection({ safety }: { safety: SafetyBadge | null }) {
       {nothing || !safety ? (
         <div className="flex items-start gap-3 rounded-2xl bg-surface p-4">
           <ShieldQuestion aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-          <p className="text-sm text-muted-2">
-            EasyStay hasn&apos;t verified this property yet. Visit in daylight, check fire exits and wiring, and never pay before seeing the room.
+          <p className="flex items-center gap-1 text-sm text-muted-2">
+            Not verified by EasyStay yet.
+            <InfoTip label="What to check yourself">Visit in daylight, check the fire exits and wiring, and never pay before seeing the room.</InfoTip>
           </p>
         </div>
       ) : (
@@ -141,11 +143,9 @@ export function SafetySection({ safety }: { safety: SafetyBadge | null }) {
               <>
                 <ScoreRing score={safety.healthScore} />
                 <div className="flex flex-col">
-                  <span className="text-[15px] font-extrabold">
+                  <span className="flex items-center gap-1 text-[15px] font-extrabold">
                     Safety score · {HEALTH_TIER_LABEL[healthTier(safety.healthScore)]}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    Out of 100, from EasyStay&apos;s checks of fire, structure, wiring and security.
+                    <InfoTip label="About the safety score">Out of 100, from EasyStay&apos;s checks of fire, structure, wiring and security.</InfoTip>
                   </span>
                 </div>
               </>

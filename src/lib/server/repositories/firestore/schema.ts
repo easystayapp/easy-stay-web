@@ -31,6 +31,7 @@ import type { City } from "@/lib/domain/content";
 import { emptySummary, round1 } from "@/lib/domain/rating";
 import { formatPhone, normalizeIndianMobile } from "@/lib/domain/format";
 import { parseRole } from "@/lib/domain/owner";
+import { visitSlotsIn } from "@/lib/manage/models";
 import type {
   Amenity,
   ContactMethod,
@@ -225,6 +226,7 @@ export function propertyIn(id: string, d: Doc, contact: Doc | null, cities: City
     ratingSummary: ratingSummaryIn(d.rating),
     unitId: typeof d.unitId === "string" && d.unitId ? d.unitId : null,
     availableBeds: num(d.availableBeds),
+    visitSlots: visitSlotsIn(d.visitSlots),
     adminBlocked: d.adminBlocked === true,
     adminBlockReason: typeof d.adminBlockReason === "string" && d.adminBlockReason ? d.adminBlockReason : null,
     featuredUntil: date(d.featuredUntil),
@@ -270,6 +272,8 @@ export function propertyOut(p: Omit<Property, "id">, cities: CityIndex): Doc {
     availabilityConfirmedAt: ms(p.availabilityConfirmedAt),
     createdAt: ms(p.createdAt),
     updatedAt: ms(p.updatedAt),
+    // Only when known: a listing read before slots existed, or built without them, keeps what is stored.
+    ...(p.visitSlots !== undefined ? { visitSlots: p.visitSlots } : {}),
   };
 }
 
@@ -403,6 +407,7 @@ function ownerIn(m: Doc | undefined, enabled: boolean): OwnerSettings | null {
       newRating: m.newRating !== false,
       weeklySummary: m.weeklySummary === true,
     },
+    visitSlots: visitSlotsIn(m.visitSlots),
   };
 }
 
@@ -416,6 +421,7 @@ export function ownerOut(o: OwnerSettings): Doc {
     newRating: o.notify.newRating,
     greeting: o.greeting,
     enabledAt: ms(o.enabledAt),
+    visitSlots: o.visitSlots,
   };
 }
 

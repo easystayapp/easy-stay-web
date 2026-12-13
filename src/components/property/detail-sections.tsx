@@ -10,12 +10,12 @@ import type { PropertyCard as Card, PropertyDetail } from "@/types/api";
 
 /* ------------------------------------------------------------ headings */
 
-/** Small caps eyebrow above a section title, like the reference's "AMENITIES / What this place offers". */
-export function SectionHeading({ eyebrow, title, id, className }: { eyebrow: string; title: string; id?: string; className?: string }) {
+/** A section title, with an optional ⓘ beside it for the supporting detail. */
+export function SectionHeading({ title, tip, id, className }: { title: string; tip?: ReactNode; id?: string; className?: string }) {
   return (
-    <div className={cx("flex flex-col gap-1", className)}>
-      <span className="text-[11px] font-extrabold tracking-[0.14em] text-brand uppercase">{eyebrow}</span>
+    <div className={cx("flex items-center gap-1.5", className)}>
       <h2 id={id} className="text-[22px] leading-tight font-extrabold tracking-tight md:text-[26px]">{title}</h2>
+      {tip}
     </div>
   );
 }
@@ -271,7 +271,7 @@ export function SimilarStays({ p }: { p: Pick<PropertyDetail, "id" | "city" | "l
   return (
     <section aria-labelledby="similar-title" className="flex flex-col gap-5 pt-4">
       <div className="flex items-end justify-between gap-3">
-        <SectionHeading eyebrow="Keep exploring" title={`More stays in ${area}`} id="similar-title" />
+        <SectionHeading title={`More stays in ${area}`} id="similar-title" />
         <div className={cx("hidden gap-2", (items?.length ?? 0) > 3 && "lg:flex")}>
           <button type="button" aria-label="Scroll left" onClick={() => scroll(-1)} className="flex size-10 items-center justify-center rounded-full border-[1.5px] border-line bg-white hover:border-input">
             <ChevronLeft aria-hidden className="size-5" />
@@ -283,7 +283,7 @@ export function SimilarStays({ p }: { p: Pick<PropertyDetail, "id" | "city" | "l
       </div>
       <div ref={row} className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-3 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
         {(items ?? Array.from({ length: 4 })).map((c, i) => (
-          <div key={c ? (c as Card).id : i} className="w-[270px] shrink-0 snap-start">
+          <div key={c ? (c as Card).id : i} className="flex w-[270px] shrink-0 snap-start flex-col">
             {c ? <PropertyCard p={c as Card} /> : <div aria-hidden className="h-[340px] animate-pulse rounded-[20px] bg-line-3 motion-reduce:animate-none" />}
           </div>
         ))}

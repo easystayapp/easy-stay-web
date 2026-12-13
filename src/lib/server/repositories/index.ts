@@ -10,6 +10,7 @@
  * `Repositories` or `FileStorage`.
  */
 import { seedDemoData, seedDemoSafety } from "../seed/demo";
+import { withCacheTags } from "./cache-tags";
 import { createFirestoreRepositories } from "./firestore";
 import { createMemoryFileStorage, createMemoryRepositories, memoryStore } from "./memory";
 import { createR2FileStorage, r2Configured } from "./r2";
@@ -38,7 +39,7 @@ const g = globalThis as unknown as {
 
 export async function getRepositories(): Promise<Repositories> {
   if (!g.__easyStayRepos) {
-    g.__easyStayRepos = dataBackend() === "memory" ? createMemoryRepositories() : createFirestoreRepositories();
+    g.__easyStayRepos = dataBackend() === "memory" ? createMemoryRepositories() : withCacheTags(createFirestoreRepositories());
   }
   if (dataBackend() === "memory" && process.env.DEMO_SEED !== "0") {
     g.__easyStaySeeded ??= memoryStore().properties.size

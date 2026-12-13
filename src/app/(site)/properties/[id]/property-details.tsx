@@ -1,13 +1,14 @@
 "use client";
 
 import {
-  Bath, BadgeCheck, BedDouble, Building2, CalendarClock, Car, ChevronLeft, Flag, Heart, Info, MapPin, MessageCircle, Phone, PhoneCall,
-  ShieldCheck, Snowflake, Sofa, User, Users, Utensils, Wallet, Wifi, Zap, type LucideIcon,
+  Bath, BadgeCheck, BedDouble, Building2, CalendarClock, CalendarPlus, Car, ChevronLeft, Flag, Heart, Info, MapPin, MessageCircle, Phone,
+  Snowflake, Sofa, User, Users, Utensils, Wallet, Wifi, Zap, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ContactSheet } from "@/components/property/contact-sheet";
+import { InfoTip } from "@/components/ui/info-tip";
 import { AboutCard, InfoTile, OfferGrid, Section, SectionHeading, SectionTabs, ShareButton, SimilarStays, type Offer, type Tab } from "@/components/property/detail-sections";
 import { Gallery } from "@/components/property/gallery";
 import { LocationMap } from "@/components/property/location-map";
@@ -39,6 +40,8 @@ import type { ContactInfo, PropertyDetail, RatingsResponse } from "@/types/api";
 import { availabilityLabel, formatDate, formatRupees } from "@/lib/domain/format";
 import type { Amenity, ContactChannel } from "@/lib/domain/types";
 import { BlockedNotice } from "@/components/property/blocked-notice";
+import { BookVisitDialog, VisitStatus, VisitStatusDialog, takesVisits, useMyVisit, visitButtonLabel } from "@/components/property/visit-booking";
+import { visitIsOpen } from "@/lib/manage/community";
 
 const AMENITY_ICON: Record<Amenity, LucideIcon> = { wifi: Wifi, ac: Snowflake, parking: Car, attached_bath: Bath };
 
@@ -60,7 +63,9 @@ export function PropertyDetails() {
   const [contact, setContact] = useState<ContactInfo | null>(null);
   const [busy, setBusy] = useState<ContactChannel | null>(null);
   const [reporting, setReporting] = useState(false);
+  const [visitDialog, setVisitDialog] = useState<"book" | "status" | null>(null);
   const viewed = useRef(false);
+  const visit = useMyVisit(p);
 
   useEffect(() => {
     let cancelled = false;
@@ -126,6 +131,14 @@ export function PropertyDetails() {
   const canCall = p.contactChannels.includes("call");
   const canWa = p.contactChannels.includes("whatsapp");
   const saved = isSaved(p.id);
+  const openVisit = visit && visitIsOpen(visit) ? visit : null;
+  /** The visit button shows while the listing takes visits, or while the person has one open here. */
+  const showVisit = !p.viewerIsOwner && (!!openVisit || takesVisits(p));
+  const bookVisit = async () => {
+    if (openVisit) return setVisitDialog("status");
+    if (!(await requireLogin({ title: "Log in to book a visit", subtitle: "Pick a time that suits you. The owner confirms or suggests another." }))) return;
+    setVisitDialog("book");
+  };
 
   /** Headline numbers in the highlights card. */
   const stats: [LucideIcon, string, string][] = [
@@ -195,9 +208,22 @@ export function PropertyDetails() {
 
   const contactButtons = () =>
     !live ? (
-      soldOutPanel
+      <>
+        {openVisit && <VisitStatus v={openVisit} propertyId={p.id} />}
+        {soldOutPanel}
+      </>
     ) : (
       <>
+        {openVisit ? (
+          <VisitStatus v={openVisit} propertyId={p.id} />
+        ) : (
+          showVisit && (
+            <Button size="lg" block onClick={bookVisit}>
+              <CalendarPlus aria-hidden className="size-5" />
+              Book a visit
+            </Button>
+          )
+        )}
         {canWa && (
           <Button variant="whatsapp" size="lg" block loading={busy === "whatsapp"} onClick={() => connect("whatsapp")}>
             {busy !== "whatsapp" && <MessageCircle aria-hidden className="size-5" />}
@@ -333,69 +359,60 @@ export function PropertyDetails() {
 
           {p.description && (
             <Section id="about">
-              <SectionHeading eyebrow="The stay" title="About this place" />
+              <SectionHeading title="About this place" />
               <AboutCard text={p.description} />
             </Section>
           )}
 
           {offers.length > 0 && (
             <Section id="amenities">
-              <SectionHeading eyebrow="Amenities" title="What this place offers" />
+              <SectionHeading title="What this place offers" />
               <OfferGrid offers={offers} />
             </Section>
           )}
 
           <Section id="location">
-            <SectionHeading eyebrow="Location" title="Where you'll be" />
+            <SectionHeading title="Location" />
             <LocationMap title={p.title} address={p.address} locality={p.locality} city={p.city} geo={p.geo} />
           </Section>
 
           <Section id="policies" className="gap-6">
-            <SectionHeading eyebrow="Before you book" title="Safety & house rules" />
+            <SectionHeading
+              title="Safety & house rules"
+              tip={<InfoTip label="Before you pay">Visit in daylight and see the room first. Deal with the owner directly, and never pay a token to anyone who isn&apos;t the owner.</InfoTip>}
+            />
             <div className="grid gap-3 sm:grid-cols-3">
               <InfoTile icon={<CalendarClock aria-hidden />} label="Available from" value={availText} />
               <InfoTile icon={<Wallet aria-hidden />} label="Security deposit" value={p.deposit != null ? formatRupees(p.deposit) : "Ask owner"} />
               <InfoTile icon={<Zap aria-hidden />} label="Electricity" value={p.electricity ? ELECTRICITY_LABEL[p.electricity] : "Ask owner"} />
             </div>
             <SafetySection safety={p.safetyDetail} />
-            <div className="flex flex-col gap-3 rounded-[22px] border border-line bg-surface-2 p-5">
-              <span className="text-[11px] font-extrabold tracking-[0.14em] text-muted-foreground uppercase">Good to know</span>
-              <ul className="grid gap-2.5 text-sm text-muted-2 sm:grid-cols-2">
-                <li className="flex items-start gap-2.5"><ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" /> Call or WhatsApp the owner directly. No middlemen.</li>
-                <li className="flex items-start gap-2.5"><ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" /> Visit in daylight and see the room before paying anything.</li>
-                <li className="flex items-start gap-2.5"><ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" /> No brokerage. Never pay a token to someone who isn&apos;t the owner.</li>
-                {p.expiresAt && p.viewerIsOwner && (
-                  <li className="flex items-start gap-2.5"><CalendarClock aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" /> Listing period ends {formatDate(new Date(p.expiresAt))}.</li>
-                )}
-              </ul>
-              {!p.viewerIsOwner && (
-                <div className="mt-1 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-                  <span className="flex items-center gap-3">
-                    <SosButton place={`${p.title}, ${p.locality}, ${p.city}`} compact />
-                    <span className="text-[13px] text-muted-2">Visiting now and feel unsafe?</span>
-                  </span>
-                  <button type="button" onClick={report} className="flex items-center gap-1.5 text-[13px] font-bold text-muted-2 hover:text-brand-dark">
-                    <Flag aria-hidden className="size-4" />
-                    Report this listing
-                  </button>
-                </div>
-              )}
-            </div>
+            {p.expiresAt && p.viewerIsOwner && (
+              <p className="flex items-center gap-2.5 text-sm text-muted-2">
+                <CalendarClock aria-hidden className="size-4 shrink-0 text-brand" /> Listing period ends {formatDate(new Date(p.expiresAt))}.
+              </p>
+            )}
+            {!p.viewerIsOwner && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-line bg-surface-2 px-5 py-4">
+                <span className="flex items-center gap-1.5">
+                  <SosButton place={`${p.title}, ${p.locality}, ${p.city}`} compact />
+                  <InfoTip label="About SOS">Feel unsafe on a visit? SOS calls emergency services or shares where you are with someone you trust.</InfoTip>
+                </span>
+                <button type="button" onClick={report} className="flex items-center gap-1.5 text-[13px] font-bold text-muted-2 hover:text-brand-dark">
+                  <Flag aria-hidden className="size-4" />
+                  Report this listing
+                </button>
+              </div>
+            )}
           </Section>
 
           <Section id="host">
-            <SectionHeading eyebrow="Your host" title="About the owner" />
+            <SectionHeading title="About the owner" />
             <div className={cx("grid gap-4", !p.viewerIsOwner && live && "md:grid-cols-2")}>
               <OwnerCard owner={p.owner} verified={p.safetyDetail?.ownerKycVerified} />
               {!p.viewerIsOwner && live && (
                 <div className="flex flex-col gap-4 rounded-[22px] bg-ink p-6 text-white">
-                  <span className="text-[11px] font-extrabold tracking-[0.14em] text-coral uppercase">Personal assistance</span>
-                  <h3 className="text-lg leading-snug font-extrabold">Have questions about this stay?</h3>
-                  <ul className="flex flex-col gap-2 text-sm text-white/80">
-                    <li className="flex items-center gap-2.5"><PhoneCall aria-hidden className="size-4 text-coral" /> Talk to the owner directly</li>
-                    <li className="flex items-center gap-2.5"><Wallet aria-hidden className="size-4 text-coral" /> No brokerage, no commission</li>
-                    <li className="flex items-center gap-2.5"><ShieldCheck aria-hidden className="size-4 text-coral" /> Safety-checked by EasyStay</li>
-                  </ul>
+                  <h3 className="text-lg leading-snug font-extrabold">Have questions about this stay? Ask the owner.</h3>
                   <div className={cx("mt-auto grid gap-2.5 pt-1", canWa && canCall ? "grid-cols-2" : "grid-cols-1")}>
                     {canCall && (
                       <Button variant="coral" size="md" block className="px-3" loading={busy === "call"} onClick={() => connect("call")}>
@@ -416,7 +433,7 @@ export function PropertyDetails() {
 
           <div id="reviews" className="scroll-mt-36">
             <div className="flex flex-col gap-5">
-              <SectionHeading eyebrow="What people say" title="Reviews" />
+              <SectionHeading title="Reviews" />
               <RatingsSection ratings={ratings} foodServed={p.food} onRate={rate} />
             </div>
           </div>
@@ -431,8 +448,11 @@ export function PropertyDetails() {
                   <span className="text-[30px] font-extrabold text-brand">{formatRupees(p.rent)}</span>
                   <span className="text-sm font-semibold text-muted-foreground">/month</span>
                 </div>
-                <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-ok-bg px-2.5 py-1 text-[11px] font-extrabold text-ok">
-                  <BadgeCheck aria-hidden className="size-3.5" /> Zero brokerage
+                <span className="mt-1 flex shrink-0 items-center gap-0.5">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-ok-bg px-2.5 py-1 text-[11px] font-extrabold whitespace-nowrap text-ok">
+                    <BadgeCheck aria-hidden className="size-3.5" /> Zero brokerage
+                  </span>
+                  <InfoTip label="How contact works">You deal with the owner directly, with no broker or commission. Their number shows after you log in.</InfoTip>
                 </span>
               </div>
               <div className="flex justify-between rounded-xl bg-surface px-4 py-3 text-sm">
@@ -440,28 +460,10 @@ export function PropertyDetails() {
                 <span className="font-bold">{p.deposit != null ? formatRupees(p.deposit) : "Ask owner"}</span>
               </div>
               {ownerControls || contactButtons()}
-              <p className="text-center text-xs text-muted-foreground">
-                {p.owner.ownerRating != null && p.rating.count >= 3 ? `Owner rated ${p.owner.ownerRating.toFixed(1)} · ` : ""}
-                Number shown after login
-              </p>
+              {p.owner.ownerRating != null && p.rating.count >= 3 && (
+                <p className="text-center text-xs text-muted-foreground">Owner rated {p.owner.ownerRating.toFixed(1)}</p>
+              )}
             </div>
-            <ul className="grid grid-cols-3 gap-2 rounded-[20px] border border-line bg-white p-3 text-center shadow-[var(--shadow-card)]">
-              {[
-                [ShieldCheck, "Safety-checked listings"],
-                [Wallet, "No brokerage ever"],
-                [PhoneCall, "Direct owner contact"],
-              ].map(([Icon, label]) => {
-                const I = Icon as LucideIcon;
-                return (
-                  <li key={label as string} className="flex flex-col items-center gap-1.5 px-1 py-1">
-                    <span className="flex size-9 items-center justify-center rounded-full bg-blush text-brand">
-                      <I aria-hidden className="size-[18px]" />
-                    </span>
-                    <span className="text-[11px] leading-tight font-bold">{label as string}</span>
-                  </li>
-                );
-              })}
-            </ul>
           </div>
         </aside>
       </div>
@@ -480,23 +482,47 @@ export function PropertyDetails() {
               <span className="text-[19px] font-extrabold text-brand">{formatRupees(p.rent)}</span>
               <span className="text-[11px] font-semibold text-muted-foreground">per month</span>
             </div>
-            {canWa && (
-              <Button variant="whatsapp" size="lg" className="h-12 min-w-0 flex-1 px-3" loading={busy === "whatsapp"} onClick={() => connect("whatsapp")}>
-                {busy !== "whatsapp" && <MessageCircle aria-hidden className="size-5" />}
-                WhatsApp
-              </Button>
-            )}
-            {canCall && (
-              <Button variant={canWa ? "outline" : "primary"} size="lg" className="h-12 min-w-0 flex-1 px-3" loading={busy === "call"} onClick={() => connect("call")}>
-                {busy !== "call" && <Phone aria-hidden className="size-5" />}
-                Call
-              </Button>
+            {showVisit ? (
+              <>
+                {/* With a visit button, WhatsApp and Call shrink to icons so all three fit. */}
+                <Button variant={openVisit ? "outline" : "primary"} size="lg" className="h-12 min-w-0 flex-1 px-3" onClick={bookVisit}>
+                  {!openVisit && <CalendarPlus aria-hidden className="size-5" />}
+                  {visitButtonLabel(openVisit)}
+                </Button>
+                {canWa && (
+                  <Button variant="whatsapp" size="icon-lg" aria-label="WhatsApp owner" className="shrink-0" loading={busy === "whatsapp"} onClick={() => connect("whatsapp")}>
+                    {busy !== "whatsapp" && <MessageCircle aria-hidden className="size-5" />}
+                  </Button>
+                )}
+                {canCall && (
+                  <Button variant="outline" size="icon-lg" aria-label="Call owner" className="shrink-0" loading={busy === "call"} onClick={() => connect("call")}>
+                    {busy !== "call" && <Phone aria-hidden className="size-5" />}
+                  </Button>
+                )}
+              </>
+            ) : (
+              <>
+                {canWa && (
+                  <Button variant="whatsapp" size="lg" className="h-12 min-w-0 flex-1 px-3" loading={busy === "whatsapp"} onClick={() => connect("whatsapp")}>
+                    {busy !== "whatsapp" && <MessageCircle aria-hidden className="size-5" />}
+                    WhatsApp
+                  </Button>
+                )}
+                {canCall && (
+                  <Button variant={canWa ? "outline" : "primary"} size="lg" className="h-12 min-w-0 flex-1 px-3" loading={busy === "call"} onClick={() => connect("call")}>
+                    {busy !== "call" && <Phone aria-hidden className="size-5" />}
+                    Call
+                  </Button>
+                )}
+              </>
             )}
           </>
         )}
       </div>
 
       {reporting && <ReportDialog propertyId={p.id} onClose={() => setReporting(false)} />}
+      {visitDialog === "book" && <BookVisitDialog p={p} onClose={() => setVisitDialog(null)} />}
+      {visitDialog === "status" && openVisit && <VisitStatusDialog v={openVisit} p={p} onClose={() => setVisitDialog(null)} />}
 
       {contact && (
         <ContactSheet

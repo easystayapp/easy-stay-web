@@ -1,0 +1,303 @@
+version: 2
+system_name: "EasyStay caching with database sync"
+repo_archetype: "full_stack_product"
+elements:
+  - id: "person-seeker"
+    name: "Seeker"
+    kind: "person"
+    c4_level: "context"
+    description: "Someone browsing PGs, rooms and flats on the website."
+    responsibility: "Reads public listing pages, search and city pages."
+    technology: ""
+    owned_data: []
+    system_of_record: []
+    runtime_boundary: "external"
+    deployable: false
+    external: true
+    parent_id: ""
+    source_paths: ["plan://caching/goals"]
+    tags: []
+    confidence: "confirmed"
+    evidence_ids: ["req-fast-pages"]
+  - id: "person-owner"
+    name: "Owner"
+    kind: "person"
+    c4_level: "context"
+    description: "A property owner editing listings on the website or in the Android app."
+    responsibility: "Creates, edits, pauses and deletes listings; sets owner settings."
+    technology: ""
+    owned_data: []
+    system_of_record: []
+    runtime_boundary: "external"
+    deployable: false
+    external: true
+    parent_id: ""
+    source_paths: ["plan://caching/goals"]
+    tags: []
+    confidence: "confirmed"
+    evidence_ids: ["req-fresh-on-change"]
+  - id: "sys-easystay"
+    name: "EasyStay web platform"
+    kind: "software_system"
+    c4_level: "context"
+    description: "The Next.js website, its caches, Firestore and the new cache-sync function."
+    responsibility: "Serves public pages fast from cache and keeps the cache in step with Firestore."
+    technology: "Next.js 16, Vercel, Firebase"
+    owned_data: ["Cached public listing data"]
+    system_of_record: []
+    runtime_boundary: "network_zone"
+    deployable: false
+    external: false
+    parent_id: ""
+    source_paths: ["src/", "plan://caching/design"]
+    tags: []
+    confidence: "confirmed"
+    evidence_ids: ["code-hosting", "usr-sync-trigger"]
+  - id: "ext-android-app"
+    name: "EasyStay Android app"
+    kind: "external_system"
+    c4_level: "context"
+    description: "Flutter app that writes listings, settings and visits straight to Firestore."
+    responsibility: "Owner and seeker app writes under the shared Security Rules."
+    technology: "Flutter, Firebase client SDK"
+    owned_data: []
+    system_of_record: []
+    runtime_boundary: "external"
+    deployable: false
+    external: true
+    parent_id: ""
+    source_paths: ["firestore.rules"]
+    tags: []
+    confidence: "confirmed"
+    evidence_ids: ["con-app-writes-direct"]
+  - id: "ext-worker"
+    name: "EasyStay Worker"
+    kind: "external_system"
+    c4_level: "context"
+    description: "Cloudflare Worker that writes derived fields (ratings, featured, contact counts)."
+    responsibility: "Notifications and Worker-only fields."
+    technology: "Cloudflare Workers"
+    owned_data: ["rating", "featuredUntil", "contactCount"]
+    system_of_record: []
+    runtime_boundary: "external"
+    deployable: false
+    external: true
+    parent_id: ""
+    source_paths: ["src/lib/server/services/events.ts"]
+    tags: []
+    confidence: "confirmed"
+    evidence_ids: ["con-app-writes-direct"]
+  - id: "cdn"
+    name: "Vercel CDN"
+    kind: "cache"
+    c4_level: "container"
+    description: "Edge cache in front of the website. Keeps public JSON for a few seconds only."
+    responsibility: "Absorb bursts of identical public requests; never the place freshness is decided."
+    technology: "Vercel Edge Network (Cache-Control s-maxage)"
+    owned_data: []
+    system_of_record: []
+    runtime_boundary: "network_zone"
+    deployable: false
+    external: false
+    parent_id: ""
+    source_paths: ["src/lib/server/http.ts"]
+    tags: ["changed"]
+    confidence: "confirmed"
+    evidence_ids: ["code-public-routes", "trd-cdn-short"]
+  - id: "web-app"
+    name: "Website (Next.js)"
+    kind: "container"
+    c4_level: "container"
+    description: "Next.js 16 app on Vercel (bom1): pages, public JSON routes, signed-in APIs and the invalidation endpoint."
+    responsibility: "Render pages from cached reads; write through services; expire cache tags on change."
+    technology: "Next.js 16 App Router, Vercel Functions"
+    owned_data: []
+    system_of_record: []
+    runtime_boundary: "deployable"
+    deployable: true
+    external: false
+    parent_id: ""
+    source_paths: ["src/app", "src/lib/server"]
+    tags: []
+    confidence: "confirmed"
+    evidence_ids: ["code-hosting"]
+  - id: "data-cache"
+    name: "Vercel Data Cache"
+    kind: "cache"
+    c4_level: "container"
+    description: "Shared, persistent cache behind unstable_cache. Entries carry tags; revalidateTag expires them everywhere."
+    responsibility: "Hold public read results (listings, listing detail, ratings, catalog) until a tag expires or the fallback lifetime ends."
+    technology: "Next.js unstable_cache + revalidateTag on Vercel"
+    owned_data: ["Cached public read results"]
+    system_of_record: []
+    runtime_boundary: "data_store"
+    deployable: false
+    external: false
+    parent_id: ""
+    source_paths: ["plan://caching/design"]
+    tags: ["new"]
+    confidence: "strong_inference"
+    evidence_ids: ["doc-next-unstable-cache", "trd-no-cache-components"]
+  - id: "firestore"
+    name: "Cloud Firestore"
+    kind: "database"
+    c4_level: "container"
+    description: "Shared database for the website, the Android app and the Worker."
+    responsibility: "System of record for listings, users, ratings, content."
+    technology: "Cloud Firestore"
+    owned_data: ["properties", "users", "reviews", "cities", "content", "propertySafety"]
+    system_of_record: ["properties", "users", "reviews", "cities", "content", "propertySafety"]
+    runtime_boundary: "data_store"
+    deployable: false
+    external: false
+    parent_id: ""
+    source_paths: ["src/lib/server/repositories/firestore"]
+    tags: []
+    confidence: "confirmed"
+    evidence_ids: ["code-repos"]
+  - id: "cache-sync-fn"
+    name: "Cache sync function"
+    kind: "container"
+    c4_level: "container"
+    description: "New Cloud Function (2nd gen, asia-south1) on onDocumentWritten for the watched collections, kept in this repo under functions/."
+    responsibility: "Turn each relevant document change into cache tags and send them to the website, signed, with retries."
+    technology: "Cloud Functions for Firebase v2, Node 22"
+    owned_data: []
+    system_of_record: []
+    runtime_boundary: "deployable"
+    deployable: true
+    external: false
+    parent_id: ""
+    source_paths: ["plan://caching/design#trigger"]
+    tags: ["new"]
+    confidence: "strong_inference"
+    evidence_ids: ["usr-sync-trigger", "asm-blaze"]
+  - id: "web-public-reads"
+    name: "Pages and public API"
+    kind: "component"
+    c4_level: "component"
+    description: "Listing page, city/area pages, sitemap, and /api/properties, featured, suggestions, owners/top, catalog, ratings."
+    responsibility: "Serve public data through cached reads only."
+    technology: "App Router pages, route handlers"
+    owned_data: []
+    system_of_record: []
+    runtime_boundary: "internal_module"
+    deployable: false
+    external: false
+    parent_id: "web-app"
+    source_paths: ["src/app/(site)", "src/app/api/properties", "src/app/api/catalog"]
+    tags: []
+    confidence: "confirmed"
+    evidence_ids: ["code-public-routes"]
+  - id: "web-cached-reads"
+    name: "Cached reads"
+    kind: "component"
+    c4_level: "component"
+    description: "New module wrapping public reads in unstable_cache with tags; stores JSON-safe raw docs and rebuilds domain objects after the cache."
+    responsibility: "One place that knows what is cached, for how long, under which tags."
+    technology: "next/cache unstable_cache"
+    owned_data: []
+    system_of_record: []
+    runtime_boundary: "internal_module"
+    deployable: false
+    external: false
+    parent_id: "web-app"
+    source_paths: ["plan://caching/design#reads"]
+    tags: ["new"]
+    confidence: "strong_inference"
+    evidence_ids: ["doc-next-unstable-cache", "req-fewer-reads"]
+  - id: "web-write-services"
+    name: "Write services"
+    kind: "component"
+    c4_level: "component"
+    description: "Existing server services that write Firestore: listings, owner settings, ratings, admin blocks, content."
+    responsibility: "After a successful write, expire the affected tags at once (does not wait for the trigger)."
+    technology: "Firebase Admin SDK"
+    owned_data: []
+    system_of_record: []
+    runtime_boundary: "internal_module"
+    deployable: false
+    external: false
+    parent_id: "web-app"
+    source_paths: ["src/lib/server/services"]
+    tags: ["changed"]
+    confidence: "confirmed"
+    evidence_ids: ["code-repos", "req-fresh-on-change"]
+  - id: "web-invalidator"
+    name: "Cache tags and invalidator"
+    kind: "component"
+    c4_level: "component"
+    description: "Tag names (listings, listing:{id}, owner:{uid}, ratings:{id}, catalog) shared with the function, and expire(tags) = revalidateTag(tag, { expire: 0 })."
+    responsibility: "Single definition of tags and the only caller of revalidateTag."
+    technology: "next/cache revalidateTag"
+    owned_data: []
+    system_of_record: []
+    runtime_boundary: "internal_module"
+    deployable: false
+    external: false
+    parent_id: "web-app"
+    source_paths: ["plan://caching/design#tags"]
+    tags: ["new"]
+    confidence: "strong_inference"
+    evidence_ids: ["doc-next-revalidate-tag"]
+  - id: "web-invalidate-route"
+    name: "POST /api/cache/invalidate"
+    kind: "component"
+    c4_level: "component"
+    description: "Endpoint for the cache sync function. Verifies an HMAC signature and timestamp, accepts only known tag shapes."
+    responsibility: "Let Firestore-side changes expire website cache tags safely."
+    technology: "Route handler, HMAC-SHA256"
+    owned_data: []
+    system_of_record: []
+    runtime_boundary: "internal_module"
+    deployable: false
+    external: false
+    parent_id: "web-app"
+    source_paths: ["plan://caching/design#endpoint"]
+    tags: ["new"]
+    confidence: "strong_inference"
+    evidence_ids: ["usr-sync-trigger", "con-security"]
+relationships:
+  - { id: "r-seeker-system", source_id: "person-seeker", target_id: "sys-easystay", label: "Browses listings", interaction_type: "uses", directionality: "unidirectional", sync_async: "sync", protocol: "https", data_objects: ["Pages", "Public JSON"], confidence: "confirmed", evidence_ids: ["req-fast-pages"] }
+  - { id: "r-owner-system", source_id: "person-owner", target_id: "sys-easystay", label: "Edits listings on the website", interaction_type: "uses", directionality: "unidirectional", sync_async: "sync", protocol: "https", data_objects: ["Listing edits"], confidence: "confirmed", evidence_ids: ["req-fresh-on-change"] }
+  - { id: "r-owner-app", source_id: "person-owner", target_id: "ext-android-app", label: "Edits listings in the app", interaction_type: "uses", directionality: "unidirectional", sync_async: "sync", protocol: "n_a", data_objects: ["Listing edits"], confidence: "confirmed", evidence_ids: ["con-app-writes-direct"] }
+  - { id: "r-app-system", source_id: "ext-android-app", target_id: "sys-easystay", label: "Writes Firestore directly", interaction_type: "writes", directionality: "unidirectional", sync_async: "storage", protocol: "https", data_objects: ["properties", "users"], confidence: "confirmed", evidence_ids: ["con-app-writes-direct"] }
+  - { id: "r-worker-system", source_id: "ext-worker", target_id: "sys-easystay", label: "Writes derived fields to Firestore", interaction_type: "writes", directionality: "unidirectional", sync_async: "storage", protocol: "https", data_objects: ["rating", "featuredUntil"], confidence: "confirmed", evidence_ids: ["con-app-writes-direct"] }
+  - { id: "r-seeker-cdn", source_id: "person-seeker", target_id: "cdn", label: "Requests pages and public JSON", interaction_type: "calls", directionality: "unidirectional", sync_async: "sync", protocol: "https", data_objects: ["Pages", "Public JSON"], confidence: "confirmed", evidence_ids: ["req-fast-pages"] }
+  - { id: "r-owner-web", source_id: "person-owner", target_id: "web-app", label: "Saves listing and settings changes", interaction_type: "calls", directionality: "unidirectional", sync_async: "sync", protocol: "https", data_objects: ["Listing edits"], confidence: "confirmed", evidence_ids: ["req-fresh-on-change"] }
+  - { id: "r-cdn-web", source_id: "cdn", target_id: "web-app", label: "Forwards misses (public JSON kept ~10 s)", interaction_type: "calls", directionality: "unidirectional", sync_async: "sync", protocol: "https", data_objects: ["Public JSON"], confidence: "strong_inference", evidence_ids: ["trd-cdn-short"] }
+  - { id: "r-web-datacache", source_id: "web-app", target_id: "data-cache", label: "Reads cached results; expires tags", interaction_type: "reads", directionality: "bidirectional", sync_async: "sync", protocol: "in_process", data_objects: ["Cached reads", "Tags"], confidence: "strong_inference", evidence_ids: ["doc-next-unstable-cache", "doc-next-revalidate-tag"] }
+  - { id: "r-web-firestore", source_id: "web-app", target_id: "firestore", label: "Reads on cache miss; writes", interaction_type: "reads", directionality: "bidirectional", sync_async: "sync", protocol: "grpc", data_objects: ["properties", "users", "reviews"], confidence: "confirmed", evidence_ids: ["code-repos"] }
+  - { id: "r-app-firestore", source_id: "ext-android-app", target_id: "firestore", label: "Writes listings and settings", interaction_type: "writes", directionality: "unidirectional", sync_async: "storage", protocol: "https", data_objects: ["properties", "users"], confidence: "confirmed", evidence_ids: ["con-app-writes-direct"] }
+  - { id: "r-worker-firestore", source_id: "ext-worker", target_id: "firestore", label: "Writes derived fields", interaction_type: "writes", directionality: "unidirectional", sync_async: "storage", protocol: "https", data_objects: ["rating", "featuredUntil"], confidence: "confirmed", evidence_ids: ["con-app-writes-direct"] }
+  - { id: "r-firestore-fn", source_id: "firestore", target_id: "cache-sync-fn", label: "onDocumentWritten (before/after)", interaction_type: "triggers", directionality: "unidirectional", sync_async: "async", protocol: "n_a", data_objects: ["Document change"], confidence: "strong_inference", evidence_ids: ["usr-sync-trigger"] }
+  - { id: "r-fn-web", source_id: "cache-sync-fn", target_id: "web-app", label: "Sends tags to expire (HMAC-signed, retried)", interaction_type: "calls", directionality: "unidirectional", sync_async: "async", protocol: "https", data_objects: ["Tags"], confidence: "strong_inference", evidence_ids: ["usr-sync-trigger", "con-security"] }
+  - { id: "r-pub-cached", source_id: "web-public-reads", target_id: "web-cached-reads", label: "Reads public data", interaction_type: "calls", directionality: "unidirectional", sync_async: "sync", protocol: "in_process", data_objects: ["Listings", "Listing detail", "Ratings", "Catalog"], confidence: "strong_inference", evidence_ids: ["req-fewer-reads"] }
+  - { id: "r-cached-datacache", source_id: "web-cached-reads", target_id: "data-cache", label: "Get or fill tagged entries", interaction_type: "reads", directionality: "bidirectional", sync_async: "sync", protocol: "in_process", data_objects: ["Cached reads"], confidence: "strong_inference", evidence_ids: ["doc-next-unstable-cache"] }
+  - { id: "r-cached-firestore", source_id: "web-cached-reads", target_id: "firestore", label: "Loads on miss", interaction_type: "reads", directionality: "unidirectional", sync_async: "sync", protocol: "grpc", data_objects: ["properties", "reviews", "cities"], confidence: "confirmed", evidence_ids: ["code-repos"] }
+  - { id: "r-writes-firestore", source_id: "web-write-services", target_id: "firestore", label: "Writes", interaction_type: "writes", directionality: "unidirectional", sync_async: "sync", protocol: "grpc", data_objects: ["properties", "users", "reviews"], confidence: "confirmed", evidence_ids: ["code-repos"] }
+  - { id: "r-writes-invalidator", source_id: "web-write-services", target_id: "web-invalidator", label: "Expire affected tags after a write", interaction_type: "calls", directionality: "unidirectional", sync_async: "sync", protocol: "in_process", data_objects: ["Tags"], confidence: "strong_inference", evidence_ids: ["req-fresh-on-change"] }
+  - { id: "r-route-invalidator", source_id: "web-invalidate-route", target_id: "web-invalidator", label: "Expire verified tags", interaction_type: "calls", directionality: "unidirectional", sync_async: "sync", protocol: "in_process", data_objects: ["Tags"], confidence: "strong_inference", evidence_ids: ["usr-sync-trigger"] }
+  - { id: "r-invalidator-datacache", source_id: "web-invalidator", target_id: "data-cache", label: "revalidateTag(tag, { expire: 0 })", interaction_type: "writes", directionality: "unidirectional", sync_async: "sync", protocol: "in_process", data_objects: ["Tags"], confidence: "strong_inference", evidence_ids: ["doc-next-revalidate-tag"] }
+  - { id: "r-fn-route", source_id: "cache-sync-fn", target_id: "web-invalidate-route", label: "POST tags (signed)", interaction_type: "calls", directionality: "unidirectional", sync_async: "async", protocol: "https", data_objects: ["Tags"], confidence: "strong_inference", evidence_ids: ["usr-sync-trigger", "con-security"] }
+evidence:
+  - { id: "req-fast-pages", path: "plan://caching/goals#fast", kind: "user_intent", strength: "high", reason: "User chose faster pages as a goal." }
+  - { id: "req-fresh-on-change", path: "plan://caching/goals#fresh", kind: "user_intent", strength: "high", reason: "User: when the database is updated, invalidate the cache and fetch fresh." }
+  - { id: "req-fewer-reads", path: "plan://caching/goals#reads", kind: "user_intent", strength: "high", reason: "User chose fewer Firestore reads as a goal." }
+  - { id: "usr-sync-trigger", path: "plan://caching/sync-source", kind: "user_intent", strength: "high", reason: "User chose a Firestore-triggered Cloud Function as the sync source." }
+  - { id: "con-app-writes-direct", path: "firestore.rules", kind: "code_path", strength: "high", reason: "Android app and Worker write Firestore directly under shared rules; the website hears nothing of it." }
+  - { id: "con-security", path: "plan://caching/constraints#endpoint", kind: "plan_constraint", strength: "high", reason: "A public invalidate endpoint must be authenticated and accept only known tag shapes." }
+  - { id: "code-hosting", path: "vercel.json", kind: "deploy_config", strength: "high", reason: "Website runs on Vercel, region bom1." }
+  - { id: "code-public-routes", path: "src/lib/server/http.ts", kind: "code_path", strength: "high", reason: "publicRoute sets s-maxage 30 + SWR 30 for listing JSON today." }
+  - { id: "code-repos", path: "src/lib/server/repositories/firestore/index.ts", kind: "code_path", strength: "high", reason: "Firestore repositories; candidate set cached per instance for 30 s today." }
+  - { id: "doc-next-unstable-cache", path: "node_modules/next/dist/docs/01-app/02-guides/caching-without-cache-components.md", kind: "doc", strength: "high", reason: "unstable_cache supports tags and works without cacheComponents; persists across deploys." }
+  - { id: "doc-next-revalidate-tag", path: "node_modules/next/dist/docs/01-app/03-api-reference/04-functions/revalidateTag.md", kind: "doc", strength: "high", reason: "Webhook-driven invalidation should use revalidateTag(tag, { expire: 0 })." }
+  - { id: "trd-no-cache-components", path: "plan://caching/tradeoffs#use-cache", kind: "plan_tradeoff", strength: "medium", reason: "use cache needs cacheComponents (global rendering change) and is per-instance memory on serverless unless 'use cache: remote'." }
+  - { id: "trd-cdn-short", path: "plan://caching/tradeoffs#cdn", kind: "plan_tradeoff", strength: "medium", reason: "CDN copies can't be expired by tag, so they are kept to ~10 s." }
+  - { id: "asm-blaze", path: "plan://caching/assumptions#blaze", kind: "plan_assumption", strength: "low", reason: "Cloud Functions need the Blaze plan; not confirmed." }
+unknowns:
+  - "Live listing count (candidate entry must stay under Vercel's 2 MB item limit; 500 is today's cap)."
+  - "Blaze plan status of the Firebase project."
+assumptions:
+  - text: "Vercel propagates revalidateTag to all instances in the region within about a second."
+    confidence: "strong_inference"

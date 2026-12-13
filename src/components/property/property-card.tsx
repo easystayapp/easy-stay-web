@@ -72,9 +72,9 @@ export function PropertyCard({ p, imageHeight = "h-[180px]" }: { p: Card; imageH
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
       }}
-      className="lift group flex flex-col overflow-hidden rounded-[20px] border border-line bg-white text-ink shadow-[var(--shadow-card)] transition-shadow hover:text-ink hover:shadow-[var(--shadow-pop)]"
+      className="lift group flex h-full flex-col overflow-hidden rounded-[20px] border border-line bg-white text-ink shadow-[var(--shadow-card)] transition-shadow hover:text-ink hover:shadow-[var(--shadow-pop)]"
     >
-      <div className={cx("relative", imageHeight)}>
+      <div className={cx("relative shrink-0", imageHeight)}>
         <PhotoSlider photos={p.photos} alt={p.title} seed={p.id} className="size-full" playing={hovered || focused} />
         {/* Info, not an action: flat translucent label with a status dot */}
         <span className="pointer-events-none absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
@@ -98,9 +98,10 @@ export function PropertyCard({ p, imageHeight = "h-[180px]" }: { p: Card; imageH
           className="absolute top-2.5 right-2.5 size-8 transition-transform hover:scale-110 [&_svg]:size-4"
         />
       </div>
-      <div className="flex flex-col gap-1.5 px-4 pt-3.5 pb-4">
+      {/* Fills the card, so cards in a row are the same height with the price on the same line at the bottom. */}
+      <div className="flex flex-1 flex-col gap-1.5 px-4 pt-3.5 pb-4">
         <div className="flex items-start justify-between gap-2">
-          <span className="text-base leading-snug font-bold group-hover:text-brand-dark">{p.title}</span>
+          <span title={p.title} className="line-clamp-2 text-base leading-snug font-bold group-hover:text-brand-dark">{p.title}</span>
           <RatingPill average={p.rating.average} count={p.rating.count} />
         </div>
         <span className="flex min-w-0 items-center gap-1 text-[13px] text-muted-foreground">
@@ -109,7 +110,7 @@ export function PropertyCard({ p, imageHeight = "h-[180px]" }: { p: Card; imageH
         </span>
         <span className="text-xs font-semibold text-muted-2">{cardTags(p)}</span>
         <CardSafetyRow safety={p.safety} />
-        <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <span className="mt-auto flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <Rent rent={p.rent} size="lg" />
           <FreshnessLabel at={p.freshAt} />
         </span>

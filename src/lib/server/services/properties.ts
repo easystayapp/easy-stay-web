@@ -11,7 +11,7 @@ import type {
 } from "@/types/api";
 import { DomainError } from "@/lib/domain/errors";
 import { assertActive, requireVerifiedEmail } from "./ops/guard";
-import { assertNotHidden, cardsWithSafety, getSafety, womenFirstIds } from "./ops/verification";
+import { assertNotHidden, cardsWithSafety, womenFirstIds } from "./ops/verification";
 import { normalizeIndianMobile } from "@/lib/domain/format";
 import {
   applyListingAction,
@@ -42,7 +42,8 @@ import type { ListingStatus, Property, PropertyType, User } from "@/lib/domain/t
 import { assertPropertyInput, type PropertyInput } from "@/lib/domain/validation";
 import type { AuthUser } from "../auth";
 import { PATHS, type Repositories } from "../repositories";
-import type { PropertySafety } from "@/lib/domain/ops";
+import { safetyBadge, type PropertySafety } from "@/lib/domain/ops";
+import { cachedRead, TAGS } from "../cache";
 import { deleteMedia, verifyPhotos } from "./media";
 import { popularIn } from "./content";
 import { sendListingEvent } from "./events";
@@ -135,34 +136,77 @@ async function loadProperty(repos: Repositories, id: string): Promise<Property> 
   return p;
 }
 
+/** Fallback lifetime of a cached listing page, in case an invalidation is lost. */
+const DETAIL_REVALIDATE_S = 3600;
+
+/** What a listing page shows of the listing, the same for every visitor except its owner. */
+interface ListingPart {
+  /** Contact numbers removed: they are never shown on the page and never stored in the cache. */
+  property: Property;
+  safety: PropertySafety | null;
+}
+
+/** What a listing page shows of its owner. */
+interface OwnerPart {
+  owner: Pick<User, "displayName" | "createdAt"> | null;
+  /** The owner's listings, as much as the stats need. */
+  listings: Pick<Property, "status" | "expiresAt" | "adminBlocked" | "ratingSummary">[];
+}
+
+async function readListingPart(repos: Repositories, id: string): Promise<ListingPart | null> {
+  const [p, safety] = await Promise.all([repos.properties.get(id), repos.docs<PropertySafety>(PATHS.safety).get(id)]);
+  if (!p) return null;
+  return { property: { ...p, contact: { phone: "", whatsapp: null, method: p.contact.method } }, safety };
+}
+
+async function readOwnerPart(repos: Repositories, ownerId: string): Promise<OwnerPart> {
+  const [owner, theirs] = await Promise.all([repos.users.get(ownerId), repos.properties.listByOwner(ownerId)]);
+  return {
+    owner: owner && { displayName: owner.displayName, createdAt: owner.createdAt },
+    listings: theirs.map(({ status, expiresAt, adminBlocked, ratingSummary }) => ({ status, expiresAt, adminBlocked, ratingSummary })),
+  };
+}
+
+/** Both parts through the shared cache (tags `listing:{id}` and `owner:{uid}`). */
+async function cachedListingPart(repos: Repositories, id: string) {
+  return cachedRead({ key: ["listing", "v1", id], tags: [TAGS.listing(id)], revalidate: DETAIL_REVALIDATE_S }, () => readListingPart(repos, id));
+}
+async function cachedOwnerPart(repos: Repositories, ownerId: string) {
+  return cachedRead({ key: ["owner", "v1", ownerId], tags: [TAGS.owner(ownerId)], revalidate: DETAIL_REVALIDATE_S }, () =>
+    readOwnerPart(repos, ownerId),
+  );
+}
+
 export async function getPropertyDetail(
   repos: Repositories,
   id: string,
   auth: AuthUser | null,
 ): Promise<PropertyDetail> {
-  const p = await loadProperty(repos, id);
-  const isOwner = auth?.uid === p.ownerId;
+  // Visitors get the shared copy. The owner always reads Firestore: they see their own edits,
+  // drafts and blocks at once, and their copy is never shared.
+  let part = await cachedListingPart(repos, id);
+  const isOwner = !!part && auth?.uid === part.property.ownerId;
+  if (isOwner) part = await readListingPart(repos, id);
+  if (!part) throw new DomainError("not_found", "This property no longer exists.");
+  const { property: p, safety: rawSafety } = part;
+
+  const now = new Date();
   // Rented listings stay viewable (shown as "Sold out") so saved and shared links still explain themselves.
   // Blocked listings are never shown to anyone but their owner.
-  if (!isOwner && (p.adminBlocked || (!isPubliclyVisible(p) && p.status !== "rented"))) {
+  if (!isOwner && (p.adminBlocked || (!isPubliclyVisible(p, now) && p.status !== "rented"))) {
     throw new DomainError("not_found", "This property is no longer available. It may have been rented or expired.");
   }
-  const [owner, theirs, safety] = await Promise.all([
-    repos.users.get(p.ownerId),
-    repos.properties.listByOwner(p.ownerId),
-    getSafety(repos, p.id),
-  ]);
-  if (!isOwner && p.status === "rented" && (await repos.docs<PropertySafety>(PATHS.safety).get(p.id))?.hidden) {
+  if (!isOwner && p.status === "rented" && rawSafety?.hidden) {
     throw new DomainError("not_found", "This property is no longer available.");
   }
-  const now = new Date();
-  const live = theirs.filter((x) => isPubliclyVisible(x, now));
+  const { owner, listings } = isOwner ? await readOwnerPart(repos, p.ownerId) : await cachedOwnerPart(repos, p.ownerId);
+  const live = listings.filter((x) => isPubliclyVisible(x, now));
   const { sum, count } = ownerScore(live.length ? live : [p]);
   return toDetail(p, owner, auth?.uid ?? null, {
     ownerRating: count ? Math.round((sum / count) * 10) / 10 : null,
     ratingCount: count,
     listings: live.length,
-  }, safety);
+  }, safetyBadge(rawSafety, now.getTime()), now);
 }
 
 /** One view per person (or device) per day; owners viewing their own listing don't count. */
@@ -222,6 +266,8 @@ function buildFields(input: PropertyInput, owner: User & { owner: NonNullable<Us
       whatsapp: input.whatsapp ? normalizeIndianMobile(input.whatsapp) : null,
       method: owner.owner.contactMethod,
     },
+    // Visit times are set once in owner settings (web or app) and copied onto every listing.
+    visitSlots: owner.owner.visitSlots,
     furnishing: input.furnishing,
     food: input.food,
     amenities: input.amenities,
@@ -410,7 +456,7 @@ export async function getPropertyStats(repos: Repositories, auth: AuthUser, id: 
 }
 
 /** Sum and count of the "owner" score across a set of listings. */
-function ownerScore(list: Property[]) {
+function ownerScore(list: Pick<Property, "ratingSummary">[]) {
   let sum = 0;
   let count = 0;
   for (const x of list) {

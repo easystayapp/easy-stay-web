@@ -1,0 +1,15 @@
+version: 2
+id: "component-web-app"
+type: "component"
+title: "Inside the website"
+audience: ["senior_architects", "new_hires"]
+purpose: "Which parts of the website read through the cache, and which expire it?"
+scope: "Public reads, cached reads, write services, the tag invalidator and the invalidate endpoint."
+source_model: "architecture/model.yaml"
+parent_container_id: "web-app"
+element_ids: ["web-public-reads", "web-cached-reads", "web-write-services", "web-invalidator", "web-invalidate-route", "data-cache", "firestore", "cache-sync-fn"]
+relationship_ids: ["r-pub-cached", "r-cached-datacache", "r-cached-firestore", "r-writes-firestore", "r-writes-invalidator", "r-route-invalidator", "r-invalidator-datacache", "r-fn-route"]
+assumptions: []
+unknowns: []
+notes:
+  - "Signed-in and owner/admin reads bypass the cache entirely."

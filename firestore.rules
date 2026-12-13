@@ -449,7 +449,7 @@ service cloud.firestore {
     }
 
     // ── Visits: visits/{propertyId}_{seekerUid}, one booking per seeker and listing at a time ──
-    // The seeker asks for a day and one of the listing's visitSlots; the owner accepts, suggests
+    // The seeker asks for a day and one of the listing's visit times (visitSlotsOf); the owner accepts, suggests
     // another time or declines; either cancels; after the visit the seeker marks it DONE. Every write
     // sets lastBy and updatedAt; the writer then tells the Worker, which notifies the other side and
     // (for a request) adds the listing to the seeker's contacted.
@@ -458,13 +458,18 @@ service cloud.firestore {
               'note', 'status', 'createdAt', 'updatedAt', 'lastBy'];
     }
     function visitListing(v) { return get(/databases/$(database)/documents/properties/$(v.propertyId)).data; }
+    // A listing's own visitSlots, or any time 8 am – 8 pm when it has none (every live listing takes visits).
+    function visitSlotsOf(p) {
+      let own = p.get('visitSlots', []);
+      return own.size() > 0 ? own : ['8-10', '10-12', '12-14', '14-16', '16-18', '18-20'];
+    }
     function visitRequest(v) {
       let p = visitListing(v);
       return v.keys().hasOnly(visitKeys())
         && v.seekerUid == request.auth.uid && v.status == 'REQUESTED' && v.lastBy == 'SEEKER'
         && p.ownerId == v.ownerId && p.ownerId != request.auth.uid
         && p.status == 'ACTIVE' && p.get('adminBlocked', false) != true
-        && v.slot in p.get('visitSlots', [])
+        && v.slot in visitSlotsOf(p)
         && v.date is int && v.date >= request.time.toMillis() - 86400000
         && v.date <= request.time.toMillis() + 15 * 86400000
         && v.note is string && v.note.size() <= 300
@@ -491,7 +496,7 @@ service cloud.firestore {
               || (request.resource.data.status == 'ACCEPTED' && resource.data.status == 'REQUESTED'
                   && !changed().hasAny(['date', 'slot']))
               || (request.resource.data.status == 'RESCHEDULED' && request.resource.data.date is int
-                  && request.resource.data.slot in visitListing(resource.data).get('visitSlots', []))))
+                  && request.resource.data.slot in visitSlotsOf(visitListing(resource.data)))))
         // The seeker cancels, takes the suggested time, or says they visited.
         || (resource.data.seekerUid == request.auth.uid
           && changed().hasOnly(['status', 'updatedAt', 'lastBy'])

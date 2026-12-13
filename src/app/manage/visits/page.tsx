@@ -12,7 +12,7 @@ import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { formatPhone } from "@/lib/domain/format";
 import { VISIT_DAYS_AHEAD, type Visit, type VisitStatus, type WaitlistEntry, bookableSlots, slotLabel, visitEndsAt, visitIsOpen, visitNeedsAnswer, visitsNewestFirst, waitlists } from "@/lib/manage/community";
-import { DAY_MS, type Listing } from "@/lib/manage/models";
+import { DAY_MS, type Listing, offeredVisitSlots } from "@/lib/manage/models";
 import type { Dashboard } from "@/lib/manage/views";
 
 const STATUS: Record<VisitStatus, { label: string; tone: "red" | "amber" | "green" | "gray" | "blue" }> = {
@@ -212,7 +212,7 @@ function SuggestDialog({ v, listing, onClose }: { v: Visit; listing: Listing | n
   const { tools, now } = useManage();
   const { busy, run } = useManageAction();
   const { form, checked, refuse } = useFormCheck();
-  const slots = listing?.visitSlots ?? [];
+  const slots = offeredVisitSlots(listing?.visitSlots);
   // Starts on the first day from tomorrow that still has a free time, so there is something to pick straight away.
   const [date, setDate] = useState(() => {
     for (let i = 1; i <= VISIT_DAYS_AHEAD; i++) if (bookableSlots(slots, new Date(now + i * DAY_MS), now).length > 0) return toDateInput(now + i * DAY_MS);

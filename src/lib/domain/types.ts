@@ -129,6 +129,11 @@ export interface OwnerSettings {
   /** Custom WhatsApp greeting; null uses the default for the property type. */
   greeting: string | null;
   notify: OwnerNotificationPrefs;
+  /**
+   * When the owner takes visits ("10-12" = 10 am to 12 pm), as the app keeps them. Copied onto
+   * every listing of theirs, where seekers book a visit in one of them. Empty: no visit booking.
+   */
+  visitSlots: string[];
 }
 
 /**
@@ -198,6 +203,12 @@ export interface Property {
   unitId: ID | null;
   /** Free beds of a managed PG room (app-managed listings only). */
   availableBeds: number | null;
+  /**
+   * Times the owner takes visits ("10-12" = 10 am to 12 pm): the owner's visit times, copied onto
+   * the listing (by the app, Manage, or owner settings on the website). Empty = no booking. Left
+   * unset, a write leaves the stored slots alone.
+   */
+  visitSlots?: string[];
   /** Set by EasyStay: hidden from everyone but the owner. The website never writes it. */
   adminBlocked: boolean;
   /** Shown to the owner as "Blocked by EasyStay: {reason}". */

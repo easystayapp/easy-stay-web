@@ -1,0 +1,64 @@
+<svg viewBox="0 0 994 350" width="994" height="350" xmlns="http://www.w3.org/2000/svg" data-routing-version="2">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="var(--color-border-strong)" />
+    </marker>
+  </defs>
+  <rect x="338.6" y="68.0" width="316.6" height="156.0" rx="14" fill="var(--color-bg-sidebar)" stroke="var(--color-border-default)" stroke-width="1" stroke-dasharray="4 4" />
+  <text x="354.6" y="90.0" font-size="11" fill="var(--color-text-tertiary)" font-weight="700" letter-spacing="0.08em">EasyStay web platform</text>
+  <g data-relationship-id="r-seeker-system" data-view-id="system-context" data-target-label="Browses listings">
+    <path d="M 298.6 125.0 L 307.6 125.0 Q 316.6 125.0 316.6 116.0 L 316.6 91.5 Q 316.6 81.5 326.6 81.5 L 495.2 81.5 Q 497.0 81.5 497.0 79.8 L 497.0 79.8 Q 497.0 78.0 497.0 79.8 L 497.0 96.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 298.6 125.0 L 307.6 125.0 Q 316.6 125.0 316.6 116.0 L 316.6 91.5 Q 316.6 81.5 326.6 81.5 L 495.2 81.5 Q 497.0 81.5 497.0 79.8 L 497.0 79.8 Q 497.0 78.0 497.0 79.8 L 497.0 96.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-owner-system" data-view-id="system-context" data-target-label="Edits listings on the website">
+    <path d="M 298.6 249.0 L 312.6 249.0 Q 322.6 249.0 322.6 239.0 L 322.6 156.0 Q 322.6 146.0 332.6 146.0 L 366.6 146.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 298.6 249.0 L 312.6 249.0 Q 322.6 249.0 322.6 239.0 L 322.6 156.0 Q 322.6 146.0 332.6 146.0 L 366.6 146.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-owner-app" data-view-id="system-context" data-target-label="Edits listings in the app">
+    <path d="M 181.3 294.0 L 181.3 303.0 Q 181.3 312.0 190.3 312.0 L 332.6 312.0 Q 342.6 312.0 342.6 302.0 L 342.6 72.0 Q 342.6 62.0 352.6 62.0 L 803.6 62.0 Q 812.6 62.0 812.6 71.0 L 812.6 80.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 181.3 294.0 L 181.3 303.0 Q 181.3 312.0 190.3 312.0 L 332.6 312.0 Q 342.6 312.0 342.6 302.0 L 342.6 72.0 Q 342.6 62.0 352.6 62.0 L 803.6 62.0 Q 812.6 62.0 812.6 71.0 L 812.6 80.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-app-system" data-view-id="system-context" data-target-label="Writes Firestore directly">
+    <path d="M 695.3 125.0 L 671.3 125.0 Q 661.3 125.0 661.3 135.0 L 661.3 136.0 Q 661.3 146.0 651.3 146.0 L 627.3 146.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 695.3 125.0 L 671.3 125.0 Q 661.3 125.0 661.3 135.0 L 661.3 136.0 Q 661.3 146.0 651.3 146.0 L 627.3 146.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-worker-system" data-view-id="system-context" data-target-label="Writes derived fields to Firestore">
+    <path d="M 695.3 249.0 L 686.0 249.0 Q 677.3 249.0 677.3 240.2 L 677.3 240.2 Q 677.3 231.5 668.5 231.5 L 507.0 231.5 Q 497.0 231.5 497.0 221.5 L 497.0 196.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 695.3 249.0 L 686.0 249.0 Q 677.3 249.0 677.3 240.2 L 677.3 240.2 Q 677.3 231.5 668.5 231.5 L 507.0 231.5 Q 497.0 231.5 497.0 221.5 L 497.0 196.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g class="diagram-node" data-element="sage" data-element-id="person-seeker" data-view-id="system-context" data-target-label="Seeker">
+    <rect x="64.0" y="80.0" width="234.6" height="90.0" rx="12" fill="var(--color-element-sage-fill)" stroke="var(--color-element-sage)" stroke-width="2" />
+    <path d="M 76.0 80.0 H 286.6 Q 298.6 80.0 298.6 92.0 V 99.0 H 64.0 V 92.0 Q 64.0 80.0 76.0 80.0 Z" data-node-header="true" fill="var(--color-element-sage)" fill-opacity="0.18" />
+    <text x="181.3" y="90.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Person</text>
+    <text x="181.3" y="132.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Seeker</text>
+    <text x="181.3" y="150.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Someone browsing PGs, rooms…</text>
+  </g>
+  <g class="diagram-node" data-element="sage" data-element-id="person-owner" data-view-id="system-context" data-target-label="Owner">
+    <rect x="64.0" y="204.0" width="234.6" height="90.0" rx="12" fill="var(--color-element-sage-fill)" stroke="var(--color-element-sage)" stroke-width="2" />
+    <path d="M 76.0 204.0 H 286.6 Q 298.6 204.0 298.6 216.0 V 223.0 H 64.0 V 216.0 Q 64.0 204.0 76.0 204.0 Z" data-node-header="true" fill="var(--color-element-sage)" fill-opacity="0.18" />
+    <text x="181.3" y="214.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Person</text>
+    <text x="181.3" y="256.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Owner</text>
+    <text x="181.3" y="274.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">A property owner editing li…</text>
+  </g>
+  <g class="diagram-node" data-element="indigo" data-element-id="sys-easystay" data-view-id="system-context" data-target-label="EasyStay web platform">
+    <rect x="366.6" y="96.0" width="260.6" height="100.0" rx="12" fill="var(--color-element-indigo-fill)" stroke="var(--color-element-indigo)" stroke-width="2" />
+    <path d="M 378.6 96.0 H 615.3 Q 627.3 96.0 627.3 108.0 V 115.0 H 366.6 V 108.0 Q 366.6 96.0 378.6 96.0 Z" data-node-header="true" fill="var(--color-element-indigo)" fill-opacity="0.18" />
+    <text x="497.0" y="106.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Software System</text>
+    <text x="497.0" y="148.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">EasyStay web platform</text>
+    <text x="497.0" y="166.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Next.js 16, Vercel, Firebase</text>
+  </g>
+  <g class="diagram-node" data-element="ochre" data-element-id="ext-android-app" data-view-id="system-context" data-target-label="EasyStay Android app">
+    <rect x="695.3" y="80.0" width="234.6" height="90.0" rx="12" fill="var(--color-element-ochre-fill)" stroke="var(--color-element-ochre)" stroke-width="2" />
+    <path d="M 707.3 80.0 H 917.9 Q 929.9 80.0 929.9 92.0 V 99.0 H 695.3 V 92.0 Q 695.3 80.0 707.3 80.0 Z" data-node-header="true" fill="var(--color-element-ochre)" fill-opacity="0.18" />
+    <text x="812.6" y="90.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">External System</text>
+    <text x="812.6" y="132.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">EasyStay Android app</text>
+    <text x="812.6" y="150.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Flutter, Firebase client SDK</text>
+  </g>
+  <g class="diagram-node" data-element="ochre" data-element-id="ext-worker" data-view-id="system-context" data-target-label="EasyStay Worker">
+    <rect x="695.3" y="204.0" width="180.0" height="90.0" rx="12" fill="var(--color-element-ochre-fill)" stroke="var(--color-element-ochre)" stroke-width="2" />
+    <path d="M 707.3 204.0 H 863.3 Q 875.3 204.0 875.3 216.0 V 223.0 H 695.3 V 216.0 Q 695.3 204.0 707.3 204.0 Z" data-node-header="true" fill="var(--color-element-ochre)" fill-opacity="0.18" />
+    <text x="785.3" y="214.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">External System</text>
+    <text x="785.3" y="256.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">EasyStay Worker</text>
+    <text x="785.3" y="274.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Cloudflare Workers</text>
+  </g>
+</svg>

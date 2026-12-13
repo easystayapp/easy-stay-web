@@ -1,0 +1,112 @@
+<svg viewBox="0 0 1459 595" width="1459" height="595" xmlns="http://www.w3.org/2000/svg" data-routing-version="2">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="var(--color-border-strong)" />
+    </marker>
+  </defs>
+  <rect x="330.6" y="130.0" width="797.3" height="409.2" rx="14" fill="var(--color-bg-sidebar)" stroke="var(--color-border-default)" stroke-width="1" stroke-dasharray="4 4" />
+  <text x="346.6" y="152.0" font-size="11" fill="var(--color-text-tertiary)" font-weight="700" letter-spacing="0.08em">System Boundary</text>
+  <g data-relationship-id="r-seeker-cdn" data-view-id="container" data-target-label="Requests pages and public JSON">
+    <path d="M 258.6 175.0 L 318.6 175.0 Q 328.6 175.0 328.6 185.0 L 328.6 509.2 Q 328.6 519.2 338.6 519.2 L 467.0 519.2 Q 476.0 519.2 476.0 510.2 L 476.0 501.2" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 258.6 175.0 L 318.6 175.0 Q 328.6 175.0 328.6 185.0 L 328.6 509.2 Q 328.6 519.2 338.6 519.2 L 467.0 519.2 Q 476.0 519.2 476.0 510.2 L 476.0 501.2" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-owner-web" data-view-id="container" data-target-label="Saves listing and settings changes">
+    <path d="M 258.6 299.0 L 318.6 299.0 Q 328.6 299.0 328.6 289.0 L 328.6 152.0 Q 328.6 142.0 338.6 142.0 L 467.0 142.0 Q 476.0 142.0 476.0 151.0 L 476.0 160.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 258.6 299.0 L 318.6 299.0 Q 328.6 299.0 328.6 289.0 L 328.6 152.0 Q 328.6 142.0 338.6 142.0 L 467.0 142.0 Q 476.0 142.0 476.0 151.0 L 476.0 160.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-owner-app" data-view-id="container" data-target-label="Edits listings in the app">
+    <path d="M 24.0 299.0 L 12.0 299.0 Q 6.0 299.0 12.0 299.0 L 12.0 299.0 Q 18.0 299.0 18.0 305.0 L 18.0 523.2 Q 18.0 533.2 28.0 533.2 L 1442.6 533.2 Q 1452.6 533.2 1452.6 523.2 L 1452.6 250.0 Q 1452.6 241.0 1443.6 241.0 L 1434.6 241.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 24.0 299.0 L 12.0 299.0 Q 6.0 299.0 12.0 299.0 L 12.0 299.0 Q 18.0 299.0 18.0 305.0 L 18.0 523.2 Q 18.0 533.2 28.0 533.2 L 1442.6 533.2 Q 1452.6 533.2 1452.6 523.2 L 1452.6 250.0 Q 1452.6 241.0 1443.6 241.0 L 1434.6 241.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-cdn-web" data-view-id="container" data-target-label="Forwards misses (public JSON kept ~10 s)">
+    <path d="M 358.6 456.2 L 338.6 456.2 Q 328.6 456.2 328.6 446.2 L 328.6 278.0 Q 328.6 268.0 338.6 268.0 L 433.9 268.0 Q 442.9 268.0 442.9 259.0 L 442.9 250.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 358.6 456.2 L 338.6 456.2 Q 328.6 456.2 328.6 446.2 L 328.6 278.0 Q 328.6 268.0 338.6 268.0 L 433.9 268.0 Q 442.9 268.0 442.9 259.0 L 442.9 250.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-web-datacache" data-view-id="container" data-target-label="Reads cached results; expires tags">
+    <path d="M 509.1 250.0 L 509.1 259.0 Q 509.1 268.0 518.1 268.0 L 746.6 268.0 Q 756.6 268.0 756.6 278.0 L 756.6 411.2" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 509.1 250.0 L 509.1 259.0 Q 509.1 268.0 518.1 268.0 L 746.6 268.0 Q 756.6 268.0 756.6 278.0 L 756.6 411.2" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-web-firestore" data-view-id="container" data-target-label="Reads on cache miss; writes">
+    <path d="M 593.3 205.0 L 887.9 205.0 Q 897.9 205.0 897.9 215.0 L 897.9 446.2 Q 897.9 456.2 907.9 456.2 L 919.9 456.2" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 593.3 205.0 L 887.9 205.0 Q 897.9 205.0 897.9 215.0 L 897.9 446.2 Q 897.9 456.2 907.9 456.2 L 919.9 456.2" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-app-firestore" data-view-id="container" data-target-label="Writes listings and settings">
+    <path d="M 1199.9 241.0 L 1190.9 241.0 Q 1181.9 241.0 1181.9 250.0 L 1181.9 292.0 Q 1181.9 302.0 1171.9 302.0 L 1019.9 302.0 Q 1009.9 302.0 1009.9 312.0 L 1009.9 411.2" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 1199.9 241.0 L 1190.9 241.0 Q 1181.9 241.0 1181.9 250.0 L 1181.9 292.0 Q 1181.9 302.0 1171.9 302.0 L 1019.9 302.0 Q 1009.9 302.0 1009.9 312.0 L 1009.9 411.2" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-worker-firestore" data-view-id="container" data-target-label="Writes derived fields">
+    <path d="M 1199.9 365.0 L 1179.9 365.0 Q 1169.9 365.0 1169.9 375.0 L 1169.9 446.2 Q 1169.9 456.2 1159.9 456.2 L 1099.9 456.2" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 1199.9 365.0 L 1179.9 365.0 Q 1169.9 365.0 1169.9 375.0 L 1169.9 446.2 Q 1169.9 456.2 1159.9 456.2 L 1099.9 456.2" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-firestore-fn" data-view-id="container" data-target-label="onDocumentWritten (before/after)">
+    <path d="M 1009.9 501.2 L 1009.9 510.2 Q 1009.9 519.2 1000.9 519.2 L 907.9 519.2 Q 897.9 519.2 897.9 509.2 L 897.9 349.0 Q 897.9 339.0 887.9 339.0 L 593.3 339.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 1009.9 501.2 L 1009.9 510.2 Q 1009.9 519.2 1000.9 519.2 L 907.9 519.2 Q 897.9 519.2 897.9 509.2 L 897.9 349.0 Q 897.9 339.0 887.9 339.0 L 593.3 339.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g data-relationship-id="r-fn-web" data-view-id="container" data-target-label="Sends tags to expire (HMAC-signed, retried)">
+    <path d="M 476.0 294.0 L 476.0 285.0 Q 476.0 276.0 467.0 276.0 L 366.6 276.0 Q 356.6 276.0 356.6 266.0 L 356.6 213.0 Q 356.6 205.0 348.6 205.0 L 348.6 205.0 Q 340.6 205.0 348.6 205.0 L 358.6 205.0" stroke="var(--color-border-strong)" stroke-width="1.5" fill="none" marker-end="url(#arrow)" />
+    <path d="M 476.0 294.0 L 476.0 285.0 Q 476.0 276.0 467.0 276.0 L 366.6 276.0 Q 356.6 276.0 356.6 266.0 L 356.6 213.0 Q 356.6 205.0 348.6 205.0 L 348.6 205.0 Q 340.6 205.0 348.6 205.0 L 358.6 205.0" stroke="transparent" stroke-width="14" fill="none" />
+  </g>
+  <g class="diagram-node" data-element="sage" data-element-id="person-seeker" data-view-id="container" data-target-label="Seeker">
+    <rect x="24.0" y="130.0" width="234.6" height="90.0" rx="12" fill="var(--color-element-sage-fill)" stroke="var(--color-element-sage)" stroke-width="2" />
+    <path d="M 36.0 130.0 H 246.6 Q 258.6 130.0 258.6 142.0 V 149.0 H 24.0 V 142.0 Q 24.0 130.0 36.0 130.0 Z" data-node-header="true" fill="var(--color-element-sage)" fill-opacity="0.18" />
+    <text x="141.3" y="140.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Person</text>
+    <text x="141.3" y="182.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Seeker</text>
+    <text x="141.3" y="200.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Someone browsing PGs, rooms…</text>
+  </g>
+  <g class="diagram-node" data-element="sage" data-element-id="person-owner" data-view-id="container" data-target-label="Owner">
+    <rect x="24.0" y="254.0" width="234.6" height="90.0" rx="12" fill="var(--color-element-sage-fill)" stroke="var(--color-element-sage)" stroke-width="2" />
+    <path d="M 36.0 254.0 H 246.6 Q 258.6 254.0 258.6 266.0 V 273.0 H 24.0 V 266.0 Q 24.0 254.0 36.0 254.0 Z" data-node-header="true" fill="var(--color-element-sage)" fill-opacity="0.18" />
+    <text x="141.3" y="264.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Person</text>
+    <text x="141.3" y="306.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Owner</text>
+    <text x="141.3" y="324.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">A property owner editing li…</text>
+  </g>
+  <g class="diagram-node" data-element="ochre" data-element-id="ext-android-app" data-view-id="container" data-target-label="EasyStay Android app">
+    <rect x="1199.9" y="196.0" width="234.6" height="90.0" rx="12" fill="var(--color-element-ochre-fill)" stroke="var(--color-element-ochre)" stroke-width="2" />
+    <path d="M 1211.9 196.0 H 1422.6 Q 1434.6 196.0 1434.6 208.0 V 215.0 H 1199.9 V 208.0 Q 1199.9 196.0 1211.9 196.0 Z" data-node-header="true" fill="var(--color-element-ochre)" fill-opacity="0.18" />
+    <text x="1317.2" y="206.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">External System</text>
+    <text x="1317.2" y="248.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">EasyStay Android app</text>
+    <text x="1317.2" y="266.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Flutter, Firebase client SDK</text>
+  </g>
+  <g class="diagram-node" data-element="ochre" data-element-id="ext-worker" data-view-id="container" data-target-label="EasyStay Worker">
+    <rect x="1199.9" y="320.0" width="180.0" height="90.0" rx="12" fill="var(--color-element-ochre-fill)" stroke="var(--color-element-ochre)" stroke-width="2" />
+    <path d="M 1211.9 320.0 H 1367.9 Q 1379.9 320.0 1379.9 332.0 V 339.0 H 1199.9 V 332.0 Q 1199.9 320.0 1211.9 320.0 Z" data-node-header="true" fill="var(--color-element-ochre)" fill-opacity="0.18" />
+    <text x="1289.9" y="330.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">External System</text>
+    <text x="1289.9" y="372.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">EasyStay Worker</text>
+    <text x="1289.9" y="390.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Cloudflare Workers</text>
+  </g>
+  <g class="diagram-node" data-element="teal" data-element-id="cdn" data-view-id="container" data-target-label="Vercel CDN">
+    <rect x="358.6" y="411.2" width="234.6" height="90.0" rx="12" fill="var(--color-element-teal-fill)" stroke="var(--color-element-teal)" stroke-width="2" />
+    <path d="M 370.6 411.2 H 581.3 Q 593.3 411.2 593.3 423.2 V 430.2 H 358.6 V 423.2 Q 358.6 411.2 370.6 411.2 Z" data-node-header="true" fill="var(--color-element-teal)" fill-opacity="0.18" />
+    <text x="476.0" y="421.4" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Cache</text>
+    <text x="476.0" y="463.2" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Vercel CDN</text>
+    <text x="476.0" y="481.2" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Vercel Edge Network (Cache-…</text>
+  </g>
+  <g class="diagram-node" data-element="plum" data-element-id="web-app" data-view-id="container" data-target-label="Website (Next.js)">
+    <rect x="358.6" y="160.0" width="234.6" height="90.0" rx="12" fill="var(--color-element-plum-fill)" stroke="var(--color-element-plum)" stroke-width="2" />
+    <path d="M 370.6 160.0 H 581.3 Q 593.3 160.0 593.3 172.0 V 179.0 H 358.6 V 172.0 Q 358.6 160.0 370.6 160.0 Z" data-node-header="true" fill="var(--color-element-plum)" fill-opacity="0.18" />
+    <text x="476.0" y="170.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Container</text>
+    <text x="476.0" y="212.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Website (Next.js)</text>
+    <text x="476.0" y="230.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Next.js 16 App Router, Verc…</text>
+  </g>
+  <g class="diagram-node" data-element="teal" data-element-id="data-cache" data-view-id="container" data-target-label="Vercel Data Cache">
+    <rect x="639.3" y="411.2" width="234.6" height="90.0" rx="12" fill="var(--color-element-teal-fill)" stroke="var(--color-element-teal)" stroke-width="2" />
+    <path d="M 651.3 411.2 H 861.9 Q 873.9 411.2 873.9 423.2 V 430.2 H 639.3 V 423.2 Q 639.3 411.2 651.3 411.2 Z" data-node-header="true" fill="var(--color-element-teal)" fill-opacity="0.18" />
+    <text x="756.6" y="421.4" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Cache</text>
+    <text x="756.6" y="463.2" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Vercel Data Cache</text>
+    <text x="756.6" y="481.2" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Next.js unstable_cache + re…</text>
+  </g>
+  <g class="diagram-node" data-element="slate" data-element-id="firestore" data-view-id="container" data-target-label="Cloud Firestore">
+    <rect x="919.9" y="411.2" width="180.0" height="90.0" rx="12" fill="var(--color-element-slate-fill)" stroke="var(--color-element-slate)" stroke-width="2" />
+    <path d="M 931.9 411.2 H 1087.9 Q 1099.9 411.2 1099.9 423.2 V 430.2 H 919.9 V 423.2 Q 919.9 411.2 931.9 411.2 Z" data-node-header="true" fill="var(--color-element-slate)" fill-opacity="0.18" />
+    <text x="1009.9" y="421.4" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Database</text>
+    <text x="1009.9" y="463.2" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Cloud Firestore</text>
+    <text x="1009.9" y="481.2" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Cloud Firestore</text>
+  </g>
+  <g class="diagram-node" data-element="plum" data-element-id="cache-sync-fn" data-view-id="container" data-target-label="Cache sync function">
+    <rect x="358.6" y="294.0" width="234.6" height="90.0" rx="12" fill="var(--color-element-plum-fill)" stroke="var(--color-element-plum)" stroke-width="2" />
+    <path d="M 370.6 294.0 H 581.3 Q 593.3 294.0 593.3 306.0 V 313.0 H 358.6 V 306.0 Q 358.6 294.0 370.6 294.0 Z" data-node-header="true" fill="var(--color-element-plum)" fill-opacity="0.18" />
+    <text x="476.0" y="304.2" text-anchor="middle" dominant-baseline="middle" font-size="9" font-weight="600" fill="var(--color-text-primary)">Container</text>
+    <text x="476.0" y="346.0" text-anchor="middle" font-size="14" font-weight="600" fill="var(--color-text-primary)">Cache sync function</text>
+    <text x="476.0" y="364.0" text-anchor="middle" font-size="11" fill="var(--color-text-secondary)">Cloud Functions for Firebas…</text>
+  </g>
+</svg>

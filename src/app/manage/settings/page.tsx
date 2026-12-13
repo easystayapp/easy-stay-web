@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, KeyRound, PhoneCall } from "lucide-react";
+import { Bell, CalendarClock, KeyRound, PhoneCall } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CardHead, ConfirmButton, Field, Segmented, field } from "@/components/admin/ui";
@@ -15,6 +15,9 @@ import { api } from "@/lib/client/api";
 import { CONTACT_METHOD_LABEL } from "@/lib/domain/catalog";
 import { greetingFor } from "@/lib/domain/content";
 import { formatPhone } from "@/lib/domain/format";
+import { slotLabel } from "@/lib/manage/community";
+import { VISIT_SLOT_OPTIONS } from "@/lib/manage/models";
+import { cx } from "@/lib/client/cx";
 import { CONTACT_METHODS, type ContactMethod } from "@/lib/domain/types";
 import type { OwnerSettingsDTO } from "@/types/api";
 
@@ -48,6 +51,10 @@ function Form({ owner }: { owner: OwnerSettingsDTO }) {
   const [method, setMethod] = useState<ContactMethod>(owner.contactMethod);
   const [greeting, setGreeting] = useState(owner.greeting ?? greetingFor(greetings, "pg").replace(/\n/g, " "));
   const [notify, setNotify] = useState(owner.notify);
+  // Settings loaded by an older server (or mid-deploy) have no visit times: treat that as none set.
+  const savedSlots = owner.visitSlots ?? [];
+  const [slots, setSlots] = useState<string[]>(savedSlots);
+  const toggleSlot = (s: string) => setSlots((cur) => VISIT_SLOT_OPTIONS.filter((o) => (o === s ? !cur.includes(o) : cur.includes(o))));
   const defaultGreeting = greetingFor(greetings, "pg").replace(/\n/g, " ");
   // Changed from what is saved: the save bar says so. It goes once the saved settings come back the same.
   // Numbers are compared by their last ten digits: "98765 43210" is the saved "+91 98765 43210".
@@ -56,11 +63,11 @@ function Form({ owner }: { owner: OwnerSettingsDTO }) {
   // With no greeting of their own, the box starts empty if the default arrives late: empty and the default are both unchanged.
   const greetingChanged = owner.greeting != null ? greeting !== owner.greeting : greeting !== "" && greeting !== defaultGreeting;
   const dirty =
-    digits(contact) !== saved.contact || digits(whatsapp) !== saved.whatsapp || method !== owner.contactMethod || greetingChanged || NOTIFY.some(([key]) => notify[key] !== owner.notify[key]);
+    digits(contact) !== saved.contact || digits(whatsapp) !== saved.whatsapp || method !== owner.contactMethod || greetingChanged || NOTIFY.some(([key]) => notify[key] !== owner.notify[key]) || slots.join() !== savedSlots.join();
 
   const save = () =>
     run(async () => {
-      await api.updateOwnerSettings({ contactPhone: contact, whatsappPhone: whatsapp || null, contactMethod: method, greeting, notify });
+      await api.updateOwnerSettings({ contactPhone: contact, whatsappPhone: whatsapp || null, contactMethod: method, greeting, notify, visitSlots: slots });
       await refreshMe();
     }, "Settings saved.");
 
@@ -97,6 +104,34 @@ function Form({ owner }: { owner: OwnerSettingsDTO }) {
             <Field label="Default WhatsApp greeting" hint={`The message a seeker’s WhatsApp opens with. ${greeting.length} of 500 characters.`} className="sm:col-span-2">
               <textarea className={`${field} h-24 resize-y py-2`} maxLength={500} value={greeting} placeholder={defaultGreeting} onChange={(e) => setGreeting(e.target.value)} />
             </Field>
+          </div>
+        </section>
+
+        <section className="admin-card mb-4 rounded-2xl">
+          <CardHead title="Visit times" icon={CalendarClock} />
+          <div className="p-5">
+            <p className="mb-3 max-w-[60ch] text-sm text-muted-2">
+              Seekers can book a visit in these times, on any of the next 15 days. With none picked, they can choose any time from 8 am to 8 pm. Used on every listing.
+            </p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label="Visit times">
+              {VISIT_SLOT_OPTIONS.map((s) => {
+                const on = slots.includes(s);
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggleSlot(s)}
+                    className={cx(
+                      "h-10 rounded-[10px] border-[1.5px] px-1 text-[13px] transition-colors",
+                      on ? "border-brand bg-brand font-bold text-white" : "border-line bg-white font-semibold text-ink hover:border-input",
+                    )}
+                  >
+                    {slotLabel(s)}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </section>
 

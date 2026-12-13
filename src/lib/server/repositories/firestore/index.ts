@@ -12,6 +12,7 @@ import { adminDb } from "../../firebase-admin";
 import type { NewProperty, PropertyPatch, Repositories, UserPatch } from "../types";
 import { firestoreBatch, firestoreDocStore } from "../docstore";
 import { ttlCache } from "../ttl-cache";
+import { cacheEnabled, cachedRead, TAGS } from "../../cache";
 import { createFirestoreContent } from "./content";
 import {
   APP_OWNER_DEFAULTS,
@@ -41,10 +42,17 @@ import {
 export { COLLECTIONS } from "./schema";
 
 /**
- * How long one read of the live listings is reused. With the public routes' `s-maxage` (30 s) a
- * paused, expired or blocked listing leaves the lists within about a minute.
+ * How long one read of the live listings is reused on one server instance when the shared cache
+ * can't hold it (outside Next, or too big) or for the sitemap's long list.
  */
 export const CANDIDATES_TTL_MS = 30_000;
+
+/** Lists up to this long go through the shared cache (tag `listings`); longer ones are read here. */
+export const SHARED_CANDIDATES_MAX = 1000;
+/** Fallback lifetime of the shared list, in case an invalidation is lost. */
+const CANDIDATES_REVALIDATE_S = 300;
+/** After a list was too big to share, how long to keep it per instance before trying again. */
+const TOO_BIG_RETRY_MS = 10 * 60_000;
 
 const firestore = (): Firestore => adminDb();
 
@@ -97,6 +105,7 @@ export function createFirestoreRepositories(): Repositories {
   }
 
   const candidates = ttlCache<Property[]>(CANDIDATES_TTL_MS);
+  const tooBigUntil = new Map<number, number>();
 
   const draftDoc = (p: Omit<Property, "id">, idx: CityIndex) => ({ ...propertyOut(p, idx), contact: contactOut(p) });
 
@@ -248,12 +257,25 @@ export function createFirestoreRepositories(): Repositories {
         // City and text are matched in memory: Android stores display names
         // ("Mumbai Metropolitan Region (MMR)") and no search tokens. So the query depends on
         // `limit` alone, and home, featured, top owners, search, suggestions and the landing
-        // pages all share one read of it for CANDIDATES_TTL_MS. These documents carry no
-        // contact numbers (those are in `private/contact`, which this never loads).
-        const list = await candidates.get(String(limit), async () => {
+        // pages all share one read of it, kept in the shared cache until a listing changes.
+        // These documents carry no contact numbers (those are in `private/contact`, which this
+        // never loads). Visibility (expiry) is checked by each caller after this read.
+        const read = async () => {
           const snap = await props.where("status", "==", STATUS.out("active")).orderBy("publishedAt", "desc").limit(limit).get();
           return fromSnaps(snap.docs);
-        });
+        };
+        const shared = cacheEnabled() && limit <= SHARED_CANDIDATES_MAX && (tooBigUntil.get(limit) ?? 0) < Date.now();
+        const list = shared
+          ? await cachedRead(
+              {
+                key: ["candidates", "v1", String(limit)],
+                tags: [TAGS.listings],
+                revalidate: CANDIDATES_REVALIDATE_S,
+                onTooBig: () => tooBigUntil.set(limit, Date.now() + TOO_BIG_RETRY_MS),
+              },
+              read,
+            )
+          : await candidates.get(String(limit), read);
         return [...list]; // each caller sorts and slices a list of its own
       },
       async refreshRatingSummary(id) {

@@ -67,6 +67,7 @@ export function makeUser(id: string, owner = false): User {
           contactMethod: "both",
           greeting: null,
           notify: { expiryReminders: true, newRating: true, weeklySummary: false },
+          visitSlots: [],
         }
       : null,
     createdAt: now,

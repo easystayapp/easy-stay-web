@@ -157,9 +157,7 @@ export const api = {
   unsave: (id: string) => request<{ ok: true }>("DELETE", `/api/me/saved/${enc(id)}`),
   myRatings: () => request<{ items: MyRatingListItem[] }>("GET", "/api/me/ratings"),
 
-  /* enquiries, visits & chat */
-  sendEnquiry: (body: { propertyId: string; message?: string; visitAt?: number | null }) =>
-    request<{ id: string; created: boolean }>("POST", "/api/enquiries", body),
+  /* enquiries and chat: existing conversations only (new enquiries are off) */
   enquiries: (as: InboxSide, after?: number) =>
     request<InboxResponse>("GET", `/api/enquiries?as=${as}${after ? `&after=${after}` : ""}`),
   thread: (id: string) => request<ThreadResponse>("GET", `/api/enquiries/${enc(id)}`),

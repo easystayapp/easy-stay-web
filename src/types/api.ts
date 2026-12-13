@@ -113,6 +113,10 @@ export interface PropertyDetail extends PropertyCard {
   availableBeds: number | null;
   /** Belongs to a room in the app's Manage tab: its owner edits it in the app. */
   managedInApp: boolean;
+  /** When the owner takes visits ("10-12"), in the app's order. Empty: the listing takes no visit requests. */
+  visitSlots: string[];
+  /** The owner's uid (already public on the listing in Firestore): a visit request names it. */
+  ownerId: string;
   /** Only for the owner viewing their own blocked listing; null for everyone else. */
   adminBlockReason: string | null;
   owner: OwnerProfile;
@@ -197,6 +201,8 @@ export interface OwnerSettingsDTO {
   contactMethod: ContactMethod;
   greeting: string | null;
   notify: OwnerNotificationPrefs;
+  /** When the owner takes visits ("10-12"); copied onto their listings. */
+  visitSlots: string[];
 }
 
 export interface Me {
@@ -234,6 +240,8 @@ export interface OwnerSettingsUpdate {
   contactMethod?: ContactMethod;
   greeting?: string | null;
   notify?: Partial<OwnerNotificationPrefs>;
+  /** Replaces the owner's visit times, and those on every listing of theirs. */
+  visitSlots?: string[];
 }
 
 export interface OwnerListing extends PropertyCard {

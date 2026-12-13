@@ -62,8 +62,7 @@ export function LocationMap({ title, address, locality, city, geo }: Props) {
   }
 
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="location-title">
-      <h2 id="location-title" className="text-xl font-extrabold">Location</h2>
+    <section className="flex flex-col gap-3" aria-label={`Map of ${title}`}>
       <div className="overflow-hidden rounded-[20px] border border-line">
         <iframe
           title={`Map showing ${title}`}
