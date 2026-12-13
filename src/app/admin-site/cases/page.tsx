@@ -131,8 +131,7 @@ function Cases() {
     <>
       <PageHeader
         title="Grievances & takedowns"
-        description="Acknowledge grievances within 24 hours and resolve them within 15 days. Takedowns must be actioned within 36 hours."
-        actions={!takedown && <Button size="sm" variant="neutral" onClick={() => setTakedown(true)}><Plus aria-hidden />Start a takedown</Button>}
+        description="Grievances: reply in 24 hours, resolve in 15 days. Takedowns: 36 hours."
       />
       {takedown && <Takedown onDone={reload} onClose={() => setTakedown(false)} />}
 
@@ -147,6 +146,12 @@ function Cases() {
           <button type="button" onClick={() => setParam("overdue", null)} className="inline-flex items-center gap-1 rounded-full bg-blush px-3 py-1.5 text-xs font-bold text-brand-dark hover:bg-blush-2">
             Overdue only <X className="size-3.5" aria-hidden /><span className="sr-only">Clear filter</span>
           </button>
+        )}
+        {!takedown && (
+          <Button size="sm" variant="neutral" className="ml-auto" onClick={() => setTakedown(true)}>
+            <Plus aria-hidden />
+            Start a takedown
+          </Button>
         )}
       </div>
 

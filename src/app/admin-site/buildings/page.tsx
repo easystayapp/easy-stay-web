@@ -128,7 +128,7 @@ function Buildings() {
     <>
       <PageHeader
         title={owner ? `${ownerName || "This owner"}’s PGs & buildings` : "PGs & buildings"}
-        description="Every PG and building owners manage on EasyStay, as their own dashboard shows it: rooms, tenants, rent and complaints. Owners and caretakers make changes in the app or on owner.easystay.in."
+        description="Every PG owners run on EasyStay: rooms, tenants, rent and complaints."
         actions={owner ? <Link href="/buildings" className="text-sm font-bold">Show every owner</Link> : undefined}
       />
 

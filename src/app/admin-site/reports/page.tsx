@@ -67,7 +67,7 @@ export default function Reports() {
   const { data, error, loading, reload } = useAdminGet<{ items: AdminReportGroup[] }>("/reports");
   return (
     <>
-      <PageHeader title="Reported listings" description="Listings people reported from the app or the website, grouped by listing. Block the listing or its owner, then close the reports. Owners never see who reported them." />
+      <PageHeader title="Reported listings" description="Listings people reported. Owners never see who reported them." />
       {error && <ErrorCallout>Couldn’t load reports: {error}</ErrorCallout>}
       {loading && !data ? (
         <ListSkeleton />

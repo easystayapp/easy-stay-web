@@ -6,7 +6,7 @@ import { BlockListing } from "@/components/admin/team/block-listing";
 import { LISTING_STATUS, listingStatusTone } from "@/components/admin/team/labels";
 import type { AdminListingRow } from "@/types/api";
 import { useSearchParams, useRouter } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/admin/select";
 import {
@@ -241,6 +241,39 @@ interface City {
   label: string;
 }
 
+/** Jumps straight to one listing by its id. In the Filters card's head; on phones, a row of its own. */
+function OpenById({ className = "" }: { className?: string }) {
+  const router = useRouter();
+  const [input, setInput] = useState("");
+  const inputId = useId();
+  return (
+    <form
+      role="search"
+      className={`items-center gap-2 ${className}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (input.trim()) router.push(`/listings?id=${encodeURIComponent(input.trim())}`);
+      }}
+    >
+      <label className="sr-only" htmlFor={inputId}>
+        Listing id
+      </label>
+      <input
+        id={inputId}
+        className={`${field} h-9 min-w-0 flex-1 font-mono sm:w-56 sm:flex-none`}
+        placeholder="Open by listing id"
+        value={input}
+        onChange={(e) => setInput(e.target.value)}
+        spellCheck={false}
+      />
+      <Button type="submit" size="sm" variant="neutral" disabled={!input.trim()}>
+        <Search aria-hidden />
+        Open
+      </Button>
+    </form>
+  );
+}
+
 function Results() {
   const sp = useSearchParams();
   const router = useRouter();
@@ -259,7 +292,8 @@ function Results() {
   return (
     <>
       <section className="admin-card mb-4 rounded-2xl">
-        <CardHead icon={ListFilter} title="Filters" />
+        <CardHead icon={ListFilter} title="Filters" right={<OpenById className="hidden sm:flex" />} />
+        <OpenById className="flex border-b border-ink/[0.07] p-4 sm:hidden" />
         <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="City">
             <Select value={filters.city} onChange={(v) => set("city", v)} options={[["", "All cities"], ...cities.map((c) => [c.name, c.label] as const)]} />
@@ -359,41 +393,13 @@ function Results() {
 
 function Listings() {
   const sp = useSearchParams();
-  const router = useRouter();
   const id = sp.get("id");
-  const [input, setInput] = useState("");
   const { data, error, loading, reload } = useAdminGet<Listing>(id ? `/properties/${encodeURIComponent(id)}` : null);
   return (
     <>
       <PageHeader
         title="Listings"
-        description="Find a listing by city, status or owner. Open one to block it, set its health score or record a Women-First visit."
-        actions={
-          <form
-            role="search"
-            className="flex items-center gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (input.trim()) router.push(`/listings?id=${encodeURIComponent(input.trim())}`);
-            }}
-          >
-            <label className="sr-only" htmlFor="listing-id">
-              Listing id
-            </label>
-            <input
-              id="listing-id"
-              className={`${field} w-56 font-mono`}
-              placeholder="Open by listing id"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              spellCheck={false}
-            />
-            <Button type="submit" size="sm" variant="neutral" disabled={!input.trim()}>
-              <Search aria-hidden />
-              Open
-            </Button>
-          </form>
-        }
+        description="Find any listing to block it, score it or record a visit."
       />
       {!id ? (
         <Results />

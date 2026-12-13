@@ -76,7 +76,7 @@ export default function Verifications() {
   const { data, error, loading, reload } = useAdminGet<{ items: Verification[] }>("/verifications");
   return (
     <>
-      <PageHeader title="Verification queue" description="Identity documents and NOCs owners uploaded on the website. Open each file, then approve or reject it." />
+      <PageHeader title="Verification queue" description="Owners’ ID documents and NOCs to approve or reject." />
       {error && <ErrorCallout>Couldn’t load the queue: {error}</ErrorCallout>}
       {loading && !data ? (
         <ListSkeleton />

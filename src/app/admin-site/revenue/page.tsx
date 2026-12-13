@@ -401,7 +401,7 @@ export default function Revenue() {
     <>
       <PageHeader
         title="Payments & revenue"
-        description={<>What owners paid for Premium and Multi-user, as the team recorded it when activating each plan, and whose plan or free premium ends soon. To record a payment, open the owner from <Link href="/plan-requests">Plan requests</Link> or <Link href="/users">Users</Link>.</>}
+        description="What owners paid, and whose plan ends soon."
       />
       {error && <ErrorCallout>Couldn’t load payments: {error}</ErrorCallout>}
       {loading && !data ? (

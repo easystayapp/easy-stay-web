@@ -102,7 +102,7 @@ function Owners() {
 
   return (
     <>
-      <PageHeader title="Owners" description="Everyone who can list on EasyStay, with their plan. Open an owner to see their listings and payments, or to block them." />
+      <PageHeader title="Owners" description="Everyone who can list on EasyStay, and their plan." />
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <Segmented label="Owner status" options={STATUSES} value={status} onChange={(s) => router.replace(s === "approved" ? path : `${path}?status=${s}`)} />
         <input

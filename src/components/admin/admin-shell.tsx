@@ -6,7 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { adminFetch } from "@/lib/client/admin-api";
 import { firebaseAuth, firebaseConfigured } from "@/lib/client/firebase";
@@ -80,6 +80,8 @@ function Frame({ admin, children }: { admin: Admin; children: React.ReactNode })
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [barTitle, setBarTitle] = useState<BarTitle | null>(null);
+  const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
+  const bar = useMemo(() => ({ set: setBarTitle, slot: actionsSlot }), [actionsSlot]);
   // Mounted only after sign-in on the client, so reading localStorage here can't mismatch the server render.
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === "1");
   const path = usePathname();
@@ -173,6 +175,9 @@ function Frame({ admin, children }: { admin: Admin; children: React.ReactNode })
             )}
           </div>
 
+          {/* The page's actions (PageHeader's `actions`), portalled in on wider screens. */}
+          <div ref={setActionsSlot} className="hidden shrink-0 items-center gap-2 md:flex md:empty:hidden" />
+
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
@@ -189,7 +194,7 @@ function Frame({ admin, children }: { admin: Admin; children: React.ReactNode })
 
         <main className="min-w-0 flex-1 px-2 pt-2 pb-6 md:px-4 md:pt-4">
           <div className="mx-auto max-w-6xl">
-            <BarTitleCtx.Provider value={setBarTitle}>{children}</BarTitleCtx.Provider>
+            <BarTitleCtx.Provider value={bar}>{children}</BarTitleCtx.Provider>
           </div>
         </main>
       </div>

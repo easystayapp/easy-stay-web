@@ -1,8 +1,10 @@
 "use client";
 
-import { BedDouble, CalendarClock, DoorOpen, IndianRupee, Smartphone, type LucideIcon } from "lucide-react";
+import { BedDouble, CalendarClock, DoorOpen, IndianRupee, Smartphone, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { Select, type SelectOption } from "@/components/admin/select";
+import { Button } from "@/components/ui/button";
 import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pill, field, useAdminGet } from "@/components/admin/ui";
 import { dateIN, rupees } from "@/lib/client/admin-api";
 import { formatPhone } from "@/lib/domain/format";
@@ -174,16 +176,44 @@ function PastTable({ rows }: { rows: AdminTenancyRow[] }) {
   );
 }
 
+/** Each distinct [value, label] the rows give, sorted by label: the options of a picker. */
+function pickList(rows: AdminTenancyRow[], pick: (t: AdminTenancyRow) => SelectOption | null): SelectOption[] {
+  const seen = new Map<string, string>();
+  for (const t of rows) {
+    const o = pick(t);
+    if (o && !seen.has(o[0])) seen.set(o[0], o[1]);
+  }
+  return [...seen].sort((a, b) => a[1].localeCompare(b[1]));
+}
+
 /** Tenants as owners recorded them in the app. The website only reads stays; owners change them in the app. */
 export function Stays({ status }: { status: "current" | "past" }) {
   const { data, error, loading } = useAdminGet<AdminCappedList<AdminTenancyRow>>(`/tenancies?status=${status}`);
   const [view, setView] = useState<View>("all");
   const [filter, setFilter] = useState("");
+  const [owner, setOwner] = useState("");
+  const [building, setBuilding] = useState("");
+  const [reason, setReason] = useState("");
   const q = filter.trim().toLowerCase();
   const all = data?.items ?? [];
-  const active = status === "current" ? VIEWS.find((v) => v.id === view)! : VIEWS[0];
-  const rows = all.filter((t) => active.test(t) && (!q || haystack(t).includes(q)));
   const current = status === "current";
+  const active = current ? VIEWS.find((v) => v.id === view)! : VIEWS[0];
+
+  // The pickers offer only what the loaded stays have; a property list follows the chosen owner.
+  const owners = pickList(all, (t) => [t.ownerId, t.ownerName || "No name"]);
+  const ofOwner = owner ? all.filter((t) => t.ownerId === owner) : all;
+  const buildings = pickList(ofOwner, (t) => (t.buildingId ? [t.buildingId, owner ? t.building || "No name" : `${t.building || "No name"} · ${t.ownerName || "No name"}`] : null));
+  const reasons = pickList(all, (t) => (t.endReason ? [t.endReason, END_REASON[t.endReason] ?? t.endReason] : null));
+  // The counts on the cards follow the owner and property chosen; the text filter and the card itself narrow the table.
+  const scoped = ofOwner.filter((t) => !building || t.buildingId === building);
+  const rows = scoped.filter((t) => active.test(t) && (!q || haystack(t).includes(q)) && (!reason || t.endReason === reason));
+  const filtered = q !== "" || owner !== "" || building !== "" || reason !== "";
+  const clear = () => {
+    setFilter("");
+    setOwner("");
+    setBuilding("");
+    setReason("");
+  };
 
   return (
     <>
@@ -191,8 +221,8 @@ export function Stays({ status }: { status: "current" | "past" }) {
         title={current ? "Current stays" : "Moved out"}
         description={
           current
-            ? "Tenants living in an owner’s property today, as the owner keeps them in the app: rent, what’s unpaid and who is moving out. Owners make changes in the app."
-            : "Tenants whose stay has ended, newest first, with the reason the owner recorded."
+            ? "Tenants living in owners’ properties today."
+            : "Tenants whose stay ended, newest first."
         }
       />
 
@@ -215,7 +245,7 @@ export function Stays({ status }: { status: "current" | "past" }) {
                 </span>
                 <span className="min-w-0">
                   <span className="block text-2xl leading-none font-bold tabular-nums">
-                    {all.filter(test).length}
+                    {scoped.filter(test).length}
                     {data.capped && id === "all" ? "+" : ""}
                   </span>
                   <span className={`mt-1 block truncate text-xs font-semibold ${on ? "text-brand-dark" : "text-muted-2"}`}>{label}</span>
@@ -227,16 +257,34 @@ export function Stays({ status }: { status: "current" | "past" }) {
       )}
 
       {all.length > 0 && (
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <input
-          type="search"
-          aria-label="Filter by tenant, phone, owner or building"
-          placeholder="Filter by tenant, phone, owner or building"
-          className={`${field} w-full rounded-full px-4 sm:max-w-sm`}
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        />
-      </div>
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <input
+            type="search"
+            aria-label="Filter by tenant, phone, owner or building"
+            placeholder="Filter by tenant, phone, owner or building"
+            className={`${field} w-full rounded-full px-4 sm:w-auto sm:max-w-sm sm:min-w-56 sm:flex-1`}
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          />
+          <Select
+            aria-label="Owner"
+            className="w-full sm:w-52"
+            value={owner}
+            onChange={(v) => {
+              setOwner(v);
+              if (v && !all.some((t) => t.ownerId === v && t.buildingId === building)) setBuilding("");
+            }}
+            options={[["", "All owners"], ...owners]}
+          />
+          <Select aria-label="Property" className="w-full sm:w-52" value={building} onChange={setBuilding} options={[["", owner ? "All their properties" : "All properties"], ...buildings]} />
+          {!current && reasons.length > 0 && <Select aria-label="Why they left" className="w-full sm:w-52" value={reason} onChange={setReason} options={[["", "Any reason"], ...reasons]} />}
+          {filtered && (
+            <Button size="sm" variant="ghost" className="shrink-0" onClick={clear}>
+              <X aria-hidden />
+              Clear filters
+            </Button>
+          )}
+        </div>
       )}
 
       {error ? (
@@ -248,7 +296,14 @@ export function Stays({ status }: { status: "current" | "past" }) {
           {current ? "Stays appear here once owners add tenants in the app." : "Ended stays appear here once an owner marks a tenant as moved out."}
         </EmptyState>
       ) : !rows.length ? (
-        <EmptyState title="No match">{q ? `No stay here matches “${filter.trim()}”.` : "None right now."}</EmptyState>
+        <EmptyState title="No match">
+          {filtered ? "No stay matches these filters." : "None right now."}
+          {filtered && (
+            <span className="mt-3 block">
+              <Button size="sm" variant="neutral" onClick={clear}>Clear filters</Button>
+            </span>
+          )}
+        </EmptyState>
       ) : (
         <>
           <section className="admin-card overflow-hidden rounded-2xl">

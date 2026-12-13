@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { adminFetch } from "@/lib/client/admin-api";
-import { useBarTitle } from "./shell/bar-title";
+import { BarActions, useBarTitle } from "./shell/bar-title";
 
 /**
  * The heading row every admin card shares: a small tinted icon, the title, and an
@@ -48,8 +48,8 @@ export const Panel = ({ title, icon, children, right }: { title?: React.ReactNod
 );
 
 /**
- * Page title, what the page is for, and page-level actions on the right. On wider screens the title and
- * description go in the top bar (useBarTitle) and only the actions stay here; phones keep it all.
+ * Page title, what the page is for, and page-level actions. On wider screens all of it goes in the top
+ * bar (useBarTitle, BarActions) so the page starts with its content; phones keep it here.
  */
 export function PageHeader({
   title,
@@ -64,13 +64,16 @@ export function PageHeader({
 }) {
   useBarTitle(title, description);
   return (
-    <header className={`mb-7 flex flex-wrap items-end justify-between gap-3 md:mb-5 ${actions ? "" : "md:hidden"} ${className}`}>
-      <div className="min-w-0 md:hidden">
-        <h1 className="text-[1.5rem] leading-tight font-bold tracking-tight text-balance">{title}</h1>
-        {description && <p className="mt-1.5 max-w-[65ch] text-base text-muted-2">{description}</p>}
-      </div>
-      {actions && <div className="flex flex-wrap items-center gap-2 md:ml-auto">{actions}</div>}
-    </header>
+    <>
+      <header className={`mb-7 flex flex-wrap items-end justify-between gap-3 md:hidden ${className}`}>
+        <div className="min-w-0">
+          <h1 className="text-[1.5rem] leading-tight font-bold tracking-tight text-balance">{title}</h1>
+          {description && <p className="mt-1.5 max-w-[65ch] text-base text-muted-2">{description}</p>}
+        </div>
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      </header>
+      {actions && <BarActions>{actions}</BarActions>}
+    </>
   );
 }
 

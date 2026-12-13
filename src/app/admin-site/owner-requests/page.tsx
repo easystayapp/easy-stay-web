@@ -49,7 +49,7 @@ export default function OwnerRequests() {
   const { data, error, loading, reload } = useAdminGet<{ items: AdminOwnerRequest[] }>("/owner-requests");
   return (
     <>
-      <PageHeader title="Owner requests" description="People asking to list their property. Call to check they own it, then approve or reject. They hear back within 15 minutes." />
+      <PageHeader title="Owner requests" description="People asking to list. Call to confirm, then approve or reject." />
       {error && <ErrorCallout>Couldn’t load owner requests: {error}</ErrorCallout>}
       {loading && !data ? (
         <ListSkeleton />

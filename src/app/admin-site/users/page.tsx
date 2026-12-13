@@ -408,7 +408,7 @@ function Users() {
     <>
       <PageHeader
         title="All users"
-        description="Find anyone, tenant or owner, to see their role, plan, free premium and listings, and to block, unblock or activate a plan."
+        description="Find any tenant or owner to block them or activate a plan."
       />
       <form
         role="search"

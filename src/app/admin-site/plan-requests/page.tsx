@@ -72,7 +72,7 @@ export default function PlanRequests() {
     <>
       <PageHeader
         title="Plan requests"
-        description={<>Owners who tapped Ask for Premium or Multi-user, oldest first. Activate once the payment arrives; the owner is told within 15 minutes and the request clears itself. Until then it is marked Activated, so nobody activates it twice. To activate without a request, open the owner from <Link href="/users">Users</Link>.</>}
+        description="Owners asking for Premium or Multi-user. Activate once they’ve paid."
       />
       {error && <ErrorCallout>Couldn’t load plan requests: {error}</ErrorCallout>}
       {loading && !data ? (
