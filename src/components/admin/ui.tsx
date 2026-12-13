@@ -166,23 +166,55 @@ export const Pill = ({ children, tone = "gray" }: { children: React.ReactNode; t
   </span>
 );
 
-/** Pill tabs on a admin-card track; the chosen one is a dark pill. */
-export function Segmented<T extends string>({ label, options, value, onChange }: { label: string; options: readonly (readonly [T, string])[]; value: T; onChange: (v: T) => void }) {
+/**
+ * Pill tabs on a admin-card track; the chosen one is a brand pill. `counts` adds a badge
+ * beside each label (a count of 0 still shows, so an empty tab reads as empty).
+ */
+export function Segmented<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  counts,
+}: {
+  label: string;
+  options: readonly (readonly [T, string])[];
+  value: T;
+  onChange: (v: T) => void;
+  counts?: Partial<Record<T, number>>;
+}) {
   return (
     <div role="group" aria-label={label} className="admin-card inline-flex max-w-full overflow-x-auto rounded-full p-1">
-      {options.map(([v, text]) => (
-        <button
-          key={v}
-          type="button"
-          aria-pressed={v === value}
-          onClick={() => onChange(v)}
-          className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-bold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
-            v === value ? "bg-brand text-white shadow-[0_6px_14px_-8px_rgb(214_40_67/0.7)]" : "text-muted-2 hover:bg-blush hover:text-brand-dark"
-          }`}
-        >
-          {text}
-        </button>
-      ))}
+      {options.map(([v, text]) => {
+        const on = v === value;
+        const n = counts?.[v];
+        return (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(v)}
+            className={`group inline-flex shrink-0 items-center gap-2 rounded-full py-1.5 text-sm font-bold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
+              n === undefined ? "px-4" : "pr-1.5 pl-4"
+            } ${on ? "bg-brand text-white shadow-[0_6px_14px_-8px_rgb(214_40_67/0.7)]" : "text-muted-2 hover:bg-blush hover:text-brand-dark"}`}
+          >
+            {text}
+            {n !== undefined && (
+              <span
+                className={`inline-flex h-5 min-w-6 items-center justify-center rounded-full px-1.5 text-[11px] leading-none font-bold tabular-nums transition-colors ${
+                  on
+                    ? "bg-white text-brand shadow-[0_1px_2px_rgb(0_0_0/0.12)]"
+                    : n === 0
+                      ? "bg-ink/[0.05] text-muted-2/70"
+                      : "bg-blush text-brand-dark ring-1 ring-brand/10 ring-inset group-hover:bg-white"
+                }`}
+              >
+                {n.toLocaleString("en-IN")}
+              </span>
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 }

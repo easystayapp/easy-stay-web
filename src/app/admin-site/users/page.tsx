@@ -649,7 +649,8 @@ function AllUsers() {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <Segmented
           label="Role"
-          options={WHO.map(([w, text]) => [w, data ? `${text} ${counts[w].toLocaleString("en-IN")}` : text] as const)}
+          options={WHO}
+          counts={data ? counts : undefined}
           value={who}
           onChange={(w) => set({ who: w })}
         />
