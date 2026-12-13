@@ -5,12 +5,31 @@
  * cached read depends on (views, saved, contacts, enquiries, …) pass straight through.
  */
 import { expireTags, TAGS } from "../cache";
+import { COLLECTIONS } from "./firestore/schema";
 import { PATHS, type DocStore, type Repositories } from "./types";
 
-/** Tags of a cached read that a write to `path/id` changes. */
+/**
+ * Tags of a cached read that a write to `path/id` changes, for writes through the generic
+ * `docs()` and `batch()` stores (admin tools write listings and users that way, e.g. a block).
+ * A listing's owner tag needs the owner id, which these writes don't carry: the Cloud Function
+ * expires it. Nothing moderation depends on is behind that tag (only the owner's stats).
+ */
 export function tagsForDoc(path: string, id: string): string[] {
-  if (path === PATHS.safety) return [TAGS.listing(id)];
-  return [];
+  switch (path) {
+    case PATHS.safety:
+      return [TAGS.listing(id)];
+    case COLLECTIONS.properties:
+      return [TAGS.listings, TAGS.listing(id)];
+    case COLLECTIONS.users:
+      return [TAGS.owner(id)];
+    case COLLECTIONS.reviews: {
+      // Review ids are `r_{propertyId}_{userId}`; neither id contains "_".
+      const m = /^r_([^_]+)_[^_]+$/.exec(id);
+      return m ? [TAGS.ratings(m[1])] : [];
+    }
+    default:
+      return [];
+  }
 }
 
 async function then<T>(write: Promise<T>, tags: (result: T) => string[]): Promise<T> {
@@ -19,8 +38,10 @@ async function then<T>(write: Promise<T>, tags: (result: T) => string[]): Promis
   return result;
 }
 
+const TAGGED_PATHS = new Set<string>([PATHS.safety, COLLECTIONS.properties, COLLECTIONS.users, COLLECTIONS.reviews]);
+
 function taggedDocs<T extends { id: string }>(store: DocStore<T>, path: string): DocStore<T> {
-  if (path !== PATHS.safety) return store;
+  if (!TAGGED_PATHS.has(path)) return store;
   const tags = (id: string) => () => tagsForDoc(path, id);
   return {
     ...store,

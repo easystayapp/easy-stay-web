@@ -37,6 +37,16 @@ it("expires an owner, a listing's ratings, safety facts and the catalog", async 
   expect(expired).toEqual([["owner:u1"], ["listing:p1"], ["listing:p2"], ["catalog"]]);
 });
 
+it("expires tags for generic writes to listings, users and reviews (admin tools)", async () => {
+  const repos = withCacheTags(createMemoryRepositories());
+  // As ops/admin-listings blocks a listing.
+  await repos.docs("properties").merge("p1", { adminBlocked: true, adminBlockReason: "spam" });
+  await repos.docs("users").update("u1", () => ({ next: { role: "OWNER" }, result: null }));
+  await repos.batch([{ op: "delete", path: "reviews", id: "r_p1_u9" }]);
+  await repos.batch([{ op: "delete", path: "reviews", id: "odd" }]);
+  expect(expired).toEqual([["listings", "listing:p1"], ["owner:u1"], ["ratings:p1"], []]);
+});
+
 it("leaves writes nothing cached depends on alone", async () => {
   const repos = withCacheTags(createMemoryRepositories());
   await repos.users.createIfMissing(makeUser("u2"));
