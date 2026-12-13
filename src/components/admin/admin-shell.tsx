@@ -111,12 +111,13 @@ function Frame({ admin, children }: { admin: Admin; children: React.ReactNode })
   };
 
   return (
-    <div className="flex min-h-screen gap-4 p-2 md:p-4">
+    <div className="flex min-h-screen gap-4 p-2 animate-in fade-in-0 duration-300 ease-emphasized md:p-4">
       {/* Desktop: a blush glass sidebar that folds to an icon rail. */}
       <aside
         className={`admin-chrome hidden shrink-0 flex-col rounded-2xl md:sticky md:top-4 md:flex md:h-[calc(100dvh-2rem)] motion-safe:transition-[width] motion-safe:duration-200 motion-safe:ease-out ${
           collapsed ? "md:w-[4.75rem]" : "md:w-64"
         }`}
+        style={{ viewTransitionName: "dash-side" }}
       >
         <div className={`flex h-16 shrink-0 items-center border-b border-white/70 ${collapsed ? "justify-center" : "justify-between pr-2.5 pl-5"}`}>
           <Brand compact={collapsed} />
@@ -132,25 +133,25 @@ function Frame({ admin, children }: { admin: Admin; children: React.ReactNode })
 
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         {/* Top bar on the same blush glass: search across the console. */}
-        <header className="admin-chrome sticky top-2 z-30 flex min-h-16 items-center gap-3 rounded-2xl px-3 md:top-4 md:px-4 md:py-2.5">
+        <header className="admin-chrome sticky top-2 z-30 flex min-h-16 items-center gap-3 rounded-2xl px-3 md:top-4 md:px-4 md:py-2.5" style={{ viewTransitionName: "dash-bar" }}>
           <DialogPrimitive.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
             <DialogPrimitive.Trigger asChild>
-              <button type="button" className={`relative flex size-10 shrink-0 items-center justify-center rounded-xl text-ink hover:bg-white/60 md:hidden ${focusRing}`}>
+              <button type="button" className={`press relative flex size-10 shrink-0 items-center justify-center rounded-xl text-ink hover:bg-white/60 md:hidden ${focusRing}`}>
                 <Menu className="size-5" aria-hidden />
                 <span className="sr-only">Open menu</span>
                 <WaitingDot />
               </button>
             </DialogPrimitive.Trigger>
             <DialogPrimitive.Portal>
-              <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-ink/30 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+              <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-ink/30 duration-300 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-200 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
               <DialogPrimitive.Content
                 aria-describedby={undefined}
-                className="admin-float fixed inset-y-2 left-2 z-50 flex w-[min(20rem,85vw)] flex-col rounded-2xl text-ink outline-none data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=open]:animate-in data-[state=open]:slide-in-from-left motion-reduce:animate-none"
+                className="admin-float fixed inset-y-2 left-2 z-50 flex w-[min(20rem,85vw)] flex-col rounded-2xl text-ink outline-none duration-[380ms] ease-emphasized data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=closed]:duration-200 data-[state=closed]:ease-exit data-[state=open]:animate-in data-[state=open]:slide-in-from-left motion-reduce:fade-in-0 motion-reduce:fade-out-0 motion-reduce:[--tw-enter-translate-x:0] motion-reduce:[--tw-exit-translate-x:0]"
               >
                 <DialogPrimitive.Title className="sr-only">Menu</DialogPrimitive.Title>
                 <div className="flex h-16 items-center justify-between border-b border-line pr-2.5 pl-5">
                   <Brand />
-                  <DialogPrimitive.Close className={`flex size-10 items-center justify-center rounded-xl text-muted-2 hover:bg-white/60 hover:text-ink ${focusRing}`}>
+                  <DialogPrimitive.Close className={`press flex size-10 items-center justify-center rounded-xl text-muted-2 hover:bg-white/60 hover:text-ink ${focusRing}`}>
                     <X className="size-5" aria-hidden />
                     <span className="sr-only">Close menu</span>
                   </DialogPrimitive.Close>
@@ -231,7 +232,7 @@ function CollapseButton({ collapsed, onClick }: { collapsed: boolean; onClick: (
       type="button"
       onClick={onClick}
       title={label}
-      className={`flex size-9 items-center justify-center rounded-lg text-muted-2 hover:bg-white/60 hover:text-ink ${collapsed ? "mx-auto" : ""} ${focusRing}`}
+      className={`press flex size-9 items-center justify-center rounded-lg text-muted-2 hover:bg-white/60 hover:text-ink ${collapsed ? "mx-auto" : ""} ${focusRing}`}
     >
       {collapsed ? <PanelLeftOpen className="size-4" aria-hidden /> : <PanelLeftClose className="size-4" aria-hidden />}
       <span className="sr-only">{label}</span>
@@ -259,7 +260,7 @@ function NavList({ path, compact = false, className = "" }: { path: string; comp
                     title={compact ? (badge ? `${label} (${badge.text} waiting)` : label) : undefined}
                     className={`relative flex h-9 items-center gap-3 rounded-xl text-sm font-medium whitespace-nowrap no-underline ${compact ? "justify-center" : "px-3"} ${
                       active
-                        ? "bg-white text-brand-dark shadow-[0_6px_16px_-10px_rgb(168_30_51/0.5)] before:absolute before:top-2 before:bottom-2 before:left-0 before:w-[3px] before:rounded-full before:bg-brand hover:text-brand-dark"
+                        ? "bg-white text-brand-dark shadow-[0_6px_16px_-10px_rgb(168_30_51/0.5)] before:absolute before:top-2 before:bottom-2 before:left-0 before:w-[3px] before:rounded-full before:bg-brand before:animate-in before:zoom-in-0 before:duration-300 before:ease-emphasized motion-reduce:before:animate-none hover:text-brand-dark"
                         : "text-ink/80 hover:bg-white/55 hover:text-ink"
                     } ${focusRing}`}
                   >
@@ -318,7 +319,7 @@ function AccountChip({ admin, compact = false }: { admin: Admin; compact?: boole
       type="button"
       onClick={() => signOut(firebaseAuth())}
       title="Sign out"
-      className={`flex size-9 shrink-0 items-center justify-center rounded-full text-muted-2 hover:bg-white/70 hover:text-brand ${compact ? "mx-auto" : ""} ${focusRing}`}
+      className={`press flex size-9 shrink-0 items-center justify-center rounded-full text-muted-2 hover:bg-white/70 hover:text-brand ${compact ? "mx-auto" : ""} ${focusRing}`}
     >
       <LogOut className="size-4" aria-hidden />
       <span className="sr-only">Sign out</span>

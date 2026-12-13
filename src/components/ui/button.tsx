@@ -11,7 +11,7 @@ import { Spinner } from "@/components/ui/spinner"
  * coral CTA and plain text links. Sizes follow the design's 40/50/54px.
  */
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center whitespace-nowrap no-underline transition-colors outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-55 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[18px]",
+  "group/button inline-flex shrink-0 items-center justify-center whitespace-nowrap no-underline transition-[color,background-color,border-color,box-shadow,opacity,scale] duration-150 ease-standard outline-none select-none motion-reduce:active:scale-100! focus-visible:ring-3 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-55 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[18px]",
   {
     variants: {
       variant: {
@@ -26,19 +26,19 @@ const buttonVariants = cva(
         coral: "bg-coral text-ink hover:bg-[#ff6a7d] hover:text-ink",
         ghost: "text-foreground hover:bg-muted hover:text-foreground",
         destructive: "bg-destructive/10 text-destructive hover:bg-destructive/20",
-        text: "bg-transparent px-0! text-brand-dark hover:text-primary",
-        link: "text-primary underline-offset-4 hover:underline",
+        text: "bg-transparent px-0! text-brand-dark hover:text-primary active:scale-100!",
+        link: "text-primary underline-offset-4 hover:underline active:scale-100!",
       },
       size: {
-        default: "h-[50px] gap-2 rounded-[14px] px-5 text-[15px] font-bold",
-        md: "h-[50px] gap-2 rounded-[14px] px-5 text-[15px] font-bold",
-        lg: "h-[54px] gap-2 rounded-[14px] px-6 text-[15px] font-extrabold",
-        sm: "h-10 gap-1.5 rounded-[10px] px-3.5 text-[13px] font-bold",
-        xs: "h-7 gap-1 rounded-lg px-2 text-xs font-semibold",
-        icon: "size-11 rounded-[14px]",
-        "icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "size-8 rounded-lg",
-        "icon-lg": "size-12 rounded-[14px]",
+        default: "h-[50px] gap-2 rounded-[14px] px-5 text-[15px] font-bold active:scale-[0.98]",
+        md: "h-[50px] gap-2 rounded-[14px] px-5 text-[15px] font-bold active:scale-[0.98]",
+        lg: "h-[54px] gap-2 rounded-[14px] px-6 text-[15px] font-extrabold active:scale-[0.98]",
+        sm: "h-10 gap-1.5 rounded-[10px] px-3.5 text-[13px] font-bold active:scale-[0.97]",
+        xs: "h-7 gap-1 rounded-lg px-2 text-xs font-semibold active:scale-[0.96]",
+        icon: "size-11 rounded-[14px] active:scale-[0.94]",
+        "icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3 active:scale-[0.92]",
+        "icon-sm": "size-8 rounded-lg active:scale-[0.94]",
+        "icon-lg": "size-12 rounded-[14px] active:scale-[0.94]",
       },
       block: { true: "w-full", false: "" },
     },

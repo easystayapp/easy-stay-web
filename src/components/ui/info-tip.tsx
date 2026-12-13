@@ -45,7 +45,7 @@ export function InfoTip({ label, children, className }: { label: string; childre
           collisionPadding={12}
           onOpenAutoFocus={(e) => e.preventDefault()}
           {...hover}
-          className="z-[80] max-w-[280px] rounded-xl bg-ink px-3.5 py-2.5 text-[13px] leading-relaxed text-white shadow-[var(--shadow-sheet)] outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 [&_a]:font-bold [&_a]:text-white [&_a]:underline"
+          className="z-[80] max-w-[280px] rounded-xl bg-ink px-3.5 py-2.5 text-[13px] leading-relaxed text-white shadow-[var(--shadow-sheet)] outline-none duration-200 ease-emphasized data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-open:slide-in-from-bottom-1 data-closed:animate-out data-closed:fade-out-0 data-closed:duration-100 origin-(--radix-popover-content-transform-origin) motion-reduce:zoom-in-100 motion-reduce:slide-in-from-bottom-0 [&_a]:font-bold [&_a]:text-white [&_a]:underline"
         >
           {children}
           <PopoverPrimitive.Arrow className="fill-ink" width={12} height={6} />

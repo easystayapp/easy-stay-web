@@ -32,7 +32,7 @@ export function SiteHeader() {
   const offerListing = !ownerOn && !living && !(user && stayLoading);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur" style={{ viewTransitionName: "site-header" }}>
       <div className="container-page flex flex-wrap items-center gap-x-7 gap-y-3 py-3.5">
         <Logo />
         <nav aria-label="Main" className="hidden flex-1 flex-wrap gap-x-6 gap-y-2 md:flex">

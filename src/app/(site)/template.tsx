@@ -1,4 +1,6 @@
-/** A template re-mounts on every navigation, so each page fades in. */
+import { PageTransition } from "@/components/ui/page-transition";
+
+/** A template re-mounts on every navigation, so each page transitions in under the header. */
 export default function Template({ children }: { children: React.ReactNode }) {
-  return <div className="page-enter">{children}</div>;
+  return <PageTransition>{children}</PageTransition>;
 }

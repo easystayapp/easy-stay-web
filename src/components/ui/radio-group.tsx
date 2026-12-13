@@ -34,7 +34,7 @@ function RadioGroupItem({
         data-slot="radio-group-indicator"
         className="flex size-5 items-center justify-center"
       >
-        <span className="absolute top-1/2 left-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary" />
+        <span className="absolute top-1/2 left-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary animate-in fade-in-0 zoom-in-0 duration-200 ease-emphasized motion-reduce:zoom-in-100" />
       </RadioGroupPrimitive.Indicator>
     </RadioGroupPrimitive.Item>
   )

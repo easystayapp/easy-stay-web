@@ -39,6 +39,7 @@ export function BottomNav() {
         "fixed inset-x-0 bottom-0 z-40 grid h-[76px] items-center border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden",
         items.length === 5 ? "grid-cols-5" : "grid-cols-4",
       )}
+      style={{ viewTransitionName: "site-tabbar" }}
     >
       {items.map(({ href, label, icon: Icon, active }) => (
         <Link
@@ -46,7 +47,7 @@ export function BottomNav() {
           href={href}
           aria-current={active ? "page" : undefined}
           className={cx(
-            "flex flex-col items-center gap-1 text-[11px] font-bold",
+            "press flex flex-col items-center gap-1 text-[11px] font-bold",
             active ? "text-brand hover:text-brand" : "text-muted-foreground hover:text-ink",
           )}
         >

@@ -484,7 +484,7 @@ export function SuggestInput({ id, value, onChange, options, placeholder, disabl
         }}
       />
       {show && (
-        <ul id={listId} role="listbox" className="absolute inset-x-0 top-full z-20 mt-1.5 max-h-56 overflow-y-auto rounded-xl border border-ink/10 bg-white p-1.5 shadow-[0_18px_40px_-18px_rgb(30_27_31/0.35)]">
+        <ul id={listId} role="listbox" className="absolute inset-x-0 top-full z-20 mt-1.5 max-h-56 origin-top animate-in overflow-y-auto rounded-xl border border-ink/10 bg-white p-1.5 shadow-[0_18px_40px_-18px_rgb(30_27_31/0.35)] duration-200 ease-emphasized fade-in-0 slide-in-from-top-1 motion-reduce:slide-in-from-top-0">
           {shown.map((o, i) => (
             <li
               key={o}

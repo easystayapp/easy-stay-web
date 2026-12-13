@@ -50,6 +50,15 @@ function ResultsView({ initial }: { initial: InitialResults | null }) {
   const [result, setResult] = useState<InitialResults | null>(initial);
   const [failed, setFailed] = useState<{ key: string; message: string } | null>(null);
   const [sheet, setSheet] = useState<SearchFilters | null>(null);
+  // The filters sheet slides away before it unmounts.
+  const [sheetClosing, setSheetClosing] = useState(false);
+  const closeSheet = () => {
+    setSheetClosing(true);
+    setTimeout(() => {
+      setSheet(null);
+      setSheetClosing(false);
+    }, 200);
+  };
   const data = result?.key === key ? result.data : null;
   const error = failed?.key === key ? failed.message : null;
 
@@ -201,8 +210,15 @@ function ResultsView({ initial }: { initial: InitialResults | null }) {
         ) : (
           <>
             <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-5">
-              {data.items.map((p) => (
-                <PropertyCard key={p.id} p={p} />
+              {/* Results arrive as a list: a short stagger, capped so the last card waits under 0.25s. */}
+              {data.items.map((p, i) => (
+                <div
+                  key={p.id}
+                  className="animate-in fade-in-0 slide-in-from-bottom-3 fill-mode-backwards duration-500 ease-emphasized motion-reduce:slide-in-from-bottom-0"
+                  style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}
+                >
+                  <PropertyCard p={p} />
+                </div>
               ))}
             </div>
             {data.pageCount > 1 && (
@@ -234,9 +250,15 @@ function ResultsView({ initial }: { initial: InitialResults | null }) {
 
       {/* 04 · Mobile filters sheet */}
       {sheet && (
-        <div role="dialog" aria-modal="true" aria-labelledby="filters-title" className="fixed inset-0 z-[60] flex flex-col bg-white lg:hidden">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="filters-title"
+          data-closing={sheetClosing || undefined}
+          className="fixed inset-0 z-[60] flex flex-col bg-white animate-in fade-in-0 slide-in-from-bottom-6 duration-[380ms] ease-emphasized data-closing:animate-out data-closing:fade-out-0 data-closing:slide-out-to-bottom-4 data-closing:duration-200 data-closing:ease-exit data-closing:fill-mode-forwards motion-reduce:slide-in-from-bottom-0 motion-reduce:data-closing:slide-out-to-bottom-0 lg:hidden"
+        >
           <div className="flex items-center justify-between border-b border-line px-5 py-4">
-            <button type="button" aria-label="Close filters" onClick={() => setSheet(null)} className="flex size-11 items-center justify-center rounded-[14px] border-[1.5px] border-line">
+            <button type="button" aria-label="Close filters" onClick={closeSheet} className="press flex size-11 items-center justify-center rounded-[14px] border-[1.5px] border-line">
               <X aria-hidden className="size-5" />
             </button>
             <span id="filters-title" className="text-lg font-extrabold">
@@ -255,7 +277,7 @@ function ResultsView({ initial }: { initial: InitialResults | null }) {
               block
               onClick={() => {
                 apply(sheet);
-                setSheet(null);
+                closeSheet();
               }}
             >
               Show properties

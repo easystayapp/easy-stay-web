@@ -82,6 +82,10 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  /* Motion curves as utilities: ease-emphasized, ease-exit, ease-standard (values in :root). */
+  --ease-emphasized: var(--motion-ease-out);
+  --ease-exit: var(--motion-ease-in);
+  --ease-standard: var(--motion-ease-standard);
 }
 
 /* The design is light-only. */
@@ -105,6 +109,15 @@
   --input: #e5dcde;
   --ring: #d62843;
   --radius: 0.625rem;
+
+  /* Motion, one vocabulary for the site and both dashboards.
+     Arrivals decelerate hard (out); departures are quicker and accelerate away (in). */
+  --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --motion-fast: 140ms; /* hover, press, focus */
+  --motion-route-out: 140ms; /* the page you leave */
+  --motion-route-in: 340ms; /* the page you arrive at */
 }
 
 @layer base {
@@ -131,6 +144,41 @@
   [role="button"]:not(:disabled) {
     cursor: pointer;
   }
+  /* Every control eases between its states (hover, selected, disabled) instead of snapping.
+     Zero specificity: any transition-* utility on an element still wins. Outline colour is left
+     out so a focus ring appears at once in the brand colour. */
+  :where(
+      a,
+      button,
+      summary,
+      label,
+      input,
+      select,
+      textarea,
+      [role="button"],
+      [role="tab"],
+      [role="option"],
+      [role="menuitem"],
+      [role="switch"],
+      [role="checkbox"],
+      [role="radio"]
+    ) {
+    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, box-shadow, opacity, scale;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--motion-ease-standard);
+  }
+  /* Dashboard cards fade in as they mount, so loaded data, a switched tab or an opened detail
+     arrives instead of popping in. A skeleton's animate-pulse (a utility) still wins. */
+  :where(.admin-card) {
+    animation: es-fade-in 260ms var(--motion-ease-out);
+  }
+}
+
+/* Press feedback for hand-built buttons (the Button component has its own). */
+@utility press {
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    scale: 0.94;
+  }
 }
 
 @keyframes es-progress {
@@ -156,13 +204,62 @@ html {
   scroll-behavior: smooth;
 }
 
-/* Route change: a quick fade (opacity only, so sticky/fixed children keep working). */
-@keyframes es-page-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+/*
+ * Route change (<PageTransition> in each template). The frame holds still: the site header,
+ * the phone tab bar, and the dashboards' glass sidebar and top bar are named below and never
+ * animate. Only the page inside swaps: the old one leaves fast, the new one settles up into
+ * place. In the dashboards it also comes into focus behind the glass (a short blur clearing).
+ * These animate snapshots, never the live page, so sticky and fixed children are unaffected.
+ */
+::view-transition {
+  pointer-events: none; /* clicks during the swap reach the live page */
 }
-.page-enter {
-  animation: es-page-in 280ms ease-out both;
+::view-transition-old(.route-out) {
+  animation: var(--motion-route-out) var(--motion-ease-in) both es-fade-out;
+}
+::view-transition-new(.route-in) {
+  animation: var(--motion-route-in) var(--motion-ease-out) 40ms both es-route-in;
+}
+::view-transition-new(.route-in-focus) {
+  animation: var(--motion-route-in) var(--motion-ease-out) 40ms both es-route-in-focus;
+}
+::view-transition-group(site-header),
+::view-transition-group(site-tabbar),
+::view-transition-group(dash-side),
+::view-transition-group(dash-bar) {
+  animation: none;
+  z-index: 10;
+}
+::view-transition-old(site-header),
+::view-transition-old(site-tabbar),
+::view-transition-old(dash-side),
+::view-transition-old(dash-bar) {
+  display: none;
+}
+::view-transition-new(site-header),
+::view-transition-new(site-tabbar),
+::view-transition-new(dash-side),
+::view-transition-new(dash-bar) {
+  animation: none;
+}
+@keyframes es-fade-out {
+  to { opacity: 0; }
+}
+@keyframes es-fade-in {
+  from { opacity: 0; }
+}
+@keyframes es-route-in {
+  from { opacity: 0; translate: 0 10px; }
+}
+@keyframes es-route-in-focus {
+  from { opacity: 0; translate: 0 8px; filter: blur(3px); }
+}
+
+/* Browsers without view transitions: the arriving page fades in (opacity only). */
+@supports not (view-transition-name: none) {
+  .route-fade {
+    animation: es-fade-in 280ms var(--motion-ease-out) both;
+  }
 }
 
 /* Scroll reveal (set by <Reveal>): content below the fold fades and rises into place. */
@@ -195,7 +292,7 @@ html {
 
 /* Gentle lift on interactive cards. */
 .lift {
-  transition: transform 220ms ease, box-shadow 220ms ease, border-color 150ms ease;
+  transition: transform 260ms var(--motion-ease-out), box-shadow 260ms var(--motion-ease-out), border-color 150ms ease;
 }
 @media (hover: hover) {
   .lift:hover {
@@ -207,8 +304,14 @@ html {
   html {
     scroll-behavior: auto;
   }
-  .page-enter {
-    animation: none;
+  /* Pages still crossfade, but nothing travels or blurs. */
+  ::view-transition-new(.route-in),
+  ::view-transition-new(.route-in-focus) {
+    animation-name: es-fade-in;
+    animation-duration: 200ms;
+  }
+  .press:active {
+    scale: none;
   }
   [data-reveal] {
     transition: none;

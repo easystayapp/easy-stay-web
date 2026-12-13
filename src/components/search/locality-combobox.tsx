@@ -258,7 +258,7 @@ export function LocalityCombobox({
           // Keep focus in the input while clicking an option.
           onMouseDown={(e) => e.preventDefault()}
           className={cn(
-            "absolute top-[calc(100%+14px)] -left-3.5 z-50 flex w-[calc(100%+28px)] min-w-[260px] flex-col gap-0.5 rounded-2xl border border-border bg-white p-1.5 shadow-[var(--shadow-sheet)] animate-in fade-in-0 zoom-in-95 duration-150",
+            "absolute top-[calc(100%+14px)] -left-3.5 z-50 flex w-[calc(100%+28px)] min-w-[260px] flex-col gap-0.5 rounded-2xl border border-border bg-white p-1.5 shadow-[var(--shadow-sheet)] origin-top animate-in fade-in-0 zoom-in-[0.98] slide-in-from-top-1 duration-200 ease-emphasized motion-reduce:zoom-in-100 motion-reduce:slide-in-from-top-0",
             listClassName,
           )}
         >
