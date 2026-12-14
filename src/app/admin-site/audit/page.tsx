@@ -37,6 +37,7 @@ const ACTION: Record<string, string> = {
   "plan_feature.update": "Changed a plan feature",
   "plan_feature.delete": "Deleted a plan feature",
   "plan_feature.reorder": "Reordered plan features",
+  "plan_feature.reset": "Reset plan features to the suggested list",
   "payment.correct": "Corrected a plan payment",
   "payment.void": "Voided a plan payment",
   "payment.restore": "Restored a plan payment",

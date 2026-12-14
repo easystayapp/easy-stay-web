@@ -8,7 +8,7 @@ import { PlanPrice, endedTitle, usePlanNow } from "@/components/manage/plan-gate
 import { Screen, dateIN, rupees } from "@/components/manage/ui";
 import { Button } from "@/components/ui/button";
 import { usePlanCatalog } from "@/lib/client/plan-catalog";
-import { FREE_PLAN_ID, byPrice, cardLines, discountPercent, featureNames, planById, planFor, type CatalogPlan, type PlanCatalog } from "@/lib/domain/plan-catalog";
+import { FREE_PLAN_ID, byPrice, cardLines, discountPercent, groupFeatures, planById, planFeatures, planFor, type CatalogPlan, type PlanCatalog } from "@/lib/domain/plan-catalog";
 import { DAY_MS } from "@/lib/manage/models";
 import { PLAN_NAME as NAME, RENEW_WINDOW_DAYS, type PaidTier } from "@/lib/manage/plans";
 
@@ -66,7 +66,7 @@ function Body() {
             </>
           )}
           {plan.inTrial && active && <p className="text-muted-2">Your free premium also runs until {dateIN(plan.trialEnd)}.</p>}
-          {mine && catalog && <Includes items={featureNames(catalog, mine)} columns />}
+          {mine && catalog && <ByCategory catalog={catalog} plan={mine} />}
           {active && choices.length > 0 && (
             <div className="flex flex-wrap gap-2 pt-3">
               {choices.map((p) => {
@@ -173,8 +173,20 @@ function PlanCards({ catalog, premiumOn, busy, asked, onAsk }: { catalog: PlanCa
   );
 }
 
-const Includes = ({ items, columns }: { items: string[]; columns?: boolean }) => (
-  <ul className={`mt-4 text-sm ${columns ? "grid gap-x-8 gap-y-2 sm:grid-cols-2" : "space-y-2"}`}>
+/** Everything the owner's plan includes, under its category headings. */
+const ByCategory = ({ catalog, plan }: { catalog: PlanCatalog; plan: CatalogPlan }) => (
+  <div className="mt-4 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+    {groupFeatures(planFeatures(catalog, plan)).map((g) => (
+      <div key={g.category}>
+        <h3 className="text-xs font-bold tracking-wide text-muted-2 uppercase">{g.name}</h3>
+        <Includes items={g.features.map((x) => x.name)} tight />
+      </div>
+    ))}
+  </div>
+);
+
+const Includes = ({ items, tight }: { items: string[]; tight?: boolean }) => (
+  <ul className={`${tight ? "mt-2" : "mt-4"} space-y-2 text-sm`}>
     {items.map((x, i) => (
       <li key={x} className={`flex gap-2 ${i === 0 && x.startsWith("Everything in") ? "font-semibold" : ""}`}>
         <Check className="mt-0.5 size-4 shrink-0 text-ok" aria-hidden />

@@ -9,7 +9,7 @@ import { AppDialog } from "@/components/ui/app-dialog";
 import { Button } from "@/components/ui/button";
 import { ago, dateIN, rupees } from "@/lib/client/admin-api";
 import {
-  ACCESS_LABEL, FREE_PLAN_ID, PLANS_MAX, PLAN_NAME_CHARS, cardLines, discountPercent, planInput, type CatalogPlan, type Errors, type PlanAccess, type PlanCatalog,
+  ACCESS_LABEL, FREE_PLAN_ID, PLANS_MAX, PLAN_NAME_CHARS, cardLines, discountPercent, groupFeatures, planInput, type CatalogPlan, type Errors, type PlanAccess, type PlanCatalog,
 } from "@/lib/domain/plan-catalog";
 import { PLAN_TIERS, type PlanTier } from "@/lib/domain/plans";
 
@@ -105,11 +105,16 @@ function PlanForm({ plan, catalog, cat, onClose }: { plan: CatalogPlan | null; c
           <legend className="text-xs font-bold text-ink">Features on the card <span className="font-medium text-muted-2">({d.featureIds.length} of {catalog.features.length})</span></legend>
           <button type="button" className="text-xs font-semibold" onClick={() => set({ featureIds: allOn ? [] : catalog.features.map((x) => x.id) })}>{allOn ? "Clear all" : "Tick all"}</button>
         </div>
-        <div className="admin-well max-h-64 overflow-y-auto rounded-xl p-1.5">
-          {catalog.features.map((x) => (
-            <CheckRow key={x.id} checked={d.featureIds.includes(x.id)} hint={x.note} onChange={(on) => set({ featureIds: on ? [...d.featureIds, x.id] : d.featureIds.filter((id) => id !== x.id) })}>
-              {x.name}
-            </CheckRow>
+        <div className="admin-well max-h-80 overflow-y-auto rounded-xl p-1.5">
+          {groupFeatures(catalog.features).map((g) => (
+            <div key={g.category} role="group" aria-labelledby={`cat-${g.category}`}>
+              <p id={`cat-${g.category}`} className="px-2.5 pt-2 pb-1 text-[11px] font-bold tracking-wide text-muted-2 uppercase">{g.name}</p>
+              {g.features.map((x) => (
+                <CheckRow key={x.id} checked={d.featureIds.includes(x.id)} hint={x.note} onChange={(on) => set({ featureIds: on ? [...d.featureIds, x.id] : d.featureIds.filter((id) => id !== x.id) })}>
+                  {x.name}
+                </CheckRow>
+              ))}
+            </div>
           ))}
         </div>
         <FieldError>{errors.featureIds}</FieldError>

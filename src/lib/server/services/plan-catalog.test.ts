@@ -1,9 +1,9 @@
 import { beforeEach, expect, test } from "vitest";
 import { makeAuth } from "@/test/factories";
-import { DEFAULT_PLAN_CATALOG, planById } from "@/lib/domain/plan-catalog";
+import { DEFAULT_PLAN_CATALOG, byCategory, planById } from "@/lib/domain/plan-catalog";
 import { createMemoryRepositories } from "@/lib/server/repositories/memory";
 import type { Repositories } from "@/lib/server/repositories/types";
-import { adminPlanCatalog, createFeature, createPlan, deleteFeature, deletePlan, getPlanCatalog, reorderFeatures, updateFeature, updatePlan } from "./plan-catalog";
+import { adminPlanCatalog, createFeature, createPlan, deleteFeature, deletePlan, getPlanCatalog, reorderFeatures, resetFeatures, updateFeature, updatePlan } from "./plan-catalog";
 
 const admin = { ...makeAuth("a1"), admin: true };
 const stranger = makeAuth("x1");
@@ -61,15 +61,20 @@ test("a bad plan is refused with its fields", async () => {
 });
 
 test("a feature is created on chosen plans, renamed, moved between plans and deleted", async () => {
-  let c = (await createFeature(repos, admin, { name: "Late fee alerts", planIds: ["premium", "pro"] })).catalog;
-  expect(c.features.at(-1)).toEqual({ id: "late-fee-alerts", name: "Late fee alerts", note: null });
+  let c = (await createFeature(repos, admin, { name: "Late fee alerts", category: "money", planIds: ["premium", "pro"] })).catalog;
+  const ids = () => c.features.map((x) => x.id);
+  // It goes at the end of its category, not of the list.
+  expect(c.features.find((x) => x.id === "late-fee-alerts")).toEqual({ id: "late-fee-alerts", name: "Late fee alerts", category: "money", note: null });
+  expect(ids().indexOf("late-fee-alerts")).toBe(ids().indexOf("expenses") + 1);
+  expect(planById(c, "premium")!.featureIds.at(-3)).toBe("late-fee-alerts");
   expect(planById(c, "premium")!.featureIds).toContain("late-fee-alerts");
   expect(planById(c, "free")!.featureIds).not.toContain("late-fee-alerts");
 
-  c = (await updateFeature(repos, admin, "late-fee-alerts", { name: "Late fee reminders", note: "SMS on day 3", planIds: ["pro"] })).catalog;
-  expect(c.features.at(-1)).toMatchObject({ name: "Late fee reminders", note: "SMS on day 3" });
+  c = (await updateFeature(repos, admin, "late-fee-alerts", { name: "Late fee reminders", category: "tenants", note: "SMS on day 3", planIds: ["pro"] })).catalog;
+  expect(c.features.find((x) => x.id === "late-fee-alerts")).toMatchObject({ name: "Late fee reminders", category: "tenants", note: "SMS on day 3" });
+  expect(ids().indexOf("late-fee-alerts")).toBe(ids().indexOf("documents") + 1);
   expect(planById(c, "premium")!.featureIds).not.toContain("late-fee-alerts");
-  expect(await notes("plan_feature.update")).toContain("renamed “Late fee alerts” → “Late fee reminders”; note changed; taken off Premium");
+  expect(await notes("plan_feature.update")).toContain("renamed “Late fee alerts” → “Late fee reminders”; moved to Tenants; note changed; taken off Premium");
 
   c = (await deleteFeature(repos, admin, "late-fee-alerts")).catalog;
   expect(c.features.some((x) => x.id === "late-fee-alerts")).toBe(false);
@@ -79,14 +84,29 @@ test("a feature is created on chosen plans, renamed, moved between plans and del
 test("a feature can't leave a plan with nothing to list", async () => {
   await updatePlan(repos, admin, "free", { name: "Free", featureIds: ["listings"] });
   await expect(deleteFeature(repos, admin, "listings")).rejects.toMatchObject({ message: expect.stringMatching(/^Free would list no features/) });
-  await expect(updateFeature(repos, admin, "listings", { name: "Listings on EasyStay", planIds: ["premium"] })).rejects.toMatchObject({ code: "invalid_input" });
+  await expect(updateFeature(repos, admin, "listings", { name: "Listings on EasyStay", category: "listings", planIds: ["premium"] })).rejects.toMatchObject({ code: "invalid_input" });
 });
 
-test("features are reordered, and each plan's features follow the new order", async () => {
+test("features are reordered within their categories, and each plan's features follow the new order", async () => {
   const ids = DEFAULT_PLAN_CATALOG.features.map((x) => x.id);
   const turned = [...ids].reverse();
   const c = (await reorderFeatures(repos, admin, { ids: turned })).catalog;
-  expect(c.features.map((x) => x.id)).toEqual(turned);
-  expect(planById(c, "free")!.featureIds).toEqual(["food", "complaints", "rent", "tenants", "listings"]);
+  expect(c.features.map((x) => x.id)).toEqual(byCategory([...DEFAULT_PLAN_CATALOG.features].reverse()).map((x) => x.id));
+  expect(planById(c, "free")!.featureIds).toEqual(["safety", "visits", "listings", "rooms", "meals", "notices", "complaints", "tenants", "reminders", "rent"]);
   await expect(reorderFeatures(repos, admin, { ids: ids.slice(1) })).rejects.toMatchObject({ code: "conflict" });
+});
+
+test("reset puts back the suggested features and gives each plan those of its access level", async () => {
+  await createPlan(repos, admin, starter);
+  await createFeature(repos, admin, { name: "Laundry", category: "other", planIds: ["premium"] });
+  await updateFeature(repos, admin, "listings", { name: "Listings", category: "property", planIds: ["free", "premium", "pro", "starter"] });
+  await updatePlan(repos, admin, "premium", { name: "Premium", access: "PREMIUM", price: 599, was: null, featureIds: ["listings"], offered: true });
+  const c = (await resetFeatures(repos, admin)).catalog;
+  expect(c.features).toEqual(DEFAULT_PLAN_CATALOG.features);
+  // Names and prices stay; features follow the access level.
+  expect(planById(c, "premium")).toMatchObject({ price: 599, was: null, featureIds: planById(DEFAULT_PLAN_CATALOG, "premium")!.featureIds });
+  expect(planById(c, "starter")!.featureIds).toEqual(planById(DEFAULT_PLAN_CATALOG, "premium")!.featureIds);
+  expect(planById(c, "free")!.featureIds).toEqual(planById(DEFAULT_PLAN_CATALOG, "free")!.featureIds);
+  expect(await notes("plan_feature.reset")).toContain("Suggested list; dropped Laundry");
+  await expect(resetFeatures(repos, stranger)).rejects.toMatchObject({ code: "forbidden" });
 });

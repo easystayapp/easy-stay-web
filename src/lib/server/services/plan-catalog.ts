@@ -4,10 +4,11 @@
  *
  * Every change reads the stored catalog, applies one edit and writes it back in one transaction, then
  * checks the whole catalog still holds (a Free plan, a plan for each paid access level) before saving.
+ * Features are kept grouped by category, and each plan lists its features in the catalog's order.
  */
 import { DomainError } from "@/lib/domain/errors";
 import {
-  ACCESS_LABEL, FREE_PLAN_ID, byPrice, catalogProblem, featureInput, newId, planById, planCatalogFromDoc, planCatalogToDoc, planInput, type CatalogPlan, type Errors, type PlanCatalog,
+  ACCESS_LABEL, DEFAULT_PLAN_CATALOG, FREE_PLAN_ID, byCategory, byPrice, categoryName, catalogProblem, featureInput, newId, planById, planCatalogFromDoc, planCatalogToDoc, planInput, type CatalogPlan, type Errors, type PlanCatalog,
 } from "@/lib/domain/plan-catalog";
 import type { AdminPlanCatalog } from "@/types/api";
 import type { AuthUser } from "../auth";
@@ -63,11 +64,19 @@ const refuse = (errors: Errors): never => {
   throw new DomainError("invalid_input", first, errors);
 };
 
+/** Features grouped by category, and every plan's feature ids in that order. */
+function tidy(c: PlanCatalog): PlanCatalog {
+  const features = byCategory(c.features);
+  const order = new Map(features.map((x, i) => [x.id, i]));
+  return { features, plans: byPrice(c.plans).map((p) => ({ ...p, featureIds: [...p.featureIds].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0)) })) };
+}
+
 /** One edit to the stored catalog, in a transaction; then the cache, the audit log and the new catalog. */
 async function change(repos: Repositories, auth: AuthUser, apply: (c: PlanCatalog) => Edit, now = Date.now()): Promise<AdminPlanCatalog> {
   await requireAdmin(repos, auth);
   const { edit, at } = await store(repos).update<{ edit: Edit; at: number }>(DOC_ID, (cur) => {
-    const edit = apply(planCatalogFromDoc(cur));
+    const applied = apply(planCatalogFromDoc(cur));
+    const edit = { ...applied, next: tidy(applied.next) };
     const problem = catalogProblem(edit.next);
     if (problem) throw new DomainError("invalid_input", problem);
     const at = Math.max(now, (ms(cur?.updatedAt) ?? 0) + 1);
@@ -75,7 +84,7 @@ async function change(repos: Repositories, auth: AuthUser, apply: (c: PlanCatalo
   });
   expireTags([TAGS.catalog]);
   await audit(repos, { actorId: auth.uid, action: edit.action, targetType: edit.targetType, targetId: edit.targetId, before: edit.before, after: edit.after, note: edit.note });
-  return { catalog: { ...edit.next, plans: byPrice(edit.next.plans) }, updatedAt: at, updatedBy: await savedBy(repos, auth.uid) };
+  return { catalog: edit.next, updatedAt: at, updatedBy: await savedBy(repos, auth.uid) };
 }
 
 const findPlan = (c: PlanCatalog, id: string) => planById(c, id) ?? (() => { throw new DomainError("not_found", "That plan was deleted. Reload the page."); })();
@@ -126,7 +135,7 @@ export function deletePlan(repos: Repositories, auth: AuthUser, id: string, opts
 
 /* ----------------------------------------------------------------- features */
 
-/** A new feature goes at the end of the list; `planIds` are the plans that include it from the start. */
+/** A new feature goes at the end of its category; `planIds` are the plans that include it from the start. */
 export function createFeature(repos: Repositories, auth: AuthUser, body: unknown, opts: { now?: number } = {}) {
   return change(repos, auth, (c) => {
     const r = featureInput(body, c.features);
@@ -139,7 +148,7 @@ export function createFeature(repos: Repositories, auth: AuthUser, body: unknown
   }, opts.now);
 }
 
-/** Name and note; with `planIds`, also exactly which plans include it. */
+/** Name, category and note; with `planIds`, also exactly which plans include it. */
 export function updateFeature(repos: Repositories, auth: AuthUser, id: string, body: unknown, opts: { now?: number } = {}) {
   return change(repos, auth, (c) => {
     const before = findFeature(c, id);
@@ -164,8 +173,9 @@ export function updateFeature(repos: Repositories, auth: AuthUser, id: string, b
       return had === has ? [] : [`${has ? "added to" : "taken off"} ${p.name}`];
     });
     const renamed = before.name !== after.name ? [`renamed “${before.name}” → “${after.name}”`] : [];
+    const regrouped = before.category !== after.category ? [`moved to ${categoryName(after.category)}`] : [];
     const noted = before.note !== after.note ? ["note changed"] : [];
-    return { next: { features: c.features.map((x) => (x.id === id ? after : x)), plans }, action: "plan_feature.update", targetType: "plan_feature", targetId: id, before, after, note: [...renamed, ...noted, ...moved].join("; ") || "No changes" };
+    return { next: { features: c.features.map((x) => (x.id === id ? after : x)), plans }, action: "plan_feature.update", targetType: "plan_feature", targetId: id, before, after, note: [...renamed, ...regrouped, ...noted, ...moved].join("; ") || "No changes" };
   }, opts.now);
 }
 
@@ -181,7 +191,7 @@ export function deleteFeature(repos: Repositories, auth: AuthUser, id: string, o
   }, opts.now);
 }
 
-/** Body: { ids: every feature id, in the new order }. Plan cards list features in this order. */
+/** Body: { ids: every feature id, in the new order }. Plan cards list features in this order, within their categories. */
 export function reorderFeatures(repos: Repositories, auth: AuthUser, body: { ids?: unknown }, opts: { now?: number } = {}) {
   return change(repos, auth, (c) => {
     const ids = Array.isArray(body.ids) ? body.ids : [];
@@ -191,5 +201,23 @@ export function reorderFeatures(repos: Repositories, auth: AuthUser, body: { ids
     const order = new Map(ids.map((id, i) => [id as string, i]));
     const plans = c.plans.map((p) => ({ ...p, featureIds: [...p.featureIds].sort((a, b) => order.get(a)! - order.get(b)!) }));
     return { next: { features, plans }, action: "plan_feature.reorder", targetType: "plan_feature", targetId: "order", before: c.features.map((x) => x.id), after: ids, note: null };
+  }, opts.now);
+}
+
+/**
+ * Replaces every feature with the suggested list (`DEFAULT_PLAN_CATALOG`), and gives each plan the
+ * suggested features of its access level. Plans keep their names, prices and offers; features the
+ * team added are dropped.
+ */
+export function resetFeatures(repos: Repositories, auth: AuthUser, opts: { now?: number } = {}) {
+  return change(repos, auth, (c) => {
+    const suggested = structuredClone(DEFAULT_PLAN_CATALOG);
+    const plans = c.plans.map((p) => ({ ...p, featureIds: [...(suggested.plans.find((d) => d.access === p.access)?.featureIds ?? [])] }));
+    const dropped = c.features.filter((x) => !suggested.features.some((d) => d.id === x.id)).map((x) => x.name);
+    return {
+      next: { features: suggested.features, plans }, action: "plan_feature.reset", targetType: "plan_feature", targetId: "all",
+      before: c.features.map((x) => x.id), after: suggested.features.map((x) => x.id),
+      note: dropped.length ? `Suggested list; dropped ${dropped.join(", ")}` : "Suggested list",
+    };
   }, opts.now);
 }

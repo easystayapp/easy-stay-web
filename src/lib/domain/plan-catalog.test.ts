@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import {
-  DEFAULT_PLAN_CATALOG, byPrice, cardLines, cheapestFor, catalogProblem, discountPercent, featureInput, featureNames, newId, planById, planCatalogFromDoc, planCatalogToDoc, planFor, planInput,
+  DEFAULT_PLAN_CATALOG, FEATURE_CATEGORIES, byCategory, byPrice, cardLines, cheapestFor, catalogProblem, discountPercent, featureInput, featureNames, groupFeatures, newId, planById, planCatalogFromDoc, planCatalogToDoc, planFor, planInput,
 } from "./plan-catalog";
 import { PLAN_PRICE } from "./plans";
 
@@ -12,14 +12,38 @@ test("the defaults are Free, Premium and Pro at today's prices, and hold togethe
   expect(catalogProblem(DEFAULT_PLAN_CATALOG)).toBeNull();
 });
 
+test("the default features match what each access level opens, grouped by category", () => {
+  const only = (id: string) => {
+    const below = DEFAULT_PLAN_CATALOG.plans[DEFAULT_PLAN_CATALOG.plans.findIndex((p) => p.id === id) - 1];
+    return plan(id).featureIds.filter((x) => !below?.featureIds.includes(x));
+  };
+  expect(only("free")).toEqual(["listings", "visits", "safety", "rooms", "tenants", "complaints", "notices", "meals", "rent", "reminders"]);
+  expect(only("premium")).toEqual(["featured", "inventory", "staff", "agreements", "documents", "electricity", "expenses", "analytics", "reports"]);
+  expect(only("pro")).toEqual(["caretakers", "caretaker-rent"]);
+  // Each plan includes the one below it.
+  expect(plan("premium").featureIds).toEqual(expect.arrayContaining(plan("free").featureIds));
+  expect(plan("pro").featureIds).toEqual(DEFAULT_PLAN_CATALOG.features.map((x) => x.id));
+  expect(byCategory(DEFAULT_PLAN_CATALOG.features)).toEqual(DEFAULT_PLAN_CATALOG.features);
+  expect(groupFeatures(DEFAULT_PLAN_CATALOG.features).map((g) => [g.name, g.features.length])).toEqual([
+    ["Listings and visits", 4], ["Property", 3], ["Tenants", 6], ["Rent and money", 4], ["Reports", 2], ["Team", 2],
+  ]);
+});
+
 test("plan cards say “Everything in” the plan below and list what is added", () => {
   expect(cardLines(DEFAULT_PLAN_CATALOG, plan("free"))).toEqual(featureNames(DEFAULT_PLAN_CATALOG, plan("free")));
-  expect(cardLines(DEFAULT_PLAN_CATALOG, plan("premium"))).toEqual(["Everything in Free", "Expenses, profit and export reports", "Analytics and listing insights", "Electricity bill split", "Staff and inventory", "Rent agreement and tenant documents", "Featured listing"]);
-  expect(cardLines(DEFAULT_PLAN_CATALOG, plan("pro"))).toEqual(["Everything in Premium", "Caretakers: invite people to manage a property for you", "See what each caretaker changed"]);
+  expect(cardLines(DEFAULT_PLAN_CATALOG, plan("premium"))).toEqual([
+    "Everything in Free", "Featured listing", "Inventory and servicing dates", "Staff salaries and advances", "Rent agreements", "Tenant ID documents",
+    "Electricity bill split by room meter", "Expenses and profit", "Occupancy, rent and listing analytics", "Monthly and yearly reports to download",
+  ]);
+  expect(cardLines(DEFAULT_PLAN_CATALOG, plan("pro"))).toEqual(["Everything in Premium", "Caretakers who run a property for you", "See which caretaker took each rent payment"]);
   // Premium not offered: Pro builds on Free instead.
   const c = cat();
   c.plans[1].offered = false;
   expect(cardLines(c, c.plans[2])[0]).toBe("Everything in Free");
+  // A cheaper plan with fewer features than Free doesn't become the base: Free covers more.
+  const s = cat();
+  s.plans.push({ ...s.plans[1], id: "starter", name: "Starter", price: 299, was: null, featureIds: ["listings", "analytics"] });
+  expect(cardLines(s, planById(s, "premium")!)[0]).toBe("Everything in Free");
 });
 
 test("plans are listed cheapest first", () => {
@@ -46,10 +70,11 @@ test("discount is worked out from the two prices, and is null without an offer",
   expect(discountPercent({ price: 499, was: null })).toBeNull();
 });
 
-test("a feature needs a name not already used", () => {
-  expect(featureInput({ name: "  Late   fee alerts ", note: "" }, DEFAULT_PLAN_CATALOG.features)).toEqual({ ok: true, value: { name: "Late fee alerts", note: null } });
-  const r = featureInput({ name: "featured listing" }, DEFAULT_PLAN_CATALOG.features);
-  expect(!r.ok && r.errors).toEqual({ name: expect.stringMatching(/already/) });
+test("a feature needs a name not already used and one of the categories", () => {
+  expect(featureInput({ name: "  Late   fee alerts ", category: "money", note: "" }, DEFAULT_PLAN_CATALOG.features)).toEqual({ ok: true, value: { name: "Late fee alerts", category: "money", note: null } });
+  const r = featureInput({ name: "featured listing", category: "gold" }, DEFAULT_PLAN_CATALOG.features);
+  expect(!r.ok && r.errors).toEqual({ name: expect.stringMatching(/already/), category: expect.any(String) });
+  expect(FEATURE_CATEGORIES.map((x) => x.id)).toContain("other");
 });
 
 test("a plan is checked field by field", () => {
@@ -82,6 +107,18 @@ test("stored catalog round-trips; a broken one falls back to the defaults", () =
   expect(planCatalogFromDoc(doc).plans[0].featureIds).not.toContain("listings");
   doc.plans = doc.plans.filter((p) => p.id !== "free");
   expect(planCatalogFromDoc(doc)).toEqual(DEFAULT_PLAN_CATALOG);
+});
+
+test("features saved before categories get one: the first list's by id, else Other; groups are kept together", () => {
+  const doc = {
+    features: [{ id: "custom", name: "Laundry" }, { id: "listings", name: "Listings on EasyStay" }, { id: "caretakers", name: "Caretakers" }, { id: "rent", name: "Rent" }],
+    plans: [
+      { id: "free", name: "Free", access: "FREE", price: 0, featureIds: ["listings", "rent"] },
+      { id: "premium", name: "Premium", access: "PREMIUM", price: 499, featureIds: ["listings", "rent", "custom"] },
+      { id: "pro", name: "Pro", access: "MULTI", price: 999, featureIds: ["listings", "rent", "custom", "caretakers"] },
+    ],
+  };
+  expect(planCatalogFromDoc(doc).features.map((x) => [x.id, x.category])).toEqual([["listings", "listings"], ["rent", "money"], ["caretakers", "team"], ["custom", "other"]]);
 });
 
 test("new ids come from the name and never repeat", () => {
