@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { api } from "@/lib/client/api";
 import { nocState, type VerificationKind } from "@/lib/domain/ops";
 import type { MyVerification } from "@/types/api";
+import { DatePicker } from "@/components/ui/date-picker";
 
 const DAY_MS = 86_400_000;
 const DOCUMENT = "image/jpeg,image/png,image/webp,application/pdf";
@@ -257,7 +258,7 @@ function Certificate({ listingId, kind, label, icon: Icon, v, now, onDone }: { l
         >
           <FileField label="Certificate" file={file} onFile={setFile} />
           <Field label="Valid until">
-            <input className={field} type="date" min={toDateInput(now + DAY_MS)} value={expiry} onChange={(e) => setExpiry(e.target.value)} />
+            <DatePicker className={field} min={toDateInput(now + DAY_MS)} value={expiry} onChange={setExpiry} />
           </Field>
           <div className="sm:col-span-2">
             <Button type="submit" size="sm" loading={busy} disabled={!file || !expiry}>Submit for review</Button>

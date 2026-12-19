@@ -2,14 +2,31 @@
 
 import { KeyRound, Mail, Plus, Trash2, UsersRound, UtensilsCrossed, Wifi } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Select } from "@/components/admin/select";
 import { CardHead, ConfirmButton, Field, Pill, field } from "@/components/admin/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { EMAIL_PATTERN, EMPTY_HOUSE, type HouseInfo, MAX_CARETAKER_INVITES, MAX_HOUSE_CONTACTS, MAX_HOUSE_RULES, UPI_ID_PATTERN, cleanHouseInfo, houseInfoValid, menuIsEmpty } from "@/lib/manage/extras";
+import {
+  EMAIL_PATTERN,
+  EMPTY_HOUSE,
+  type HouseInfo,
+  type HouseWifi,
+  MAX_CARETAKER_INVITES,
+  MAX_HOUSE_CONTACTS,
+  MAX_HOUSE_RULES,
+  MAX_HOUSE_WIFIS,
+  MAX_WIFI_TEXT,
+  UPI_ID_PATTERN,
+  cleanHouseInfo,
+  houseInfoValid,
+  menuIsEmpty,
+} from "@/lib/manage/extras";
 import type { Building } from "@/lib/manage/models";
 import { useManage, useManageAction } from "./manage-context";
 import { PlanLocked } from "./plan-gate";
+import { Dictation } from "@/components/ui/voice-button";
 import { GateTimeField } from "./time-field";
+import { floorLabel } from "./ui";
 
 const Row = ({ title, children, action }: { title: string; children: React.ReactNode; action: React.ReactNode }) => (
   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-4">
@@ -39,7 +56,7 @@ export function ForTenantsCard({ building }: { building: Building }) {
     };
   }, [repo, building.id, mine]);
 
-  const houseFacts = house ? [house.wifiName && "Wi-Fi", house.gateTime && "gate time", house.rules && "house rules", house.contacts.length > 0 && `${house.contacts.length} ${house.contacts.length === 1 ? "number" : "numbers"}`].filter(Boolean) : [];
+  const houseFacts = house ? [house.wifis.length > 0 && (house.wifis.length === 1 ? "Wi-Fi" : `${house.wifis.length} Wi-Fi networks`), house.gateTime && "gate time", house.rules && "house rules", house.contacts.length > 0 && `${house.contacts.length} ${house.contacts.length === 1 ? "number" : "numbers"}`].filter(Boolean) : [];
 
   return (
     <section className="admin-card mb-4 rounded-2xl">
@@ -99,10 +116,13 @@ function UpiDialog({ building, current, onClose, onSaved }: { building: Building
   );
 }
 
+const NEW_WIFI: HouseWifi = { floor: null, name: "", password: "" };
+
 function HouseDialog({ building, current, onClose, onSaved }: { building: Building; current: HouseInfo; onClose: () => void; onSaved: (v: HouseInfo) => void }) {
   const { repo } = useManage();
   const { busy, run } = useManageAction();
-  const [h, setH] = useState<HouseInfo>(current);
+  // A blank Wi-Fi row to fill in; blank rows are dropped on save.
+  const [h, setH] = useState<HouseInfo>(current.wifis.length > 0 ? current : { ...current, wifis: [NEW_WIFI] });
   const set = (patch: Partial<HouseInfo>) => setH((x) => ({ ...x, ...patch }));
   const clean = cleanHouseInfo(h);
   const valid = houseInfoValid(clean);
@@ -114,6 +134,10 @@ function HouseDialog({ building, current, onClose, onSaved }: { building: Buildi
     }
   };
   const setContact = (i: number, patch: Partial<HouseInfo["contacts"][number]>) => set({ contacts: h.contacts.map((c, j) => (j === i ? { ...c, ...patch } : c)) });
+  const setWifi = (i: number, patch: Partial<HouseWifi>) => set({ wifis: h.wifis.map((w, j) => (j === i ? { ...w, ...patch } : w)) });
+  // The building's floors, and any floor a network is already marked for (the layout may have changed since).
+  const floors = [...new Set([...building.floors.map((f) => f.floor), ...h.wifis.flatMap((w) => (w.floor === null ? [] : [w.floor]))])].sort((a, b) => a - b);
+  const floorOptions = [["", "All floors"] as const, ...floors.map((f) => [String(f), floorLabel(f)] as const)];
 
   return (
     <AppDialog open onClose={onClose} title="House info" description={`${building.name}. Only tenants living here now can read it.`} wide>
@@ -124,12 +148,27 @@ function HouseDialog({ building, current, onClose, onSaved }: { building: Buildi
           void save();
         }}
       >
-        <Field label="Wi-Fi name">
-          <input className={field} maxLength={64} autoComplete="off" value={h.wifiName} onChange={(e) => set({ wifiName: e.target.value })} />
-        </Field>
-        <Field label="Wi-Fi password">
-          <input className={field} maxLength={64} autoComplete="off" spellCheck={false} value={h.wifiPassword} onChange={(e) => set({ wifiPassword: e.target.value })} />
-        </Field>
+        <fieldset className="sm:col-span-2">
+          <legend className="mb-1 text-xs font-bold text-ink">Wi-Fi</legend>
+          <ul className="space-y-2">
+            {h.wifis.map((w, i) => (
+              <li key={i} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+                {floors.length > 0 && (
+                  <Select aria-label={`Floor of Wi-Fi ${i + 1}`} className="w-full sm:w-36 sm:shrink-0" value={w.floor === null ? "" : String(w.floor)} options={floorOptions} onChange={(v) => setWifi(i, { floor: v === "" ? null : Number(v) })} />
+                )}
+                <input className={`${field} min-w-0 flex-1`} aria-label={`Wi-Fi ${i + 1} name`} placeholder="Wi-Fi name" maxLength={MAX_WIFI_TEXT} autoComplete="off" value={w.name} onChange={(e) => setWifi(i, { name: e.target.value })} />
+                <input className={`${field} min-w-0 flex-1`} aria-label={`Wi-Fi ${i + 1} password`} placeholder="Password" maxLength={MAX_WIFI_TEXT} autoComplete="off" spellCheck={false} value={w.password} onChange={(e) => setWifi(i, { password: e.target.value })} />
+                <Button size="icon-sm" variant="ghost" aria-label={`Remove Wi-Fi ${i + 1}`} onClick={() => set({ wifis: h.wifis.filter((_, j) => j !== i) })}><Trash2 aria-hidden /></Button>
+              </li>
+            ))}
+          </ul>
+          {h.wifis.length < MAX_HOUSE_WIFIS && (
+            <Button size="xs" variant="ghost" className="mt-2" onClick={() => set({ wifis: [...h.wifis, NEW_WIFI] })}><Plus aria-hidden /> Add Wi-Fi</Button>
+          )}
+          <span className="mt-1 block text-xs text-muted-2">
+            {floors.length > 0 ? "One per floor if each has its own: tenants see their floor’s first. " : ""}The EasyStay app shows only the first network.
+          </span>
+        </fieldset>
         {/* Not a <Field>: a label around the picker, the note and Remove would send every tap to the picker. */}
         <div className="sm:col-span-2">
           <span className="mb-1 block text-xs font-bold text-ink">Gate closes at</span>
@@ -137,7 +176,9 @@ function HouseDialog({ building, current, onClose, onSaved }: { building: Buildi
           <span className="mt-1 block text-xs text-muted-2">Tenants see the time, and the note if you add one.</span>
         </div>
         <Field label="House rules" hint={`${h.rules.length} of ${MAX_HOUSE_RULES} characters.`} className="sm:col-span-2">
-          <textarea className={`${field} h-28 py-2`} maxLength={MAX_HOUSE_RULES} value={h.rules} onChange={(e) => set({ rules: e.target.value })} />
+          <Dictation value={h.rules} onChange={(rules) => set({ rules })} maxLength={MAX_HOUSE_RULES}>
+            <textarea className={`${field} h-28 py-2`} maxLength={MAX_HOUSE_RULES} value={h.rules} onChange={(e) => set({ rules: e.target.value })} />
+          </Dictation>
         </Field>
         <fieldset className="sm:col-span-2">
           <legend className="mb-1 text-xs font-bold text-ink">Important numbers</legend>

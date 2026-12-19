@@ -32,6 +32,8 @@ import type { EditableProperty } from "@/types/api";
 import { type ChecklistStep, ChecklistSteps, Chip, FormCard, SuggestInput } from "./building-form";
 import { ListingStatusPill } from "./listing-ui";
 import { Problem, RupeeField, rupees } from "./ui";
+import { Dictation } from "@/components/ui/voice-button";
+import { DatePicker } from "@/components/ui/date-picker";
 
 const LISTINGS = "/manage/listings";
 const MAX_TITLE = 80;
@@ -249,7 +251,7 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
             <Problem>{errors.deposit}</Problem>
           </Field>
           <Field label="Available from" hint="Leave empty if it is available now.">
-            <input className={field} type="date" value={input.availableFrom ?? ""} onChange={(e) => set({ availableFrom: e.target.value || null })} />
+            <DatePicker className={field} value={input.availableFrom ?? ""} onChange={(v) => set({ availableFrom: v || null })} />
           </Field>
           <Field label="Furnishing">
             <Select value={input.furnishing ?? ""} onChange={(v) => set({ furnishing: v || null })} options={[["", "Not set"], ...FURNISHINGS.map((f) => [f, FURNISHING_LABEL[f]] as const)]} />
@@ -269,7 +271,9 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
             </div>
           </fieldset>
           <Field label="Description" hint={`Nearby metro or office hubs, house rules, meals: anything a seeker should know. ${input.description.length} of ${MAX_DESCRIPTION} characters.`} className="sm:col-span-2">
-            <textarea className={`${field} h-28 resize-y py-2`} maxLength={MAX_DESCRIPTION} value={input.description} onChange={(e) => set({ description: e.target.value })} />
+            <Dictation value={input.description} onChange={(description) => set({ description })} maxLength={MAX_DESCRIPTION}>
+              <textarea className={`${field} h-28 resize-y py-2`} maxLength={MAX_DESCRIPTION} value={input.description} onChange={(e) => set({ description: e.target.value })} />
+            </Dictation>
           </Field>
         </FormCard>
 

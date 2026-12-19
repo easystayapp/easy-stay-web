@@ -8,6 +8,7 @@ import { ManagingFor } from "@/components/manage/caretaking";
 import { useManage } from "@/components/manage/manage-context";
 import { AttentionList, Occupancy, PaidButton } from "@/components/manage/parts";
 import { TrialBanner } from "@/components/manage/plan-gate";
+import { RentConfirmPopup } from "@/components/manage/rent-confirm-popup";
 import { KIND_LABEL, RentPill, RoomLink, RowButtons, Screen, Table, rupees, rupeesShort, td } from "@/components/manage/ui";
 import { ButtonLink } from "@/components/ui/button";
 import { complaintWaiting, visitNeedsAnswer } from "@/lib/manage/community";
@@ -118,6 +119,8 @@ function Overview({ d }: { d: Dashboard }) {
   return (
     <>
       <TrialBanner />
+      {/* Rent reported paid by UPI is answered first: a popup when the dashboard opens, until "Later". */}
+      <RentConfirmPopup d={d} />
       <StatGrid stats={stats} compactWhenNarrow />
 
       {/* What to act on first. Side by side on a wide screen; each card shows a table when it has the room and a list when it doesn't. */}

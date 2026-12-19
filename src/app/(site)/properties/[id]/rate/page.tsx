@@ -18,6 +18,7 @@ import { RATING_FACTOR_HINT, RATING_FACTOR_LABEL, RATING_RELATION_LABEL } from "
 import type { MyRatingResponse } from "@/types/api";
 import { ratedFactors, round1 } from "@/lib/domain/rating";
 import { RATING_RELATIONS, type RatingFactor, type RatingRelation } from "@/lib/domain/types";
+import { Dictation } from "@/components/ui/voice-button";
 
 function RateForm({ id }: { id: string }) {
   const router = useRouter();
@@ -137,15 +138,17 @@ function RateForm({ id }: { id: string }) {
 
       <Field>
         <FieldLabel htmlFor="review">Write a review (optional)</FieldLabel>
-        <Textarea
-          id="review"
-          rows={4}
-          value={review}
-          onChange={(e) => setReview(e.target.value)}
-          maxLength={1000}
-          placeholder="What should others know about this place?"
-          className="resize-none"
-        />
+        <Dictation value={review} onChange={setReview} maxLength={1000}>
+          <Textarea
+            id="review"
+            rows={4}
+            value={review}
+            onChange={(e) => setReview(e.target.value)}
+            maxLength={1000}
+            placeholder="What should others know about this place?"
+            className="resize-none"
+          />
+        </Dictation>
       </Field>
 
       <p className="text-xs leading-relaxed text-muted-foreground">

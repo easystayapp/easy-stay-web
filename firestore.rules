@@ -170,6 +170,16 @@ service cloud.firestore {
     }
     function noneOf(fields) { return !request.resource.data.keys().hasAny(fields); }
     function short(v, n) { return v is string && v.size() <= n; }
+    // One house Wi-Fi network ({floor, name, password}); rules can't loop, so `wifisOk` checks each of the ten places.
+    function wifiOk(w) {
+      return w.keys().hasOnly(['floor', 'name', 'password']) && w.name is string && w.name.size() <= 64
+        && w.password is string && w.password.size() <= 64 && (w.floor == null || (w.floor is int && w.floor >= 0 && w.floor <= 40));
+    }
+    function wifiAt(ws, i) { return ws.size() <= i || wifiOk(ws[i]); }
+    function wifisOk(ws) {
+      return ws is list && ws.size() <= 10 && wifiAt(ws, 0) && wifiAt(ws, 1) && wifiAt(ws, 2) && wifiAt(ws, 3) && wifiAt(ws, 4)
+        && wifiAt(ws, 5) && wifiAt(ws, 6) && wifiAt(ws, 7) && wifiAt(ws, 8) && wifiAt(ws, 9);
+    }
     // The signed-in person's current stay (users.activeTenancyId) is in this building and hasn't ended.
     function livesIn(bid) {
       let tid = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('activeTenancyId', null);
@@ -212,14 +222,16 @@ service cloud.firestore {
       }
 
       // House info (Wi-Fi, gate time, rules, numbers): the owner and caretakers write it; only
-      // tenants living there now read it (not former tenants, who stay in tenantUids).
+      // tenants living there now read it (not former tenants, who stay in tenantUids). `wifis` holds
+      // Wi-Fi by floor ({floor, name, password}); its first is also in wifiName/wifiPassword for the app.
       match /private/house {
         allow read: if signedIn() && (resource == null || resource.data.ownerId == request.auth.uid || caretakes(id)
           || livesIn(id));
         allow create, update: if manages(id)
           && request.resource.data.ownerId == buildingData(id).ownerId
-          && request.resource.data.keys().hasOnly(['ownerId', 'wifiName', 'wifiPassword', 'gateTime', 'rules', 'contacts'])
+          && request.resource.data.keys().hasOnly(['ownerId', 'wifiName', 'wifiPassword', 'wifis', 'gateTime', 'rules', 'contacts'])
           && short(request.resource.data.get('wifiName', ''), 64) && short(request.resource.data.get('wifiPassword', ''), 64)
+          && wifisOk(request.resource.data.get('wifis', []))
           && short(request.resource.data.get('gateTime', ''), 60) && short(request.resource.data.get('rules', ''), 1000)
           && request.resource.data.get('contacts', []) is list && request.resource.data.get('contacts', []).size() <= 5;
         allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;

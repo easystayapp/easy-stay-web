@@ -111,7 +111,7 @@ function Detail({ t, u }: { t: Tenancy; u: UnitView | null }) {
         </div>
 
         <div className="flex flex-col gap-4 max-xl:contents">
-          {staying && u && <div className="empty:hidden max-xl:order-3"><AppLinkCard t={t} place={`${u.building.name}, ${spaceTitle(u.unit, t.bed)}`} /></div>}
+          {staying && <div className="empty:hidden max-xl:order-3"><AppLinkCard t={t} /></div>}
           {staying && <div className="empty:hidden max-xl:order-4"><RemindersCard t={t} /></div>}
           <div className="empty:hidden max-xl:order-5"><DepositCard t={t} /></div>
           {staying && (

@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { ErrorNote } from "@/components/ui/primitives";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
+import { Dictation } from "@/components/ui/voice-button";
 import { api, errorMessage } from "@/lib/client/api";
 import { REPORT_REASONS, REPORT_REASON_LABEL, type ReportReason } from "@/lib/domain/ops";
 
@@ -62,14 +63,16 @@ export function ReportDialog({ propertyId, onClose }: { propertyId: string; onCl
           </RadioGroup>
           <div className="flex flex-col gap-2">
             <Label htmlFor={`${id}-details`} className="text-sm font-extrabold">Details (optional)</Label>
-            <Textarea
-              id={`${id}-details`}
-              value={details}
-              maxLength={500}
-              placeholder="What happened? Dates, amounts and names help us act faster."
-              onChange={(e) => setDetails(e.target.value)}
-              className="min-h-20"
-            />
+            <Dictation value={details} onChange={setDetails} maxLength={500}>
+              <Textarea
+                id={`${id}-details`}
+                value={details}
+                maxLength={500}
+                placeholder="What happened? Dates, amounts and names help us act faster."
+                onChange={(e) => setDetails(e.target.value)}
+                className="min-h-20"
+              />
+            </Dictation>
           </div>
           {error && <ErrorNote>{error}</ErrorNote>}
           <Button size="lg" block loading={busy} onClick={submit}>Send report</Button>

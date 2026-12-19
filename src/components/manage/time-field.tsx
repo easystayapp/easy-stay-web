@@ -1,15 +1,72 @@
 "use client";
 
+import { useState } from "react";
+import { Clock3 } from "lucide-react";
 import { cn } from "cn";
 import { field } from "@/components/admin/ui";
-import { MAX_GATE_NOTE, formatGate, formatRange, parseGate, parseRange } from "@/lib/manage/time-text";
+import { CLOCK_HOURS, type ClockParts, MAX_GATE_NOTE, formatGate, formatRange, joinTime, minuteOptions, parseGate, parseRange, splitTime } from "@/lib/manage/time-text";
 
-/** One time of day from the browser's own picker. `value` is the picker's "HH:MM", empty when no time is picked. */
+const part =
+  "h-8 shrink-0 cursor-pointer appearance-none rounded-md bg-transparent px-0 text-center text-sm font-semibold tabular-nums text-ink outline-none [text-align-last:center] hover:bg-ink/[0.04] focus-visible:bg-coral/10 focus-visible:ring-2 focus-visible:ring-coral/40 disabled:cursor-not-allowed disabled:hover:bg-transparent";
+/** A part still to pick once the others are: tinted, so a time without AM or PM isn't left half done. */
+const missing = "bg-coral/10 text-brand-dark";
+
+/**
+ * One time of day as hour, minutes (every 5) and AM or PM, the same in every browser: a native
+ * time input shows 24 hours or 12 depending on the device's language. `value` is "HH:MM" on the
+ * 24-hour clock, empty when no time is picked; it changes only once all three parts are picked,
+ * and a part set back to "--" empties it.
+ */
 export function TimeField({ value, onChange, label, disabled, className }: { value: string; onChange: (value: string) => void; label: string; disabled?: boolean; className?: string }) {
-  return <input type="time" className={cn(field, "min-w-0 disabled:cursor-not-allowed disabled:opacity-60", className)} aria-label={label} disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)} />;
+  const [draft, setDraft] = useState<ClockParts>(() => splitTime(value));
+  // A new value from outside (loaded, cleared) replaces what is picked; the one this field just sent doesn't.
+  const [seen, setSeen] = useState(value);
+  if (value !== seen) {
+    setSeen(value);
+    if (value !== joinTime(draft)) setDraft(splitTime(value));
+  }
+  const started = draft.hour !== "" || draft.minute !== "" || draft.period !== "";
+  const pick = (key: keyof ClockParts, v: string) => {
+    const next = { ...draft, [key]: v };
+    // An hour picked first starts on the hour.
+    if (key === "hour" && v !== "" && next.minute === "") next.minute = "00";
+    setDraft(next);
+    const out = joinTime(next);
+    if (out !== value) onChange(out);
+  };
+  const select = (key: keyof ClockParts, name: string, options: string[], width: string) => (
+    <select aria-label={`${label}: ${name}`} disabled={disabled} value={draft[key]} onChange={(e) => pick(key, e.target.value)} className={cn(part, width, started && draft[key] === "" && missing)}>
+      <option value="">--</option>
+      {options.map((o) => (
+        <option key={o} value={o}>
+          {o}
+        </option>
+      ))}
+    </select>
+  );
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className={cn(
+        field,
+        "flex min-w-0 items-center gap-0.5 px-2 focus-within:border-coral/60 focus-within:bg-white focus-within:ring-4 focus-within:ring-coral/15",
+        disabled && "cursor-not-allowed opacity-60",
+        className,
+      )}
+    >
+      <Clock3 aria-hidden className="mr-1 size-4 shrink-0 text-muted-2" />
+      {select("hour", "hour", CLOCK_HOURS, "w-9")}
+      <span aria-hidden className="font-semibold text-muted-2">
+        :
+      </span>
+      {select("minute", "minutes", minuteOptions(draft.minute), "w-9")}
+      {select("period", "AM or PM", ["AM", "PM"], "ml-0.5 w-11")}
+    </div>
+  );
 }
 
-const caption = "mb-1 block text-[11px] font-semibold text-muted-2";
+const caption = "block text-[11px] font-semibold text-muted-2";
 
 /**
  * Text typed before there were pickers that they can't read ("after prayers", "8ish"). It stays
@@ -39,28 +96,29 @@ export function MealTimeField({ text, onChange, label, disabled }: { text: strin
   const from = range?.from ?? "";
   return (
     <div className="min-w-0">
-      <div className="grid grid-cols-2 gap-2">
-        <label className="block min-w-0">
-          <span className={caption}>From</span>
-          <TimeField
-            label={`${label}: served from`}
-            disabled={disabled}
-            value={from}
-            onChange={(v) => {
-              if (v !== "") onChange(formatRange(v, range?.to ?? null));
-              // An emptied picker (also one segment cleared to retype it) clears the time only when
-              // nothing hangs on it: never the "To" time, nor text it couldn't read.
-              else if (!kept && !range?.to) onChange("");
-            }}
-          />
-        </label>
-        <label className="block min-w-0">
-          <span className={caption}>To (optional)</span>
-          <TimeField label={`${label}: served until`} disabled={disabled || from === ""} value={range?.to ?? ""} onChange={(v) => from !== "" && onChange(formatRange(from, v || null))} />
-        </label>
+      {/* One row each: two pickers side by side don't fit the menu's narrow column. */}
+      <div className="grid grid-cols-[2.25rem_minmax(0,1fr)] items-center gap-x-2 gap-y-2">
+        <span aria-hidden className={caption}>
+          From
+        </span>
+        <TimeField
+          label={`${label}: served from`}
+          disabled={disabled}
+          value={from}
+          onChange={(v) => {
+            if (v !== "") onChange(formatRange(v, range?.to ?? null));
+            // A picker set back to "--" clears the time only when nothing hangs on it: never the
+            // "To" time, nor text it couldn't read.
+            else if (!kept && !range?.to) onChange("");
+          }}
+        />
+        <span aria-hidden className={caption}>
+          To
+        </span>
+        <TimeField label={`${label}: served until (optional)`} disabled={disabled || from === ""} value={range?.to ?? ""} onChange={(v) => from !== "" && onChange(formatRange(from, v || null))} />
       </div>
       {kept && <Kept text={text} disabled={disabled} onRemove={() => onChange("")} />}
-      {range?.to && !disabled && (
+      {range && !disabled && (
         <button type="button" onClick={() => onChange("")} className="mt-1 text-xs font-semibold text-muted-2 hover:text-ink">
           Clear time
         </button>
@@ -79,13 +137,13 @@ export function GateTimeField({ text, onChange }: { text: string; onChange: (tex
   const kept = text.trim() !== "" && !gate;
   return (
     <div className="min-w-0">
-      <div className="grid gap-2 sm:grid-cols-[9.5rem_minmax(0,1fr)]">
+      <div className="grid gap-2 sm:grid-cols-[11rem_minmax(0,1fr)]">
         <TimeField
           label="The gate closes at"
           value={gate?.time ?? ""}
           onChange={(v) => {
             if (v !== "") onChange(formatGate(v, gate?.note ?? ""));
-            // Keeps the note while the hour is retyped; "Clear time" removes both.
+            // Keeps the note while a part is picked again; "Clear time and note" removes both.
             else if (!kept && !gate?.note) onChange("");
           }}
         />
@@ -100,9 +158,9 @@ export function GateTimeField({ text, onChange }: { text: string; onChange: (tex
         />
       </div>
       {kept && <Kept text={text} onRemove={() => onChange("")} />}
-      {gate?.note && (
+      {gate && (
         <button type="button" onClick={() => onChange("")} className="mt-1 text-xs font-semibold text-muted-2 hover:text-ink">
-          Clear time and note
+          {gate.note ? "Clear time and note" : "Clear time"}
         </button>
       )}
     </div>

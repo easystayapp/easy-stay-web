@@ -1,25 +1,27 @@
 "use client";
 
-import { CalendarClock, ChevronDown, Copy, DoorOpen, MapPin, MessageCircle, Phone, Pin, Star, Utensils, Wifi } from "lucide-react";
+import { CalendarClock, Copy, DoorOpen, MapPin, MessageCircle, Phone, Pin, Star, Utensils, Wifi } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, ButtonLink, buttonClass } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Avatar, ErrorNote } from "@/components/ui/primitives";
 import { useToast } from "@/hooks/use-toast";
 import { formatRupees } from "@/lib/domain/format";
 import type { BoardNotice } from "@/lib/manage/community";
-import { MEALS, MENU_DAYS, menuDayOf } from "@/lib/manage/extras";
+import { type HouseWifi, MEALS, MENU_DAYS, houseIsEmpty, menuDayOf, wifisFor } from "@/lib/manage/extras";
 import { MAX_NOTICE_DAYS_AHEAD, monthLabel, moveOutDay, rentDueDay } from "@/lib/manage/models";
 import { foodDayKey, foodDayStart, recentFoodDays } from "@/lib/stay/food";
 import type { StayRepo } from "@/lib/stay/repo";
 import { type MyStay, nextToPay, stayEnded, totalDue, unpaidCount } from "@/lib/stay/stay";
 import { Fact, Panel, SectionTitle, dateLabel, ordinal } from "./parts";
 import { StayComplaints } from "./stay-complaints";
+import { DatePicker } from "@/components/ui/date-picker";
 
 const DAY_LABEL: Record<string, string> = { MON: "Monday", TUE: "Tuesday", WED: "Wednesday", THU: "Thursday", FRI: "Friday", SAT: "Saturday", SUN: "Sunday" };
+const DAY_SHORT: Record<string, string> = { MON: "Mon", TUE: "Tue", WED: "Wed", THU: "Thu", FRI: "Fri", SAT: "Sat", SUN: "Sun" };
+const floorName = (floor: number) => (floor === 0 ? "Ground floor" : `Floor ${floor}`);
 const MEAL_LABEL: Record<string, string> = { BREAKFAST: "Breakfast", LUNCH: "Lunch", SNACKS: "Snacks", DINNER: "Dinner" };
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Please try again.");
@@ -175,7 +177,10 @@ function OwnerCard({ stay }: { stay: MyStay }) {
 function HouseBox({ stay }: { stay: MyStay }) {
   const toast = useToast();
   const h = stay.house;
-  if (!h.wifiName && !h.wifiPassword && !h.gateTime && !h.rules && h.contacts.length === 0) return null;
+  if (houseIsEmpty(h)) return null;
+  const wifis = wifisFor(h.wifis, stay.floor);
+  // Floor names only matter once the owner set networks by floor.
+  const byFloor = h.wifis.some((w) => w.floor !== null);
 
   const copy = async (text: string, what: string) => {
     try {
@@ -190,22 +195,18 @@ function HouseBox({ stay }: { stay: MyStay }) {
     <section className="flex flex-col gap-3">
       <SectionTitle>House info</SectionTitle>
       <Panel className="flex flex-col gap-4">
-        {(h.wifiName || h.wifiPassword) && (
-          <div className="flex items-start gap-3">
-            <Wifi aria-hidden className="mt-0.5 size-5 shrink-0 text-brand" />
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              {h.wifiName && <span className="text-sm font-bold break-all">{h.wifiName}</span>}
-              {h.wifiPassword && (
-                <span className="flex items-center gap-2.5 text-[13px] text-muted-2">
-                  <span className="min-w-0 break-all">
-                    Password: <span className="font-bold text-ink select-all">{h.wifiPassword}</span>
-                  </span>
-                  <button type="button" onClick={() => copy(h.wifiPassword, "Wi-Fi password")} className="inline-flex shrink-0 items-center gap-1 text-[13px] font-bold text-brand-dark hover:text-ink">
-                    <Copy aria-hidden className="size-3.5" /> Copy
-                  </button>
-                </span>
-              )}
-            </div>
+        {wifis.length === 1 && !byFloor && <WifiRow wifi={wifis[0]} copy={copy} />}
+        {(wifis.length > 1 || byFloor) && (
+          <div className="flex flex-col gap-2">
+            <span className="text-xs font-semibold text-muted-foreground">Wi-Fi</span>
+            {wifis.map((w, i) => {
+              const mine = w.floor !== null && w.floor === stay.floor;
+              return (
+                <div key={i} className={`rounded-xl px-3.5 py-3 ${mine ? "bg-blush" : "bg-surface"}`}>
+                  <WifiRow wifi={w} copy={copy} label={`${w.floor === null ? "All floors" : floorName(w.floor)}${mine ? " · your floor" : ""}`} />
+                </div>
+              );
+            })}
           </div>
         )}
         {h.gateTime && (
@@ -241,9 +242,36 @@ function HouseBox({ stay }: { stay: MyStay }) {
   );
 }
 
+/** One network: its name and password, with a Copy button for the password. */
+function WifiRow({ wifi, label, copy }: { wifi: HouseWifi; label?: string; copy: (text: string, what: string) => void }) {
+  return (
+    <div className="flex items-start gap-3">
+      <Wifi aria-hidden className="mt-0.5 size-5 shrink-0 text-brand" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        {label && <span className="text-xs font-semibold text-muted-foreground">{label}</span>}
+        {wifi.name && <span className="text-sm font-bold break-all">{wifi.name}</span>}
+        {wifi.password && (
+          <span className="flex items-center gap-2.5 text-[13px] text-muted-2">
+            <span className="min-w-0 break-all">
+              Password: <span className="font-bold text-ink select-all">{wifi.password}</span>
+            </span>
+            <button
+              type="button"
+              aria-label={wifi.name ? `Copy the password of ${wifi.name}` : "Copy the Wi-Fi password"}
+              onClick={() => copy(wifi.password, wifi.name ? `${wifi.name} password` : "Wi-Fi password")}
+              className="inline-flex shrink-0 items-center gap-1 text-[13px] font-bold text-brand-dark hover:text-ink"
+            >
+              <Copy aria-hidden className="size-3.5" /> Copy
+            </button>
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** Today's meals with their times and the photos the owner added, the last week's photos, and the weekly menu. */
 function Food({ stay, now }: { stay: MyStay; now: number }) {
-  const [week, setWeek] = useState(false);
   const today = menuDayOf(now);
   const todayKey = foodDayKey(now);
   const meals = stay.foodMenu[today] ?? {};
@@ -253,85 +281,131 @@ function Food({ stay, now }: { stay: MyStay; now: number }) {
   const hasWeek = MENU_DAYS.some((d) => Object.keys(stay.foodMenu[d] ?? {}).length > 0);
 
   return (
-    <section className="flex flex-col gap-3">
-      <SectionTitle>Food today</SectionTitle>
-      <Panel className="flex flex-col gap-3.5">
-        {servedToday.length === 0 ? (
-          <p className="flex items-center gap-2.5 text-[13px] font-medium text-muted-2">
-            <Utensils aria-hidden className="size-4 shrink-0 text-brand" /> Your owner hasn’t added {DAY_LABEL[today]}’s menu yet.
-          </p>
-        ) : (
-          servedToday.map((m) => (
-            <div key={m} className="flex items-start gap-3">
-              {photosToday[m] ? (
-                <a href={photosToday[m]} target="_blank" rel="noreferrer" className="block shrink-0 overflow-hidden rounded-xl border border-line">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- a remote photo from the owner's upload folder */}
-                  <img src={photosToday[m]} alt={`Today’s ${MEAL_LABEL[m].toLowerCase()}`} className="size-16 object-cover" loading="lazy" />
-                </a>
-              ) : (
-                <span className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-surface text-muted-foreground">
-                  <Utensils aria-hidden className="size-5" />
+    <>
+      <section className="flex flex-col gap-3">
+        <SectionTitle>Food today</SectionTitle>
+        <Panel className="flex flex-col gap-3.5">
+          {servedToday.length === 0 ? (
+            <p className="flex items-center gap-2.5 text-[13px] font-medium text-muted-2">
+              <Utensils aria-hidden className="size-4 shrink-0 text-brand" /> Your owner hasn’t added {DAY_LABEL[today]}’s menu yet.
+            </p>
+          ) : (
+            servedToday.map((m) => (
+              <div key={m} className="flex items-start gap-3">
+                {photosToday[m] ? (
+                  <a href={photosToday[m]} target="_blank" rel="noreferrer" className="block shrink-0 overflow-hidden rounded-xl border border-line">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- a remote photo from the owner's upload folder */}
+                    <img src={photosToday[m]} alt={`Today’s ${MEAL_LABEL[m].toLowerCase()}`} className="size-16 object-cover" loading="lazy" />
+                  </a>
+                ) : (
+                  <span className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-surface text-muted-foreground">
+                    <Utensils aria-hidden className="size-5" />
+                  </span>
+                )}
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="text-sm font-extrabold">{MEAL_LABEL[m]}</span>
+                    {meals[m]?.time && <span className="text-xs font-semibold text-muted-foreground">{meals[m].time}</span>}
+                  </span>
+                  <span className="text-[13px] leading-relaxed text-muted-2">{meals[m]?.items || "Photo added by your owner"}</span>
                 </span>
-              )}
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="text-sm font-extrabold">{MEAL_LABEL[m]}</span>
-                  {meals[m]?.time && <span className="text-xs font-semibold text-muted-foreground">{meals[m].time}</span>}
-                </span>
-                <span className="text-[13px] leading-relaxed text-muted-2">{meals[m]?.items || "Photo added by your owner"}</span>
-              </span>
-            </div>
-          ))
-        )}
-
-        {earlier.length > 0 && (
-          <div className="flex flex-col gap-2 border-t border-line pt-3.5">
-            <span className="text-xs font-semibold text-muted-foreground">Earlier this week</span>
-            <div className="flex gap-2.5 overflow-x-auto pb-1">
-              {earlier.flatMap((day) =>
-                MEALS.filter((m) => stay.foodPhotos[day][m]).map((m) => {
-                  const when = new Date(foodDayStart(day)).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
-                  return (
-                    <a key={`${day}-${m}`} href={stay.foodPhotos[day][m]} target="_blank" rel="noreferrer" className="flex w-24 shrink-0 flex-col gap-1 text-ink hover:text-ink">
-                      {/* eslint-disable-next-line @next/next/no-img-element -- a remote photo from the owner's upload folder */}
-                      <img src={stay.foodPhotos[day][m]} alt={`${MEAL_LABEL[m]} on ${when}`} className="size-24 rounded-xl border border-line object-cover" loading="lazy" />
-                      <span className="text-[11px] leading-tight font-bold">{MEAL_LABEL[m]}</span>
-                      <span className="text-[11px] leading-tight font-medium text-muted-foreground">{when}</span>
-                    </a>
-                  );
-                }),
-              )}
-            </div>
-          </div>
-        )}
-
-        {hasWeek && (
-          <div className="border-t border-line pt-3">
-            <button type="button" aria-expanded={week} onClick={() => setWeek((w) => !w)} className="flex w-full items-center justify-between gap-3 text-[13px] font-bold text-brand hover:text-brand-dark">
-              {week ? "Hide the week’s menu" : "See the week’s menu"}
-              <ChevronDown aria-hidden className={`size-4 transition-transform ${week ? "rotate-180" : ""}`} />
-            </button>
-            {week && (
-              <div className="mt-3 flex flex-col gap-3.5">
-                {MENU_DAYS.filter((d) => Object.keys(stay.foodMenu[d] ?? {}).length > 0).map((d) => (
-                  <div key={d} className="flex flex-col gap-1">
-                    <span className={`text-[13px] font-extrabold ${d === today ? "text-brand" : ""}`}>
-                      {DAY_LABEL[d]}
-                      {d === today ? " · today" : ""}
-                    </span>
-                    {MEALS.filter((m) => stay.foodMenu[d][m]).map((m) => (
-                      <span key={m} className="text-[13px] leading-relaxed text-muted-2">
-                        <span className="font-bold text-ink">{MEAL_LABEL[m]}</span>
-                        {stay.foodMenu[d][m].time ? ` (${stay.foodMenu[d][m].time})` : ""}: {stay.foodMenu[d][m].items}
-                      </span>
-                    ))}
-                  </div>
-                ))}
               </div>
-            )}
+            ))
+          )}
+
+          {earlier.length > 0 && (
+            <div className="flex flex-col gap-2 border-t border-line pt-3.5">
+              <span className="text-xs font-semibold text-muted-foreground">Earlier this week</span>
+              <div className="flex gap-2.5 overflow-x-auto pb-1">
+                {earlier.flatMap((day) =>
+                  MEALS.filter((m) => stay.foodPhotos[day][m]).map((m) => {
+                    const when = new Date(foodDayStart(day)).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+                    return (
+                      <a key={`${day}-${m}`} href={stay.foodPhotos[day][m]} target="_blank" rel="noreferrer" className="flex w-24 shrink-0 flex-col gap-1 text-ink hover:text-ink">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- a remote photo from the owner's upload folder */}
+                        <img src={stay.foodPhotos[day][m]} alt={`${MEAL_LABEL[m]} on ${when}`} className="size-24 rounded-xl border border-line object-cover" loading="lazy" />
+                        <span className="text-[11px] leading-tight font-bold">{MEAL_LABEL[m]}</span>
+                        <span className="text-[11px] leading-tight font-medium text-muted-foreground">{when}</span>
+                      </a>
+                    );
+                  }),
+                )}
+              </div>
+            </div>
+          )}
+        </Panel>
+      </section>
+      {hasWeek && <WeeklyMenu menu={stay.foodMenu} today={today} />}
+    </>
+  );
+}
+
+/**
+ * The week's menu as the app shows it: Mon to Sun chips, today picked first, and the picked day's
+ * meals in order, each with its time.
+ */
+function WeeklyMenu({ menu, today }: { menu: MyStay["foodMenu"]; today: string }) {
+  const [day, setDay] = useState(today);
+  const id = useId();
+  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  const meals = MEALS.filter((m) => menu[day]?.[m]);
+
+  /** Arrow keys, Home and End move between days, as in any tab list. */
+  const onKey = (e: React.KeyboardEvent, i: number) => {
+    const n = MENU_DAYS.length;
+    const to = e.key === "ArrowRight" ? (i + 1) % n : e.key === "ArrowLeft" ? (i - 1 + n) % n : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    setDay(MENU_DAYS[to]);
+    tabs.current[to]?.focus();
+  };
+
+  return (
+    <section className="flex flex-col gap-3">
+      <SectionTitle id={`${id}-title`}>Weekly menu</SectionTitle>
+      <div role="tablist" aria-labelledby={`${id}-title`} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 py-0.5">
+        {MENU_DAYS.map((d, i) => {
+          const on = d === day;
+          return (
+            <button
+              key={d}
+              ref={(el) => {
+                tabs.current[i] = el;
+              }}
+              type="button"
+              role="tab"
+              id={`${id}-${d}`}
+              aria-selected={on}
+              aria-controls={`${id}-panel`}
+              aria-label={d === today ? `${DAY_LABEL[d]}, today` : DAY_LABEL[d]}
+              tabIndex={on ? 0 : -1}
+              onClick={() => setDay(d)}
+              onKeyDown={(e) => onKey(e, i)}
+              className={`relative inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-bold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${on ? "border-brand bg-brand text-white" : "border-line bg-white text-ink hover:border-input"}`}
+            >
+              {DAY_SHORT[d]}
+              {d === today && <span aria-hidden className={`size-1.5 rounded-full ${on ? "bg-white" : "bg-brand"}`} />}
+            </button>
+          );
+        })}
+      </div>
+      <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${day}`} className="rounded-2xl bg-surface-2 p-3.5">
+        {meals.length === 0 ? (
+          <p className="text-[13px] font-medium text-muted-foreground">No meals listed for this day.</p>
+        ) : (
+          <div className="flex flex-col gap-2.5">
+            {meals.map((m) => (
+              <div key={m} className="flex items-start gap-2.5">
+                <span className="w-[82px] shrink-0 text-[13px] font-bold">{MEAL_LABEL[m]}</span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-[13px] leading-[1.4] font-medium break-words text-muted-2">{menu[day][m].items}</span>
+                  {menu[day][m].time && <span className="text-[11px] font-semibold text-muted-foreground">{menu[day][m].time}</span>}
+                </span>
+              </div>
+            ))}
           </div>
         )}
-      </Panel>
+      </div>
     </section>
   );
 }
@@ -438,7 +512,7 @@ function MoveOut({ stay, repo, now }: { stay: MyStay; repo: StayRepo; now: numbe
           <form onSubmit={give} className="mt-4 flex flex-col gap-4" noValidate>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="move-out-day">Last day here</Label>
-              <Input id="move-out-day" type="date" min={min} max={max} value={day} onChange={(e) => setDay(e.target.value)} required />
+              <DatePicker id="move-out-day" min={min} max={max} value={day} required className="h-[50px] w-full rounded-[14px] border-[1.5px] border-input bg-white px-3.5 text-base md:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15 outline-none" onChange={setDay} />
               <span className="text-xs font-medium text-muted-foreground">From tomorrow up to {MAX_NOTICE_DAYS_AHEAD} days ahead.</span>
             </div>
             {error && <ErrorNote>{error}</ErrorNote>}

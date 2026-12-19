@@ -26,6 +26,7 @@ const C = {
 /** The four all-time totals, each split into its parts, and each opening the page that lists them. */
 export function StatCards({ data }: { data: AdminOverview }) {
   const { listings, people, stays } = data;
+  const days = data.days ?? 7;
   const stats: Stat[] = [
     {
       href: "/listings",
@@ -66,9 +67,9 @@ export function StatCards({ data }: { data: AdminOverview }) {
       icon: UsersRound,
       total: people.users,
       slices: [
-        // Active: signed in during the last 7 days.
-        { label: "Active", value: people.signedIn7d, color: C.rented },
-        { label: "Inactive", value: less(people.users, people.signedIn7d), color: C.quiet },
+        // Active: signed in during the overview's period (7, 28 or 90 days).
+        { label: `Active ${days}d`, value: people.signedInInRange, color: C.rented },
+        { label: "Inactive", value: less(people.users, people.signedInInRange), color: C.quiet },
       ],
     },
   ];

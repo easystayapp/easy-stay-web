@@ -199,6 +199,15 @@ export const digitsOf = (s: string, max?: number) => {
   const d = s.replace(/[^0-9]/g, "");
   return max !== undefined && d.length > max ? d.slice(0, max) : d;
 };
+/**
+ * What a 10-digit mobile field keeps of its input: a pasted or autofilled "+91 98765 43210" or
+ * "09876543210" loses its country code or 0 (not its last digits); anything else is capped at ten.
+ */
+export const mobileDigits = (raw: string) => {
+  const d = digitsOf(raw);
+  if ((d.length === 12 && d.startsWith("91")) || (d.length === 11 && d.startsWith("0"))) return d.slice(d.length - 10);
+  return d.slice(0, 10);
+};
 export const lastTenDigits = (raw: string) => {
   const d = digitsOf(raw);
   return d.length > 10 ? d.slice(d.length - 10) : d;
@@ -398,8 +407,9 @@ export interface TenantInput {
 }
 export const tenantInputValid = (t: TenantInput) => t.name.trim() !== "" && lastTenDigits(t.phone).length === 10 && t.rent > 0;
 
-/** Days an invite code works. */
-export const INVITE_DAYS = 7;
+/** How long an invite code works: 24 hours from when it was made. */
+export const INVITE_HOURS = 24;
+export const INVITE_MS = INVITE_HOURS * 60 * 60 * 1000;
 export interface Invite {
   code: string;
   ownerId: string;

@@ -11,8 +11,10 @@ import { BuildingSelect, LiveNote, ROLE_LABEL } from "@/components/manage/premiu
 import { Problem, RupeeField, Table, Toolbar, buildingOptions, dateIN, fromDateInput, monthShort, phoneHref, rupees, td, toDateInput } from "@/components/manage/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { MAX_SALARY, STAFF_ROLES, type Staff, type StaffRole, advanceDue, salaryPayment, staffInputValid, staffMonths } from "@/lib/manage/premium";
+import { MAX_SALARY, STAFF_ROLES, type Staff, type StaffRole, advanceDue, salaryPayment, staffInputValid, staffMonths, staffPhoneValid } from "@/lib/manage/premium";
+import { appPhone, lastTenDigits, mobileDigits } from "@/lib/manage/models";
 import type { Dashboard } from "@/lib/manage/views";
+import { DatePicker } from "@/components/ui/date-picker";
 
 export default function StaffPage() {
   return (
@@ -102,7 +104,7 @@ function StaffRow({ s, place, locked, onEdit, onAdvance, onHistory }: { s: Staff
           <Pill>{ROLE_LABEL[s.role]}</Pill>
           {!working && <Pill tone="amber">Left {dateIN(s.leftAt!)}</Pill>}
         </span>
-        {s.phone ? <a href={phoneHref(s.phone)} className="block text-xs font-semibold whitespace-nowrap">{s.phone}</a> : <span className="block text-xs text-muted-2">No phone</span>}
+        {s.phone ? <a href={phoneHref(appPhone(s.phone))} className="block text-xs font-semibold whitespace-nowrap">{appPhone(s.phone)}</a> : <span className="block text-xs text-muted-2">No phone</span>}
       </td>
       <td className={td()}>
         {place}
@@ -217,7 +219,7 @@ function StaffCard({ s, place, locked, onEdit, onAdvance, onHistory }: { s: Staf
               {!working && <Pill tone="amber">Left {dateIN(s.leftAt!)}</Pill>}
             </span>
             <span className="mt-0.5 block text-xs text-muted-2">{place} · since {dateIN(s.joinedAt)}</span>
-            {s.phone ? <a href={phoneHref(s.phone)} className="block text-xs font-semibold whitespace-nowrap">{s.phone}</a> : <span className="block text-xs text-muted-2">No phone</span>}
+            {s.phone ? <a href={phoneHref(appPhone(s.phone))} className="block text-xs font-semibold whitespace-nowrap">{appPhone(s.phone)}</a> : <span className="block text-xs text-muted-2">No phone</span>}
           </span>
         </span>
         <span className="shrink-0 text-right">
@@ -268,7 +270,8 @@ function StaffDialog({ d, existing, startBuilding, onClose }: { d: Dashboard; ex
   const [buildingId, setBuildingId] = useState(existing?.buildingId ?? (startBuilding || d.buildings[0].building.id));
   const [name, setName] = useState(existing?.name ?? "");
   const [role, setRole] = useState<StaffRole>(existing?.role ?? "COOK");
-  const [phone, setPhone] = useState(existing?.phone ?? "");
+  // 10 digits, as the app saves them; an older number typed with +91 or spaces is cut down to its last ten.
+  const [phone, setPhone] = useState(existing ? lastTenDigits(existing.phone) : "");
   const [salary, setSalary] = useState<number | null>(existing?.salary ?? null);
   const [joined, setJoined] = useState(toDateInput(existing?.joinedAt ?? now));
   const b = d.buildings.find((x) => x.building.id === buildingId)?.building ?? null;
@@ -280,6 +283,7 @@ function StaffDialog({ d, existing, startBuilding, onClose }: { d: Dashboard; ex
     name: checked && name.trim() === "" ? "Enter their name." : undefined,
     salary: (salary ?? 0) > MAX_SALARY ? `A salary can be at most ${rupees(MAX_SALARY)}.` : checked && !((salary ?? 0) > 0) ? "Enter the monthly salary." : undefined,
     joined: day && day.getTime() > now ? "That day hasn’t come yet." : checked && !day ? "Choose the day they started." : undefined,
+    phone: checked && !staffPhoneValid(phone) ? `A mobile number has 10 digits; this has ${phone.length}.` : undefined,
   };
   const save = async () => {
     if (!b || !input || !valid) return refuse();
@@ -301,7 +305,11 @@ function StaffDialog({ d, existing, startBuilding, onClose }: { d: Dashboard; ex
   );
   const phoneField = (
     <Field label="Phone" optional>
-      <input className={`${field} tabular-nums`} type="tel" inputMode="tel" autoComplete="off" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} />
+      <span className="relative block">
+        <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm font-semibold text-muted-2" aria-hidden>+91</span>
+        <input className={`${field} pl-11 tabular-nums`} type="tel" inputMode="numeric" autoComplete="off" placeholder="10 digits" value={phone} onChange={(e) => setPhone(mobileDigits(e.target.value))} aria-invalid={!!errors.phone || undefined} />
+      </span>
+      <Problem>{errors.phone}</Problem>
     </Field>
   );
 
@@ -338,7 +346,7 @@ function StaffDialog({ d, existing, startBuilding, onClose }: { d: Dashboard; ex
             <Problem>{errors.salary}</Problem>
           </Field>
           <Field label="Working since">
-            <input type="date" className={field} value={joined} max={toDateInput(now)} onChange={(e) => setJoined(e.target.value)} aria-invalid={!!errors.joined || undefined} />
+            <DatePicker className={field} value={joined} max={toDateInput(now)} aria-invalid={!!errors.joined || undefined} onChange={setJoined} />
             <Problem>{errors.joined}</Problem>
           </Field>
         </div>

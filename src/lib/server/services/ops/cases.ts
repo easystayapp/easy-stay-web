@@ -10,6 +10,7 @@ import type { AuthUser } from "../../auth";
 import { PATHS, dataBackend, type Repositories } from "../../repositories";
 import { getAdminApp } from "../../firebase-admin";
 import { assertActive, audit, notify, patchMeta, requireAdmin } from "./guard";
+import { memoized } from "./memo";
 import { moderateListing } from "./verification";
 import { sendEvent } from "../events";
 
@@ -196,9 +197,20 @@ export async function listAudit(repos: Repositories, auth: AuthUser, opts: { tar
   return { items: rows, next: rows.length === 50 ? rows[rows.length - 1].at : null };
 }
 
-/** Dashboard counters. Each is one bounded query (capped at 100, shown as "100+"). */
-export async function adminStats(repos: Repositories, auth: AuthUser) {
+/** How long the queue counters are reused: the sidebar polls them, and every admin page shares one answer. */
+const STATS_TTL_MS = 30_000;
+
+/**
+ * Dashboard counters. Each is one bounded query (capped at 100, shown as "100+"). The same for
+ * every admin, so they are kept 30 seconds per instance and callers arriving together share one
+ * count; `fresh` (a recount right after an action) skips that.
+ */
+export async function adminStats(repos: Repositories, auth: AuthUser, { fresh = false }: { fresh?: boolean } = {}) {
   await requireAdmin(repos, auth);
+  return memoized("adminStats", STATS_TTL_MS, () => countQueues(repos), { fresh });
+}
+
+async function countQueues(repos: Repositories) {
   const now = Date.now();
   const [pending, open, ack] = await Promise.all([
     repos.docs(PATHS.verifications).query({ where: [["status", "==", "pending"]], limit: 100 }),

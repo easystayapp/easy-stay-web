@@ -1,10 +1,12 @@
 "use client";
 
 import { Check, ChevronLeft, ChevronRight, Copy, type LucideIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { adminFetch } from "@/lib/client/admin-api";
+import { ADMIN_IDLE, ADMIN_LOADING, createAdminCache } from "@/lib/client/admin-cache";
+import { firebaseAuth } from "@/lib/client/firebase";
 import { BarActions, useBarTitle } from "./shell/bar-title";
 
 /**
@@ -221,28 +223,51 @@ export function Segmented<T extends string>({
 
 export const field = "admin-field h-10 w-full rounded-xl px-3 text-sm text-ink outline-none transition-shadow placeholder:text-muted-2/70 focus:border-coral/60 focus:bg-white focus:ring-4 focus:ring-coral/15 aria-invalid:border-destructive";
 
-/** Loads GET /api/admin<path> and exposes reload + error. */
+/** The console's GET cache (src/lib/client/admin-cache.ts), shared by every useAdminGet. */
+const adminCache = createAdminCache((path) => adminFetch(path));
+let adminCacheWired = false;
+
+/** Once per tab: an action marks every kept answer stale, and another account signing in empties the cache. */
+function wireAdminCache() {
+  if (adminCacheWired || typeof window === "undefined") return;
+  adminCacheWired = true;
+  window.addEventListener(ADMIN_CHANGED, () => adminCache.markAllStale());
+  try {
+    let uid: string | null | undefined;
+    firebaseAuth().onAuthStateChanged((u) => {
+      const next = u?.uid ?? null;
+      if (uid !== undefined && next !== uid) adminCache.clear();
+      uid = next;
+    });
+  } catch {
+    // Firebase isn't configured: adminFetch fails anyway, and there is nothing to keep apart.
+  }
+}
+
+/**
+ * Loads GET /api/admin<path> and exposes reload + error. Answers are kept in memory for the tab:
+ * a page opened again shows its last data at once while it is fetched again in the background, two
+ * components asking for one path share one request, and `reload` (after an action) always fetches.
+ * While a new path loads, the previous path's data stays on screen, as it always has.
+ */
 export function useAdminGet<T>(path: string | null) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(!!path);
-  const load = useCallback(async () => {
-    if (!path) return;
-    setLoading(true);
-    try {
-      setData(await adminFetch<T>(path));
-      setError(null);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  }, [path]);
+  const subscribe = useCallback((cb: () => void) => (path ? adminCache.subscribe(path, cb) : () => {}), [path]);
+  const snap = useSyncExternalStore(
+    subscribe,
+    () => (path ? adminCache.snapshot<T>(path) : ADMIN_IDLE),
+    () => (path ? ADMIN_LOADING : ADMIN_IDLE),
+  );
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load();
-  }, [load]);
-  return { data, error, loading, reload: load };
+    wireAdminCache();
+    if (path) void adminCache.revalidate(path);
+  }, [path]);
+  const reload = useCallback(() => (path ? adminCache.revalidate(path, { force: true }) : Promise.resolve()), [path]);
+
+  // Keep the last data shown while another path loads (set during render, like usePaged, so nothing flashes).
+  const [shown, setShown] = useState<T | null>(null);
+  if (snap.data != null && snap.data !== shown) setShown(snap.data);
+  const data = snap.data ?? (path && snap.loading && !snap.error ? shown : null);
+  return { data, error: snap.error, loading: snap.loading, reload };
 }
 
 /** The time when the component first rendered: a pure stand-in for Date.now() during render. */

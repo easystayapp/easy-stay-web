@@ -2,62 +2,180 @@
 
 /* eslint-disable @next/next/no-img-element -- stay photos live on the Worker's storage host */
 import { BellRing, Camera, ChevronDown, Copy, KeyRound, PiggyBank, Trash2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CardHead, Field, Pill, field } from "@/components/admin/ui";
+import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/hooks/use-toast";
 import { MAX_DEDUCTION_REASON, MAX_PAUSE_DAYS, deducted, depositHeld, inviteIsOpen, pauseDay } from "@/lib/manage/extras";
-import { DAY_MS, type DepositRecord, type StayPhoto, type Tenancy, dueFor, isActive, isLinked, lastTenDigits, monthKey, monthLabel, unpaidMonths } from "@/lib/manage/models";
+import { DAY_MS, type DepositRecord, INVITE_HOURS, type Invite, type StayPhoto, type Tenancy, dueFor, isActive, isLinked, lastTenDigits, monthKey, monthLabel, spaceTitle, unpaidMonths } from "@/lib/manage/models";
+import { toDisplay } from "@/lib/manage/time-text";
+import { findUnit } from "@/lib/manage/views";
 import { uploadWorkerFile, useManage, useManageAction } from "./manage-context";
 import { RupeeField, dateIN, fromDateInput, rupees, toDateInput } from "./ui";
+import { DatePicker } from "@/components/ui/date-picker";
 
 const MAX_STAY_PHOTOS = 10;
 
-/** Whether the tenant uses the EasyStay app, and the 6-digit code that links them to this stay. */
-export function AppLinkCard({ t, place }: { t: Tenancy; place: string }) {
-  const { repo, invites, now } = useManage();
+/** Where the app is installed from (the app's AppConfig.shareUrl). */
+const APP_URL = "https://play.google.com/store/apps/details?id=com.easystay.easystay";
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+/** "20 Dec 2026, 3:45 PM": when an invite code stops working (it lasts a day, so the hour matters). */
+export const inviteUntil = (ms: number) => {
+  const d = new Date(ms);
+  return `${dateIN(ms)}, ${toDisplay(`${pad2(d.getHours())}:${pad2(d.getMinutes())}`)}`;
+};
+
+/** "PG name, Room 101, bed A": the stay a code links to, as the invite message names it. */
+function usePlace(t: Tenancy): string {
+  const { data } = useManage();
+  const u = data ? findUnit(data, t.unitId) : null;
+  return u ? `${u.building.name}, ${spaceTitle(u.unit, t.bed)}` : "";
+}
+
+/** The time now, looked at again once `at` passes (and when the tab wakes up, as its timers run late). */
+function useClockAt(at: number | null): number {
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (at === null) return;
+    const look = () => setClock(Date.now());
+    // setTimeout holds about 24 days at most; a code lasts 24 hours.
+    const timer = setTimeout(look, Math.min(Math.max(0, at - Date.now()) + 500, 2 ** 31 - 1));
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [at]);
+  return clock;
+}
+
+/**
+ * The tenant's invite code: `open` while one works, otherwise `expired`, the newest that ran out
+ * unused (offered again as "New code"). `make` hands back the open code or makes a new one, and
+ * clears the expired one away.
+ */
+function useInvite(t: Tenancy) {
+  const { repo, invites, now: joined } = useManage();
   const { busy, run } = useManageAction();
+  const unused = invites.filter((i) => i.tenancyId === t.id && i.usedBy === null).sort((a, b) => b.createdAt - a.createdAt);
+  // The dashboard's `now` moves only when data changes; a code runs out by the clock, so look again then.
+  const now = Math.max(joined, useClockAt(unused.find((i) => inviteIsOpen(i, joined))?.expiresAt ?? null));
+  const open = unused.find((i) => inviteIsOpen(i, now)) ?? null;
+  const expired = open ? null : (unused[0] ?? null);
+  const make = () =>
+    run(async () => {
+      await repo.inviteTenant(t, open ?? undefined);
+      if (expired) await repo.deleteInvite(expired.code).catch(() => {});
+    }, open ? undefined : `Invite code ready. It works once, for ${INVITE_HOURS} hours.`);
+  const withdraw = () => (open ? run(() => repo.deleteInvite(open.code), "Code withdrawn.") : Promise.resolve(false));
+  return { open, expired, busy, make, withdraw };
+}
+
+/** The message to send with a code, like the app's `S.inviteMessage`. */
+const inviteMessage = (t: Tenancy, place: string, invite: Invite) => {
+  const first = t.name.trim().split(" ")[0];
+  return `${first ? `Hi ${first}` : "Hi"}, your stay${place ? ` at ${place}` : ""} is on EasyStay. Install the app (${APP_URL}), open My Stay and enter this code to see your room, rent and payments: ${invite.code}\n\nThe code works once, until ${inviteUntil(invite.expiresAt)}.`;
+};
+
+/** The code, how long it works and the ways to pass it on; or the button that makes one. */
+export function InviteBody({ t }: { t: Tenancy }) {
+  const { open, expired, busy, make, withdraw } = useInvite(t);
+  const place = usePlace(t);
   const toast = useToast();
-  const invite = invites.find((i) => i.tenancyId === t.id && inviteIsOpen(i, now)) ?? null;
-  const message = invite ? `Your EasyStay code for ${place} is ${invite.code}. Open the EasyStay app, go to My Stay and enter it. It works once, until ${dateIN(invite.expiresAt)}.` : "";
-  const copy = async () => {
-    if (!invite) return;
-    await navigator.clipboard.writeText(invite.code).catch(() => {});
+  const digits = lastTenDigits(t.phone);
+  const copy = async (code: string) => {
+    await navigator.clipboard.writeText(code).catch(() => {});
     toast("Code copied.");
   };
 
+  if (isLinked(t)) return <p className="text-sm text-muted-2">{t.name} sees this stay in the app: rent due, Pay rent by UPI, the notice board, complaints and the food menu.</p>;
+  if (open) {
+    return (
+      <div className="space-y-3 text-sm">
+        <p className="text-muted-2">Give {t.name || "the tenant"} this code. They enter it under My Stay in the EasyStay app.</p>
+        <p className="flex flex-wrap items-center gap-3">
+          <span className="rounded-xl bg-ink/[0.05] px-4 py-2 font-mono text-2xl font-bold tracking-[0.3em] tabular-nums">{open.code}</span>
+          <span className="text-xs text-muted-2">Works once, for {INVITE_HOURS} hours: until {inviteUntil(open.expiresAt)}</span>
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="neutral" onClick={() => void copy(open.code)}><Copy aria-hidden /> Copy code</Button>
+          {digits.length === 10 && (
+            <a className={buttonClass("whatsapp", "sm")} target="_blank" rel="noreferrer" href={`https://wa.me/91${digits}?text=${encodeURIComponent(inviteMessage(t, place, open))}`}>
+              Send on WhatsApp
+            </a>
+          )}
+          <Button size="sm" variant="ghost" loading={busy} onClick={() => void withdraw()}>Withdraw code</Button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-3 text-sm">
+      {expired ? (
+        <p className="text-muted-2">The code <strong className="font-mono tabular-nums">{expired.code}</strong> ran out on {inviteUntil(expired.expiresAt)} without being used. Make a new one: it works once, for {INVITE_HOURS} hours.</p>
+      ) : (
+        <p className="text-muted-2">With the app, {t.name || "the tenant"} sees the rent due, pays by UPI, raises complaints and reads your notices. An invite code links their account to this stay. It works once, for {INVITE_HOURS} hours.</p>
+      )}
+      <Button size="sm" loading={busy} onClick={() => void make()}><KeyRound aria-hidden /> {expired ? "Make a new code" : "Make an invite code"}</Button>
+    </div>
+  );
+}
+
+/** Whether the tenant uses the EasyStay app, and the 6-digit code that links them to this stay. */
+export function AppLinkCard({ t }: { t: Tenancy }) {
   return (
     <section className="admin-card rounded-2xl">
       <CardHead title="EasyStay app" icon={KeyRound} right={isLinked(t) ? <Pill tone="blue">On the app</Pill> : <Pill>Not on the app</Pill>} />
-      <div className="space-y-3 p-4 text-sm">
-        {isLinked(t) ? (
-          <p className="text-muted-2">{t.name} sees this stay in the app: rent due, Pay rent by UPI, the notice board, complaints and the food menu.</p>
-        ) : invite ? (
-          <>
-            <p className="text-muted-2">Give {t.name} this code. They enter it under My Stay in the app.</p>
-            <p className="flex flex-wrap items-center gap-3">
-              <span className="rounded-xl bg-ink/[0.05] px-4 py-2 font-mono text-2xl font-bold tracking-[0.3em] tabular-nums">{invite.code}</span>
-              <span className="text-xs text-muted-2">Works once, until {dateIN(invite.expiresAt)}</span>
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="neutral" onClick={() => void copy()}><Copy aria-hidden /> Copy code</Button>
-              {t.phone && (
-                <a className="inline-flex h-9 items-center rounded-full border border-ink/10 bg-white/70 px-4 text-sm font-bold text-ink no-underline hover:bg-white" target="_blank" rel="noreferrer" href={`https://wa.me/${t.phone.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`}>
-                  Send on WhatsApp
-                </a>
-              )}
-              <Button size="sm" variant="ghost" loading={busy} onClick={() => void run(() => repo.deleteInvite(invite.code), "Code withdrawn.")}>Withdraw code</Button>
-            </div>
-          </>
-        ) : (
-          <>
-            <p className="text-muted-2">With the app, {t.name} sees the rent due, pays by UPI, raises complaints and reads your notices. An invite code links their account to this stay.</p>
-            <Button size="sm" loading={busy} onClick={() => void run(() => repo.inviteTenant(t), "Invite code ready.")}>Make an invite code</Button>
-          </>
-        )}
-      </div>
+      <div className="p-4"><InviteBody t={t} /></div>
     </section>
+  );
+}
+
+/** The code in a dialog, to pass on from a list or right after the tenant is added. */
+export function InviteCodeDialog({ t, onClose }: { t: Tenancy; onClose: () => void }) {
+  return (
+    <AppDialog open onClose={onClose} title={`Invite ${t.name.trim().split(" ")[0] || "the tenant"} to the EasyStay app`}>
+      <div className="mt-4"><InviteBody t={t} /></div>
+      <div className="mt-5 flex justify-end border-t border-ink/[0.07] pt-4">
+        <Button size="sm" variant="neutral" className="max-sm:flex-1" onClick={onClose}>Done</Button>
+      </div>
+    </AppDialog>
+  );
+}
+
+/**
+ * One line for a tenant row (the tenants list, a room's beds), as the app's room screen has it:
+ * "Code 123456 · valid till …" with Share, "Code expired" with New code, or Invite to the app.
+ * Nothing once they are on the app (the row's "On the app" pill says so) or after they moved out.
+ */
+export function InviteLink({ t }: { t: Tenancy }) {
+  const { open, expired, busy, make } = useInvite(t);
+  const [showing, setShowing] = useState(false);
+  if (isLinked(t) || !isActive(t)) return null;
+  const start = async () => {
+    if (await make()) setShowing(true);
+  };
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+      <KeyRound className="size-3.5 shrink-0 text-brand" aria-hidden />
+      {open ? (
+        <>
+          <span className="font-semibold text-muted-2">Code <span className="font-mono text-ink tabular-nums">{open.code}</span> · valid till {inviteUntil(open.expiresAt)}</span>
+          <Button size="xs" variant="text" onClick={() => setShowing(true)}>Share</Button>
+        </>
+      ) : expired ? (
+        <>
+          <span className="font-semibold text-muted-2">Code <span className="font-mono tabular-nums line-through">{expired.code}</span> expired</span>
+          <Button size="xs" variant="text" loading={busy} onClick={() => void start()}>New code</Button>
+        </>
+      ) : (
+        <Button size="xs" variant="text" loading={busy} onClick={() => void start()}>Invite to the EasyStay app</Button>
+      )}
+      {showing && <InviteCodeDialog t={t} onClose={() => setShowing(false)} />}
+    </span>
   );
 }
 
@@ -135,7 +253,7 @@ export function RemindersCard({ t }: { t: Tenancy }) {
               }}
             >
               <Field label="Pause until">
-                <input type="date" className={field} value={day} min={toDateInput(now + DAY_MS)} max={toDateInput(now + (MAX_PAUSE_DAYS + 1) * DAY_MS)} onChange={(e) => setDay(e.target.value)} />
+                <DatePicker className={field} value={day} min={toDateInput(now + DAY_MS)} max={toDateInput(now + (MAX_PAUSE_DAYS + 1) * DAY_MS)} onChange={setDay} />
               </Field>
               <Field label="Why" hint={onApp ? "Optional. The tenant promised a day, for example." : "Optional. EasyStay reminds you on that day."}>
                 <input className={field} maxLength={80} placeholder="Salary comes on the 20th" value={reason} onChange={(e) => setReason(e.target.value)} />

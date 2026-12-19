@@ -17,14 +17,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { api, errorMessage } from "@/lib/client/api";
 import { cx } from "@/lib/client/cx";
-import { formatPhone, formatVisit } from "@/lib/domain/format";
+import { formatPhone, formatVisit, upperMeridiem } from "@/lib/domain/format";
 import { MAX_MESSAGE_LENGTH, type Message } from "@/lib/domain/ops";
 import type { EnquiryAction, ThreadResponse } from "@/types/api";
+import { Dictation } from "@/components/ui/voice-button";
 
 const POLL_MS = 8_000;
 
 const time = (ms: number) =>
-  new Date(ms).toLocaleString("en-IN", { hour: "numeric", minute: "2-digit", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+  upperMeridiem(new Date(ms).toLocaleString("en-IN", { hour: "numeric", minute: "2-digit", day: "numeric", month: "short", timeZone: "Asia/Kolkata" }));
 
 function Bubble({ m, mine }: { m: Message; mine: boolean }) {
   if (m.side === "system") {
@@ -268,21 +269,23 @@ function Thread({ id }: { id: string }) {
             <p className="text-center text-sm font-semibold text-muted-foreground">This conversation is closed.</p>
           ) : (
             <form onSubmit={send} className="flex items-end gap-2">
-              <Textarea
-                aria-label="Message"
-                value={text}
-                maxLength={MAX_MESSAGE_LENGTH}
-                rows={1}
-                placeholder="Write a message"
-                onChange={(ev) => setText(ev.target.value)}
-                onKeyDown={(ev) => {
-                  if (ev.key === "Enter" && !ev.shiftKey) {
-                    ev.preventDefault();
-                    ev.currentTarget.form?.requestSubmit();
-                  }
-                }}
-                className="max-h-32 min-h-11 py-2.5"
-              />
+              <Dictation value={text} onChange={setText} maxLength={MAX_MESSAGE_LENGTH} className="min-w-0 flex-1">
+                <Textarea
+                  aria-label="Message"
+                  value={text}
+                  maxLength={MAX_MESSAGE_LENGTH}
+                  rows={1}
+                  placeholder="Write a message"
+                  onChange={(ev) => setText(ev.target.value)}
+                  onKeyDown={(ev) => {
+                    if (ev.key === "Enter" && !ev.shiftKey) {
+                      ev.preventDefault();
+                      ev.currentTarget.form?.requestSubmit();
+                    }
+                  }}
+                  className="max-h-32 min-h-11 py-2.5"
+                />
+              </Dictation>
               <Button type="submit" size="icon" aria-label="Send" loading={sending} disabled={!text.trim()}>
                 {!sending && <SendHorizontal aria-hidden className="size-5" />}
               </Button>

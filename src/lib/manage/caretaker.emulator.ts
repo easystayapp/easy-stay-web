@@ -199,8 +199,12 @@ describe("what a caretaker may do", () => {
 
   test("keeps the house info and the food menu", async () => {
     const b = await building();
-    await repo.saveHouseInfo(b, { wifiName: "LakeView", wifiPassword: "guest1234", gateTime: "", rules: "", contacts: [] });
+    await repo.saveHouseInfo(b, { wifis: [{ floor: null, name: "LakeView", password: "guest1234" }], gateTime: "", rules: "", contacts: [] });
     expect(await read(`buildings/${cared}/private/house`)).toMatchObject({ ownerId: owner, wifiName: "LakeView" });
+    // The most networks the rules take, each at its longest: a caretaker's write stays inside the rules' evaluation limit.
+    const most = Array.from({ length: 10 }, (_, i) => ({ floor: i, name: `${i}`.padEnd(64, "n"), password: "p".repeat(64) }));
+    await repo.saveHouseInfo(b, { wifis: most, gateTime: "", rules: "", contacts: [] });
+    expect((await read(`buildings/${cared}/private/house`))?.wifis).toEqual(most);
     const menu = { MON: { LUNCH: { items: "Dal, rice", time: "1 pm" } } };
     await repo.saveFoodMenu(b, menu);
     expect((await read(`buildings/${cared}`))?.foodMenu).toEqual(menu);
@@ -299,7 +303,7 @@ describe("when the owner's plan lapses", () => {
     await trialEnds(Date.now() - DAY_MS);
     const b = await building();
     await expect(tools.saveExpense(b, { unitId: null, category: "WATER", amount: 500, date: new Date(), note: "" })).rejects.toThrow(/plan it needs has ended/);
-    await repo.saveHouseInfo(b, { wifiName: "LakeView", wifiPassword: "guest5678", gateTime: "", rules: "", contacts: [] });
+    await repo.saveHouseInfo(b, { wifis: [{ floor: null, name: "LakeView", password: "guest5678" }], gateTime: "", rules: "", contacts: [] });
     await trialEnds(Date.now() + 30 * DAY_MS);
   });
 

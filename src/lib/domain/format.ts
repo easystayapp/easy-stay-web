@@ -70,3 +70,6 @@ export function formatVisit(ms: number): string {
   const time = d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).toUpperCase();
   return `${day} · ${time}`;
 }
+
+/** "12 Dec, 10:42 am" → "12 Dec, 10:42 AM": en-IN prints the meridiem in lower case; EasyStay shows AM/PM everywhere. */
+export const upperMeridiem = (s: string) => s.replace(/(\d)(\s?)([ap])\.?m\.?(?![a-z0-9])/gi, (_m, d: string, gap: string, x: string) => `${d}${gap}${x.toUpperCase()}M`);

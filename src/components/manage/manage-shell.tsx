@@ -16,13 +16,15 @@ import { useAuth } from "@/hooks/use-auth";
 import { complaintWaiting, visitNeedsAnswer } from "@/lib/manage/community";
 import { isActive as staying, monthKey, unpaidMonths } from "@/lib/manage/models";
 import type { Dashboard } from "@/lib/manage/views";
+import { stayEnded } from "@/lib/stay/stay";
 import type { Me } from "@/types/api";
 import { CaretakingPanel } from "./caretaking";
 import { ManageProvider, useManage } from "./manage-context";
 
 /** `owner`: only for someone with properties of their own (plans, visits, listings and owner settings aren't a caretaker's).
- * `whole`: a premium page that is closed entirely without a plan, not just read-only. */
-type NavItem = { href: string; label: string; icon: LucideIcon; premium?: boolean; whole?: boolean; owner?: boolean };
+ * `whole`: a premium page that is closed entirely without a plan, not just read-only.
+ * `notTenant`: not offered to a caretaker who lives somewhere as a tenant (as on the public site). */
+type NavItem = { href: string; label: string; icon: LucideIcon; premium?: boolean; whole?: boolean; owner?: boolean; notTenant?: boolean };
 const SECTIONS: { title?: string; items: NavItem[] }[] = [
   { items: [{ href: "/manage", label: "Overview", icon: LayoutDashboard }] },
   {
@@ -69,7 +71,7 @@ const SECTIONS: { title?: string; items: NavItem[] }[] = [
       { href: "/manage/settings", label: "Owner settings", icon: Settings, owner: true },
       { href: "/manage/notifications", label: "Notifications", icon: Bell },
       { href: "/manage/plans", label: "Plans", icon: BadgeCheck, owner: true },
-      { href: "/manage/caretaking", label: "Caretaker invites", icon: KeyRound },
+      { href: "/manage/caretaking", label: "Caretaker invites", icon: KeyRound, notTenant: true },
     ],
   },
 ];
@@ -159,7 +161,31 @@ function Admit({ me, children }: { me: Me; children: React.ReactNode }) {
   );
 }
 
+/**
+ * Whether `uid` lives somewhere as a tenant now (linked, no move-out recorded). The dashboard doesn't
+ * load My Stay otherwise, so this reads just the stay; false until it has loaded.
+ */
+function useLivingAsTenant(uid: string): boolean {
+  const [living, setLiving] = useState<{ uid: string; living: boolean } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    let stop: (() => void) | undefined;
+    void import("@/lib/stay/client").then(({ makeStayRepo }) => {
+      if (cancelled) return;
+      stop = makeStayRepo().observeStay(uid, (stay) => setLiving({ uid, living: stay !== null && !stayEnded(stay) }));
+    });
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, [uid]);
+  return living?.uid === uid && living.living;
+}
+
 function Frame({ me, children }: { me: Me; children: React.ReactNode }) {
+  const { isOwner } = useManage();
+  // Owners keep Caretaker invites: it is also where they see who looks after their places.
+  const tenantCaretaker = useLivingAsTenant(me.id) && !isOwner;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [barTitle, setBarTitle] = useState<BarTitle | null>(null);
   // Mounted only after sign-in on the client, so reading localStorage here can't mismatch the server render.
@@ -191,7 +217,7 @@ function Frame({ me, children }: { me: Me; children: React.ReactNode }) {
           <Brand compact={collapsed} />
           {!collapsed && <CollapseButton collapsed={false} onClick={toggle} />}
         </div>
-        <NavList compact={collapsed} path={path} className="min-h-0 flex-1 overflow-y-auto px-3 py-3 [scrollbar-width:thin]" />
+        <NavList compact={collapsed} path={path} tenant={tenantCaretaker} className="min-h-0 flex-1 overflow-y-auto px-3 py-3 [scrollbar-width:thin]" />
         <div className={`shrink-0 border-t border-white/70 ${collapsed ? "space-y-1 py-3" : "p-3"}`}>
           <AccountChip me={me} compact={collapsed} />
           {collapsed && <CollapseButton collapsed onClick={toggle} />}
@@ -221,7 +247,7 @@ function Frame({ me, children }: { me: Me; children: React.ReactNode }) {
                     <span className="sr-only">Close menu</span>
                   </DialogPrimitive.Close>
                 </div>
-                <NavList path={path} className="flex-1 overflow-y-auto px-3 py-4" />
+                <NavList path={path} tenant={tenantCaretaker} className="flex-1 overflow-y-auto px-3 py-4" />
                 <div className="border-t border-line p-3">
                   <AccountChip me={me} />
                 </div>
@@ -314,18 +340,19 @@ function useBadges(): Record<string, { text: string; urgent: boolean } | undefin
   };
 }
 
-function NavList({ path, compact = false, className = "" }: { path: string; compact?: boolean; className?: string }) {
+function NavList({ path, compact = false, tenant = false, className = "" }: { path: string; compact?: boolean; tenant?: boolean; className?: string }) {
   const badges = useBadges();
   const { premiumLocked, isOwner, data, scope } = useManage();
   const here = navPath(path, data);
+  const shown = (i: NavItem) => (isOwner || !i.owner) && !(tenant && i.notTenant);
   return (
     <nav aria-label="Manage" className={className}>
-      {SECTIONS.filter((s) => isOwner || s.items.some((i) => !i.owner)).map((section) => (
+      {SECTIONS.filter((s) => s.items.some(shown)).map((section) => (
         <div key={section.title ?? "home"} className="mb-3 last:mb-0">
           {section.title &&
             (compact ? <hr className="mx-3 mb-2 border-line" /> : <p className="px-3 pb-1.5 text-xs font-semibold text-muted-2">{section.title}</p>)}
           <ul className="space-y-0.5">
-            {section.items.filter((i) => isOwner || !i.owner).map(({ href, label, icon: Icon, premium, whole }) => {
+            {section.items.filter(shown).map(({ href, label, icon: Icon, premium, whole }) => {
               const active = isActive(here, href);
               const badge = badges[href];
               const locked = premium === true && premiumLocked && (whole === true || scope.cared.length === 0);

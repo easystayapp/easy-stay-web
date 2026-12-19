@@ -1,6 +1,6 @@
 "use client";
 
-import { PartyPopper } from "lucide-react";
+import { PartyPopper, Printer } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useCallback } from "react";
 import { AccountScreen, LoadNote, useLoaded } from "@/components/manage/account";
@@ -48,6 +48,7 @@ export default function Published() {
             <div className="mt-6 flex flex-wrap justify-center gap-2">
               <ButtonLink href="/manage/listings" size="sm">Go to my listings</ButtonLink>
               <ButtonLink href={`/properties/${p.id}`} size="sm" variant="neutral">View as seekers see it</ButtonLink>
+              <ButtonLink href={`/manage/listings/${p.id}/poster`} size="sm" variant="neutral"><Printer aria-hidden /> Print a poster</ButtonLink>
               <ButtonLink href="/manage/listings/new" size="sm" variant="ghost">Add another listing</ButtonLink>
             </div>
           </div>

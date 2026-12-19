@@ -427,28 +427,35 @@ export interface AdminAttention {
 }
 
 export interface AdminOverview {
-  /** When the counts were taken (ISO). They're cached for five minutes. */
+  /** When the counts were taken (ISO). They're cached for five minutes, per range. */
   generatedAt: string;
+  /** The period the windowed figures and the trend cover: the last 7, 28 or 90 India-time days. */
+  days: 7 | 28 | 90;
+  /** One trend point per day (7 and 28 days) or per week (90 days: 13 weeks, the last ending today). */
+  bucket: "day" | "week";
   attention: AdminAttention;
   /** The web queues stop counting at 100. */
   queuesCapped: boolean;
-  /** signedIn7d: lastSignInAt in the last 7 days (the app saves no join date). */
-  people: { users: Count; owners: Count; signedIn7d: Count; blocked: Count };
-  /** posted7d: publishedAt in the last 7 days, which a repost also sets. */
+  /** signedInInRange: lastSignInAt in the last `days` days (the app saves no join date). */
+  people: { users: Count; owners: Count; signedInInRange: Count; blocked: Count };
+  /** postedInRange: publishedAt in the last `days` days, which a repost also sets. */
   /** total: every listing, whatever its status. */
-  listings: { total: Count; live: Count; paused: Count; rented: Count; expired: Count; blocked: Count; posted7d: Count };
+  listings: { total: Count; live: Count; paused: Count; rented: Count; expired: Count; blocked: Count; postedInRange: Count };
   /** total: every stay ever added, current and moved out. */
   stays: { total: Count; current: Count; linked: Count };
   plans: { active: Count; trialsEndingThisMonth: Count };
   /** Listings per city by status, the most live first. name is what listings store in `city`. */
   cities: { id: string; label: string; name: string; total: Count; live: Count; rented: Count; paused: Count; expired: Count }[];
-  /** The last seven India-time days, oldest first; today is still running. */
+  /** One entry per `bucket`, oldest first; the last one runs to today and is still counting. */
   trend: AdminTrendDay[];
 }
 
+/** What the sidebar's queue badges need (GET /api/admin/overview/attention), without the rest of the overview. */
+export type AdminAttentionCounts = Pick<AdminOverview, "attention" | "queuesCapped" | "generatedAt">;
+
 /**
- * One day of the overview trend, each a count of documents whose date falls on that
- * India-time day:
+ * One point of the overview trend: a day, or a week (seven days from `day`) when the overview's
+ * bucket is "week". Each is a count of documents whose date falls inside it, in India time:
  *   listingsPosted   properties.publishedAt (a repost sets it again)
  *   tenantsAdded     tenancies.createdAt (when the owner added the tenant in the app)
  *   ownerRequests    users.ownerRequestedAt (kept after approval; a withdrawn request drops out)
@@ -459,6 +466,7 @@ export interface AdminOverview {
  *   reportsFiled     reports.createdAt
  */
 export interface AdminTrendDay {
+  /** The first India-time day the point covers, "YYYY-MM-DD". */
   day: string;
   listingsPosted: Count;
   tenantsAdded: Count;

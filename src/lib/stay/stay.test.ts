@@ -58,6 +58,7 @@ const stay = (t: Partial<Tenancy> = {}, months: RentMonth[] = [], over: Partial<
   placeName: "Sunrise PG",
   area: "Kondapur",
   spaceName: "Room 101 · Bed A",
+  floor: 1,
   ownerName: "Ravi Kumar",
   ownerPhone: "+919876500000",
   upiId: "ravi.kumar@okhdfc",
@@ -68,7 +69,7 @@ const stay = (t: Partial<Tenancy> = {}, months: RentMonth[] = [], over: Partial<
   foodPhotos: {},
   hasCaretaker: false,
   caretakers: {},
-  house: { wifiName: "", wifiPassword: "", gateTime: "", rules: "", contacts: [] },
+  house: { wifis: [], gateTime: "", rules: "", contacts: [] },
   location: null,
   ...over,
 });

@@ -27,7 +27,7 @@ export function SiteHeader() {
   const pathname = usePathname();
   const { ready, user, me } = useAuth();
   const ownerOn = !!me?.ownerToolsOn;
-  const { stay, living, loading: stayLoading } = useStay();
+  const { stay, living, caretaker, loading: stayLoading } = useStay();
   // Someone living in a place as a tenant isn't asked to list a property (and not while we don't know yet).
   const offerListing = !ownerOn && !living && !(user && stayLoading);
 
@@ -44,7 +44,8 @@ export function SiteHeader() {
               My listings
             </Link>
           )}
-          {ownerOn && (
+          {/* Caretakers manage the places they look after there too. */}
+          {(ownerOn || caretaker) && (
             <Link href="/manage" className={navLink(false)}>
               Manage properties
             </Link>

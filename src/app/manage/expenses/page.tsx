@@ -14,6 +14,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { monthKey, monthLabel, previousMonth, unitName } from "@/lib/manage/models";
 import { EXPENSE_CATEGORIES, type Expense, type ExpenseCategory, MAX_EXPENSE_AMOUNT, MAX_EXPENSE_NOTE, expenseInputValid, monthsOfYear, monthsUpTo, profitSummary } from "@/lib/manage/premium";
 import type { Dashboard } from "@/lib/manage/views";
+import { DatePicker } from "@/components/ui/date-picker";
 
 type Period = "month" | "last" | "quarter" | "year" | "lastYear" | "all";
 const PERIODS = [["month", "This month"], ["last", "Last month"], ["quarter", "3 months"], ["year", "This year"], ["lastYear", "Last year"], ["all", "All time"]] as const;
@@ -235,7 +236,7 @@ function ExpenseDialog({ d, existing, startBuilding, onClose }: { d: Dashboard; 
   );
   const dateField = (
     <Field label="Paid on">
-      <input type="date" className={field} value={date} max={toDateInput(now)} onChange={(e) => setDate(e.target.value)} aria-invalid={!!errors.date || undefined} />
+      <DatePicker className={field} value={date} max={toDateInput(now)} aria-invalid={!!errors.date || undefined} onChange={setDate} />
       <Problem>{errors.date}</Problem>
     </Field>
   );

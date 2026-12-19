@@ -11,12 +11,13 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { api, errorMessage } from "@/lib/client/api";
 import { cx } from "@/lib/client/cx";
-import { formatDate } from "@/lib/domain/format";
+import { formatDate, upperMeridiem } from "@/lib/domain/format";
 import { CASE_STATUS_LABEL, REPORT_REASONS, REPORT_REASON_LABEL, type ReportReason } from "@/lib/domain/ops";
 import type { MyCase } from "@/types/api";
+import { Dictation } from "@/components/ui/voice-button";
 
 const when = (ms: number) =>
-  new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+  upperMeridiem(new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }));
 
 const isPast = (ms: number, now = Date.now()) => now > ms;
 
@@ -116,7 +117,9 @@ export function GrievanceDialog({ onClose, onFiled }: { onClose: () => void; onF
         </RadioGroup>
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-d`} className="text-sm font-extrabold">What happened?</Label>
-          <Textarea id={`${id}-d`} value={details} maxLength={1000} onChange={(e) => setDetails(e.target.value)} className="min-h-24" />
+          <Dictation value={details} onChange={setDetails} maxLength={1000}>
+            <Textarea id={`${id}-d`} value={details} maxLength={1000} onChange={(e) => setDetails(e.target.value)} className="min-h-24" />
+          </Dictation>
         </div>
         {error && <ErrorNote>{error}</ErrorNote>}
         <Button size="lg" block loading={busy} onClick={submit}>Submit grievance</Button>

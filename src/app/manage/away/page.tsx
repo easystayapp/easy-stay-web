@@ -10,6 +10,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { type AwayPeriod, type MealSkip, dayKey, dayKeyOf, dayStart, placeDay } from "@/lib/manage/community";
 import { DAY_MS } from "@/lib/manage/models";
 import type { Dashboard } from "@/lib/manage/views";
+import { DatePicker } from "@/components/ui/date-picker";
 
 const MEAL_LABEL: Record<string, string> = { BREAKFAST: "Breakfast", LUNCH: "Lunch", SNACKS: "Snacks", DINNER: "Dinner" };
 const arrow = "flex size-9 items-center justify-center rounded-full text-ink hover:bg-white/70 disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-brand";
@@ -74,15 +75,15 @@ function Day({ d }: { d: Dashboard }) {
         </div>
         <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
           {/* Straight to a day, within the same week back and two weeks ahead the arrows reach. A day outside that is ignored. */}
-          <input
-            type="date"
+          <DatePicker
             aria-label="Day"
-            className={`${field} max-sm:flex-1 sm:w-44`}
+            required
+            className={`${field} max-sm:flex-1 sm:w-52`}
             value={toInput(day)}
             min={toInput(first)}
             max={toInput(last)}
-            onChange={(e) => {
-              const key = fromInput(e.target.value);
+            onChange={(v) => {
+              const key = fromInput(v);
               if (key !== null && key >= first && key <= last) setDay(key);
             }}
           />

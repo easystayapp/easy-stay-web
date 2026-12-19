@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { MAX_MENU_TIME } from "./extras";
-import { MAX_GATE_NOTE, formatGate, formatRange, parseDisplay, parseGate, parseRange, toDisplay } from "./time-text";
+import { CLOCK_HOURS, CLOCK_MINUTES, MAX_GATE_NOTE, NO_TIME, formatGate, formatRange, joinTime, minuteOptions, parseDisplay, parseGate, parseRange, splitTime, toDisplay } from "./time-text";
 
 describe("a picked time as text", () => {
   test("a picker's value reads as a 12-hour time", () => {
@@ -84,5 +84,41 @@ describe("the gate's closing time", () => {
     expect(parseGate("Gate closes 10:30 pm")).toBeNull();
     expect(parseGate("Gate closes 11 PM, ring the warden after")).toBeNull();
     expect(parseGate("")).toBeNull();
+  });
+});
+
+describe("the 12-hour picker", () => {
+  test("a picker's value splits into hour, minutes and AM or PM", () => {
+    expect(splitTime("08:05")).toEqual({ hour: "8", minute: "05", period: "AM" });
+    expect(splitTime("00:30")).toEqual({ hour: "12", minute: "30", period: "AM" });
+    expect(splitTime("12:00")).toEqual({ hour: "12", minute: "00", period: "PM" });
+    expect(splitTime("22:45")).toEqual({ hour: "10", minute: "45", period: "PM" });
+    expect(splitTime("")).toEqual(NO_TIME);
+    expect(splitTime("8:00 AM")).toEqual(NO_TIME);
+  });
+
+  test("the parts join back only once all three are picked", () => {
+    expect(joinTime({ hour: "8", minute: "05", period: "AM" })).toBe("08:05");
+    expect(joinTime({ hour: "12", minute: "00", period: "AM" })).toBe("00:00");
+    expect(joinTime({ hour: "12", minute: "15", period: "PM" })).toBe("12:15");
+    expect(joinTime({ hour: "7", minute: "30", period: "PM" })).toBe("19:30");
+    expect(joinTime({ hour: "8", minute: "00", period: "" })).toBe("");
+    expect(joinTime({ hour: "", minute: "00", period: "PM" })).toBe("");
+    expect(joinTime({ hour: "8", minute: "", period: "PM" })).toBe("");
+    expect(joinTime({ hour: "13", minute: "00", period: "PM" })).toBe("");
+  });
+
+  test("every minute of the day survives the round trip", () => {
+    for (let m = 0; m < 24 * 60; m++) {
+      const value = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+      expect(joinTime(splitTime(value))).toBe(value);
+    }
+  });
+
+  test("minutes come every 5, keeping a saved minute that isn't on one", () => {
+    expect(CLOCK_HOURS).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]);
+    expect(minuteOptions("")).toEqual(CLOCK_MINUTES);
+    expect(minuteOptions("30")).toEqual(CLOCK_MINUTES);
+    expect(minuteOptions("07")).toEqual(["00", "05", "07", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55"]);
   });
 });

@@ -2,7 +2,7 @@
  * Times the owner sets for a place: a meal's time (buildings.foodMenu[DAY][MEAL].time, up to 20
  * characters) and when the gate closes (house.gateTime, up to 60). The app shows these as written
  * and reads no time out of them, so they stay display text: "8:00 AM", "8:00 AM – 9:30 AM",
- * "10:30 PM · ring the warden after". These helpers turn a time picker's "HH:MM" into that text
+ * "10:30 PM · ring the warden after". These helpers turn a time picker's "HH:MM" (24-hour) into that text
  * and back, and read what people typed before there were pickers ("8–9:30 am", "8.30 pm").
  */
 
@@ -104,3 +104,36 @@ export function parseGate(text: string): { time: string; note: string } | null {
 
 /** The note is kept as typed (a space at its end included), so it can be edited a letter at a time; saving trims it. */
 export const formatGate = (time: string, note: string) => (note.trim() === "" ? toDisplay(time) : `${toDisplay(time)}${GATE_NOTE}${note}`);
+
+// ───────────── The 12-hour picker ─────────────
+
+export type Period = "AM" | "PM";
+/** What the picker shows: hour "1"–"12", minutes "00"–"59", AM or PM. An empty part is not picked yet. */
+export interface ClockParts {
+  hour: string;
+  minute: string;
+  period: Period | "";
+}
+
+export const CLOCK_HOURS = Array.from({ length: 12 }, (_, i) => String(i + 1));
+/** Minutes offered, every 5. A saved time off the 5s ("8:07 AM") is still shown: see `minuteOptions`. */
+export const CLOCK_MINUTES = Array.from({ length: 12 }, (_, i) => pad(i * 5));
+export const NO_TIME: ClockParts = { hour: "", minute: "", period: "" };
+
+/** "20:30" → 8, "30", PM. Nothing picked for anything that isn't a picker's HH:MM. */
+export function splitTime(value: string): ClockParts {
+  const m = HHMM.exec(value);
+  if (!m) return NO_TIME;
+  const h = Number(m[1]);
+  return { hour: String(h % 12 === 0 ? 12 : h % 12), minute: m[2], period: h < 12 ? "AM" : "PM" };
+}
+
+/** 8, "30", PM → "20:30"; 12 AM is "00:…". Empty until every part is picked. */
+export function joinTime({ hour, minute, period }: ClockParts): string {
+  const h = Number(hour);
+  if (!period || !/^\d{1,2}$/.test(hour) || h < 1 || h > 12 || !/^[0-5]\d$/.test(minute)) return "";
+  return `${pad((h % 12) + (period === "PM" ? 12 : 0))}:${minute}`;
+}
+
+/** The 5-minute steps, with the picked minute among them when it isn't on one. */
+export const minuteOptions = (minute: string) => (minute === "" || CLOCK_MINUTES.includes(minute) ? CLOCK_MINUTES : [...CLOCK_MINUTES, minute].sort());

@@ -9,6 +9,7 @@ import { FeaturedCarousel } from "@/components/property/featured-carousel";
 import { PropertyCard } from "@/components/property/property-card";
 import { LocalityCombobox } from "@/components/search/locality-combobox";
 import { useAuth } from "@/hooks/use-auth";
+import { useStay } from "@/components/stay/stay-provider";
 import { useCity } from "@/hooks/use-city";
 import { ButtonLink } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -70,6 +71,9 @@ export function HomeView() {
   const { cities, home } = useCatalog();
   const { city, setCity } = useCity();
   const { me } = useAuth();
+  const { living, loading: stayLoading } = useStay();
+  // Someone living in a place as a tenant isn't asked to list a property (and not while we don't know yet), as in the header.
+  const pitchOwners = !!me?.ownerToolsOn || !(living || (!!me && stayLoading));
   const [items, setItems] = useState<Card[] | null>(null);
   const [featured, setFeatured] = useState<FeaturedStay[] | null>(null);
   const [topRated, setTopRated] = useState<Card[] | null>(null);
@@ -428,47 +432,49 @@ export function HomeView() {
         </ol>
       </Reveal>
 
-      <Reveal aria-label="For property owners" className="container-page pt-14 md:pt-16">
-        <div className="grid gap-8 rounded-[28px] bg-blush p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-center lg:gap-12 lg:p-10">
-          <div className="flex flex-col gap-5">
-            <span className="text-[11px] font-extrabold tracking-[0.14em] text-brand uppercase">For property owners</span>
-            <h2 className="text-[26px] leading-tight font-extrabold tracking-tight md:text-[32px]">
-              Own a PG, room or flat? Fill it faster.
-            </h2>
-            <p className="max-w-md text-[15px] leading-relaxed text-muted-2">
-              Reach people looking in your area right now, and talk to them directly. Listing takes about 2 minutes.
-            </p>
-            <ol className="flex flex-wrap gap-2" aria-label="How to list">
-              {OWNER_STEPS.map((step, i) => (
-                <li key={step} className="flex items-center gap-2 rounded-full bg-white py-1.5 pr-3.5 pl-1.5 text-[13px] font-bold shadow-[var(--shadow-card)]">
-                  <span className="flex size-6 items-center justify-center rounded-full bg-brand text-xs font-extrabold text-white">{i + 1}</span>
-                  {step}
+      {pitchOwners && (
+        <Reveal aria-label="For property owners" className="container-page pt-14 md:pt-16">
+          <div className="grid gap-8 rounded-[28px] bg-blush p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-center lg:gap-12 lg:p-10">
+            <div className="flex flex-col gap-5">
+              <span className="text-[11px] font-extrabold tracking-[0.14em] text-brand uppercase">For property owners</span>
+              <h2 className="text-[26px] leading-tight font-extrabold tracking-tight md:text-[32px]">
+                Own a PG, room or flat? Fill it faster.
+              </h2>
+              <p className="max-w-md text-[15px] leading-relaxed text-muted-2">
+                Reach people looking in your area right now, and talk to them directly. Listing takes about 2 minutes.
+              </p>
+              <ol className="flex flex-wrap gap-2" aria-label="How to list">
+                {OWNER_STEPS.map((step, i) => (
+                  <li key={step} className="flex items-center gap-2 rounded-full bg-white py-1.5 pr-3.5 pl-1.5 text-[13px] font-bold shadow-[var(--shadow-card)]">
+                    <span className="flex size-6 items-center justify-center rounded-full bg-brand text-xs font-extrabold text-white">{i + 1}</span>
+                    {step}
+                  </li>
+                ))}
+              </ol>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-3 pt-1">
+                <ButtonLink href={me?.ownerToolsOn ? "/manage/listings/new" : "/owner"} size="lg">
+                  List your property
+                </ButtonLink>
+                <Link href="/help" className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-dark hover:text-brand">
+                  How listing works
+                  <ArrowRight aria-hidden className="size-4" />
+                </Link>
+              </div>
+            </div>
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {OWNER_BENEFITS.map(({ icon: Icon, title, body }) => (
+                <li key={title} className="flex flex-col gap-2.5 rounded-[20px] bg-white p-5 shadow-[var(--shadow-card)]">
+                  <span className="flex size-10 items-center justify-center rounded-xl bg-blush text-brand">
+                    <Icon aria-hidden className="size-5" />
+                  </span>
+                  <span className="text-[15px] font-extrabold">{title}</span>
+                  <span className="text-[13px] leading-relaxed text-muted-foreground">{body}</span>
                 </li>
               ))}
-            </ol>
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-3 pt-1">
-              <ButtonLink href={me?.ownerToolsOn ? "/manage/listings/new" : "/owner"} size="lg">
-                List your property
-              </ButtonLink>
-              <Link href="/help" className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-dark hover:text-brand">
-                How listing works
-                <ArrowRight aria-hidden className="size-4" />
-              </Link>
-            </div>
+            </ul>
           </div>
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {OWNER_BENEFITS.map(({ icon: Icon, title, body }) => (
-              <li key={title} className="flex flex-col gap-2.5 rounded-[20px] bg-white p-5 shadow-[var(--shadow-card)]">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-blush text-brand">
-                  <Icon aria-hidden className="size-5" />
-                </span>
-                <span className="text-[15px] font-extrabold">{title}</span>
-                <span className="text-[13px] leading-relaxed text-muted-foreground">{body}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </Reveal>
+        </Reveal>
+      )}
 
       {home.faqs.length > 0 && (
         <Reveal className="container-page pt-14 md:pt-16">
@@ -509,19 +515,21 @@ export function HomeView() {
         </Reveal>
       )}
 
-      <Reveal className="container-page py-14 md:py-16">
-        <div className="flex flex-wrap items-center justify-between gap-6 rounded-[28px] bg-ink p-8 text-white md:p-10">
-          <div className="flex flex-[1_1_420px] flex-col gap-2">
-            <span className="text-[26px] font-extrabold tracking-tight md:text-[28px]">Own a PG, room or flat?</span>
-            <span className="text-base leading-normal text-[#D9D2D4]">
-              Turn on owner tools on your account and list in about 2 minutes. Free 15-day listings, repost in one click.
-            </span>
+      {pitchOwners && (
+        <Reveal className="container-page py-14 md:py-16">
+          <div className="flex flex-wrap items-center justify-between gap-6 rounded-[28px] bg-ink p-8 text-white md:p-10">
+            <div className="flex flex-[1_1_420px] flex-col gap-2">
+              <span className="text-[26px] font-extrabold tracking-tight md:text-[28px]">Own a PG, room or flat?</span>
+              <span className="text-base leading-normal text-[#D9D2D4]">
+                Turn on owner tools on your account and list in about 2 minutes. Free 15-day listings, repost in one click.
+              </span>
+            </div>
+            <ButtonLink href={me?.ownerToolsOn ? "/manage/listings/new" : "/owner"} variant="coral" size="lg" className="text-base">
+              List your property
+            </ButtonLink>
           </div>
-          <ButtonLink href={me?.ownerToolsOn ? "/manage/listings/new" : "/owner"} variant="coral" size="lg" className="text-base">
-            List your property
-          </ButtonLink>
-        </div>
-      </Reveal>
+        </Reveal>
+      )}
     </>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, BedDouble, Megaphone, Plus } from "lucide-react";
+import { Bell, BedDouble, Megaphone, Plus, Printer } from "lucide-react";
 import Link from "next/link";
 import { CardHead, EmptyState, Segmented } from "@/components/admin/ui";
 import { AccountScreen, LoadNote, useLoaded } from "@/components/manage/account";
@@ -184,11 +184,20 @@ function Body() {
 function RowActions({ l, actions, size = "sm" }: { l: OwnerListing; actions: ReturnType<typeof useListingActions>; size?: "sm" | "xs" }) {
   // A row's one main action is soft in the table and solid in a phone's block; the rest are neutral.
   const main = size === "xs" ? "soft" : "primary";
+  // Only a live listing gets one: its QR code would open a page seekers cannot use.
+  const poster = l.status === "active" && !l.adminBlockReason && (
+    <ButtonLink href={`/manage/listings/${l.id}/poster`} size={size} variant="neutral" title="Print an A4 poster with a QR code to this listing">
+      <Printer aria-hidden /> Poster
+    </ButtonLink>
+  );
   if (l.managedInApp) {
     return (
-      <ButtonLink href="/manage/rooms" size={size} variant="neutral" title="This listing follows a room: it is changed from Rooms & beds">
-        <BedDouble aria-hidden /> Manage in Rooms & beds
-      </ButtonLink>
+      <>
+        <ButtonLink href="/manage/rooms" size={size} variant="neutral" title="This listing follows a room: it is changed from Rooms & beds">
+          <BedDouble aria-hidden /> Manage in Rooms & beds
+        </ButtonLink>
+        {poster}
+      </>
     );
   }
   const edit = <ButtonLink href={`/manage/listings/${l.id}/edit`} size={size} variant="neutral">Edit</ButtonLink>;
@@ -205,7 +214,7 @@ function RowActions({ l, actions, size = "sm" }: { l: OwnerListing; actions: Ret
       </>
     );
   }
-  if (l.status === "active") return <>{edit}{pause}{rented}</>;
+  if (l.status === "active") return <>{edit}{poster}{pause}{rented}</>;
   if (l.status === "paused") {
     return (
       <>

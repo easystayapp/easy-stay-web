@@ -14,6 +14,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { DAY_MS, unitName } from "@/lib/manage/models";
 import { ITEM_KINDS, type InventoryItem, type ItemKind, MAX_EXPENSE_AMOUNT, SERVICE_INTERVALS, itemInputValid, nextServiceAt, serviceDueWithin } from "@/lib/manage/premium";
 import type { BuildingView, Dashboard } from "@/lib/manage/views";
+import { DatePicker } from "@/components/ui/date-picker";
 
 const INTERVAL_LABEL: Record<number, string> = { 0: "No service needed", 90: "Every 3 months", 182: "Every 6 months", 365: "Once a year" };
 const itemTitle = (i: InventoryItem) => `${ITEM_LABEL[i.kind]}${i.name ? ` · ${i.name}` : ""}`;
@@ -309,7 +310,7 @@ function ItemDialog({ d, existing, startBuilding, onClose }: { d: Dashboard; exi
           </Field>
           {every > 0 ? (
             <Field label="Last serviced" optional hint={lastProblem ? undefined : "Left empty, the first service counts from today."}>
-              <input type="date" className={field} value={last} max={toDateInput(now)} onChange={(e) => setLast(e.target.value)} aria-invalid={!!lastProblem || undefined} />
+              <DatePicker className={field} value={last} max={toDateInput(now)} aria-invalid={!!lastProblem || undefined} onChange={setLast} />
               <Problem>{lastProblem}</Problem>
             </Field>
           ) : (

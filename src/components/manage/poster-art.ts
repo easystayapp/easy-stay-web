@@ -1,0 +1,367 @@
+/**
+ * The listing poster: one A4 page drawn as SVG (1 unit = 1 mm), so the preview, the printed page,
+ * the PDF and the PNG are all the same picture. Pure: text is measured by the caller, so this
+ * runs the same in the browser and in tests.
+ */
+import qrcode from "qrcode-generator";
+import { AMENITY_LABEL, SHARING_LABEL } from "@/lib/domain/catalog";
+import type { Amenity, Furnishing, Gender, PropertyType, SharingOption } from "@/lib/domain/types";
+
+/** Width in mm of `text` set at `size` mm in Plus Jakarta Sans of `weight`. */
+export type Measure = (text: string, weight: number, size: number) => number;
+
+export type PosterIcon = "bed" | "people" | "food" | "wifi" | "ac" | "parking" | "bath" | "sofa";
+export interface PosterChip {
+  icon: PosterIcon;
+  label: string;
+}
+
+export interface PosterSpec {
+  headline: string;
+  title: string;
+  /** "Koramangala, Bengaluru". */
+  place: string;
+  /** Null hides the rent. */
+  rent: number | null;
+  /** "from ₹X" rather than "₹X": a PG's rent differs by room. */
+  rentFrom: boolean;
+  chips: PosterChip[];
+  /** The public listing page the QR codes open. */
+  url: string;
+  /** Printed as typed; empty prints none. */
+  phone: string;
+  /** A strip of tear-off slips along the bottom, each with a small QR code. */
+  tabs: boolean;
+  /** An outlined headline board instead of a solid one. */
+  inkSaver: boolean;
+}
+
+/** The listing facts a poster is made from (an owner's listing card has them all). */
+export interface PosterListing {
+  title: string;
+  type: PropertyType;
+  sharing: SharingOption;
+  rent: number;
+  locality: string;
+  city: string;
+  availableFor: Gender;
+  furnishing: Furnishing | null;
+  food: boolean;
+  amenities: Amenity[];
+}
+
+const WHO: Record<Gender, string> = { female: "Women only", male: "Men only", anyone: "Open to all" };
+const AMENITY_ICON: Record<Amenity, PosterIcon> = { wifi: "wifi", ac: "ac", parking: "parking", attached_bath: "bath" };
+
+/** What the listing offers, most useful first: what you get, who it is for, then comforts. */
+export function posterChips(l: PosterListing): PosterChip[] {
+  const chips: PosterChip[] = [{ icon: "bed", label: SHARING_LABEL[l.sharing] }];
+  if (l.type === "pg" || l.availableFor !== "anyone") chips.push({ icon: "people", label: WHO[l.availableFor] });
+  if (l.food) chips.push({ icon: "food", label: "Food included" });
+  for (const a of l.amenities) chips.push({ icon: AMENITY_ICON[a], label: AMENITY_LABEL[a] });
+  if (l.furnishing === "furnished") chips.push({ icon: "sofa", label: "Furnished" });
+  if (l.furnishing === "semi") chips.push({ icon: "sofa", label: "Semi-furnished" });
+  return chips;
+}
+
+/** Headlines that suit the listing, the first being the default. */
+export function posterHeadlines(l: Pick<PosterListing, "type" | "sharing" | "availableFor">): string[] {
+  if (l.type === "pg") {
+    const forWho = l.availableFor === "female" ? "PG for women" : l.availableFor === "male" ? "PG for men" : "PG for everyone";
+    return [forWho, "Rooms available", "Beds available", "To let"];
+  }
+  if (l.type === "flat") return [`${SHARING_LABEL[l.sharing]} for rent`, "Flat for rent", "To let"];
+  return ["Room for rent", "Rooms available", "To let"];
+}
+
+export const HEADLINE_MAX = 32;
+export const PHONE_MAX = 24;
+
+/* ------------------------------------------------------------------ drawing */
+
+const INK = "#1e1b1f";
+const MUTED = "#4f4a50";
+const BRAND = "#d62843";
+const BRAND_DARK = "#a81e33";
+const PAGE_W = 210;
+const PAGE_H = 297;
+/** Kept clear of the edge: most printers cannot print the last few millimetres. */
+const M = 12;
+const W = PAGE_W - 2 * M;
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const n = (v: number) => String(Math.round(v * 100) / 100);
+const rupees = (v: number) => `₹${new Intl.NumberFormat("en-IN").format(v)}`;
+
+/** Lucide icons (ISC), on their 24-unit grid. */
+const ICON: Record<PosterIcon | "phone" | "scissors", string> = {
+  bed: '<path d="M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8"/><path d="M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4"/><path d="M12 4v6"/><path d="M2 18h20"/>',
+  people: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/>',
+  food: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
+  wifi: '<path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/>',
+  ac: '<path d="m10 20-1.25-2.5L6 18"/><path d="M10 4 8.75 6.5 6 6"/><path d="m14 20 1.25-2.5L18 18"/><path d="m14 4 1.25 2.5L18 6"/><path d="m17 21-3-6h-4"/><path d="m17 3-3 6 1.5 3"/><path d="M2 12h6.5L10 9"/><path d="m20 10-1.5 2 1.5 2"/><path d="M22 12h-6.5L14 15"/><path d="m4 10 1.5 2L4 14"/><path d="m7 21 3-6-1.5-3"/><path d="m7 3 3 6h4"/>',
+  parking: '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
+  bath: '<path d="M10 4 8 6"/><path d="M17 19v2"/><path d="M2 12h20"/><path d="M7 19v2"/><path d="M9 5 7.621 3.621A2.121 2.121 0 0 0 4 5v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>',
+  sofa: '<path d="M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3"/><path d="M2 16a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z"/><path d="M4 18v2"/><path d="M20 18v2"/><path d="M12 4v9"/>',
+  phone: '<path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/>',
+  scissors: '<circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/>',
+};
+const icon = (name: keyof typeof ICON, x: number, y: number, size: number, color: string, stroke = 2) =>
+  `<g transform="translate(${n(x)} ${n(y)}) scale(${n(size / 24)})" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round">${ICON[name]}</g>`;
+
+/** The EasyStay mark (the four capsules of the logo), `h` mm tall with its top-left at x, y. */
+const MARK_BOX = { x: 30, y: -2, w: 152, h: 134 };
+function mark(x: number, y: number, h: number, mono?: string) {
+  const w = (h * MARK_BOX.w) / MARK_BOX.h;
+  const f = (grad: string, solid: string) => (mono ? `fill="${mono}"` : `fill="${grad ? `url(#${grad})` : solid}"`);
+  return `<svg x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" viewBox="${MARK_BOX.x} ${MARK_BOX.y} ${MARK_BOX.w} ${MARK_BOX.h}">
+    <rect x="101.029" width="32" height="88.3775" rx="16" transform="rotate(31 101.029 0)" ${f("es-mark-a", "")}/>
+    <rect x="126.168" y="42.9216" width="32" height="82.1226" rx="16" transform="rotate(31 126.168 42.9216)" ${f("es-mark-b", "")}/>
+    <rect x="150.481" y="85.9469" width="32" height="32" rx="16" transform="rotate(31 150.481 85.9469)" ${f("", "#FF2A56")}/>
+    <rect x="50.4812" y="85.9469" width="32" height="32" rx="16" transform="rotate(31 50.4812 85.9469)" ${f("", "#FF2E57")}/>
+  </svg>`;
+}
+const markWidth = (h: number) => (h * MARK_BOX.w) / MARK_BOX.h;
+const MARK_DEFS = `<linearGradient id="es-mark-a" x1="117.029" y1="0" x2="117.029" y2="88.3775" gradientUnits="userSpaceOnUse"><stop stop-color="#FF9289"/><stop offset="1" stop-color="#FF2A56"/></linearGradient>
+  <linearGradient id="es-mark-b" x1="142.168" y1="42.9216" x2="142.168" y2="125.044" gradientUnits="userSpaceOnUse"><stop offset="0.289479" stop-color="#FF6070"/><stop offset="1" stop-color="#FF2453"/></linearGradient>`;
+
+/** Lines of `words` (joined by `sep`) that fit `width`, or null when more than `maxLines` are needed. */
+function wrap(m: Measure, words: string[], sep: string, weight: number, size: number, width: number, maxLines: number): string[] | null {
+  const lines: string[] = [];
+  let line = "";
+  for (const w of words) {
+    const next = line ? line + sep + w : w;
+    if (m(next, weight, size) <= width) line = next;
+    else {
+      if (line) lines.push(line);
+      line = w;
+      if (m(w, weight, size) > width) return null;
+    }
+  }
+  if (line) lines.push(line);
+  return lines.length <= maxLines ? lines : null;
+}
+
+/** Shortens `text` with an ellipsis until it fits `width`. */
+function clip(m: Measure, text: string, weight: number, size: number, width: number): string {
+  if (m(text, weight, size) <= width) return text;
+  let t = text;
+  while (t.length > 1 && m(`${t}…`, weight, size) > width) t = t.slice(0, -1);
+  // At a word's end when that keeps most of the line.
+  const space = t.lastIndexOf(" ");
+  if (space > t.length * 0.6) t = t.slice(0, space);
+  return `${t.trimEnd().replace(/[,;:–-]$/, "")}…`;
+}
+
+/** The largest size from `max` down to `min` at which `text` fits in `maxLines` lines; at `min`, the last line is cut short. */
+function fit(m: Measure, text: string, weight: number, max: number, min: number, width: number, maxLines: number, sep = " ") {
+  const words = sep === " " ? text.split(/\s+/).filter(Boolean) : text.split(/(?<=\/)/);
+  for (let size = max; size >= min; size -= 0.5) {
+    const lines = wrap(m, words, sep === " " ? " " : "", weight, size, width, maxLines);
+    if (lines) return { size, lines };
+  }
+  // Too long even at the smallest size: fill the lines a character at a time and cut the last.
+  const lines: string[] = [];
+  let rest = text;
+  while (rest && lines.length < maxLines - 1) {
+    let i = rest.length;
+    while (i > 1 && m(rest.slice(0, i), weight, min) > width) i--;
+    const space = rest.lastIndexOf(" ", i);
+    const cut = sep === " " && space > 0 && i < rest.length ? space : i;
+    lines.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+  if (rest) lines.push(clip(m, rest, weight, min, width));
+  return { size: min, lines };
+}
+
+const text = (x: number, y: number, s: string, size: number, weight: number, fill: string, extra = "") =>
+  `<text x="${n(x)}" y="${n(y)}" font-size="${n(size)}" font-weight="${weight}" fill="${fill}"${extra}>${esc(s)}</text>`;
+
+/** A QR code `size` mm square, as one path of row runs (so no seams between modules). */
+function qr(data: string, x: number, y: number, size: number, level: "M" | "Q", hole: boolean) {
+  const q = qrcode(0, level);
+  q.addData(data);
+  q.make();
+  const count = q.getModuleCount();
+  const cell = size / count;
+  // The middle modules under the mark: level Q survives a quarter of them missing.
+  const holeSize = hole ? Math.ceil(count * 0.2) | 1 : 0;
+  const h0 = (count - holeSize) / 2;
+  const inHole = (r: number, c: number) => hole && r >= h0 && r < h0 + holeSize && c >= h0 && c < h0 + holeSize;
+  let d = "";
+  for (let r = 0; r < count; r++) {
+    let c = 0;
+    while (c < count) {
+      if (!q.isDark(r, c) || inHole(r, c)) {
+        c++;
+        continue;
+      }
+      const start = c;
+      while (c < count && q.isDark(r, c) && !inHole(r, c)) c++;
+      d += `M${start} ${r}h${c - start}v1h${start - c}z`;
+    }
+  }
+  let out = `<path transform="translate(${n(x)} ${n(y)}) scale(${n(cell)})" d="${d}" fill="${INK}" shape-rendering="crispEdges"/>`;
+  if (hole) {
+    const hs = holeSize * cell;
+    const hx = x + h0 * cell;
+    const hy = y + h0 * cell;
+    const mh = hs * 0.72;
+    out += mark(hx + (hs - markWidth(mh)) / 2, hy + (hs - mh) / 2, mh);
+  }
+  return out;
+}
+
+/** The poster as a standalone SVG document. `fontCss` (optional @font-face rules) travels inside it. */
+export function posterSvg(p: PosterSpec, m: Measure, fontFamily: string, fontCss = ""): string {
+  const parts: string[] = [];
+  const tabH = 36;
+  const bottom = p.tabs ? PAGE_H - M - tabH - 7 : PAGE_H - M;
+
+  // Brand line: the mark and the name.
+  const logoH = 11;
+  parts.push(mark(M, M, logoH));
+  parts.push(text(M + markWidth(logoH) + 2.6, M + 8.6, "EasyStay", 8.4, 800, INK, ' letter-spacing="-0.15"'));
+
+  // The headline board: what a "to let" sign is, from across the street.
+  const boardY = M + logoH + 6;
+  const pad = 11;
+  const innerW = W - 2 * pad;
+  const head = fit(m, p.headline || "Rooms available", 800, 28, 13, innerW, 2);
+  const lineH = head.size * 1.02;
+  const showRent = p.rent != null && p.rent > 0;
+  const rentSize = 13;
+  const boardH = pad + head.lines.length * lineH - head.size * 0.24 + (showRent ? 7 + rentSize * 0.76 : 0) + pad;
+  const onBoard = p.inkSaver ? BRAND_DARK : "#ffffff";
+  if (p.inkSaver) {
+    parts.push(`<rect x="${n(M + 0.9)}" y="${n(boardY + 0.9)}" width="${n(W - 1.8)}" height="${n(boardH - 1.8)}" rx="5" fill="#ffffff" stroke="${BRAND}" stroke-width="1.8"/>`);
+  } else {
+    parts.push(`<rect x="${M}" y="${n(boardY)}" width="${W}" height="${n(boardH)}" rx="6" fill="${BRAND}"/>`);
+    // The mark again, large and faint, running off the board's right edge.
+    parts.push(`<clipPath id="es-board"><rect x="${M}" y="${n(boardY)}" width="${W}" height="${n(boardH)}" rx="6"/></clipPath>`);
+    parts.push(`<g clip-path="url(#es-board)" opacity="0.13">${mark(M + W - boardH * 0.95, boardY + boardH * 0.12, boardH * 1.15, "#ffffff")}</g>`);
+  }
+  let y = boardY + pad + head.size * 0.76;
+  for (const line of head.lines) {
+    parts.push(text(M + pad, y, line, head.size, 800, onBoard, ' letter-spacing="-0.4"'));
+    y += lineH;
+  }
+  if (showRent) {
+    const ry = y - lineH + head.size * 0.24 + 7 + rentSize * 0.76;
+    const amount = rupees(p.rent!);
+    const from = p.rentFrom ? "from " : "";
+    parts.push(
+      `<text x="${n(M + pad)}" y="${n(ry)}" fill="${onBoard}">` +
+        (from ? `<tspan font-size="6.2" font-weight="600">${from}</tspan>` : "") +
+        `<tspan font-size="${rentSize}" font-weight="800">${esc(amount)}</tspan>` +
+        `<tspan font-size="6.2" font-weight="600"> a month</tspan></text>`,
+    );
+  }
+
+  // The place itself.
+  y = boardY + boardH + 10;
+  const title = fit(m, p.title, 800, 11, 7, W, p.tabs ? 1 : 2);
+  y += title.size * 0.76;
+  for (const line of title.lines) {
+    parts.push(text(M, y, line, title.size, 800, INK, ' letter-spacing="-0.15"'));
+    y += title.size * 1.12;
+  }
+  y += -title.size * 1.12 + 7.4;
+  if (p.place) {
+    parts.push(text(M, y, clip(m, p.place, 600, 5.4, W), 5.4, 600, MUTED));
+    y += 5;
+  }
+
+  // What it offers, as outlined chips: they survive a black-and-white photocopy.
+  const chipH = 10;
+  const chipText = 4.3;
+  const gap = 2.6;
+  const rows = p.tabs ? 1 : 2;
+  let cx = M;
+  let row = 0;
+  let cy = y + 4;
+  for (const c of p.chips) {
+    const label = clip(m, c.label, 700, chipText, W - 16);
+    const cw = 3.4 + 5 + 2 + m(label, 700, chipText) + 3.8;
+    if (cx > M && cx + cw > M + W) {
+      if (++row >= rows) break;
+      cx = M;
+      cy += chipH + gap;
+    }
+    parts.push(`<rect x="${n(cx + 0.2)}" y="${n(cy + 0.2)}" width="${n(cw - 0.4)}" height="${n(chipH - 0.4)}" rx="${n((chipH - 0.4) / 2)}" fill="#ffffff" stroke="${INK}" stroke-width="0.4"/>`);
+    parts.push(icon(c.icon, cx + 3.4, cy + (chipH - 5) / 2, 5, INK));
+    parts.push(text(cx + 3.4 + 5 + 2, cy + chipH / 2 + chipText * 0.36, label, chipText, 700, INK));
+    cx += cw + gap;
+  }
+  y = p.chips.length ? cy + chipH : y;
+
+  // The QR block, as large as the room left allows.
+  const qPad = 8;
+  const top = y + 8;
+  const qSize = Math.max(38, Math.min(74, bottom - top - 2 * qPad));
+  const blockH = qSize + 2 * qPad;
+  const blockY = Math.max(top, bottom - blockH);
+  parts.push(`<rect x="${n(M + 0.3)}" y="${n(blockY)}" width="${n(W - 0.6)}" height="${n(blockH)}" rx="5" fill="#ffffff" stroke="${INK}" stroke-width="0.6"/>`);
+  parts.push(qr(p.url, M + qPad, blockY + qPad, qSize, "Q", true));
+  const tx = M + qPad + qSize + 8;
+  const tw = M + W - qPad - tx;
+  // Broken after the comma when both halves fit, rather than wherever the width runs out.
+  const scanText = "Scan to see photos, rent & book a visit";
+  const halves = ["Scan to see photos,", "rent & book a visit"];
+  const scan = (() => {
+    for (let size = 7.6; size >= 5.6; size -= 0.4) if (halves.every((h) => m(h, 800, size) <= tw)) return { size, lines: halves };
+    return fit(m, scanText, 800, 5.6, 4.4, tw, 3);
+  })();
+  let ty = blockY + qPad + scan.size * 0.76;
+  for (const line of scan.lines) {
+    parts.push(text(tx, ty, line, scan.size, 800, INK));
+    ty += scan.size * 1.14;
+  }
+  const link = p.url.replace(/^https?:\/\//, "");
+  const linkFit = fit(m, link, 600, 3.9, 3, tw, 2, "/");
+  ty += 1.5 - scan.size * 0.38;
+  for (const line of linkFit.lines) {
+    parts.push(text(tx, ty, line, linkFit.size, 600, MUTED));
+    ty += linkFit.size * 1.3;
+  }
+  const phone = p.phone.trim();
+  if (phone) {
+    const ps = Math.min(8, Math.max(5, (tw - 9) / Math.max(1, m(phone, 800, 1))));
+    const py = ty + 4 + ps * 0.76;
+    parts.push(icon("phone", tx, py - ps * 0.76 + (ps * 0.76 - 6) / 2, 6, INK, 2.2));
+    parts.push(text(tx + 8.4, py, clip(m, phone, 800, ps, tw - 8.4), ps, 800, INK));
+  }
+  parts.push(text(tx, blockY + blockH - qPad, clip(m, "Straight from the owner. No brokerage.", 600, 3.9, tw), 3.9, 600, MUTED));
+
+  // Tear-off slips: each a small QR code and the name, cut apart along the dashes.
+  if (p.tabs) {
+    const ty0 = PAGE_H - M - tabH;
+    const count = 7;
+    const tw0 = W / count;
+    const dash = `stroke="${MUTED}" stroke-width="0.35" stroke-dasharray="1.6 1.2"`;
+    parts.push(`<line x1="${M}" y1="${n(ty0)}" x2="${M + W}" y2="${n(ty0)}" ${dash}/>`);
+    parts.push(`<rect x="${M + 2}" y="${n(ty0 - 3)}" width="7" height="6" fill="#ffffff"/>`);
+    parts.push(icon("scissors", M + 3, ty0 - 2.5, 5, MUTED, 1.8));
+    const slipName = clip(m, p.title, 700, 2.6, tw0 - 3);
+    const slipLine = phone ? clip(m, phone, 700, 2.6, tw0 - 3) : "easystay.in";
+    for (let i = 0; i < count; i++) {
+      const x0 = M + i * tw0;
+      if (i > 0) parts.push(`<line x1="${n(x0)}" y1="${n(ty0)}" x2="${n(x0)}" y2="${PAGE_H - M}" ${dash}/>`);
+      const qs = Math.min(tw0 - 6, 19);
+      parts.push(qr(p.url, x0 + (tw0 - qs) / 2, ty0 + 3.5, qs, "M", false));
+      const mid = ` text-anchor="middle"`;
+      parts.push(text(x0 + tw0 / 2, ty0 + 3.5 + qs + 4.6, slipName, 2.6, 700, INK, mid));
+      parts.push(text(x0 + tw0 / 2, ty0 + 3.5 + qs + 8.4, slipLine, 2.6, 600, MUTED, mid));
+    }
+  }
+
+  const style = `${fontCss}.es-poster text{font-family:${fontFamily}}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="es-poster" width="${PAGE_W}mm" height="${PAGE_H}mm" viewBox="0 0 ${PAGE_W} ${PAGE_H}" role="img" aria-label="${esc(`Poster: ${p.headline}, ${p.title}`)}">
+<defs><style>${style}</style>${MARK_DEFS}</defs>
+<rect width="${PAGE_W}" height="${PAGE_H}" fill="#ffffff"/>
+${parts.join("\n")}
+</svg>`;
+}
+
+export const POSTER_SIZE_MM = { width: PAGE_W, height: PAGE_H };

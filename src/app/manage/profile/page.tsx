@@ -11,11 +11,9 @@ import { api } from "@/lib/client/api";
 import { formatPhone } from "@/lib/domain/format";
 import type { Me } from "@/types/api";
 
-/** For someone who isn't an owner (a caretaker): where they stand in becoming one. */
+/** For someone who isn't an owner (a caretaker) but asked to become one. */
 const BECOME_OWNER = {
-  none: { label: "Own a property?", hint: "Ask to list on this account. We verify every owner first." },
   pending: { label: "Owner verification pending", hint: "See or edit the details you sent" },
-  approved: { label: "Owner tools are off", hint: "Your account is verified. Turn owner tools back on to list." },
 } as const;
 
 export default function Profile() {
@@ -119,7 +117,8 @@ function Details({ me }: { me: Me }) {
 
       <section className="admin-card mb-4 rounded-2xl">
         <ul className="divide-y divide-ink/[0.07]">
-          {!isOwner && me.ownerStatus !== "blocked" && <LinkRow href="/owner/setup" icon={KeyRound} {...BECOME_OWNER[me.ownerStatus]} />}
+          {/* A caretaker's dashboard offers no way to add a property; a request they already sent still shows. */}
+          {!isOwner && me.ownerStatus === "pending" && <LinkRow href="/owner/setup" icon={KeyRound} {...BECOME_OWNER.pending} />}
           {isOwner && <LinkRow href="/manage/settings" icon={Settings} label="Owner settings" hint="How seekers contact you, and what EasyStay tells you about" />}
           <LinkRow href="/help" icon={LifeBuoy} label="Help & support" hint="Answers, and how to reach us" />
         </ul>

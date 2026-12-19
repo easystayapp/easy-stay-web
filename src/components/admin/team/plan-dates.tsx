@@ -6,6 +6,7 @@ import { ConfirmButton, Field, Note, Segmented, field, useAction, useNow } from 
 import { adminFetch, dateIN, istDayStart, toDateInput } from "@/lib/client/admin-api";
 import type { AdminPlan } from "@/types/api";
 import { planName } from "./labels";
+import { DatePicker } from "@/components/ui/date-picker";
 
 const DAY = 86_400_000;
 const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
@@ -73,7 +74,7 @@ export function PlanDates({
 
       {!ending && (
         <Field label="New end date" hint="The plan runs until 00:00 India time on this date, like every plan." className="max-w-xs">
-          <input className={field} type="date" value={date} min={toDateInput(now + DAY)} onChange={(e) => setDate(e.target.value)} required />
+          <DatePicker className={field} value={date} min={toDateInput(now + DAY)} required onChange={setDate} />
         </Field>
       )}
 

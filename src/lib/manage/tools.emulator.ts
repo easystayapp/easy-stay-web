@@ -12,7 +12,7 @@ import { beforeAll, describe, expect, test } from "vitest";
 import type { AwayPeriod, BoardNotice, Complaint, ComplaintMessage, MealSkip, Visit, WaitlistEntry } from "./community";
 import { dayKeyOf } from "./community";
 import type { RentMonth } from "./extras";
-import { DAY_MS, type Invite, monthKey, previousMonth } from "./models";
+import { DAY_MS, INVITE_MS, type Invite, monthKey, previousMonth } from "./models";
 import type { PlanRequest } from "./plans";
 import type { Expense, InventoryItem, MeterReading, Staff, TenantDoc } from "./premium";
 import { type Account, type BuildingInput, WorkerError, type WorkerEvent, createManageRepo, ownerScope } from "./repo";
@@ -113,11 +113,25 @@ beforeAll(async () => {
 describe("around the building", () => {
   test("house info is saved clean and read back", async () => {
     const b = await building();
-    expect(await repo.houseInfo(b.id)).toEqual({ wifiName: "", wifiPassword: "", gateTime: "", rules: "", contacts: [] });
-    await repo.saveHouseInfo(b, { wifiName: " LakeView ", wifiPassword: "guest1234", gateTime: "10:30 pm", rules: "No smoking", contacts: [{ label: "Warden", phone: "98765 43210" }] });
+    expect(await repo.houseInfo(b.id)).toEqual({ wifis: [], gateTime: "", rules: "", contacts: [] });
+    await repo.saveHouseInfo(b, { wifis: [{ floor: null, name: " LakeView ", password: "guest1234" }], gateTime: "10:30 pm", rules: "No smoking", contacts: [{ label: "Warden", phone: "98765 43210" }] });
     expect(await read(`buildings/${b.id}/private/house`)).toEqual({ ownerId: owner, wifiName: "LakeView", wifiPassword: "guest1234", gateTime: "10:30 pm", rules: "No smoking", contacts: [{ label: "Warden", phone: "98765 43210" }] });
-    expect((await repo.houseInfo(b.id)).wifiName).toBe("LakeView");
-    await expect(repo.saveHouseInfo(b, { wifiName: "", wifiPassword: "", gateTime: "", rules: "", contacts: [{ label: "Warden", phone: "12" }] })).rejects.toThrow(/10 digits/);
+    expect((await repo.houseInfo(b.id)).wifis).toEqual([{ floor: null, name: "LakeView", password: "guest1234" }]);
+    // Wi-Fi by floor: the first network stays in wifiName/wifiPassword for the app.
+    const byFloor = [{ floor: 0, name: "LakeView-G", password: "ground123" }, { floor: 1, name: "LakeView-1", password: "first123" }];
+    await repo.saveHouseInfo(b, { wifis: byFloor, gateTime: "", rules: "", contacts: [] });
+    expect(await read(`buildings/${b.id}/private/house`)).toMatchObject({ wifiName: "LakeView-G", wifiPassword: "ground123", wifis: byFloor });
+    expect((await repo.houseInfo(b.id)).wifis).toEqual(byFloor);
+    await expect(repo.saveHouseInfo(b, { wifis: Array.from({ length: 11 }, (_, i) => ({ floor: i, name: `F${i}`, password: "" })), gateTime: "", rules: "", contacts: [] })).rejects.toThrow(/Wi-Fi/);
+    await expect(repo.saveHouseInfo(b, { wifis: [], gateTime: "", rules: "", contacts: [{ label: "Warden", phone: "12" }] })).rejects.toThrow(/10 digits/);
+    // Written straight past the form, the rules check every network, not just how many.
+    const house = doc(db, "buildings", b.id, "private", "house");
+    const write = (wifis: unknown[]) => setDoc(house, { ownerId: owner, wifiName: "", wifiPassword: "", wifis, gateTime: "", rules: "", contacts: [] });
+    await expect(write([...byFloor, { floor: null, name: "x".repeat(65), password: "" }])).rejects.toMatchObject({ code: "permission-denied" });
+    await expect(write([{ floor: 2, name: "ok", password: "ok", extra: true }])).rejects.toMatchObject({ code: "permission-denied" });
+    await expect(write([{ floor: "2", name: "ok", password: "ok" }])).rejects.toMatchObject({ code: "permission-denied" });
+    await expect(write(["not a network"])).rejects.toMatchObject({ code: "permission-denied" });
+    await expect(write(Array.from({ length: 10 }, (_, i) => ({ floor: i, name: `F${i}`, password: "p" })))).resolves.toBeUndefined();
   });
 
   test("the UPI ID is set, checked and removed (removing twice is fine)", async () => {
@@ -180,7 +194,7 @@ describe("tenants", () => {
     const bina = await tenancyOf("B");
     const invite = await repo.inviteTenant(bina);
     expect(invite.code).toMatch(/^\d{6}$/);
-    expect(await read(`invites/${invite.code}`)).toEqual({ ownerId: owner, tenancyId: bina.id, buildingId, createdAt: invite.createdAt, expiresAt: invite.createdAt + 7 * DAY_MS });
+    expect(await read(`invites/${invite.code}`)).toEqual({ ownerId: owner, tenancyId: bina.id, buildingId, createdAt: invite.createdAt, expiresAt: invite.createdAt + INVITE_MS });
     expect(await repo.inviteTenant(bina, invite)).toBe(invite);
     const all = await first<Invite[]>((onData, onError) => repo.observeInvites(ownerScope(owner), onData, onError));
     expect(all.map((i) => i.code)).toEqual([invite.code]);

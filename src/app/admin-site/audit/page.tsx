@@ -6,6 +6,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useAdmin } from "@/components/admin/admin-shell";
 import { CardHead, CopyId, EmptyState, ErrorCallout, Field, ListSkeleton, PageHeader, field, useAdminGet } from "@/components/admin/ui";
 import type { AuditEntry } from "@/lib/domain/ops";
+import { upperMeridiem } from "@/lib/domain/format";
 
 const ACTION: Record<string, string> = {
   "verification.approve": "Approved a verification",
@@ -48,7 +49,7 @@ const ACTION: Record<string, string> = {
 };
 
 const when = (ms: number) =>
-  new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+  upperMeridiem(new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }));
 
 /** Before → after, readable: plain values as they are, objects as the keys that changed. */
 function Change({ before, after }: { before: unknown; after: unknown }) {

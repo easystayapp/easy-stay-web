@@ -1,6 +1,6 @@
 "use client";
 
-import { Heart, House, IndianRupee, KeyRound, LayoutGrid, Search, User } from "lucide-react";
+import { Building2, Heart, House, IndianRupee, KeyRound, LayoutGrid, Search, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useStay } from "@/components/stay/stay-provider";
@@ -11,26 +11,31 @@ import { cx } from "@/lib/client/cx";
 const HIDE_ON = [/^\/properties\/[^/]+(\/rate)?$/, /^\/inbox\/[^/]+$/];
 
 /**
- * Phone navigation, as in the app. Someone living in a place gets "Rent" where Saved was (Saved
- * stays in their profile), and My Stay is the fourth option. An owner gets "My listings", which
- * like their profile opens in the Manage dashboard, and My Stay only while they are someone's tenant.
+ * Phone navigation, as in the app (`app.dart`). Someone living in a place gets "Rent" where Saved
+ * was (Saved stays in their profile), owners included, and My Stay. Owners and caretakers get
+ * Manage, which opens the dashboard, in place of Search; owners not living anywhere also get
+ * "My listings". My Stay shows for anyone with a stay, and for seekers who might link one.
  */
 export function BottomNav() {
   const pathname = usePathname();
   const { me } = useAuth();
-  const { stay, living } = useStay();
+  const { stay, living, caretaker } = useStay();
   if (HIDE_ON.some((re) => re.test(pathname))) return null;
+  const owner = !!me?.ownerToolsOn;
+  const manages = owner || caretaker;
   const items = [
     { href: "/", label: "Home", icon: House, active: pathname === "/" },
-    { href: "/search", label: "Search", icon: Search, active: pathname === "/search" || pathname === "/properties" },
-    me?.ownerToolsOn
-      ? { href: "/manage/listings", label: "My listings", icon: LayoutGrid, active: false }
-      : living
-        ? { href: "/my-stay/rent", label: "Rent", icon: IndianRupee, active: pathname === "/my-stay/rent" }
+    manages
+      ? { href: "/manage", label: "Manage", icon: Building2, active: false }
+      : { href: "/search", label: "Search", icon: Search, active: pathname === "/search" || pathname === "/properties" },
+    living
+      ? { href: "/my-stay/rent", label: "Rent", icon: IndianRupee, active: pathname === "/my-stay/rent" }
+      : owner
+        ? { href: "/manage/listings", label: "My listings", icon: LayoutGrid, active: false }
         : { href: "/saved", label: "Saved", icon: Heart, active: pathname === "/saved" },
-    ...(stay !== null || !me?.ownerToolsOn ? [{ href: "/my-stay", label: "My Stay", icon: KeyRound, active: pathname === "/my-stay" }] : []),
+    ...(stay !== null || !manages ? [{ href: "/my-stay", label: "My Stay", icon: KeyRound, active: pathname === "/my-stay" }] : []),
     // An owner's profile is in the Manage dashboard.
-    { href: me?.ownerToolsOn ? "/manage/profile" : "/profile", label: "Profile", icon: User, active: pathname.startsWith("/profile") },
+    { href: owner ? "/manage/profile" : "/profile", label: "Profile", icon: User, active: pathname.startsWith("/profile") },
   ];
   return (
     <nav

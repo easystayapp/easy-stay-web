@@ -14,6 +14,8 @@ import { Button } from "@/components/ui/button";
 import { COMPLAINT_STATUSES, type Complaint, type ComplaintCategory, type ComplaintMessage, type ComplaintStatus, MAX_COMPLAINT_TEXT, complaintIsOpen, complaintWaiting, complaintsNewestFirst, replyValid } from "@/lib/manage/community";
 import { DAY_MS, spaceTitle } from "@/lib/manage/models";
 import { type Dashboard, findUnit } from "@/lib/manage/views";
+import { Dictation } from "@/components/ui/voice-button";
+import { upperMeridiem } from "@/lib/domain/format";
 
 const CATEGORY: Record<ComplaintCategory, string> = { PLUMBING: "Plumbing", ELECTRICITY: "Electricity", CLEANING: "Cleaning", FOOD: "Food", FURNITURE: "Furniture", WIFI: "Wi-Fi", OTHER: "Other" };
 const STATUS: Record<ComplaintStatus, { label: string; tone: "red" | "amber" | "green" }> = {
@@ -49,7 +51,7 @@ function StatusPills({ c }: { c: Complaint }) {
     </>
   );
 }
-const time = (ms: number) => new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const time = (ms: number) => upperMeridiem(new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }));
 
 export default function Complaints() {
   return (
@@ -245,22 +247,24 @@ function Thread({ c, tenantId, tenantName, place, onClose }: { c: Complaint; ten
         >
           <div>
             <label htmlFor="complaint-reply" className="mb-1 block text-xs font-bold text-ink">Your reply</label>
-            <textarea
-              id="complaint-reply"
-              className={`${field} h-24 resize-y py-2`}
-              maxLength={MAX_COMPLAINT_TEXT}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              // Ctrl or ⌘ with Enter sends, as in a chat; Enter alone stays a new line.
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                  e.preventDefault();
-                  void send();
-                }
-              }}
-              placeholder={complaintIsOpen(c) ? "e.g. The plumber comes tomorrow morning." : "Reply to reopen the conversation."}
-              aria-invalid={!!problem || undefined}
-            />
+            <Dictation value={text} onChange={setText} maxLength={MAX_COMPLAINT_TEXT}>
+              <textarea
+                id="complaint-reply"
+                className={`${field} h-24 resize-y py-2`}
+                maxLength={MAX_COMPLAINT_TEXT}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                // Ctrl or ⌘ with Enter sends, as in a chat; Enter alone stays a new line.
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                    e.preventDefault();
+                    void send();
+                  }
+                }}
+                placeholder={complaintIsOpen(c) ? "e.g. The plumber comes tomorrow morning." : "Reply to reopen the conversation."}
+                aria-invalid={!!problem || undefined}
+              />
+            </Dictation>
             {problem ? (
               <Problem>{problem}</Problem>
             ) : (

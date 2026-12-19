@@ -15,6 +15,7 @@ import { addDays, dayKey } from "@/lib/domain/time";
 import { makeStayRepo } from "@/lib/stay/client";
 import { type InboxNotice, inboxHref } from "@/lib/stay/stay";
 import type { ReminderItem } from "@/types/api";
+import { upperMeridiem } from "@/lib/domain/format";
 
 const GROUPS = ["Today", "Yesterday", "Earlier"] as const;
 function groupOf(at: string): (typeof GROUPS)[number] {
@@ -44,7 +45,7 @@ export default function Notifications() {
   );
 }
 
-const when = (ms: number) => new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const when = (ms: number) => upperMeridiem(new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }));
 
 /**
  * What EasyStay sent this person, the same list as the app's notification screen: a tenant says

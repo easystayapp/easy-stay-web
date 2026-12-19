@@ -308,8 +308,10 @@ export interface StaffInput {
   salary: number;
   joinedAt: Date;
 }
+/** A staff phone is optional; given, it is a 10-digit mobile number (digits only, as the app saves it). */
+export const staffPhoneValid = (phone: string) => phone.trim() === "" || /^\d{10}$/.test(phone.trim());
 export const staffInputValid = (x: StaffInput) =>
-  x.name.trim() !== "" && x.name.trim().length <= 60 && x.phone.trim().length <= 20 && Number.isInteger(x.salary) && x.salary > 0 && x.salary <= MAX_SALARY;
+  x.name.trim() !== "" && x.name.trim().length <= 60 && staffPhoneValid(x.phone) && Number.isInteger(x.salary) && x.salary > 0 && x.salary <= MAX_SALARY;
 
 export const staffToFirestore = (s: Staff, by: string): Doc => ({
   ownerId: s.ownerId,

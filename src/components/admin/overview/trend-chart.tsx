@@ -8,6 +8,7 @@ import type { AdminTrendDay, Count } from "@/types/api";
 import { fmtCount } from "./format";
 
 type Key = Exclude<keyof AdminTrendDay, "day">;
+type Bucket = "day" | "week";
 
 /**
  * Fixed order and colours. The grid is four across, so every pair of cards that
@@ -105,6 +106,16 @@ function niceStep(max: number) {
   return Math.max(1, step);
 }
 
+/** "5–11 Dec" for the week starting on a "YYYY-MM-DD" India day. */
+const weekSpan = (day: string) => {
+  const end = new Date(utc(day).getTime() + 6 * 86_400_000).toISOString().slice(0, 10);
+  const startText = utc(day).toLocaleDateString("en-IN", { day: "numeric", ...(day.slice(5, 7) === end.slice(5, 7) ? {} : { month: "short" }), timeZone: "UTC" });
+  return `${startText}–${utc(end).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" })}`;
+};
+
+/** The explanations are written per day; a weekly chart says week. */
+const perBucket = (about: string, bucket: Bucket) => (bucket === "day" ? about : about.replace("on each day", "in each week").replace("each day", "each week"));
+
 const total = (values: Count[]) => (values.some((v) => v == null) ? null : values.reduce<number>((a, v) => a + (v ?? 0), 0));
 
 type Pt = [number, number];
@@ -133,24 +144,34 @@ function smoothPath(pts: Pt[]) {
   return d;
 }
 
-/** The last seven days, one small chart per measure, each with its week's total. */
-export function TrendChart({ trend }: { trend: AdminTrendDay[] }) {
+/**
+ * The overview's period (7, 28 or 90 days), one small chart per measure, each with the period's
+ * total. Up to 28 days there is a point a day; 90 days is drawn as 13 weekly points.
+ */
+export function TrendChart({ trend, days, bucket }: { trend: AdminTrendDay[]; days: number; bucket: Bucket }) {
+  const period = bucket === "week" ? `${trend.length} weeks` : `${days} days`;
   return (
     <section className="mb-6" aria-labelledby="trend-title">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id="trend-title" className="text-base font-bold">
-          Last 7 days
+          Last {days} days{bucket === "week" && <span className="font-normal text-muted-2"> · by week</span>}
         </h2>
-        <p className="text-xs text-muted-2">New each day, in India time. Today is still counting.</p>
+        <p className="text-xs text-muted-2">
+          {bucket === "week"
+            ? `New each week, in India time, over the last ${period}. The latest week ends today and is still counting.`
+            : "New each day, in India time. Today is still counting."}
+        </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {SERIES.map((s) => (
           <MiniTrend
             key={s.key}
             label={s.label}
-            about={s.about}
+            about={perBucket(s.about, bucket)}
             color={s.color}
             icon={s.icon}
+            bucket={bucket}
+            period={period}
             days={trend.map((d) => d.day)}
             values={trend.map((d) => d[s.key])}
           />
@@ -165,6 +186,8 @@ function MiniTrend({
   about,
   color,
   icon,
+  bucket,
+  period,
   days,
   values,
 }: {
@@ -172,6 +195,9 @@ function MiniTrend({
   about: string;
   color: string;
   icon: LucideIcon;
+  bucket: Bucket;
+  /** What the total covers: "28 days", "13 weeks". */
+  period: string;
   days: string[];
   values: Count[];
 }) {
@@ -214,8 +240,12 @@ function MiniTrend({
   const nearest = (px: number) => Math.min(n - 1, Math.max(0, Math.round((px - PAD.left) / (band || 1))));
   const TIP_W = 104;
   const tipLeft = hover == null ? 0 : x(hover) + 10 + TIP_W <= width ? x(hover) + 10 : Math.max(PAD.left, x(hover) - 10 - TIP_W);
-  const showLabel = (i: number) => band >= 48 || i % 2 === (n - 1) % 2;
-  const week = total(values);
+  // Labels at least ~44px apart, counted back from the newest point so it always has one.
+  const every = Math.max(1, Math.ceil(44 / (band || 1)));
+  const showLabel = (i: number) => (n - 1 - i) % every === 0;
+  const sum = total(values);
+  const tip = (day: string) => (bucket === "week" ? weekSpan(day) : chipDay(day));
+  const rowName = (day: string) => (bucket === "week" ? `Week of ${weekSpan(day)}` : longDay(day));
 
   return (
     <div className="admin-card rounded-2xl">
@@ -241,16 +271,16 @@ function MiniTrend({
         }
       />
       <div className="px-4 pt-3 pb-4">
-        {/* The count and what it covers read together: "2 this week". */}
+        {/* The count and what it covers read together: "2 in 28 days". */}
         <p className="mb-2 flex items-baseline gap-1.5">
-          <span className="text-[1.625rem] leading-tight font-bold tracking-tight tabular-nums text-ink">{fmtCount(week)}</span>
-          <span className="text-sm text-muted-2">this week</span>
+          <span className="text-[1.625rem] leading-tight font-bold tracking-tight tabular-nums text-ink">{fmtCount(sum)}</span>
+          <span className="text-sm text-muted-2">in {period}</span>
         </p>
 
         <div
           ref={box}
           tabIndex={0}
-          aria-label={`${label} each day. Use the left and right arrow keys to read each day.`}
+          aria-label={`${label} each ${bucket}. Use the left and right arrow keys to read each ${bucket}.`}
           className="relative rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
           style={{ height: HEIGHT }}
           onPointerMove={(e) => setHover(nearest(e.clientX - e.currentTarget.getBoundingClientRect().left))}
@@ -322,18 +352,20 @@ function MiniTrend({
               className="admin-float pointer-events-none absolute top-2 rounded-lg px-2.5 py-1.5 text-xs leading-tight"
               style={{ left: tipLeft, width: TIP_W }}
             >
-              <p className="text-muted-2">{chipDay(days[hover])}</p>
+              <p className="text-muted-2">{tip(days[hover])}</p>
               <p className="text-sm font-bold tabular-nums text-ink">{fmtCount(values[hover])}</p>
             </div>
           )}
         </div>
 
         <table className="sr-only">
-          <caption>{label} each day for the last 7 days</caption>
+          <caption>
+            {label} each {bucket} for the last {period}
+          </caption>
           <tbody>
             {days.map((d, i) => (
               <tr key={d}>
-                <th scope="row">{longDay(d)}</th>
+                <th scope="row">{rowName(d)}</th>
                 <td>{fmtCount(values[i])}</td>
               </tr>
             ))}

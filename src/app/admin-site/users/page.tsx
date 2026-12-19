@@ -34,6 +34,7 @@ import { OwnerRequestActions } from "@/components/admin/team/owner-request-actio
 import { adminFetch, dateIN, istDayStart, rupees, toDateInput } from "@/lib/client/admin-api";
 import { formatPhone } from "@/lib/domain/format";
 import type { AdminAccess, AdminCappedList, AdminUserDetail, AdminUserListRow, AdminUserWithAccess } from "@/types/api";
+import { DatePicker } from "@/components/ui/date-picker";
 
 /* ------------------------------------------------------------------ access */
 
@@ -172,7 +173,7 @@ function Plan({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
         }}
       >
         <Field label="Free premium until" className="w-48">
-          <input className={field} type="date" value={trial} onChange={(e) => setTrial(e.target.value)} required />
+          <DatePicker className={field} value={trial} required onChange={setTrial} />
         </Field>
         <Button type="submit" size="sm" variant="neutral" disabled={t.busy || !trial}>
           Change date

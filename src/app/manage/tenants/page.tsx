@@ -5,6 +5,7 @@ import { Select } from "@/components/admin/select";
 import { EmptyState, Segmented, field } from "@/components/admin/ui";
 import { useManage } from "@/components/manage/manage-context";
 import { PaidButton, StayPills, TenantCell, useView } from "@/components/manage/parts";
+import { InviteLink } from "@/components/manage/tenant-extras";
 import { RentPill, RoomLink, Screen, Table, Toolbar, buildingOptions, dateIN, ordinal, rupees, td } from "@/components/manage/ui";
 import { ButtonLink } from "@/components/ui/button";
 import { type Tenancy, WHOLE_UNIT, digitsOf, isActive, rentDueDay, unitName, unpaidMonths } from "@/lib/manage/models";
@@ -89,6 +90,7 @@ function List({ d }: { d: Dashboard }) {
                   </td>
                   <td className={td()}>
                     <span className="flex flex-wrap gap-1.5"><RentPill t={t} now={now} /><StayPills t={t} now={now} /></span>
+                    <span className="mt-1.5 block empty:hidden"><InviteLink t={t} /></span>
                   </td>
                   <td className={`${td("last")} w-[1%]`}>
                     {/* One line: the paid button (two buttons while it asks "Mark unpaid / Keep") and Open. */}
@@ -115,6 +117,7 @@ function List({ d }: { d: Dashboard }) {
                   <span className="flex flex-wrap gap-1.5"><RentPill t={t} now={now} /><StayPills t={t} now={now} /></span>
                   {month && <span className="ml-auto"><PaidButton t={t} month={month} /></span>}
                 </div>
+                <div className="col-span-2 empty:hidden @[36rem]:col-span-3"><InviteLink t={t} /></div>
               </li>
             ))}
           </ul>

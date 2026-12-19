@@ -15,8 +15,26 @@ import {
   visitNeedsAnswer,
   waitlists,
 } from "./community";
-import { cleanHouseInfo, copyDayToAll, depositHeld, depositRecordValid, houseInfoFromFirestore, houseInfoToFirestore, houseInfoValid, menuDayOf, newInviteCode, openInvites, pauseDay, setMeal, UPI_ID_PATTERN } from "./extras";
-import { type Building, DAY_MS, EMPTY_DEPOSIT, type Listing, type Tenancy, type Unit, bed } from "./models";
+import {
+  EMPTY_HOUSE,
+  MAX_HOUSE_WIFIS,
+  cleanHouseInfo,
+  copyDayToAll,
+  depositHeld,
+  depositRecordValid,
+  houseInfoFromFirestore,
+  houseInfoToFirestore,
+  houseInfoValid,
+  houseIsEmpty,
+  menuDayOf,
+  newInviteCode,
+  openInvites,
+  pauseDay,
+  setMeal,
+  UPI_ID_PATTERN,
+  wifisFor,
+} from "./extras";
+import { type Building, DAY_MS, EMPTY_DEPOSIT, INVITE_MS, type Listing, type Tenancy, type Unit, bed } from "./models";
 import { entitlement, entitlementFromUser, LAUNCH_AT } from "./plans";
 import {
   type Expense,
@@ -47,6 +65,7 @@ import {
   reportCsv,
   salaryPayment,
   splitCost,
+  staffInputValid,
   staffFromFirestore,
   staffMonths,
   staffToFirestore,
@@ -144,12 +163,47 @@ describe("plans", () => {
 
 describe("property and tenant extras", () => {
   test("house info is trimmed, capped and checked", () => {
-    const h = cleanHouseInfo({ wifiName: " Sunrise ", wifiPassword: " pass ", gateTime: " 10:30 pm ", rules: " No smoking ", contacts: [{ label: " Warden ", phone: " 98765 43210 " }, { label: "", phone: "" }] });
-    expect(h).toEqual({ wifiName: "Sunrise", wifiPassword: "pass", gateTime: "10:30 pm", rules: "No smoking", contacts: [{ label: "Warden", phone: "98765 43210" }] });
+    const h = cleanHouseInfo({
+      wifis: [{ floor: null, name: " Sunrise ", password: " pass " }, { floor: 2, name: " ", password: "" }],
+      gateTime: " 10:30 pm ",
+      rules: " No smoking ",
+      contacts: [{ label: " Warden ", phone: " 98765 43210 " }, { label: "", phone: "" }],
+    });
+    expect(h).toEqual({ wifis: [{ floor: null, name: "Sunrise", password: "pass" }], gateTime: "10:30 pm", rules: "No smoking", contacts: [{ label: "Warden", phone: "98765 43210" }] });
     expect(houseInfoValid(h)).toBe(true);
     expect(houseInfoValid({ ...h, contacts: [{ label: "Warden", phone: "123" }] })).toBe(false);
+    expect(houseInfoValid({ ...h, wifis: [{ floor: 1, name: "x".repeat(65), password: "" }] })).toBe(false);
+    expect(houseInfoValid({ ...h, wifis: [{ floor: -1, name: "Up", password: "" }] })).toBe(false);
+    expect(houseInfoValid({ ...h, wifis: Array.from({ length: MAX_HOUSE_WIFIS + 1 }, (_, i) => ({ floor: i, name: `F${i}`, password: "" })) })).toBe(false);
     expect(houseInfoFromFirestore(houseInfoToFirestore(h, "o1"))).toEqual(h);
-    expect(houseInfoToFirestore(h, "o1")).toMatchObject({ ownerId: "o1" });
+    // One network for the whole place fits the app's two fields: no `wifis`, so rules from before floors still take it.
+    expect(houseInfoToFirestore(h, "o1")).toEqual({ ownerId: "o1", wifiName: "Sunrise", wifiPassword: "pass", gateTime: "10:30 pm", rules: "No smoking", contacts: [{ label: "Warden", phone: "98765 43210" }] });
+    expect(houseIsEmpty(EMPTY_HOUSE)).toBe(true);
+    expect(houseIsEmpty(h)).toBe(false);
+  });
+
+  test("Wi-Fi by floor: the first network is mirrored for the app, and the app's one is read back", () => {
+    const wifis = [
+      { floor: 0, name: "Ground", password: "g1234567" },
+      { floor: null, name: "Terrace", password: "t1234567" },
+      { floor: 2, name: "Second", password: "s1234567" },
+      { floor: 1, name: "First", password: "f1234567" },
+    ];
+    const h = { ...EMPTY_HOUSE, wifis };
+    const d = houseInfoToFirestore(h, "o1");
+    expect(d).toMatchObject({ wifiName: "Ground", wifiPassword: "g1234567", wifis });
+    expect(houseInfoFromFirestore(d)).toEqual(h);
+    // One network marked for a floor still needs `wifis` to keep the floor.
+    expect(houseInfoToFirestore({ ...EMPTY_HOUSE, wifis: [wifis[3]] }, "o1")).toMatchObject({ wifiName: "First", wifis: [wifis[3]] });
+    // Saved by the app (no `wifis`), or a list that is broken or blank.
+    expect(houseInfoFromFirestore({ ownerId: "o1", wifiName: "Sunrise", wifiPassword: "pass" }).wifis).toEqual([{ floor: null, name: "Sunrise", password: "pass" }]);
+    expect(houseInfoFromFirestore({ wifiName: "Sunrise", wifis: "nope" }).wifis).toEqual([{ floor: null, name: "Sunrise", password: "" }]);
+    expect(houseInfoFromFirestore({ wifis: [{ floor: 99, name: "Odd", password: 5 }, { name: "", password: "" }, 7] }).wifis).toEqual([{ floor: null, name: "Odd", password: "" }]);
+    expect(houseInfoFromFirestore({ wifiName: "", wifiPassword: "" }).wifis).toEqual([]);
+    // A tenant on the first floor sees theirs first, then the whole place's, then the other floors lowest first.
+    expect(wifisFor(wifis, 1).map((w) => w.name)).toEqual(["First", "Terrace", "Ground", "Second"]);
+    expect(wifisFor(wifis, null)).toBe(wifis);
+    expect(wifisFor(wifis, 7).map((w) => w.name)).toEqual(["Terrace", "Ground", "First", "Second"]);
   });
 
   test("a UPI ID is name@bank", () => {
@@ -174,6 +228,8 @@ describe("property and tenant extras", () => {
     const invite = (code: string, over = {}) => ({ code, ownerId: "o1", tenancyId: code, buildingId: "b1", createdAt: NOW, expiresAt: NOW + DAY_MS, usedBy: null, ...over });
     const open = openInvites([invite("111111"), invite("222222", { usedBy: "x" }), invite("333333", { expiresAt: NOW })], NOW);
     expect([...open.keys()]).toEqual(["111111"]);
+    // A new code works for 24 hours.
+    expect(INVITE_MS).toBe(DAY_MS);
   });
 
   test("reminders pause until a day from tomorrow to 60 days after", () => {
@@ -218,8 +274,8 @@ describe("complaints, board, visits, waitlist", () => {
     expect(bookableSlots(slots, new Date(NOW + DAY_MS), NOW)).toEqual(slots);
     expect(bookableSlots(slots, new Date(NOW + 15 * DAY_MS), NOW)).toEqual([]);
     expect(bookableSlots(slots, new Date(NOW - DAY_MS), NOW)).toEqual([]);
-    expect(slotLabel("10-12")).toBe("10 am – 12 pm");
-    expect(slotLabel("18-20")).toBe("6 pm – 8 pm");
+    expect(slotLabel("10-12")).toBe("10 AM – 12 PM");
+    expect(slotLabel("18-20")).toBe("6 PM – 8 PM");
   });
 
   test("a request needs an answer until its slot is over", () => {
@@ -336,6 +392,16 @@ describe("staff and inventory", () => {
     expect(advanceDue(after)).toBe(0);
     expect(salaryPayment(after, NOW)).toEqual({ amount: 12000, recovered: 0, at: NOW });
     expect(salaryPayment(staff({ advances: [{ amount: 20000, at: 1, note: "" }] }), NOW)).toEqual({ amount: 0, recovered: 12000, at: NOW });
+  });
+
+  test("a staff phone is optional, and otherwise exactly 10 digits", () => {
+    const input = (phone: string) => ({ name: "Ravi", role: "COOK" as const, phone, salary: 12000, joinedAt: new Date(NOW) });
+    expect(staffInputValid(input(""))).toBe(true);
+    expect(staffInputValid(input("9876543210"))).toBe(true);
+    expect(staffInputValid(input("987654321"))).toBe(false);
+    expect(staffInputValid(input("98765432101"))).toBe(false);
+    expect(staffInputValid(input("+91 98765 43210"))).toBe(false);
+    expect(staffInputValid(input("98765abcde"))).toBe(false);
   });
 
   test("months worked run from joining to today (or leaving), newest first", () => {

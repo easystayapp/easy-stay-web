@@ -14,6 +14,7 @@ import { formatPhone } from "@/lib/domain/format";
 import { VISIT_DAYS_AHEAD, type Visit, type VisitStatus, type WaitlistEntry, bookableSlots, slotLabel, visitEndsAt, visitIsOpen, visitNeedsAnswer, visitsNewestFirst, waitlists } from "@/lib/manage/community";
 import { DAY_MS, type Listing, offeredVisitSlots } from "@/lib/manage/models";
 import type { Dashboard } from "@/lib/manage/views";
+import { DatePicker } from "@/components/ui/date-picker";
 
 const STATUS: Record<VisitStatus, { label: string; tone: "red" | "amber" | "green" | "gray" | "blue" }> = {
   REQUESTED: { label: "Waiting for you", tone: "red" },
@@ -254,7 +255,7 @@ function SuggestDialog({ v, listing, onClose }: { v: Visit; listing: Listing | n
           }}
         >
           <Field label="Day" hint={errors.date ? undefined : `Today or any of the next ${VISIT_DAYS_AHEAD} days.`}>
-            <input type="date" className={field} value={date} min={toDateInput(now)} max={toDateInput(now + VISIT_DAYS_AHEAD * DAY_MS)} onChange={(e) => setDate(e.target.value)} aria-invalid={!!errors.date || undefined} />
+            <DatePicker className={field} value={date} min={toDateInput(now)} max={toDateInput(now + VISIT_DAYS_AHEAD * DAY_MS)} aria-invalid={!!errors.date || undefined} onChange={setDate} />
             <Problem>{errors.date}</Problem>
           </Field>
           {day && inRange && (

@@ -9,6 +9,7 @@ import { byPrice, planById, planFor } from "@/lib/domain/plan-catalog";
 import { PLAN_LABEL, PLAN_TIERS, planChange, trialEndOf, type PlanTier } from "@/lib/domain/plans";
 import type { AdminPlan, AdminPlanCatalog, AdminPlanContext } from "@/types/api";
 import { planName, planText, roleLabel } from "./labels";
+import { DatePicker } from "@/components/ui/date-picker";
 
 const DAY = 86_400_000;
 /** While the Worker may still be clearing the request (its job runs every 15 minutes), a second activation has to be meant. */
@@ -100,7 +101,7 @@ export function ActivatePlan({ uid, current, defaultTier = "PREMIUM", more = fal
           <input className={`${field} font-mono`} value={utr} onChange={(e) => setUtr(e.target.value)} maxLength={40} spellCheck={false} />
         </Field>
         <Field label="Paid on">
-          <input className={field} type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} required />
+          <DatePicker className={field} value={paidOn} required onChange={setPaidOn} />
         </Field>
       </div>
 

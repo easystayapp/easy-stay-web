@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useAuth } from "@/hooks/use-auth";
+import { useStay } from "@/components/stay/stay-provider";
 import { useCatalog } from "@/hooks/use-catalog";
 import { useCity } from "@/hooks/use-city";
 
@@ -24,6 +25,9 @@ export function SiteFooter() {
   const { city } = useCity();
   const { me } = useAuth();
   const ownerOn = !!me?.ownerToolsOn;
+  const { living, caretaker, loading: stayLoading } = useStay();
+  // Someone living in a place as a tenant isn't asked to list a property, as in the header.
+  const offerListing = ownerOn || !(living || (!!me && stayLoading));
 
   return (
     <footer className="mt-4 border-t border-line bg-surface max-md:pb-[76px]">
@@ -59,17 +63,19 @@ export function SiteFooter() {
         </Column>
 
         <Column title="For owners">
-          <li>
-            <Link href={ownerOn ? "/manage/listings/new" : "/owner"} className={linkClass}>
-              List your property
-            </Link>
-          </li>
+          {offerListing && (
+            <li>
+              <Link href={ownerOn ? "/manage/listings/new" : "/owner"} className={linkClass}>
+                List your property
+              </Link>
+            </li>
+          )}
           {ownerOn && (
             <li>
               <Link href="/manage/listings" className={linkClass}>My listings</Link>
             </li>
           )}
-          {ownerOn && (
+          {(ownerOn || caretaker) && (
             <li>
               <Link href="/manage" className={linkClass}>Manage rooms, tenants and rent</Link>
             </li>

@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { DomainError } from "@/lib/domain/errors";
 import { GET as featured } from "@/app/api/properties/featured/route";
 import { GET as ratings } from "@/app/api/properties/[id]/ratings/route";
+import { GET as safety } from "@/app/api/properties/[id]/safety/route";
 import { GET as search } from "@/app/api/properties/route";
 import { GET as detail } from "@/app/api/properties/[id]/route";
 import { makeProperty, makeUser, seed } from "@/test/factories";
@@ -62,6 +63,8 @@ test("the listing routes: lists and ratings are shared, a listing's detail is no
   expect(found.headers.get("cache-control")).toBe(publicCacheControl(LISTINGS_CACHE));
   expect((await featured(get("https://easystay.test/api/properties/featured?city=Hyderabad"), none)).headers.get("cache-control")).toBe(publicCacheControl(LISTINGS_CACHE));
   expect((await ratings(get(), params)).headers.get("cache-control")).toBe(publicCacheControl(RATINGS_CACHE));
+  // The safety badge is the same for everyone (and null once hidden), so it is shared like the lists.
+  expect((await safety(get(), params)).headers.get("cache-control")).toBe(publicCacheControl(LISTINGS_CACHE));
   // The owner sees more than a visitor on the detail, so it must never be shared.
   expect((await detail(get(), params)).headers.get("cache-control")).toBe(PRIVATE);
   const gone = await ratings(get(), { params: Promise.resolve({ id: "nope" }) });

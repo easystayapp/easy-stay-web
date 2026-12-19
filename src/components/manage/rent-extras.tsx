@@ -13,6 +13,7 @@ import { type Dashboard, findUnit } from "@/lib/manage/views";
 import { DialogActions } from "./dialog-form";
 import { useManage, useManageAction } from "./manage-context";
 import { dateIN, rupees } from "./ui";
+import { Dictation } from "@/components/ui/voice-button";
 
 /** Rent that tenants say they paid by UPI: check the bank account, then answer. */
 export function RentToConfirmCard({ d }: { d: Dashboard }) {
@@ -65,8 +66,11 @@ function NotReceivedDialog({ r, who, onClose }: { r: RentMonth; who: string; onC
   const { repo } = useManage();
   const { busy, run } = useManageAction();
   const [note, setNote] = useState("");
+  const [missing, setMissing] = useState(false);
+  // As in the dashboard's popup: the tenant is always told why, so they know what to fix.
   const save = async () => {
-    if (await run(() => repo.answerRent(r, false, note), "Marked not received. The tenant is told.")) onClose();
+    if (note.trim() === "") return setMissing(true);
+    if (await run(() => repo.answerRent(r, false, note.trim()), "Marked not received. The tenant is told.")) onClose();
   };
   return (
     <AppDialog open onClose={onClose} title="Payment not received?" description={`${rupees(r.amount)} for ${monthLabel(r.month)} from ${who}. The tenant is told and can send it again.`}>
@@ -77,8 +81,10 @@ function NotReceivedDialog({ r, who, onClose }: { r: RentMonth; who: string; onC
           void save();
         }}
       >
-        <Field label="Reason for the tenant" optional hint={`${note.length} of ${MAX_PAY_NOTE} characters. They see it in My Stay.`}>
-          <textarea className={`${field} h-24 resize-y py-2`} maxLength={MAX_PAY_NOTE} autoFocus placeholder="e.g. No payment with this UTR in my account" value={note} onChange={(e) => setNote(e.target.value)} />
+        <Field label="Reason for the tenant" hint={missing && note.trim() === "" ? "Write a reason: the tenant sees it in My Stay." : `${note.length} of ${MAX_PAY_NOTE} characters. They see it in My Stay.`}>
+          <Dictation value={note} onChange={setNote} maxLength={MAX_PAY_NOTE}>
+            <textarea className={`${field} h-24 resize-y py-2`} maxLength={MAX_PAY_NOTE} required aria-invalid={missing && note.trim() === ""} autoFocus placeholder="e.g. No payment with this UTR in my account" value={note} onChange={(e) => setNote(e.target.value)} />
+          </Dictation>
         </Field>
         <DialogActions onClose={onClose} busy={busy}>Mark not received</DialogActions>
       </form>

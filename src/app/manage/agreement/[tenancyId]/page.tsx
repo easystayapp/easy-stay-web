@@ -12,6 +12,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { type Tenancy, spaceTitle } from "@/lib/manage/models";
 import { type AgreementInput, type AgreementProblem, agreementClauses, agreementEnd, agreementFrom, agreementProblems } from "@/lib/manage/premium";
 import { type UnitView, findUnit } from "@/lib/manage/views";
+import { Dictation } from "@/components/ui/voice-button";
+import { DatePicker } from "@/components/ui/date-picker";
 
 const PROBLEM: Record<AgreementProblem, string> = {
   owner: "your name",
@@ -138,7 +140,7 @@ function Form({ t, u, locked }: { t: Tenancy; u: UnitView; locked: boolean }) {
               <RupeeField value={a.deposit || null} onChange={(n) => set("deposit", n ?? 0)} placeholder="0" />
             </Field>
             <Field label="Starts on">
-              <input type="date" className={field} value={toDateInput(a.startDate)} onChange={(e) => { const day = fromDateInput(e.target.value); if (day) set("startDate", day.getTime()); }} />
+              <DatePicker className={field} value={toDateInput(a.startDate)} onChange={(v) => { const day = fromDateInput(v); if (day) set("startDate", day.getTime()); }} />
             </Field>
             <Field label="For how many months" hint={`Ends ${dateIN(agreementEnd(a))}.`}>
               <input className={`${field} tabular-nums`} inputMode="numeric" value={a.months || ""} onChange={(e) => set("months", whole(e.target.value, 60))} />
@@ -151,7 +153,9 @@ function Form({ t, u, locked }: { t: Tenancy; u: UnitView; locked: boolean }) {
             </Field>
 
             <Field label="Anything else you agreed" optional hint={`${a.extraTerms.length} of 2,000 characters.`} className="border-t border-ink/[0.07] pt-4 sm:col-span-2">
-              <textarea rows={3} value={a.extraTerms} onChange={(e) => set("extraTerms", e.target.value)} placeholder="No pets. Gate closes at 10:30 pm." className="admin-field w-full rounded-xl px-3 py-2 text-sm text-ink outline-none focus:border-coral/60 focus:bg-white focus:ring-4 focus:ring-coral/15" />
+              <Dictation value={a.extraTerms} onChange={(v) => set("extraTerms", v)} maxLength={2000}>
+                <textarea rows={3} value={a.extraTerms} onChange={(e) => set("extraTerms", e.target.value)} placeholder="No pets. Gate closes at 10:30 pm." className="admin-field w-full rounded-xl px-3 py-2 text-sm text-ink outline-none focus:border-coral/60 focus:bg-white focus:ring-4 focus:ring-coral/15" />
+              </Dictation>
             </Field>
           </div>
           {/* What is missing, and on phones the print button, at the end of the form. */}

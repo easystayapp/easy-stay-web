@@ -10,7 +10,7 @@ import type {
 import { DomainError } from "@/lib/domain/errors";
 import { firstName } from "@/lib/domain/format";
 import { isPubliclyVisible } from "@/lib/domain/listing";
-import { combinedScore, validateScores } from "@/lib/domain/rating";
+import { combinedScore, summarize, validateScores } from "@/lib/domain/rating";
 import { CONTACT_CHANNELS, RATING_RELATIONS, type ContactChannel, type Property } from "@/lib/domain/types";
 import type { AuthUser } from "../auth";
 import type { Repositories } from "../repositories";
@@ -88,11 +88,15 @@ async function readRatings(repos: Repositories, propertyId: string): Promise<Rat
   if (!p) throw new DomainError("not_found", "This property no longer exists.");
   const ratings = await repos.ratings.listByProperty(propertyId);
   ratings.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+  // The Worker writes `properties.rating` after each "rating" event. Until it has (or if the event
+  // was lost), count from the reviews themselves, as the app does (`RatingSummary.from(reviews)`),
+  // so a new rating never shows as "No ratings yet" with the review listed underneath.
+  const summary = p.ratingSummary.count >= ratings.length ? p.ratingSummary : summarize(ratings);
   return {
     items: ratings.map(toRatingItem),
-    average: p.ratingSummary.average,
-    count: p.ratingSummary.count,
-    factors: factorAverages(p),
+    average: summary.average,
+    count: summary.count,
+    factors: factorAverages({ ...p, ratingSummary: summary }),
   };
 }
 

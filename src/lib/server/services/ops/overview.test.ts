@@ -2,7 +2,8 @@ import { beforeEach, expect, test } from "vitest";
 import { makeAuth } from "@/test/factories";
 import { createMemoryRepositories } from "@/lib/server/repositories/memory";
 import type { Repositories } from "@/lib/server/repositories/types";
-import { platformOverview } from "./overview";
+import { resetMemo } from "./memo";
+import { platformAttention, platformOverview } from "./overview";
 
 const NOW = new Date("2026-12-11T06:30:00Z"); // noon in India
 const DAY = 86_400_000;
@@ -14,6 +15,7 @@ const put = (path: string, rows: Record<string, Record<string, unknown>>) =>
   Promise.all(Object.entries(rows).map(([id, d]) => repos.docs<Raw>(path).set(id, d)));
 
 beforeEach(async () => {
+  resetMemo();
   repos = createMemoryRepositories();
   const t = NOW.getTime();
   await put("users", {
@@ -47,8 +49,10 @@ test("refuses anyone who is not an admin", async () => {
 
 test("counts people, listings, stays, plans and queues across EasyStay", async () => {
   const o = await platformOverview(repos, admin, { now: NOW, fresh: true });
-  expect(o.people).toEqual({ users: 5, owners: 2, signedIn7d: 3, blocked: 1 });
-  expect(o.listings).toEqual({ total: 6, live: 3, paused: 1, rented: 1, expired: 1, blocked: 1, posted7d: 1 });
+  expect(o.days).toBe(7);
+  expect(o.bucket).toBe("day");
+  expect(o.people).toEqual({ users: 5, owners: 2, signedInInRange: 3, blocked: 1 });
+  expect(o.listings).toEqual({ total: 6, live: 3, paused: 1, rented: 1, expired: 1, blocked: 1, postedInRange: 1 });
   expect(o.stays).toEqual({ total: 3, current: 2, linked: 1 });
   expect(o.plans).toEqual({ active: 1, trialsEndingThisMonth: 1 });
   expect(o.attention).toMatchObject({ ownerRequests: 1, planRequests: 1, openReports: 1, pendingVerifications: 0, openCases: 0, overdueCases: 0, takedownsOpen: 0 });
@@ -81,13 +85,13 @@ test("counts the last seven India-time days, oldest first, for the trend chart",
 
 test("serves the cached result for five minutes unless asked for a fresh count", async () => {
   await platformOverview(repos, admin, { now: NOW, fresh: true });
-  await put("planRequests", { o2: { tier: "PREMIUM" } });
+  await put("properties", { l7: { status: "ACTIVE" } });
   const later = new Date(NOW.getTime() + 4 * 60_000);
-  expect((await platformOverview(repos, admin, { now: later })).attention.planRequests).toBe(1);
-  expect((await platformOverview(repos, admin, { now: later, fresh: true })).attention.planRequests).toBe(2);
+  expect((await platformOverview(repos, admin, { now: later })).listings.total).toBe(6);
+  expect((await platformOverview(repos, admin, { now: later, fresh: true })).listings.total).toBe(7);
   const muchLater = new Date(NOW.getTime() + 10 * 60_000);
-  await put("planRequests", { o3: { tier: "PREMIUM" } });
-  expect((await platformOverview(repos, admin, { now: muchLater })).attention.planRequests).toBe(3);
+  await put("properties", { l8: { status: "ACTIVE" } });
+  expect((await platformOverview(repos, admin, { now: muchLater })).listings.total).toBe(8);
 });
 
 test("a count that fails comes back as null instead of breaking the page", async () => {
@@ -103,4 +107,71 @@ test("a count that fails comes back as null instead of breaking the page", async
   expect(o.trend.every((d) => d.tenantsAdded === null && d.movedIn === null && d.movedOut === null)).toBe(true);
   expect(o.trend.every((d) => d.ownerRequests !== null)).toBe(true);
   expect(o.listings.live).toBe(3);
+});
+
+test("the windowed figures follow the range asked for", async () => {
+  const month = await platformOverview(repos, admin, { now: NOW, days: 28 });
+  expect(month.days).toBe(28);
+  expect(month.people.signedInInRange).toBe(3); // o1 signed in 30 days ago, b1 90 days ago
+  expect(month.listings.postedInRange).toBe(6);
+  const quarter = await platformOverview(repos, admin, { now: NOW, days: 90 });
+  expect(quarter.people.signedInInRange).toBe(5); // o1 too, and b1, exactly 90 days back
+  expect(quarter.listings.postedInRange).toBe(6);
+});
+
+test("28 days is one trend point a day; 90 days is 13 weeks, the last ending today", async () => {
+  const month = await platformOverview(repos, admin, { now: NOW, days: 28 });
+  expect(month.bucket).toBe("day");
+  expect(month.trend).toHaveLength(28);
+  expect(month.trend[0].day).toBe("2026-11-14");
+  expect(month.trend.at(-1)!.day).toBe("2026-12-11");
+  // l2–l6 went up 20 days ago (21 Nov in India), l1 yesterday.
+  expect(month.trend.find((d) => d.day === "2026-11-21")!.listingsPosted).toBe(5);
+
+  const quarter = await platformOverview(repos, admin, { now: NOW, days: 90 });
+  expect(quarter.bucket).toBe("week");
+  expect(quarter.trend).toHaveLength(13);
+  expect(quarter.trend.at(-1)!.day).toBe("2026-12-05"); // 5–11 Dec
+  expect(quarter.trend[0].day).toBe("2026-09-12");
+  expect(quarter.trend.at(-1)!.listingsPosted).toBe(1);
+  expect(quarter.trend.reduce((n, w) => n + (w.listingsPosted ?? 0), 0)).toBe(6);
+  expect(quarter.trend.at(-1)!.visitsBooked).toBe(3);
+});
+
+test("each range is cached on its own; the queues are recounted every 30 seconds", async () => {
+  const first = await platformOverview(repos, admin, { now: NOW, days: 7 });
+  await put("properties", { l7: { status: "ACTIVE", publishedAt: NOW.getTime() } });
+  await put("planRequests", { o2: { tier: "PREMIUM" } });
+  const soon = new Date(NOW.getTime() + 20_000);
+  expect((await platformOverview(repos, admin, { now: soon, days: 7 })).listings.total).toBe(first.listings.total);
+  expect((await platformOverview(repos, admin, { now: soon, days: 7 })).attention.planRequests).toBe(1);
+  // 28 days was never counted, so it counts now.
+  expect((await platformOverview(repos, admin, { now: soon, days: 28 })).listings.total).toBe(7);
+  const later = new Date(NOW.getTime() + 60_000);
+  const seven = await platformOverview(repos, admin, { now: later, days: 7 });
+  expect([seven.listings.total, seven.attention.planRequests]).toEqual([6, 2]);
+});
+
+test("callers arriving together share one count", async () => {
+  let calls = 0;
+  const counting: Repositories = {
+    ...repos,
+    docs: <T extends { id: string }>(path: string) => {
+      const store = repos.docs<T>(path);
+      return { ...store, count: (w?: Parameters<typeof store.count>[0]) => (calls++, store.count(w)) };
+    },
+  };
+  const [a, b] = await Promise.all([platformOverview(counting, admin, { now: NOW }), platformOverview(counting, admin, { now: NOW })]);
+  expect(a).toEqual(b);
+  const once = calls;
+  await platformOverview(counting, admin, { now: NOW, fresh: true });
+  expect(calls).toBe(once * 2);
+});
+
+test("the attention counts alone match the overview's, and refuse non-admins", async () => {
+  await expect(platformAttention(repos, makeAuth("s1"), { now: NOW })).rejects.toThrow("Admin access required.");
+  const a = await platformAttention(repos, admin, { now: NOW, fresh: true });
+  const o = await platformOverview(repos, admin, { now: NOW, fresh: true });
+  expect(a.attention).toEqual(o.attention);
+  expect(a.queuesCapped).toBe(false);
 });

@@ -27,6 +27,7 @@ import {
 import { type BuildingInput, buildingInputErrors } from "@/lib/manage/repo";
 import { cn } from "cn";
 import { useManage, useManageAction } from "./manage-context";
+import { Dictation } from "@/components/ui/voice-button";
 import { AMENITY_LABEL, ELECTRICITY_LABEL, FURNISHING_LABEL, GENDER_LABEL, KIND_LABEL, Problem, floorLabel } from "./ui";
 
 const blank: BuildingInput = {
@@ -293,7 +294,9 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
           </div>
         </fieldset>
         <Field label="About the property" hint={`${d.description.length} of 500 characters`} className="sm:col-span-2">
-          <textarea className={`${field} h-28 resize-y py-2`} maxLength={500} placeholder="House rules, what’s nearby, who it suits." value={d.description} onChange={(e) => set({ description: e.target.value })} />
+          <Dictation value={d.description} onChange={(description) => set({ description })} maxLength={500}>
+            <textarea className={`${field} h-28 resize-y py-2`} maxLength={500} placeholder="House rules, what’s nearby, who it suits." value={d.description} onChange={(e) => set({ description: e.target.value })} />
+          </Dictation>
         </Field>
         {mine && (
           <Field label="UPI ID for rent" hint="Optional. Linked tenants then see a Pay rent button. The money goes straight to you; EasyStay never holds it." className="sm:col-span-2">

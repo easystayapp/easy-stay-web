@@ -4,6 +4,7 @@
  * lines. A port of the app's `rentChangeLine` and `Tenancy.changesOf`.
  */
 import type { RentChange, Tenancy } from "./models";
+import { upperMeridiem } from "@/lib/domain/format";
 
 /** The changes of `month`, oldest first (as stored). */
 export const rentChangesOf = (t: Pick<Tenancy, "rentLog">, month: string): RentChange[] => t.rentLog.filter((c) => c.month === month);
@@ -18,9 +19,9 @@ export function rentChangeBy(c: Pick<RentChange, "by">, ownerId: string, caretak
   return name ? `${name} (caretaker)` : "a caretaker";
 }
 
-/** "03 Dec 2026, 10:42 am". */
+/** "03 Dec 2026, 10:42 AM". */
 export const rentChangeWhen = (at: number) =>
-  new Date(at).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
+  upperMeridiem(new Date(at).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }));
 
 /** "Marked paid by the owner · 03 Dec 2026, 10:42 am" / "Marked not paid by Ravi (caretaker) · …". */
 export const rentChangeLine = (c: RentChange, ownerId: string, caretakers: Record<string, string>) =>

@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from "vitest";
 import { makeAuth, makeProperty, makeUser, seed } from "@/test/factories";
 import { createMemoryRepositories, memoryStore } from "@/lib/server/repositories/memory";
 import type { Repositories } from "@/lib/server/repositories/types";
+import { emptySummary } from "@/lib/domain/rating";
 import { contactOwner, getMyRating, listRatings, listSaved, upsertRating } from "./engagement";
 
 let repos: Repositories;
@@ -96,4 +97,22 @@ test("saving a rating again never keeps or sets verified", async () => {
   memoryStore().ratings.get("room_t1")!.verified = true;
   const again = await upsertRating(repos, makeAuth("t1"), "room", { ...input, verified: true } as typeof input);
   expect(again.rating?.verified).toBe(false);
+});
+
+/* ------------------------------------------- before the Worker has counted */
+
+test("a rating counts as soon as it is saved, even before the Worker refreshes the listing's stars", async () => {
+  await managedListing();
+  await upsertRating(repos, makeAuth("t1"), "room", input);
+  // Live, the Worker writes `properties.rating` after the "rating" event; until then it is stale.
+  memoryStore().properties.get("room")!.ratingSummary = emptySummary();
+  const r = await listRatings(repos, "room");
+  expect([r.items.length, r.count, r.average, r.factors.owner]).toEqual([1, 1, 4, 5]);
+});
+
+test("the Worker's summary wins once it has caught up (it weighs verified tenants)", async () => {
+  await managedListing();
+  await upsertRating(repos, makeAuth("t1"), "room", input);
+  memoryStore().properties.get("room")!.ratingSummary = { ...emptySummary(), count: 1, average: 4.5 };
+  expect((await listRatings(repos, "room")).average).toBe(4.5);
 });

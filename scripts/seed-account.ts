@@ -303,8 +303,10 @@ async function main() {
     // ── 6. Around the buildings ──
     log("House info, menu, notices…");
     await repo.saveHouseInfo(building(pgId), {
-      wifiName: "Shanti_Residency_5G",
-      wifiPassword: "shanti@2026",
+      wifis: [
+        { floor: 0, name: "Shanti_Residency_G", password: "shanti@2026" },
+        { floor: 1, name: "Shanti_Residency_5G", password: "shanti@2026" },
+      ],
       gateTime: "Gate closes at 11 PM. Call the warden after that.",
       rules: "No smoking inside the rooms.\nVisitors until 8 PM, in the common room only.\nKeep music low after 10 PM.\nTell the warden a day ahead if you will miss meals.",
       contacts: [
@@ -313,8 +315,7 @@ async function main() {
       ],
     });
     await repo.saveHouseInfo(building(flatsId), {
-      wifiName: "",
-      wifiPassword: "",
+      wifis: [],
       gateTime: "Security at the gate round the clock.",
       rules: "Park only in your own slot.\nGarbage is collected at 8 AM: keep it outside your door.",
       contacts: [{ label: "Plumber", phone: shownPhone(103) }],

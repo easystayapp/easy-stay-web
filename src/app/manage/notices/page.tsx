@@ -13,6 +13,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { type BoardNotice, DEFAULT_BOARD_DAYS, MAX_BOARD_DAYS, MAX_BOARD_TEXT, boardExpiry, liveBoard } from "@/lib/manage/community";
 import { DAY_MS } from "@/lib/manage/models";
 import type { Dashboard } from "@/lib/manage/views";
+import { Dictation } from "@/components/ui/voice-button";
+import { DatePicker } from "@/components/ui/date-picker";
 
 const startOfDay = (ms: number) => {
   const d = new Date(ms);
@@ -123,7 +125,7 @@ function PostDialog({ d, onClose }: { d: Dashboard; onClose: () => void }) {
 
   const untilField = (
     <Field label="Show until" hint={errors.until ? undefined : `Up to ${MAX_BOARD_DAYS} days from today.`}>
-      <input type="date" className={field} value={until} min={toDateInput(now)} max={toDateInput(now + MAX_BOARD_DAYS * DAY_MS)} onChange={(e) => setUntil(e.target.value)} aria-invalid={!!errors.until || undefined} />
+      <DatePicker className={field} value={until} min={toDateInput(now)} max={toDateInput(now + MAX_BOARD_DAYS * DAY_MS)} aria-invalid={!!errors.until || undefined} onChange={setUntil} />
       <Problem>{errors.until}</Problem>
     </Field>
   );
@@ -149,7 +151,9 @@ function PostDialog({ d, onClose }: { d: Dashboard; onClose: () => void }) {
         }}
       >
         <Field label="Notice" hint={errors.text ? undefined : `${text.trim().length} of ${MAX_BOARD_TEXT} characters`}>
-          <textarea className={`${field} h-28 resize-y py-2`} maxLength={MAX_BOARD_TEXT} autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. Water supply is off tomorrow, 10 am to 2 pm." aria-invalid={!!errors.text || undefined} />
+          <Dictation value={text} onChange={setText} maxLength={MAX_BOARD_TEXT}>
+            <textarea className={`${field} h-28 resize-y py-2`} maxLength={MAX_BOARD_TEXT} autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. Water supply is off tomorrow, 10 am to 2 pm." aria-invalid={!!errors.text || undefined} />
+          </Dictation>
           <Problem>{errors.text}</Problem>
         </Field>
         {many ? (

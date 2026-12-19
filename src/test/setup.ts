@@ -9,5 +9,5 @@ beforeEach(() => {
   delete (globalThis as { __easyStayMemory?: unknown }).__easyStayMemory;
   delete (globalThis as { __easyStayRepos?: unknown }).__easyStayRepos;
   delete (globalThis as { __easyStayDocs?: unknown }).__easyStayDocs;
-  delete (globalThis as { __easyStayOverview?: unknown }).__easyStayOverview;
+  delete (globalThis as { __easyStayAdminMemo?: unknown }).__easyStayAdminMemo; // admin counts kept in memory (ops/memo.ts)
 });

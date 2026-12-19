@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { addTenant, makeToLet, planUnitEdit, relist, stopToLet, updateUnit, vacate, type Editor } from "./edit";
 import { buildingFromFirestore, buildingToFirestore, listingFromFirestore, listingToFirestore, tenancyFromFirestore, tenancyToFirestore, unitFromFirestore, unitToFirestore } from "./mappers";
 import {
+  mobileDigits,
   type Building,
   DAY_MS,
   type Listing,
@@ -317,5 +318,19 @@ describe("a plan that runs out while the page is open", () => {
     const e = entitlement(trialEnd + DAY_MS, trialEnd, { tier: "PREMIUM", activeUntil: NOW + DAY_MS });
     expect(premiumEnded(e)).toEqual({ what: "trial", at: trialEnd });
     expect(premiumEnded(entitlement(NOW, trialEnd, null))).toBeNull();
+  });
+});
+
+describe("a mobile number typed or pasted into a 10-digit field", () => {
+  test("drops the +91 or leading 0 of a pasted number instead of its last digits", () => {
+    expect(mobileDigits("+91 98765 43210")).toBe("9876543210");
+    expect(mobileDigits("919876543210")).toBe("9876543210");
+    expect(mobileDigits("09876543210")).toBe("9876543210");
+  });
+  test("keeps what is typed, up to ten digits", () => {
+    expect(mobileDigits("98765")).toBe("98765");
+    expect(mobileDigits("98765 43210")).toBe("9876543210");
+    expect(mobileDigits("98765432109")).toBe("9876543210");
+    expect(mobileDigits("")).toBe("");
   });
 });

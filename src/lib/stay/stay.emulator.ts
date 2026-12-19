@@ -108,7 +108,7 @@ beforeAll(async () => {
   const unit = (await loadOwner()).units[0];
   await manage.addTenant(unit.id, "A", { name: "Asha Rao", phone: "9876543210", rent: 9000, deposit: 6000, joinedAt: Date.now() - 10 * DAY_MS, dueDay: 5 });
   await manage.saveUpiId(buildingId, "owner@okaxis");
-  await manage.saveHouseInfo(await building(), { wifiName: "Sunrise", wifiPassword: "guest1234", gateTime: "10:30 PM", rules: "No smoking", contacts: [{ label: "Warden", phone: "98765 43210" }] });
+  await manage.saveHouseInfo(await building(), { wifis: [{ floor: null, name: "Sunrise", password: "guest1234" }, { floor: 1, name: "Sunrise-1", password: "first1234" }], gateTime: "10:30 PM", rules: "No smoking", contacts: [{ label: "Warden", phone: "98765 43210" }] });
   tenancyId = (await loadOwner()).tenancies[0].id;
   // The Worker's part of redeeming the invite: the link on the tenancy, the building and the account.
   await admin.doc(`tenancies/${tenancyId}`).update({ linkedUid: tenant });
@@ -119,17 +119,18 @@ beforeAll(async () => {
 describe("what a linked tenant sees", () => {
   test("the place, the room, the rent, the owner, the UPI ID and the house info", async () => {
     await signInAs("asha");
-    const s = await myStay((x) => x.house.wifiName !== "");
+    const s = await myStay((x) => x.house.wifis.length > 0);
     expect(s).toMatchObject({
       placeName: "Sunrise PG",
       area: "Kondapur",
       spaceName: "Room 101 · Bed A",
+      floor: 1,
       ownerName: "Ravi Kumar",
       ownerPhone: "+919876500000",
       upiId: "owner@okaxis",
       servesFood: true,
       hasCaretaker: false,
-      house: { wifiName: "Sunrise", wifiPassword: "guest1234", gateTime: "10:30 PM", rules: "No smoking", contacts: [{ label: "Warden", phone: "98765 43210" }] },
+      house: { wifis: [{ floor: null, name: "Sunrise", password: "guest1234" }, { floor: 1, name: "Sunrise-1", password: "first1234" }], gateTime: "10:30 PM", rules: "No smoking", contacts: [{ label: "Warden", phone: "98765 43210" }] },
     });
     expect(s.tenancy).toMatchObject({ id: tenancyId, rent: 9000, deposit: 6000, linkedUid: tenant, leftAt: null });
     expect(nextToPay(s, Date.now())).toBe(month);

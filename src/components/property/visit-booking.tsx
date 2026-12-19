@@ -16,6 +16,7 @@ import { VISIT_DAYS_AHEAD, type Visit, bookableSlots, slotLabel, visitEndsAt, vi
 import { VISIT_SLOT_OPTIONS, offeredVisitSlots } from "@/lib/manage/models";
 import { type SeekerMove, VisitError, moveVisit, requestVisit, watchMyVisit } from "@/lib/visits/client";
 import type { PropertyDetail } from "@/types/api";
+import { Dictation } from "@/components/ui/voice-button";
 
 /** "Tue, 16 Dec". */
 const dayText = (ms: number) => new Date(ms).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
@@ -145,7 +146,7 @@ export function BookVisitDialog({ p, onClose }: { p: PropertyDetail; onClose: ()
   const toast = useToast();
   // "Now" is fixed while the dialog is open so times don't vanish under the finger.
   const [now] = useState(() => Date.now());
-  // The listing's times, or any time 8 am – 8 pm (also when an older server sent none).
+  // The listing's times, or any time 8 AM – 8 PM (also when an older server sent none).
   const offered = useMemo(() => offeredVisitSlots(p.visitSlots), [p.visitSlots]);
   const days = useMemo(() => {
     const today = new Date(now);
@@ -273,7 +274,9 @@ export function BookVisitDialog({ p, onClose }: { p: PropertyDetail; onClose: ()
             <Label htmlFor="visit-note" className="text-sm font-extrabold">
               Note for the owner <span className="font-semibold text-muted-foreground">(optional)</span>
             </Label>
-            <Textarea id="visit-note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className="min-h-16" placeholder="Coming with a friend, need parking…" />
+            <Dictation value={note} onChange={setNote} maxLength={300}>
+              <Textarea id="visit-note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className="min-h-16" placeholder="Coming with a friend, need parking…" />
+            </Dictation>
           </div>
 
           <p className="flex items-start gap-2 text-xs text-muted-foreground">

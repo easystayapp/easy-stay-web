@@ -138,6 +138,7 @@ export function createStayRepo({ db, uid, now, call, event }: StayRepoDeps) {
         placeName: building?.name ?? "",
         area: (building?.location.locality ?? "").split(" (")[0],
         spaceName: unit ? spaceTitle(unit, tenancy.bed) : "",
+        floor: unit?.floor ?? null,
         ownerName: owner.name,
         ownerPhone: owner.phone,
         upiId: upiId && upiId !== "" ? upiId : null,

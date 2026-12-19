@@ -5,72 +5,113 @@
  * otherwise equality, which Firestore serves without composite indexes; a count
  * that still fails (say, a missing index) comes back as null on its own.
  */
-import { istLastDays, istMonthRange } from "@/lib/domain/overview";
-import type { AdminOverview, Count } from "@/types/api";
+import { DEFAULT_OVERVIEW_RANGE, istBuckets, istMonthRange, overviewBucket, type OverviewRange } from "@/lib/domain/overview";
+import type { AdminAttentionCounts, AdminOverview, Count } from "@/types/api";
 import type { AuthUser } from "../../auth";
 import type { Repositories, Where } from "../../repositories/types";
 import { adminStats } from "./cases";
 import { requireAdmin } from "./guard";
+import { memoized } from "./memo";
 
+/** The whole overview is kept five minutes per range; the queue badges, which the sidebar polls, 30 seconds. */
 const TTL_MS = 5 * 60_000;
+const ATTENTION_TTL_MS = 30_000;
 const DAY_MS = 86_400_000;
 
-const g = globalThis as unknown as { __easyStayOverview?: { at: number; value: AdminOverview } };
+type Options = { now?: Date; fresh?: boolean };
 
+const counter = (repos: Repositories) => (path: string, where: Where[] = []): Promise<Count> =>
+  repos.docs(path).count(where).catch((e: unknown) => {
+    console.error(`overview: count ${path} ${JSON.stringify(where)} failed:`, e);
+    return null;
+  });
+
+/**
+ * The overview for the last `days` days (7, 28 or 90). Kept five minutes per range, and callers
+ * arriving together share one count; `fresh` counts again. The queues come from the attention
+ * counts (30 seconds, recounted after each action), so a queue cleared a minute ago shows as cleared.
+ */
 export async function platformOverview(
   repos: Repositories,
   auth: AuthUser,
-  { now = new Date(), fresh = false }: { now?: Date; fresh?: boolean } = {},
+  { now = new Date(), fresh = false, days = DEFAULT_OVERVIEW_RANGE }: Options & { days?: OverviewRange } = {},
 ): Promise<AdminOverview> {
   await requireAdmin(repos, auth);
-  const hit = g.__easyStayOverview;
-  if (!fresh && hit && now.getTime() - hit.at < TTL_MS) return hit.value;
-  const value = await countEverything(repos, auth, now);
-  g.__easyStayOverview = { at: now.getTime(), value };
-  return value;
+  const [overview, queues] = await Promise.all([
+    memoized(`overview:${days}`, TTL_MS, () => countEverything(repos, now, days), { now: now.getTime(), fresh }),
+    attention(repos, auth, now, fresh),
+  ]);
+  return { ...overview, attention: queues.attention, queuesCapped: queues.queuesCapped };
 }
 
-async function countEverything(repos: Repositories, auth: AuthUser, now: Date): Promise<AdminOverview> {
-  const t = now.getTime();
-  const weekAgo = t - 7 * DAY_MS;
-  const [monthStart, monthEnd] = istMonthRange(now);
-  const count = (path: string, where: Where[] = []): Promise<Count> =>
-    repos.docs(path).count(where).catch((e: unknown) => {
-      console.error(`overview: count ${path} ${JSON.stringify(where)} failed:`, e);
+/**
+ * Only the queues that need someone (the sidebar's badges): six counts instead of the whole
+ * overview. Kept 30 seconds; `fresh` (right after an action) counts again.
+ */
+export async function platformAttention(repos: Repositories, auth: AuthUser, { now = new Date(), fresh = false }: Options = {}): Promise<AdminAttentionCounts> {
+  await requireAdmin(repos, auth);
+  return attention(repos, auth, now, fresh);
+}
+
+const attention = (repos: Repositories, auth: AuthUser, now: Date, fresh: boolean) =>
+  memoized("attention", ATTENTION_TTL_MS, () => countAttention(repos, auth, now, fresh), { now: now.getTime(), fresh });
+
+async function countAttention(repos: Repositories, auth: AuthUser, now: Date, fresh: boolean): Promise<AdminAttentionCounts> {
+  const count = counter(repos);
+  const [ownerRequests, planRequests, openReports, queues] = await Promise.all([
+    count("users", [["role", "==", "pending"]]),
+    count("planRequests"),
+    count("reports", [["status", "==", "OPEN"]]),
+    adminStats(repos, auth, { fresh }).catch((e: unknown) => {
+      console.error("overview: web queues failed:", e);
       return null;
-    });
+    }),
+  ]);
+  return {
+    generatedAt: now.toISOString(),
+    attention: {
+      ownerRequests,
+      planRequests,
+      openReports,
+      pendingVerifications: queues?.pendingVerifications ?? null,
+      openCases: queues?.openCases ?? null,
+      overdueCases: queues?.overdueCases ?? null,
+      takedownsOpen: queues?.takedownsOpen ?? null,
+    },
+    queuesCapped: queues?.capped ?? false,
+  };
+}
+
+async function countEverything(repos: Repositories, now: Date, days: OverviewRange): Promise<Omit<AdminOverview, "attention" | "queuesCapped">> {
+  const t = now.getTime();
+  const since = t - days * DAY_MS;
+  const [monthStart, monthEnd] = istMonthRange(now);
+  const count = counter(repos);
   const listings = (status: string) => count("properties", [["status", "==", status]]);
 
   const cities = await repos.content.listCities().catch(() => []);
   const [
-    users, owners, signedIn7d, blocked, ownerRequests,
-    allListings, live, paused, rented, expired, adminBlocked, posted7d,
-    allStays, current, linked, activePlans, trialsEnding, planRequests, openReports,
-    queues, perCity, trend,
+    users, owners, signedInInRange, blocked,
+    allListings, live, paused, rented, expired, adminBlocked, postedInRange,
+    allStays, current, linked, activePlans, trialsEnding,
+    perCity, trend,
   ] = await Promise.all([
     count("users"),
     count("users", [["role", "in", ["owner", "admin"]]]),
-    count("users", [["lastSignInAt", ">=", weekAgo]]),
+    count("users", [["lastSignInAt", ">=", since]]),
     count("users", [["role", "==", "blocked"]]),
-    count("users", [["role", "==", "pending"]]),
     count("properties"),
     listings("ACTIVE"),
     listings("PAUSED"),
     listings("RENTED"),
     listings("EXPIRED"),
     count("properties", [["adminBlocked", "==", true]]),
-    count("properties", [["publishedAt", ">=", weekAgo]]),
+    count("properties", [["publishedAt", ">=", since]]),
     count("tenancies"),
     count("tenancies", [["leftAt", "==", null]]),
     count("tenancies", [["leftAt", "==", null], ["linkedUid", "!=", null]]),
     count("users", [["plan.activeUntil", ">", t]]),
     count("users", [["trialEndsAt", ">=", monthStart], ["trialEndsAt", "<", monthEnd]]),
-    count("planRequests"),
-    count("reports", [["status", "==", "OPEN"]]),
-    adminStats(repos, auth).catch((e: unknown) => {
-      console.error("overview: web queues failed:", e);
-      return null;
-    }),
     // Equality filters only (city and status), which Firestore serves without a composite index.
     Promise.all(
       cities.map(async (c) => {
@@ -85,8 +126,9 @@ async function countEverything(repos: Repositories, auth: AuthUser, now: Date): 
         return { id: c.id, label: c.label, name: c.name, total, live, rented, paused, expired };
       }),
     ),
-    // One range on one field per count, so no composite index is needed.
-    Promise.all(istLastDays(now, 7).map(async ({ day, start, end }) => {
+    // One range on one field per count, so no composite index is needed. Eight counts per point:
+    // 56 for 7 days, 224 for 28, and 104 for 90 (13 weekly points).
+    Promise.all(istBuckets(now, days).map(async ({ day, start, end }) => {
       const within = (field: string): Where[] => [[field, ">=", start], [field, "<", end]];
       const [listingsPosted, tenantsAdded, ownerRequests, movedIn, movedOut, visitsBooked, listingsExpired, reportsFiled] = await Promise.all([
         count("properties", within("publishedAt")),
@@ -104,18 +146,10 @@ async function countEverything(repos: Repositories, auth: AuthUser, now: Date): 
 
   return {
     generatedAt: now.toISOString(),
-    attention: {
-      ownerRequests,
-      planRequests,
-      openReports,
-      pendingVerifications: queues?.pendingVerifications ?? null,
-      openCases: queues?.openCases ?? null,
-      overdueCases: queues?.overdueCases ?? null,
-      takedownsOpen: queues?.takedownsOpen ?? null,
-    },
-    queuesCapped: queues?.capped ?? false,
-    people: { users, owners, signedIn7d, blocked },
-    listings: { total: allListings, live, paused, rented, expired, blocked: adminBlocked, posted7d },
+    days,
+    bucket: overviewBucket(days),
+    people: { users, owners, signedInInRange, blocked },
+    listings: { total: allListings, live, paused, rented, expired, blocked: adminBlocked, postedInRange },
     stays: { total: allStays, current, linked },
     plans: { active: activePlans, trialsEndingThisMonth: trialsEnding },
     trend,

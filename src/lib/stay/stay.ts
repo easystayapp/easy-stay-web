@@ -17,6 +17,8 @@ export interface MyStay {
   area: string;
   /** "Room 101 · Bed A", or "Flat 301". */
   spaceName: string;
+  /** The floor of the tenant's room (0 = ground), to show that floor's Wi-Fi first; null when unknown. */
+  floor: number | null;
   ownerName: string;
   ownerPhone: string | null;
   /** The owner's UPI ID; null hides Pay rent (the tenant pays the usual way). */

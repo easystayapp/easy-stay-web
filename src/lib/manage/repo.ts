@@ -46,6 +46,7 @@ import {
   EMAIL_PATTERN,
   type HouseInfo,
   MAX_CARETAKER_INVITES,
+  MAX_HOUSE_WIFIS,
   type RemindResult,
   type RentMonth,
   UPI_ID_PATTERN,
@@ -82,11 +83,10 @@ import {
   type Bed,
   type Building,
   type BuildingKind,
-  DAY_MS,
   type DepositRecord,
   type EndReason,
   type FoodMenuDoc,
-  INVITE_DAYS,
+  INVITE_MS,
   type Invite,
   type Listing,
   MAX_PAY_NOTE,
@@ -771,7 +771,7 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
   async function saveHouseInfo(b: Building, info: HouseInfo): Promise<void> {
     me();
     const clean = cleanHouseInfo(info);
-    if (!houseInfoValid(clean)) throw new ManageError("invalid", "Check the house info: each number needs a name and at least 10 digits.");
+    if (!houseInfoValid(clean)) throw new ManageError("invalid", `Check the house info: each number needs a name and at least 10 digits, and up to ${MAX_HOUSE_WIFIS} Wi-Fi networks.`);
     await network(setDoc(house(b.id), houseInfoToFirestore(clean, b.ownerId)));
   }
 
@@ -844,7 +844,7 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
 
   /**
    * A code for `t` to enter under My Stay in the app: `open` when there is one, otherwise a new
-   * one that works once, for 7 days.
+   * one that works once, for 24 hours (INVITE_HOURS).
    */
   async function inviteTenant(t: Tenancy, open?: Invite): Promise<Invite> {
     me();
@@ -854,7 +854,7 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
     let last: unknown;
     // A taken code (one in a million) is refused; try another.
     for (let attempt = 0; attempt < 4; attempt++) {
-      const invite: Invite = { code: newInviteCode(), ownerId: t.ownerId, tenancyId: t.id, buildingId: t.buildingId, createdAt: at, expiresAt: at + INVITE_DAYS * DAY_MS, usedBy: null };
+      const invite: Invite = { code: newInviteCode(), ownerId: t.ownerId, tenancyId: t.id, buildingId: t.buildingId, createdAt: at, expiresAt: at + INVITE_MS, usedBy: null };
       try {
         await network(setDoc(ref("invites", invite.code), inviteToFirestore(invite)));
         return invite;

@@ -6,6 +6,7 @@ import { Field, field } from "@/components/admin/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Spinner } from "@/components/ui/spinner";
 import {
   DAY_MS,
   END_REASONS,
@@ -16,8 +17,9 @@ import {
   TENANT_LIMIT_MESSAGE,
   type Tenancy,
   type TenantInput,
-  digitsOf,
+  isActive,
   lastTenDigits,
+  mobileDigits,
   moveOutDay,
   spaceTitle,
   tenantInputValid,
@@ -26,7 +28,9 @@ import {
 import type { UnitView } from "@/lib/manage/views";
 import { DialogActions, useFormCheck } from "./dialog-form";
 import { useManage, useManageAction } from "./manage-context";
+import { InviteBody } from "./tenant-extras";
 import { END_REASON_LABEL, Problem, RupeeField, dateIN, fromDateInput, ordinal, rupees, toDateInput } from "./ui";
+import { DatePicker } from "@/components/ui/date-picker";
 
 const EARLIEST_MOVE_IN = "1990-01-01";
 const MOVE_IN_DAYS_AHEAD = 90;
@@ -68,11 +72,29 @@ export function TenantDialog({ view, bedKey, tenancy, onClose }: { view: UnitVie
       }
     : tooMuch;
 
+  // Once a new tenant is added, the dialog offers an invite to the app instead of closing.
+  const [added, setAdded] = useState(false);
   const save = async () => {
     if (!input || !tenantInputValid(input) || tooMuch.rent || tooMuch.deposit || f.joined < EARLIEST_MOVE_IN || f.joined > latest) return refuse();
-    const ok = tenancy ? await run(() => repo.updateTenant(tenancy, input), "Tenant saved.") : await run(() => repo.addTenant(unit.id, bedKey, input), `${input.name.trim()} added.`);
-    if (ok) onClose();
+    if (tenancy) {
+      if (await run(() => repo.updateTenant(tenancy, input), "Tenant saved.")) onClose();
+    } else if (await run(() => repo.addTenant(unit.id, bedKey, input), `${input.name.trim()} added.`)) setAdded(true);
   };
+
+  if (added) {
+    // The new tenancy arrives with the live data, a moment after the write.
+    const fresh = data?.tenancies.find((x) => x.unitId === unit.id && x.bed === bedKey && isActive(x)) ?? null;
+    const first = f.name.trim().split(" ")[0] || "them";
+    return (
+      <AppDialog open onClose={onClose} title={`${f.name.trim()} added`} description={`${view.building.name}, ${spaceTitle(unit, bedKey)}`}>
+        <p className="mt-4 text-sm font-bold">Invite {first} to the EasyStay app?</p>
+        <div className="mt-2">{fresh ? <InviteBody t={fresh} /> : <Spinner className="size-5 text-brand" aria-label="Loading" />}</div>
+        <div className="mt-5 flex justify-end border-t border-ink/[0.07] pt-4">
+          <Button size="sm" variant="neutral" className="max-sm:flex-1" onClick={onClose}>Done</Button>
+        </div>
+      </AppDialog>
+    );
+  }
 
   if (propertyFull) {
     return (
@@ -104,7 +126,7 @@ export function TenantDialog({ view, bedKey, tenancy, onClose }: { view: UnitVie
           <Field label="Mobile number">
             <span className="relative block">
               <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm font-semibold text-muted-2" aria-hidden>+91</span>
-              <input className={`${field} pl-11 tabular-nums`} type="tel" inputMode="numeric" autoComplete="off" placeholder="10 digits" value={f.phone} onChange={(e) => set({ phone: digitsOf(e.target.value, 10) })} aria-invalid={!!errors.phone || undefined} />
+              <input className={`${field} pl-11 tabular-nums`} type="tel" inputMode="numeric" autoComplete="off" placeholder="10 digits" value={f.phone} onChange={(e) => set({ phone: mobileDigits(e.target.value) })} aria-invalid={!!errors.phone || undefined} />
             </span>
             <Problem>{errors.phone}</Problem>
           </Field>
@@ -121,7 +143,7 @@ export function TenantDialog({ view, bedKey, tenancy, onClose }: { view: UnitVie
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Moved in on">
-            <input type="date" className={field} value={f.joined} min={EARLIEST_MOVE_IN} max={latest} onChange={(e) => set({ joined: e.target.value })} aria-invalid={!!errors.joined || undefined} />
+            <DatePicker className={field} value={f.joined} min={EARLIEST_MOVE_IN} max={latest} aria-invalid={!!errors.joined || undefined} onChange={(v) => set({ joined: v })} />
             <Problem>{errors.joined}</Problem>
           </Field>
           <Field label="Rent is due on">
@@ -207,7 +229,7 @@ export function NoticeDialog({ view, tenancy, onClose }: { view: UnitView; tenan
         }}
       >
         <Field label="Moving out on" hint={problem ? undefined : `From tomorrow up to ${MAX_NOTICE_DAYS_AHEAD} days ahead. The tenant stays until you record the move-out.`}>
-          <input type="date" className={field} value={day} min={toDateInput(now + DAY_MS)} max={toDateInput(now + MAX_NOTICE_DAYS_AHEAD * DAY_MS)} onChange={(e) => setDay(e.target.value)} aria-invalid={!!problem || undefined} />
+          <DatePicker className={field} value={day} min={toDateInput(now + DAY_MS)} max={toDateInput(now + MAX_NOTICE_DAYS_AHEAD * DAY_MS)} aria-invalid={!!problem || undefined} onChange={setDay} />
           <Problem>{problem}</Problem>
         </Field>
         <DialogActions onClose={onClose} busy={busy}>Save date</DialogActions>

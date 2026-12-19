@@ -12,6 +12,8 @@ interface StayValue {
   loading: boolean;
   /** Living there now (linked, and the owner hasn't recorded a move-out). */
   living: boolean;
+  /** Looks after at least one place for its owner (and that owner's plan lets them work): Manage opens for them. */
+  caretaker: boolean;
   /** Null until the repository has loaded (only for signed-in people). */
   repo: StayRepo | null;
   /** Notifications the EasyStay Worker kept for the person, newest first; null until loaded. */
@@ -19,7 +21,7 @@ interface StayValue {
   markRead: (ids: string[]) => Promise<void>;
 }
 
-const NONE: StayValue = { stay: null, loading: false, living: false, repo: null, inbox: null, markRead: async () => {} };
+const NONE: StayValue = { stay: null, loading: false, living: false, caretaker: false, repo: null, inbox: null, markRead: async () => {} };
 const StayCtx = createContext<StayValue>(NONE);
 
 /** The stay and notifications of the signed-in person. Outside the provider: nothing, not loading. */
@@ -35,18 +37,20 @@ export function StayProvider({ children }: { children: React.ReactNode }) {
   const uid = user?.uid ?? null;
   const [repo, setRepo] = useState<StayRepo | null>(null);
   const [state, setState] = useState<{ uid: string | null; stay: MyStay | null; loaded: boolean; inbox: InboxNotice[] | null }>({ uid: null, stay: null, loaded: false, inbox: null });
+  const [caring, setCaring] = useState<{ uid: string; caretaker: boolean } | null>(null);
 
   useEffect(() => {
     if (!uid) return;
     let cancelled = false;
     let stops: (() => void)[] = [];
-    void import("@/lib/stay/client").then(({ makeStayRepo }) => {
+    void Promise.all([import("@/lib/stay/client"), import("@/lib/stay/caretaker")]).then(([{ makeStayRepo }, { observeCaretaker }]) => {
       if (cancelled) return;
       const r = makeStayRepo();
       setRepo(r);
       stops = [
         r.observeStay(uid, (stay) => setState((s) => ({ uid, stay, loaded: true, inbox: s.uid === uid ? s.inbox : null }))),
         r.observeInbox(uid, (inbox) => setState((s) => (s.uid === uid ? { ...s, inbox } : { uid, stay: null, loaded: false, inbox }))),
+        observeCaretaker(uid, (caretaker) => setCaring({ uid, caretaker })),
       ];
     });
     return () => {
@@ -70,11 +74,12 @@ export function StayProvider({ children }: { children: React.ReactNode }) {
       stay,
       loading: !ready || (uid !== null && !(mine && state.loaded)),
       living: stay !== null && !stayEnded(stay),
+      caretaker: uid !== null && caring?.uid === uid && caring.caretaker,
       repo: uid ? repo : null,
       inbox: mine ? state.inbox : null,
       markRead,
     };
-  }, [ready, uid, state, repo, markRead]);
+  }, [ready, uid, state, caring, repo, markRead]);
 
   return <StayCtx.Provider value={value}>{children}</StayCtx.Provider>;
 }

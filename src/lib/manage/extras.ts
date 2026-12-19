@@ -4,7 +4,7 @@
  * `management_models.dart` (models and their checks); the writes are in `repo.ts`.
  */
 import { type Doc, MEALS, MENU_DAYS, int, list, map, str, strOrNull } from "./mappers";
-import { DAY_MS, type DepositRecord, type FoodMenuDoc, type Invite, type Tenancy } from "./models";
+import { DAY_MS, type DepositRecord, type FoodMenuDoc, type Invite, MAX_FLOOR, type Tenancy } from "./models";
 
 // ───────────── House info (buildings/{id}/private/house) ─────────────
 
@@ -14,44 +14,102 @@ export interface HouseContact {
   phone: string;
 }
 
+/**
+ * One Wi-Fi network. `floor` is the floor it serves (0 = ground); null when it covers the whole
+ * place. Several floors can each have their own.
+ */
+export interface HouseWifi {
+  floor: number | null;
+  name: string;
+  password: string;
+}
+
 /** What tenants of a place need day to day. Read by the owner, its caretakers and current tenants. */
 export interface HouseInfo {
-  wifiName: string;
-  wifiPassword: string;
+  /** The place's Wi-Fi networks, the main one first. */
+  wifis: HouseWifi[];
   /** Free text, e.g. "10:30 PM" or "Gate closes 11 PM, ring the warden after". */
   gateTime: string;
   rules: string;
   contacts: HouseContact[];
 }
-export const EMPTY_HOUSE: HouseInfo = { wifiName: "", wifiPassword: "", gateTime: "", rules: "", contacts: [] };
+export const EMPTY_HOUSE: HouseInfo = { wifis: [], gateTime: "", rules: "", contacts: [] };
 export const MAX_HOUSE_CONTACTS = 5;
 export const MAX_HOUSE_RULES = 1000;
+export const MAX_HOUSE_WIFIS = 10;
+export const MAX_WIFI_TEXT = 64;
 
 const phoneDigits = (phone: string) => phone.replace(/\D/g, "");
 export const houseContactValid = (c: HouseContact) => c.label.trim() !== "" && c.label.trim().length <= 40 && phoneDigits(c.phone).length >= 10 && c.phone.length <= 20;
+const wifiFloorValid = (f: number | null) => f === null || (Number.isInteger(f) && f >= 0 && f <= MAX_FLOOR);
+export const houseWifiValid = (w: HouseWifi) => w.name.length <= MAX_WIFI_TEXT && w.password.length <= MAX_WIFI_TEXT && wifiFloorValid(w.floor);
 export const houseInfoValid = (h: HouseInfo) =>
-  h.wifiName.length <= 64 && h.wifiPassword.length <= 64 && h.gateTime.length <= 60 && h.rules.length <= MAX_HOUSE_RULES && h.contacts.length <= MAX_HOUSE_CONTACTS && h.contacts.every(houseContactValid);
+  h.wifis.length <= MAX_HOUSE_WIFIS && h.wifis.every(houseWifiValid) && h.gateTime.length <= 60 && h.rules.length <= MAX_HOUSE_RULES && h.contacts.length <= MAX_HOUSE_CONTACTS && h.contacts.every(houseContactValid);
 
-/** Trimmed, with blank number rows dropped. */
+/** Nothing filled in: tenants don't see the house info at all. */
+export const houseIsEmpty = (h: HouseInfo) => h.wifis.length === 0 && !h.gateTime && !h.rules && h.contacts.length === 0;
+
+/** Trimmed, with blank Wi-Fi and number rows dropped. */
 export const cleanHouseInfo = (h: HouseInfo): HouseInfo => ({
-  wifiName: h.wifiName.trim(),
-  wifiPassword: h.wifiPassword.trim(),
+  wifis: h.wifis.filter((w) => w.name.trim() !== "" || w.password.trim() !== "").map((w) => ({ floor: w.floor, name: w.name.trim(), password: w.password.trim() })),
   gateTime: h.gateTime.trim(),
   rules: h.rules.trim(),
   contacts: h.contacts.filter((c) => c.label.trim() !== "" || c.phone.trim() !== "").map((c) => ({ label: c.label.trim(), phone: c.phone.trim() })),
 });
 
-export const houseInfoToFirestore = (h: HouseInfo, ownerId: string): Doc => ({ ownerId, wifiName: h.wifiName, wifiPassword: h.wifiPassword, gateTime: h.gateTime, rules: h.rules, contacts: h.contacts.map((c) => ({ label: c.label, phone: c.phone })) });
+/**
+ * The first network also goes in wifiName/wifiPassword, which is all the app reads (and which it
+ * overwrites, dropping `wifis`, when the owner saves from the phone). `wifis` is only written when
+ * those two fields can't say it all: more than one network, or one marked for a floor.
+ */
+export const houseInfoToFirestore = (h: HouseInfo, ownerId: string): Doc => ({
+  ownerId,
+  wifiName: h.wifis[0]?.name ?? "",
+  wifiPassword: h.wifis[0]?.password ?? "",
+  ...(h.wifis.length > 1 || h.wifis.some((w) => w.floor !== null) ? { wifis: h.wifis.map((w) => ({ floor: w.floor, name: w.name, password: w.password })) } : {}),
+  gateTime: h.gateTime,
+  rules: h.rules,
+  contacts: h.contacts.map((c) => ({ label: c.label, phone: c.phone })),
+});
+
+function wifisFromFirestore(d: Doc): HouseWifi[] {
+  const wifis = list(d.wifis)
+    .flatMap((x) => {
+      const w = map(x);
+      const floor = int(w.floor);
+      return typeof w.name === "string" || typeof w.password === "string" ? [{ floor: floor !== null && wifiFloorValid(floor) ? floor : null, name: str(w.name), password: str(w.password) }] : [];
+    })
+    .filter((w) => w.name !== "" || w.password !== "")
+    .slice(0, MAX_HOUSE_WIFIS);
+  if (wifis.length > 0) return wifis;
+  // Saved by the app, or before floors: the one network in wifiName/wifiPassword.
+  const name = str(d.wifiName);
+  const password = str(d.wifiPassword);
+  return name !== "" || password !== "" ? [{ floor: null, name, password }] : [];
+}
+
 export const houseInfoFromFirestore = (d: Doc | undefined): HouseInfo =>
   !d
     ? EMPTY_HOUSE
     : {
-        wifiName: str(d.wifiName),
-        wifiPassword: str(d.wifiPassword),
+        wifis: wifisFromFirestore(d),
         gateTime: str(d.gateTime),
         rules: str(d.rules),
         contacts: list(d.contacts).flatMap((c) => (typeof map(c).label === "string" && typeof map(c).phone === "string" ? [{ label: str(map(c).label), phone: str(map(c).phone) }] : [])),
       };
+
+/**
+ * The networks as a tenant on `floor` should see them: their floor's first, then the ones for the
+ * whole place, then the other floors lowest first. Same order as saved when the floor is unknown.
+ */
+export function wifisFor(wifis: HouseWifi[], floor: number | null): HouseWifi[] {
+  if (floor === null || !wifis.some((w) => w.floor !== null)) return wifis;
+  const rank = (w: HouseWifi) => (w.floor === floor ? 0 : w.floor === null ? 1 : 2);
+  return wifis
+    .map((w, i) => ({ w, i }))
+    .sort((a, b) => rank(a.w) - rank(b.w) || (rank(a.w) === 2 ? a.w.floor! - b.w.floor! : 0) || a.i - b.i)
+    .map((x) => x.w);
+}
 
 // ───────────── UPI ID and caretakers ─────────────
 
@@ -103,7 +161,7 @@ function secureBelow(below: number): number {
 /**
  * A 6-digit code; the tenant enters it under My Stay in the app. The length is what the app's
  * entry screen and the shared rules accept (invites/{6 digits}); guessing is held back by the
- * Worker, which counts every attempt per person, and by the code working once for 7 days.
+ * Worker, which counts every attempt per person, and by the code working once for 24 hours.
  * `pick` is for tests.
  */
 export const newInviteCode = (pick: (below: number) => number = secureBelow) => String(100000 + pick(900000));

@@ -20,6 +20,7 @@ import { VISIT_SLOT_OPTIONS } from "@/lib/manage/models";
 import { cx } from "@/lib/client/cx";
 import { CONTACT_METHODS, type ContactMethod } from "@/lib/domain/types";
 import type { OwnerSettingsDTO } from "@/types/api";
+import { Dictation } from "@/components/ui/voice-button";
 
 const NOTIFY = [
   ["expiryReminders", "Listing expiry reminders", "3 days and 1 day before a listing expires."],
@@ -102,7 +103,9 @@ function Form({ owner }: { owner: OwnerSettingsDTO }) {
               <Segmented label="Contact buttons" options={CONTACT_METHODS.map((m) => [m, CONTACT_METHOD_LABEL[m]] as const)} value={method} onChange={setMethod} />
             </div>
             <Field label="Default WhatsApp greeting" hint={`The message a seeker’s WhatsApp opens with. ${greeting.length} of 500 characters.`} className="sm:col-span-2">
-              <textarea className={`${field} h-24 resize-y py-2`} maxLength={500} value={greeting} placeholder={defaultGreeting} onChange={(e) => setGreeting(e.target.value)} />
+              <Dictation value={greeting} onChange={setGreeting} maxLength={500}>
+                <textarea className={`${field} h-24 resize-y py-2`} maxLength={500} value={greeting} placeholder={defaultGreeting} onChange={(e) => setGreeting(e.target.value)} />
+              </Dictation>
             </Field>
           </div>
         </section>
@@ -111,7 +114,7 @@ function Form({ owner }: { owner: OwnerSettingsDTO }) {
           <CardHead title="Visit times" icon={CalendarClock} />
           <div className="p-5">
             <p className="mb-3 max-w-[60ch] text-sm text-muted-2">
-              Seekers can book a visit in these times, on any of the next 15 days. With none picked, they can choose any time from 8 am to 8 pm. Used on every listing.
+              Seekers can book a visit in these times, on any of the next 15 days. With none picked, they can choose any time from 8 AM to 8 PM. Used on every listing.
             </p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label="Visit times">
               {VISIT_SLOT_OPTIONS.map((s) => {

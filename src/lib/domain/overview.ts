@@ -12,6 +12,34 @@ export function istLastDays(now: Date, n: number): { day: string; start: number;
   });
 }
 
+/** The periods the admin overview can cover, in days. 7 is the default. */
+export const OVERVIEW_RANGES = [7, 28, 90] as const;
+export type OverviewRange = (typeof OVERVIEW_RANGES)[number];
+export const DEFAULT_OVERVIEW_RANGE: OverviewRange = 7;
+
+/** A `?days=` / `?range=` value as a range: missing means the default, anything unknown is null. */
+export function parseOverviewRange(raw: string | null | undefined): OverviewRange | null {
+  if (raw == null || raw === "") return DEFAULT_OVERVIEW_RANGE;
+  return OVERVIEW_RANGES.find((r) => String(r) === raw.trim()) ?? null;
+}
+
+/** How the trend is split: one point a day up to 28 days, one a week beyond (13 weeks for 90 days). */
+export function overviewBucket(days: OverviewRange): "day" | "week" {
+  return days > 28 ? "week" : "day";
+}
+
+/**
+ * The trend's buckets for a range, oldest first, each [start, end) in epoch ms and named by its
+ * first India-time day. Daily: the last `days` days. Weekly: ceil(days / 7) whole weeks, the last
+ * one ending today, so 90 days is 13 weeks (91 days) and every point covers the same length.
+ * Each bucket costs one count per measure, so 90 days is 13 × 8 counts, not 90 × 8.
+ */
+export function istBuckets(now: Date, days: OverviewRange): { day: string; start: number; end: number }[] {
+  if (overviewBucket(days) === "day") return istLastDays(now, days);
+  const all = istLastDays(now, Math.ceil(days / 7) * 7);
+  return Array.from({ length: all.length / 7 }, (_, i) => ({ day: all[i * 7].day, start: all[i * 7].start, end: all[i * 7 + 6].end }));
+}
+
 /** [start, end) of the calendar month `now` falls in, in India time, as epoch ms. */
 export function istMonthRange(now: Date): [number, number] {
   const ist = new Date(now.getTime() + IST_OFFSET_MS);

@@ -39,7 +39,7 @@ function Row({ href, icon: Icon, label, hint, badge }: { href: string; icon: Luc
 function PersonalDetails({ me }: { me: Me }) {
   const { refreshMe, signOut } = useAuth();
   // Someone living in a place as a tenant isn't asked to list a property or to look after one.
-  const { stay, living: lives, loading: stayLoading } = useStay();
+  const { stay, living: lives, caretaker, loading: stayLoading } = useStay();
   const living = lives || stayLoading;
   const router = useRouter();
   const toast = useToast();
@@ -130,7 +130,11 @@ function PersonalDetails({ me }: { me: Me }) {
         <Row href="/profile/alerts" icon={BellRing} label="New-place alerts" hint="Hear when a place is listed near you" />
         <Row href={tabHref("ratings")} icon={Star} label="My ratings" />
         <Row href="/profile/reports" icon={Flag} label="Reports & grievances" hint="Track what you've reported" />
-        {!living && <Row href="/manage" icon={Building2} label="Caretaker of a place?" hint="Accept the owner's invite, then manage its rooms, tenants and rent" />}
+        {caretaker ? (
+          <Row href="/manage" icon={Building2} label="Manage properties" hint="Rooms, tenants and rent of the places you look after" />
+        ) : (
+          !living && <Row href="/manage" icon={Building2} label="Caretaker of a place?" hint="Accept the owner's invite, then manage its rooms, tenants and rent" />
+        )}
         <Row href="/help" icon={LifeBuoy} label="Help & support" />
       </div>
 

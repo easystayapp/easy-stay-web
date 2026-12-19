@@ -9,6 +9,7 @@ import { useManage, useManageAction } from "@/components/manage/manage-context";
 import { PaidButton, StayPills, TenantCell } from "@/components/manage/parts";
 import { RoomDialog } from "@/components/manage/room-dialog";
 import { NoticeDialog, TenantDialog, VacateDialog } from "@/components/manage/tenant-dialogs";
+import { InviteLink } from "@/components/manage/tenant-extras";
 import { END_REASON_LABEL, ListingPill, RentPill, Screen, SpacePill, Table, Toolbar, TYPE_LABEL, dateIN, floorLabel, monthShort, ordinal, rupees, sizeLabel, td } from "@/components/manage/ui";
 import { Button } from "@/components/ui/button";
 import { DAY_MS, MAX_TENANTS_PER_BUILDING, TENANT_LIMIT_MESSAGE, type Tenancy, dueFor, isEmpty, isFull, isPaid, isPg, occupied, payState, rentDueDay, tenancyMonths, tenantsInBuilding, toLetCount, unitName } from "@/lib/manage/models";
@@ -170,6 +171,7 @@ function Space({ u, s, setOpen, propertyFull }: { u: UnitView; s: SpaceView; set
             {b?.toLet && <Pill tone="blue">Listed from move-out</Pill>}
           </span>
           <TenantCell t={t} />
+          <span className="mt-1.5 block empty:hidden"><InviteLink t={t} /></span>
         </div>
         <div className="text-sm whitespace-nowrap sm:text-right">
           <span className="block font-semibold tabular-nums">{rupees(t.rent)} a month</span>

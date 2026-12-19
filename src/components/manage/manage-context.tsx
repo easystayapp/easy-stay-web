@@ -1,7 +1,7 @@
 "use client";
 
 import type { Unsubscribe } from "firebase/firestore";
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { firebaseAuth, firestoreDb } from "@/lib/client/firebase";
 import type { Complaint, Visit } from "@/lib/manage/community";
@@ -11,6 +11,7 @@ import { type Entitlement, type PlanRequest, entitlement, entitlementAt, nextPla
 import { type Account, type Caretaking, type ManageRepo, type OwnerData, type Scope, WorkerError, type WorkerEvent, createManageRepo, scopeKey } from "@/lib/manage/repo";
 import { type ToolsRepo, createToolsRepo } from "@/lib/manage/repo-tools";
 import { type Dashboard, joinDashboard } from "@/lib/manage/views";
+import { LIVE_EMPTY, createLiveStore } from "./live-store";
 
 interface ManageValue {
   /** The signed-in person. */
@@ -239,23 +240,37 @@ export function useManageAction() {
   return { busy, run };
 }
 
+/** Live lists shared between pages (src/components/manage/live-store.ts). */
+const liveLists = createLiveStore();
+let liveListsWired = false;
+
+/** Once per tab: signing out, or into another account, stops the lists read for the last one. */
+function wireLiveLists() {
+  if (liveListsWired) return;
+  liveListsWired = true;
+  firebaseAuth().onAuthStateChanged((u) => liveLists.forgetOthers(u?.uid ?? ""));
+}
+
 /**
- * A live list that only one page needs (expenses, staff, the notice board…): subscribed while the
- * page is open. `data` is null until the first answer. `subscribe` must be stable or keyed by `key`.
+ * A live list that only some pages need (expenses, staff, the notice board…). Pages showing the
+ * same `key` share one listener, and it stays up for two minutes after the last of them closes, so
+ * going back shows the list at once without reading it all again. `data` is null until the first
+ * answer. `key` must stand for everything `subscribe` closes over (building, day, scopeKey…); the
+ * signed-in account is added to it here.
  */
 export function useLive<T>(subscribe: (onData: (v: T) => void, onError: (e: Error) => void) => Unsubscribe, key: string): { data: T | null; error: string | null } {
-  const [state, setState] = useState<{ key: string; data: T | null; error: string | null }>({ key, data: null, error: null });
-  useEffect(
-    () =>
-      subscribe(
-        (data) => setState({ key, data, error: null }),
-        (e) => setState((s) => ({ key, data: s.key === key ? s.data : null, error: e.message })),
-      ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for what `subscribe` closes over
-    [key],
+  const uid = useContext(ManageCtx)?.uid ?? firebaseAuth().currentUser?.uid ?? "";
+  const shared = `${uid}|${key}`;
+  const watch = useCallback(
+    (onChange: () => void) => {
+      wireLiveLists();
+      return liveLists.watch(shared, uid, subscribe, onChange);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` (in `shared`) stands for what `subscribe` closes over
+    [shared],
   );
-  // A list loaded for another key (another building, another day) is not this one's.
-  return state.key === key ? { data: state.data, error: state.error } : { data: null, error: null };
+  // A list for another key (another building, another day) is a different entry, so it never shows here.
+  return useSyncExternalStore(watch, () => liveLists.snapshot<T>(shared), () => LIVE_EMPTY);
 }
 
 /** Sends one picture to the Worker's folder of the signed-in owner (stays, meters, docs, or "properties" for food photos). */

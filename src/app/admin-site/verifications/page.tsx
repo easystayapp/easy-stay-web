@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { CopyId, EmptyState, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, Pill, field, useAction, useAdminGet } from "@/components/admin/ui";
 import { adminFetch, ago } from "@/lib/client/admin-api";
 import type { Verification } from "@/lib/domain/ops";
+import { DatePicker } from "@/components/ui/date-picker";
 
 const LABEL: Record<string, string> = { kyc: "Owner identity", noc_fire: "Fire NOC", noc_structural: "Structural NOC", noc_electrical: "Electrical NOC", photos: "Listing photos" };
 const DOC: Record<string, string> = { aadhaar: "Aadhaar", pan: "PAN" };
@@ -56,7 +57,7 @@ function Item({ v, onDone }: { v: Verification; onDone: () => void }) {
       <div className={`grid gap-3 ${isNoc ? "sm:grid-cols-[180px_1fr]" : ""}`}>
         {isNoc && (
           <Field label="Valid until">
-            <input className={field} type="date" value={exp} onChange={(e) => setExp(e.target.value)} />
+            <DatePicker className={field} value={exp} onChange={setExp} />
           </Field>
         )}
         <Field label="Note to the owner" hint="Needed to reject. The owner sees it.">

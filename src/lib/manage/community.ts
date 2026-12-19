@@ -181,8 +181,8 @@ export function visitFromFirestore(id: string, d: Doc): Visit | null {
 
 export const slotStartHour = (slot: string) => parseInt(slot.split("-")[0] ?? "", 10) || 0;
 export const slotEndHour = (slot: string) => parseInt(slot.split("-").at(-1) ?? "", 10) || 0;
-const hourLabel = (h: number) => `${h % 12 === 0 ? 12 : h % 12} ${h < 12 || h === 24 ? "am" : "pm"}`;
-/** "10 am – 12 pm". */
+const hourLabel = (h: number) => `${h % 12 === 0 ? 12 : h % 12} ${h < 12 || h === 24 ? "AM" : "PM"}`;
+/** "10 AM – 12 PM", the AM and PM always in capitals like every other time shown. */
 export const slotLabel = (slot: string) => `${hourLabel(slotStartHour(slot))} – ${hourLabel(slotEndHour(slot))}`;
 
 export const visitIsOpen = (v: Pick<Visit, "status">) => v.status === "REQUESTED" || v.status === "ACCEPTED" || v.status === "RESCHEDULED";

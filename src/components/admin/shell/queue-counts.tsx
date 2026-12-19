@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { ADMIN_CHANGED } from "@/components/admin/ui";
 import { adminFetch } from "@/lib/client/admin-api";
-import type { AdminOverview } from "@/types/api";
+import type { AdminAttentionCounts } from "@/types/api";
 import { queueBadges, type Badge } from "./nav";
 
 type Badges = Record<string, Badge | undefined>;
@@ -13,15 +13,16 @@ export const useQueueBadges = () => useContext(QueueCtx);
 const POLL_MS = 5 * 60_000;
 
 /**
- * How much waits in each queue, from the overview counts (cached five minutes on the server).
- * Polls every five minutes, and recounts right after an action so a cleared queue drops at once.
+ * How much waits in each queue, from GET /overview/attention: only the queue counts, not the whole
+ * overview (kept 30 seconds on the server). Polls every five minutes, and recounts right after an
+ * action so a cleared queue drops at once.
  */
 export function QueueCountsProvider({ children }: { children: React.ReactNode }) {
   const [badges, setBadges] = useState<Badges>({});
   useEffect(() => {
     let alive = true;
     const load = (fresh: boolean) =>
-      adminFetch<AdminOverview>(fresh ? "/overview?fresh=1" : "/overview").then(
+      adminFetch<AdminAttentionCounts>(fresh ? "/overview/attention?fresh=1" : "/overview/attention").then(
         (o) => alive && setBadges(queueBadges(o.attention, o.queuesCapped)),
         () => {}, // counts are a hint; the pages themselves show load errors
       );

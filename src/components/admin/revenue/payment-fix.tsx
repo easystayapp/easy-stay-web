@@ -7,8 +7,10 @@ import { ConfirmButton, Field, Note, Segmented, field, useAction, useNow } from 
 import { planName } from "@/components/admin/team/labels";
 import { adminFetch, dateIN, istDayStart, rupees, toDateInput } from "@/lib/client/admin-api";
 import type { AdminPaymentChange, AdminRevenuePayment } from "@/types/api";
+import { upperMeridiem } from "@/lib/domain/format";
+import { DatePicker } from "@/components/ui/date-picker";
 
-const when = (ms: number) => new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+const when = (ms: number) => upperMeridiem(new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }));
 const FIELD_LABEL: Record<string, string> = { amount: "amount", utr: "UTR", paidOn: "paid date" };
 const showValue = (k: string, v: unknown) => (v === null || v === undefined || v === "" ? "none" : k === "amount" ? rupees(Number(v)) : k === "paidOn" ? dateIN(Number(v)) : String(v));
 
@@ -87,7 +89,7 @@ export function PaymentFix({ p, onDone, onCancel }: { p: AdminRevenuePayment; on
             <input className={`${field} font-mono`} value={utr} maxLength={40} onChange={(e) => setUtr(e.target.value)} />
           </Field>
           <Field label="Paid on">
-            <input className={field} type="date" value={paidOn} max={toDateInput(now)} onChange={(e) => setPaidOn(e.target.value)} />
+            <DatePicker className={field} value={paidOn} max={toDateInput(now)} onChange={setPaidOn} />
           </Field>
         </div>
       )}

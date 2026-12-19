@@ -13,6 +13,8 @@ import { DAY_MS } from "@/lib/manage/models";
 import type { StayRepo } from "@/lib/stay/repo";
 import { MAX_COMPLAINT_PHOTOS, type MyStay, REOPEN_DAYS, canReopen, stayEnded } from "@/lib/stay/stay";
 import { Panel, SectionTitle, dateLabel } from "./parts";
+import { Dictation } from "@/components/ui/voice-button";
+import { upperMeridiem } from "@/lib/domain/format";
 
 const CATEGORY: Record<ComplaintCategory, string> = { PLUMBING: "Plumbing", ELECTRICITY: "Electricity", CLEANING: "Cleaning", FOOD: "Food", FURNITURE: "Furniture", WIFI: "Wi-Fi", OTHER: "Other" };
 const STATUS: Record<ComplaintStatus, { label: string; style: string }> = {
@@ -22,7 +24,7 @@ const STATUS: Record<ComplaintStatus, { label: string; style: string }> = {
 };
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Please try again.");
-const timeLabel = (ms: number) => new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const timeLabel = (ms: number) => upperMeridiem(new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }));
 
 function StatusPill({ status }: { status: ComplaintStatus }) {
   return <span className={cx("inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[11px] font-extrabold", STATUS[status].style)}>{STATUS[status].label}</span>;
@@ -209,13 +211,15 @@ function RaiseDialog({ stay, repo, onClose }: { stay: MyStay; repo: StayRepo; on
           <label htmlFor="complaint-text" className="text-sm font-bold">
             {aboutCaretaker ? "What happened?" : "What’s the problem?"}
           </label>
-          <Textarea
-            id="complaint-text"
-            value={text}
-            maxLength={MAX_COMPLAINT_TEXT}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={aboutCaretaker ? "Say what happened and when." : "e.g. The bathroom tap has been leaking since Monday."}
-          />
+          <Dictation value={text} onChange={setText} maxLength={MAX_COMPLAINT_TEXT}>
+            <Textarea
+              id="complaint-text"
+              value={text}
+              maxLength={MAX_COMPLAINT_TEXT}
+              onChange={(e) => setText(e.target.value)}
+              placeholder={aboutCaretaker ? "Say what happened and when." : "e.g. The bathroom tap has been leaking since Monday."}
+            />
+          </Dictation>
           <span className="self-end text-xs font-medium text-muted-foreground">
             {text.length} / {MAX_COMPLAINT_TEXT}
           </span>
@@ -380,7 +384,9 @@ function ThreadDialog({ complaint: c, repo, now, ended, onClose }: { complaint: 
             <label htmlFor="complaint-reply" className="text-sm font-bold">
               Reply
             </label>
-            <Textarea id="complaint-reply" className="min-h-20" value={text} maxLength={MAX_COMPLAINT_TEXT} onChange={(e) => setText(e.target.value)} placeholder="Add a detail or answer your owner." />
+            <Dictation value={text} onChange={setText} maxLength={MAX_COMPLAINT_TEXT}>
+              <Textarea id="complaint-reply" className="min-h-20" value={text} maxLength={MAX_COMPLAINT_TEXT} onChange={(e) => setText(e.target.value)} placeholder="Add a detail or answer your owner." />
+            </Dictation>
             <Button type="submit" size="sm" className="self-end" loading={busy === "reply"} disabled={!replyValid(text)}>
               Send reply
             </Button>

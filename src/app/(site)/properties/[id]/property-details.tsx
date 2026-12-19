@@ -123,6 +123,8 @@ export function PropertyDetails() {
     );
   }
   if (!p || !ratings) return <PropertyDetailSkeleton />;
+  // The ratings read counts a new review before the Worker refreshes the listing's own stars.
+  const stars = ratings.count > p.rating.count ? ratings : p.rating;
 
   const avail = availabilityLabel(p.availableFrom ? new Date(p.availableFrom) : null);
   const availText = avail === "Available now" ? "Immediately" : avail.replace("From ", "");
@@ -249,11 +251,11 @@ export function PropertyDetails() {
           {areaName(p.locality)}, {p.city}
         </span>
         <span aria-hidden>·</span>
-        {p.rating.count >= 3 && p.rating.average != null ? (
+        {stars.count >= 3 && stars.average != null ? (
           <a href="#reviews" className="flex items-center gap-1 font-bold text-ink">
             <StarIcon />
-            {p.rating.average.toFixed(1)}
-            <span className="font-semibold text-muted-foreground">({p.rating.count})</span>
+            {stars.average.toFixed(1)}
+            <span className="font-semibold text-muted-foreground">({stars.count})</span>
           </a>
         ) : (
           <span className="rounded-md bg-ok-bg px-1.5 py-0.5 text-xs font-extrabold text-ok">New</span>
@@ -460,7 +462,7 @@ export function PropertyDetails() {
                 <span className="font-bold">{p.deposit != null ? formatRupees(p.deposit) : "Ask owner"}</span>
               </div>
               {ownerControls || contactButtons()}
-              {p.owner.ownerRating != null && p.rating.count >= 3 && (
+              {p.owner.ownerRating != null && stars.count >= 3 && (
                 <p className="text-center text-xs text-muted-foreground">Owner rated {p.owner.ownerRating.toFixed(1)}</p>
               )}
             </div>

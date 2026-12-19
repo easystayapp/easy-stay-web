@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import { type PosterListing, type PosterSpec, posterChips, posterHeadlines, posterSvg } from "./poster-art";
+import { imagePdf } from "./poster-export";
+
+/** A rough stand-in for the font: every character 0.55 em wide. */
+const measure = (text: string, _weight: number, size: number) => text.length * size * 0.55;
+
+const pg: PosterListing = {
+  title: "Sri Lakshmi Ladies PG",
+  type: "pg",
+  sharing: "2_sharing",
+  rent: 8500,
+  locality: "Koramangala",
+  city: "Bengaluru",
+  availableFor: "female",
+  furnishing: "furnished",
+  food: true,
+  amenities: ["wifi", "ac"],
+};
+
+const spec = (over: Partial<PosterSpec> = {}): PosterSpec => ({
+  headline: "PG for women",
+  title: pg.title,
+  place: "Koramangala, Bengaluru",
+  rent: 8500,
+  rentFrom: true,
+  chips: posterChips(pg),
+  url: "https://easystay.in/properties/abc123",
+  phone: "",
+  tabs: false,
+  inkSaver: false,
+  ...over,
+});
+
+describe("poster content", () => {
+  it("suggests headlines that suit the listing", () => {
+    expect(posterHeadlines(pg)[0]).toBe("PG for women");
+    expect(posterHeadlines({ type: "flat", sharing: "2bhk", availableFor: "anyone" })[0]).toBe("2 BHK for rent");
+    expect(posterHeadlines({ type: "room", sharing: "1rk", availableFor: "male" })[0]).toBe("Room for rent");
+  });
+
+  it("lists what the listing offers", () => {
+    expect(posterChips(pg).map((c) => c.label)).toEqual(["2 sharing", "Women only", "Food included", "Wi-Fi", "AC", "Furnished"]);
+  });
+});
+
+describe("posterSvg", () => {
+  it("is one A4 SVG with the rent and the listing's text", () => {
+    const svg = posterSvg(spec(), measure, "Arial");
+    expect(svg.startsWith("<svg")).toBe(true);
+    expect(svg).toContain('viewBox="0 0 210 297"');
+    expect(svg).toContain("₹8,500");
+    expect(svg).toContain("Sri Lakshmi Ladies PG");
+    expect(svg).toContain("easystay.in/properties/");
+  });
+
+  it("escapes what the owner typed", () => {
+    const svg = posterSvg(spec({ headline: "<script>x</script>", phone: '"98" & <b>' }), measure, "Arial");
+    expect(svg).not.toContain("<script>");
+    expect(svg).not.toContain("<b>");
+    expect(svg).toContain("&lt;script&gt;");
+  });
+
+  it("prints no phone or rent unless asked to", () => {
+    const svg = posterSvg(spec({ rent: null }), measure, "Arial");
+    expect(svg).not.toContain("₹");
+    expect(svg).not.toContain("M13.832 16.568"); // the phone icon
+    expect(posterSvg(spec({ phone: "98765 43210" }), measure, "Arial")).toContain("98765 43210");
+  });
+
+  it("adds seven tear-off slips when asked", () => {
+    const count = (s: string) => (s.match(/shape-rendering="crispEdges"/g) ?? []).length;
+    expect(count(posterSvg(spec(), measure, "Arial"))).toBe(1);
+    expect(count(posterSvg(spec({ tabs: true }), measure, "Arial"))).toBe(8);
+  });
+});
+
+describe("imagePdf", () => {
+  it("writes a cross-reference table that points at each object", async () => {
+    const jpeg = new Uint8Array([0xff, 0xd8, 1, 2, 3, 0xff, 0xd9]);
+    const bytes = new Uint8Array(await imagePdf(jpeg, 10, 14, 595.28, 841.89).arrayBuffer());
+    const text = new TextDecoder("latin1").decode(bytes);
+    expect(text.startsWith("%PDF-1.4")).toBe(true);
+    expect(text.trimEnd().endsWith("%%EOF")).toBe(true);
+    const xref = Number(/startxref\n(\d+)/.exec(text)![1]);
+    expect(text.slice(xref, xref + 4)).toBe("xref");
+    const offsets = [...text.slice(xref).matchAll(/^(\d{10}) 00000 n $/gm)].map((m) => Number(m[1]));
+    expect(offsets).toHaveLength(5);
+    offsets.forEach((o, i) => expect(text.slice(o, o + `${i + 1} 0 obj`.length)).toBe(`${i + 1} 0 obj`));
+  });
+});
