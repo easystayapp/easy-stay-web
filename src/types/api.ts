@@ -558,6 +558,11 @@ export interface AdminCappedList<T> {
   capped: boolean;
 }
 
+/** All users. `rolesCapped`: there were too many buildings or live stays to read, so some roles may be off. */
+export interface AdminUserList extends AdminCappedList<AdminUserListRow> {
+  rolesCapped: boolean;
+}
+
 /** A tenant's stay as the owner recorded it in the app (`tenancies`). Read-only on the web. */
 export interface AdminTenancyRow {
   id: string;

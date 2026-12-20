@@ -124,6 +124,15 @@ test("all users says when there are more accounts than it reads", async () => {
   expect(capped).toBe(true);
 });
 
+test("all users says when there are too many buildings to work out every caretaker", async () => {
+  const { ALL_MAX } = await import("./access");
+  expect((await listUsers(repos, admin)).rolesCapped).toBe(false);
+  await put("buildings", Object.fromEntries(Array.from({ length: ALL_MAX + 1 }, (_, i) => [`bx${i}`, { ownerId: "o1", name: `B${i}` }])));
+  const { rolesCapped, capped } = await listUsers(repos, admin);
+  expect(rolesCapped).toBe(true);
+  expect(capped).toBe(false); // every account is still listed
+});
+
 test("all users shows five roles: seeker, tenant, caretaker, owner and super admin", async () => {
   await put("users", {
     sa1: { name: "Flag Admin", superAdmin: true },

@@ -113,6 +113,7 @@ export type StayErrorKind =
   | "caretakerHere"
   | "isCaretaker"
   | "tooManyTries"
+  | "busy"
   | "utrUsed"
   | "rentAlreadySent"
   | "invalidUtr"
@@ -135,6 +136,7 @@ const MESSAGES: Record<StayErrorKind, string> = {
   caretakerHere: "You look after this place for its owner, so you can't also be linked as its tenant.",
   isCaretaker: IS_CARETAKER,
   tooManyTries: "Too many tries. Wait an hour, then check the code with your owner.",
+  busy: "Couldn’t finish just now. Please try again.",
   utrUsed: "This UTR was already used. Check the number in your UPI app.",
   rentAlreadySent: "This month is already paid, or waiting for your owner's answer.",
   invalidUtr: "Enter the 12-digit UTR from your UPI app, or attach a screenshot of the payment.",
@@ -168,6 +170,8 @@ export function stayErrorFor(code: string): StayError {
     caretaker_here: "caretakerHere",
     is_caretaker: "isCaretaker",
     too_many_tries: "tooManyTries",
+    // The place kept changing while linking (invite_redeem retries 3 times): nothing was saved.
+    busy: "busy",
     utr_used: "utrUsed",
     already_sent: "rentAlreadySent",
     paid: "rentAlreadySent",

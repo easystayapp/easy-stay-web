@@ -96,9 +96,12 @@ export function CaretakingPanel({ links = true }: { links?: boolean }) {
               <Mail className="size-4" />
             </span>
             <p className="max-w-[60ch] text-sm text-muted-2">
+              {/* With no invites the Worker can't say "tenant", so until the stay check answers, no advice. */}
               {blocked
                 ? `No invites${email ? ` for ${email}` : ""}. You’re living in a place as a tenant on EasyStay, so you can’t also be a caretaker while your stay lasts.`
-                : `No invites${email ? ` for ${email}` : ""}. Ask the owner to invite the email you signed in with: they add it under Caretakers on their property.`}
+                : livingAsTenant === null
+                  ? `No invites${email ? ` for ${email}` : ""}.`
+                  : `No invites${email ? ` for ${email}` : ""}. Ask the owner to invite the email you signed in with: they add it under Caretakers on their property.`}
             </p>
           </div>
         ) : (

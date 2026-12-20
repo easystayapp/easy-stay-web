@@ -79,7 +79,9 @@ function Details({ me }: { me: Me }) {
                 : looksAfter > 0
                   ? `You look after ${looksAfter} ${looksAfter === 1 ? "place" : "places"} for ${looksAfter === 1 ? "its owner" : "their owners"}.`
                   : listed > 0
-                    ? `You look after ${listed} ${listed === 1 ? "place" : "places"} for ${listed === 1 ? "its owner" : "their owners"}. It’s paused for now: the owner’s Pro plan isn’t active.`
+                    ? listed === 1
+                      ? "You look after 1 place for its owner. It’s paused for now: the owner’s Pro plan isn’t active."
+                      : `You look after ${listed} places for their owners. They’re paused for now: their owners’ Pro plans aren’t active.`
                     : "You can browse, save and contact owners."}
             </p>
           </div>

@@ -33,7 +33,7 @@ import { ACCESS_LABEL, LISTING_STATUS, accessTone, accountTags, hasOwnerTools, l
 import { OwnerRequestActions } from "@/components/admin/team/owner-request-actions";
 import { adminFetch, dateIN, istDayStart, rupees, toDateInput } from "@/lib/client/admin-api";
 import { formatPhone } from "@/lib/domain/format";
-import type { AdminAccess, AdminCappedList, AdminUserDetail, AdminUserListRow, AdminUserWithAccess } from "@/types/api";
+import type { AdminAccess, AdminUserDetail, AdminUserList, AdminUserListRow, AdminUserWithAccess } from "@/types/api";
 import { DatePicker } from "@/components/ui/date-picker";
 
 /* ------------------------------------------------------------------ access */
@@ -629,7 +629,7 @@ function AllUsers() {
   const joined = pick(JOINED, sp.get("joined"));
   const sort = pick(SORTS, sp.get("sort"));
   const [filter, setFilter] = useState(sp.get("f") ?? "");
-  const { data, error, loading } = useAdminGet<AdminCappedList<AdminUserListRow>>("/users");
+  const { data, error, loading } = useAdminGet<AdminUserList>("/users");
   const now = useNow();
 
   /** Change some list params in the URL (defaults are left out), going back to page 1 unless the page is what changed. */
@@ -742,6 +742,11 @@ function AllUsers() {
             <p className="mt-3 px-1 text-xs text-muted-2">
               Only the first {data.items.length.toLocaleString("en-IN")} accounts are listed. Find anyone else by typing their email, phone or user id above and choosing the lookup.
               {lookup && <> {lookup}.</>}
+            </p>
+          )}
+          {data.rolesCapped && (
+            <p className="mt-3 px-1 text-xs text-muted-2">
+              There are too many buildings or stays to read at once, so some caretakers and tenants may show as another role here. Open a person to see their role for sure.
             </p>
           )}
         </>

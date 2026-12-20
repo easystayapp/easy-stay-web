@@ -144,6 +144,7 @@ describe("what the Worker says", () => {
     expect(stayErrorFor("expired").kind).toBe("inviteExpired");
     expect(stayErrorFor("caretaker_here").kind).toBe("caretakerHere");
     expect(stayErrorFor("is_caretaker").kind).toBe("isCaretaker");
+    expect(stayErrorFor("busy").kind).toBe("busy");
     expect(stayErrorFor("is_caretaker").message).toBe("You look after a place for its owner as a caretaker, so you can’t also join a stay as a tenant. Ask the owner who added you to remove you first.");
     expect(stayErrorFor("utr_used").message).toMatch(/already used/);
     expect(stayErrorFor("already_sent").kind).toBe("rentAlreadySent");

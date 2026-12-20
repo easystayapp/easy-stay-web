@@ -6,7 +6,7 @@
  * happens in memory over at most LIST_LIMIT rows.
  */
 import { DomainError } from "@/lib/domain/errors";
-import type { AdminCappedList, AdminTenancyRow, AdminUserListRow, AdminUserRow } from "@/types/api";
+import type { AdminCappedList, AdminTenancyRow, AdminUserList, AdminUserListRow, AdminUserRow } from "@/types/api";
 import type { AuthUser } from "../../auth";
 import { PATHS, type Repositories, type Where } from "../../repositories/types";
 import { accessFacts, accessFields } from "./access";
@@ -36,7 +36,7 @@ export const USERS_LIMIT = 2000;
  * when it joined and last signed in, and whether it is banned (`userMeta`). A seeker has no role, which Firestore can't query,
  * so filtering by role, plan and dates happens on the page over these rows.
  */
-export async function listUsers(repos: Repositories, auth: AuthUser, { now = Date.now() }: { now?: number } = {}): Promise<AdminCappedList<AdminUserListRow>> {
+export async function listUsers(repos: Repositories, auth: AuthUser, { now = Date.now() }: { now?: number } = {}): Promise<AdminUserList> {
   await requireAdmin(repos, auth);
   const [rows, banned, facts] = await Promise.all([
     usersRaw(repos).query({ limit: USERS_LIMIT + 1 }),
@@ -49,7 +49,7 @@ export async function listUsers(repos: Repositories, auth: AuthUser, { now = Dat
     return { ...userRow(u), ...accessFields(u, facts), joinedAt: ms(u.createdAt) ?? lastSignInAt, lastSignInAt, banned: bannedIds.has(u.id) };
   });
   items.sort((a, b) => (b.joinedAt ?? 0) - (a.joinedAt ?? 0) || a.id.localeCompare(b.id));
-  return { items, capped: rows.length > USERS_LIMIT };
+  return { items, capped: rows.length > USERS_LIMIT, rolesCapped: facts.capped };
 }
 
 export type StayStatus = "current" | "past";

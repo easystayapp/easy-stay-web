@@ -44,12 +44,13 @@ function PersonalDetails({ me }: { me: Me }) {
   const living = lives || stayLoading;
   const role = siteRole({ ownerStatus: me.ownerStatus, ownerToolsOn: me.ownerToolsOn, caretaker: caretaking, living: lives });
   const places = `${caredPlaces} ${caredPlaces === 1 ? "place" : "places"} for ${caredPlaces === 1 ? "its owner" : "their owners"}`;
+  const pausedWhy = caredPlaces === 1 ? "the owner’s Pro plan isn’t active" : "their owners’ Pro plans aren’t active";
   const roleText = {
     owner: "Your account is verified as an owner. You can also browse, save and contact owners.",
     pendingOwner: "We'll call you to verify. Meanwhile you can browse, save and contact owners.",
     caretaker:
       caretaking === "paused"
-        ? `You look after ${places}. It’s paused for now: the owner’s Pro plan isn’t active.`
+        ? `You look after ${places}. ${caredPlaces === 1 ? "It’s" : "They’re"} paused for now: ${pausedWhy}.`
         : `You look after ${places}. You can also browse, save and contact owners.`,
     tenant: `You live at ${stay?.placeName || "your stay"}. You can also browse, save and contact owners`,
     seeker: "You can browse, save and contact owners",
@@ -157,7 +158,7 @@ function PersonalDetails({ me }: { me: Me }) {
         {caretaker ? (
           <Row href="/manage" icon={Building2} label="Manage properties" hint="Rooms, tenants and rent of the places you look after" />
         ) : caretaking === "paused" ? (
-          <Row href="/manage" icon={Building2} label="Manage properties" hint="Paused for now: the owner’s Pro plan isn’t active" />
+          <Row href="/manage" icon={Building2} label="Manage properties" hint={`Paused for now: ${pausedWhy}`} />
         ) : (
           !living && <Row href="/manage" icon={Building2} label="Caretaker of a place?" hint="Accept the owner's invite, then manage its rooms, tenants and rent" />
         )}
