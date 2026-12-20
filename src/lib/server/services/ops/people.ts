@@ -2,12 +2,12 @@
 import { getAuth } from "firebase-admin/auth";
 import { DomainError } from "@/lib/domain/errors";
 import { formatPhone, normalizeIndianMobile } from "@/lib/domain/format";
-import type { AdminUserDetail, AdminUserWithAccess } from "@/types/api";
+import type { AdminCaretakerOf, AdminUserDetail, AdminUserWithAccess } from "@/types/api";
 import type { AuthUser } from "../../auth";
 import { getAdminApp } from "../../firebase-admin";
 import { dataBackend } from "../../repositories";
 import type { Repositories, Where } from "../../repositories/types";
-import { accessFacts, accessOf } from "./access";
+import { accessFacts, accessFields } from "./access";
 import { audit, getMeta, requireAdmin } from "./guard";
 import { historyOf } from "./payments";
 import { lastPlanChange } from "./plans";
@@ -41,10 +41,10 @@ export async function searchUsers(repos: Repositories, auth: AuthUser, query: un
   for (const rows of await Promise.all(lookups)) add(rows);
   const rows = [...found.values()].slice(0, 20);
   const facts = await accessFacts(repos, rows.map((r) => r.id));
-  return { items: rows.map((r) => ({ ...userRow(r), access: accessOf(r, facts), requestsStopped: facts.stopped.has(r.id) })) };
+  return { items: rows.map((r) => ({ ...userRow(r), ...accessFields(r, facts) })) };
 }
 
-export async function userDetail(repos: Repositories, auth: AuthUser, uid: string): Promise<AdminUserDetail> {
+export async function userDetail(repos: Repositories, auth: AuthUser, uid: string, { now = Date.now() }: { now?: number } = {}): Promise<AdminUserDetail> {
   await requireAdmin(repos, auth);
   const u = await usersRaw(repos).get(uid);
   if (!u) throw new DomainError("not_found", "User not found.");
@@ -54,16 +54,27 @@ export async function userDetail(repos: Repositories, auth: AuthUser, uid: strin
     repos.docs<Raw>("planRequests").get(uid),
     getMeta(repos, uid),
     repos.docs<Raw>("buildings").query({ where: [["ownerId", "==", uid]], limit: 500 }),
-    accessFacts(repos, [uid]),
+    accessFacts(repos, [uid], { now }),
   ]);
   const caretakers = new Set(buildings.flatMap((b) => Object.entries((b.members ?? {}) as Record<string, unknown>).filter(([, r]) => r === "caretaker").map(([id]) => id)));
   const teamUntil = buildings.map((b) => ms(b.teamUntil)).filter((t): t is number => t !== null);
   const change = lastPlanChange(u);
-  const changer = change ? await usersRaw(repos).get(change.by) : null;
+  const cared = facts.caretaking.get(uid) ?? [];
+  const [changer, caredOwners] = await Promise.all([
+    change ? usersRaw(repos).get(change.by) : null,
+    usersRaw(repos).getMany([...new Set(cared.map((b) => String(b.ownerId ?? "")))].filter(Boolean)),
+  ]);
+  const ownerName = new Map(caredOwners.map((o) => [o.id, str(o.name) ?? str(o.email)]));
+  const caretakerOf = cared
+    .map((b): AdminCaretakerOf => ({
+      buildingId: b.id, name: str(b.name) ?? "", ownerId: String(b.ownerId ?? ""), ownerName: ownerName.get(String(b.ownerId)) ?? null, teamUntil: ms(b.teamUntil) ?? 0,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.buildingId.localeCompare(b.buildingId));
   return {
     planChange: change && { ...change, byName: str(changer?.name) ?? str(changer?.email) },
     team: { caretakers: caretakers.size, until: teamUntil.length ? Math.max(...teamUntil) : null },
-    user: { ...userRow(u), access: accessOf(u, facts), requestsStopped: facts.stopped.has(u.id), ownerRequest: u.ownerRequest ? ownerRequestRow(u) : null, rejectReason: str(u.rejectReason), banned: meta.banned },
+    caretakerOf,
+    user: { ...userRow(u), ...accessFields(u, facts), ownerRequest: u.ownerRequest ? ownerRequestRow(u) : null, rejectReason: str(u.rejectReason), banned: meta.banned },
     listings: listings.map(listingRow).sort(newestFirst((l) => l.publishedAt)),
     payments: payments
       .map((p) => ({

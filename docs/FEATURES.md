@@ -8,7 +8,12 @@ Phone OTP is removed. Tags: **[Launch]** ships by 1 January; **[Later]** follows
 - [Launch] Sign in with Apple (iPhone app)
 - [Launch] Guest browsing, with login required only to send an enquiry
 - [Launch] Email verification before enquiring or listing
-- [Launch] Roles: seeker, owner, caretaker, admin
+- [Launch] Roles: seeker, tenant, caretaker, owner, super admin (where two apply, the later one shows: super admin > owner > caretaker > tenant > seeker)
+  - Caretaker is not stored on the user: it comes from the building. Someone is a caretaker while an owner lists them in that building's members as caretaker, paused included (the owner's plan no longer covers caretakers). An approved owner may also caretake someone else's building, and shows as Owner, "Also a caretaker".
+  - A tenant (a stay that hasn't ended) can't be a caretaker, for now, both ways:
+    - A tenant can't accept a caretaker invite for any building. The Worker refuses with 409 `tenant_here` when the stay is in that building, otherwise `is_tenant`: "You’re living in a place as a tenant on EasyStay, so you can’t also be a caretaker. You can accept once your stay ends." Their invites still list, marked `blocked: "tenant"`.
+    - A caretaker can't check or redeem a tenant invite code. The Worker refuses with 409 `caretaker_here` for a building they caretake, otherwise `is_caretaker`: "You look after a place for its owner as a caretaker, so you can’t also join a stay as a tenant. Ask the owner who added you to remove you first."
+  - People who were already both before this rule: `npm run report:tenant-caretakers` lists them (read-only; emulators unless `--live`).
 - [Later] Passwordless email-link login
 - [Later] Phone number confirmation through WhatsApp
 

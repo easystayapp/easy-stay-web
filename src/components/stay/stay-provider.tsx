@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
+import type { CaretakerRole, Caretaking } from "@/lib/stay/caretaker";
 import type { StayRepo } from "@/lib/stay/repo";
 import { type InboxNotice, type MyStay, stayEnded } from "@/lib/stay/stay";
 
@@ -14,6 +15,15 @@ interface StayValue {
   living: boolean;
   /** Looks after at least one place for its owner (and that owner's plan lets them work): Manage opens for them. */
   caretaker: boolean;
+  /**
+   * Their role as a caretaker: listed by another owner, "paused" when no such owner's plan lets them
+   * work now. Any but "none" is a caretaker, who can't link a stay as a tenant. "none" until loaded.
+   */
+  caretaking: CaretakerRole;
+  /** How many places (of other owners) list them as caretaker, paused ones included. */
+  caredPlaces: number;
+  /** Whether they are a caretaker is known (always, when signed out). */
+  caretakingLoaded: boolean;
   /** Null until the repository has loaded (only for signed-in people). */
   repo: StayRepo | null;
   /** Notifications the EasyStay Worker kept for the person, newest first; null until loaded. */
@@ -21,7 +31,18 @@ interface StayValue {
   markRead: (ids: string[]) => Promise<void>;
 }
 
-const NONE: StayValue = { stay: null, loading: false, living: false, caretaker: false, repo: null, inbox: null, markRead: async () => {} };
+const NONE: StayValue = {
+  stay: null,
+  loading: false,
+  living: false,
+  caretaker: false,
+  caretaking: "none",
+  caredPlaces: 0,
+  caretakingLoaded: true,
+  repo: null,
+  inbox: null,
+  markRead: async () => {},
+};
 const StayCtx = createContext<StayValue>(NONE);
 
 /** The stay and notifications of the signed-in person. Outside the provider: nothing, not loading. */
@@ -37,7 +58,7 @@ export function StayProvider({ children }: { children: React.ReactNode }) {
   const uid = user?.uid ?? null;
   const [repo, setRepo] = useState<StayRepo | null>(null);
   const [state, setState] = useState<{ uid: string | null; stay: MyStay | null; loaded: boolean; inbox: InboxNotice[] | null }>({ uid: null, stay: null, loaded: false, inbox: null });
-  const [caring, setCaring] = useState<{ uid: string; caretaker: boolean } | null>(null);
+  const [caring, setCaring] = useState<{ uid: string; caretaking: Caretaking } | null>(null);
 
   useEffect(() => {
     if (!uid) return;
@@ -50,7 +71,7 @@ export function StayProvider({ children }: { children: React.ReactNode }) {
       stops = [
         r.observeStay(uid, (stay) => setState((s) => ({ uid, stay, loaded: true, inbox: s.uid === uid ? s.inbox : null }))),
         r.observeInbox(uid, (inbox) => setState((s) => (s.uid === uid ? { ...s, inbox } : { uid, stay: null, loaded: false, inbox }))),
-        observeCaretaker(uid, (caretaker) => setCaring({ uid, caretaker })),
+        observeCaretaker(uid, (caretaking) => setCaring({ uid, caretaking })),
       ];
     });
     return () => {
@@ -70,11 +91,15 @@ export function StayProvider({ children }: { children: React.ReactNode }) {
     // What was loaded for someone else (before a sign-out or a switch of account) is not this person's.
     const mine = uid !== null && state.uid === uid;
     const stay = mine ? state.stay : null;
+    const caretaking = uid !== null && caring?.uid === uid ? caring.caretaking : null;
     return {
       stay,
       loading: !ready || (uid !== null && !(mine && state.loaded)),
       living: stay !== null && !stayEnded(stay),
-      caretaker: uid !== null && caring?.uid === uid && caring.caretaker,
+      caretaker: caretaking?.role === "working",
+      caretaking: caretaking?.role ?? "none",
+      caredPlaces: caretaking?.places ?? 0,
+      caretakingLoaded: ready && (uid === null || caretaking !== null),
       repo: uid ? repo : null,
       inbox: mine ? state.inbox : null,
       markRead,

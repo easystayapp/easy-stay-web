@@ -111,6 +111,7 @@ export type StayErrorKind =
   | "inviteUsed"
   | "alreadyInStay"
   | "caretakerHere"
+  | "isCaretaker"
   | "tooManyTries"
   | "utrUsed"
   | "rentAlreadySent"
@@ -123,12 +124,16 @@ export type StayErrorKind =
   | "invalid"
   | "network";
 
+/** Why a caretaker (of any place, also one paused for now) can't link a stay as a tenant. */
+export const IS_CARETAKER = "You look after a place for its owner as a caretaker, so you can’t also join a stay as a tenant. Ask the owner who added you to remove you first.";
+
 const MESSAGES: Record<StayErrorKind, string> = {
   inviteInvalid: "That code doesn't match any invite. Check it with your owner.",
   inviteExpired: "This code has expired. Ask your owner for a new one.",
   inviteUsed: "This code was already used. Ask your owner for a new one.",
   alreadyInStay: "You're already linked to a stay. Ask that owner to record your move-out first.",
   caretakerHere: "You look after this place for its owner, so you can't also be linked as its tenant.",
+  isCaretaker: IS_CARETAKER,
   tooManyTries: "Too many tries. Wait an hour, then check the code with your owner.",
   utrUsed: "This UTR was already used. Check the number in your UPI app.",
   rentAlreadySent: "This month is already paid, or waiting for your owner's answer.",
@@ -161,6 +166,7 @@ export function stayErrorFor(code: string): StayError {
     used: "inviteUsed",
     already_linked: "alreadyInStay",
     caretaker_here: "caretakerHere",
+    is_caretaker: "isCaretaker",
     too_many_tries: "tooManyTries",
     utr_used: "utrUsed",
     already_sent: "rentAlreadySent",

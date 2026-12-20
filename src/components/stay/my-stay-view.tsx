@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound, LogIn } from "lucide-react";
+import { Building2, KeyRound, LogIn } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { cx } from "@/lib/client/cx";
 import { formatRupees } from "@/lib/domain/format";
 import type { StayRepo } from "@/lib/stay/repo";
-import { type StayPreview, stayEnded } from "@/lib/stay/stay";
+import { IS_CARETAKER, type StayPreview, stayEnded } from "@/lib/stay/stay";
 import { Fact, Panel, dateLabel } from "./parts";
 import { StayHome } from "./stay-home";
 import { useStay } from "./stay-provider";
@@ -38,7 +38,9 @@ function useClock(): number {
  */
 export function MyStayView({ tab }: { tab: StayTab }) {
   const { ready, user, requireLogin } = useAuth();
-  const { stay, loading, repo } = useStay();
+  const { stay, loading, repo, caretaking, caretakingLoaded } = useStay();
+  // A caretaker (of any place, also one paused for now) can't link a stay as a tenant; the Worker refuses it too.
+  const caretaker = caretaking !== "none";
   const now = useClock();
 
   const title = tab === "rent" ? "Rent" : "My Stay";
@@ -52,7 +54,7 @@ export function MyStayView({ tab }: { tab: StayTab }) {
           <span className="text-sm font-medium text-muted-foreground">{subtitle}</span>
         </div>
 
-        {!ready || (user && (loading || !repo)) ? (
+        {!ready || (user && (loading || !repo || !caretakingLoaded)) ? (
           <div className="flex flex-col gap-4" role="status" aria-label="Loading your stay">
             <div className="h-44 animate-pulse rounded-[20px] bg-surface" />
             <div className="h-24 animate-pulse rounded-[20px] bg-surface" />
@@ -67,7 +69,9 @@ export function MyStayView({ tab }: { tab: StayTab }) {
             }
           />
         ) : !stay ? (
-          tab === "rent" ? (
+          caretaker ? (
+            <CaretakerNoStay />
+          ) : tab === "rent" ? (
             <Panel tone="soft" className="flex flex-col items-start gap-3.5">
               <p className="text-sm leading-relaxed font-medium text-muted-2">Link your stay in My Stay with your owner’s invite code to pay rent and see your payments here.</p>
               <ButtonLink href="/my-stay" size="sm">
@@ -101,7 +105,7 @@ export function MyStayView({ tab }: { tab: StayTab }) {
             </nav>
             {tab === "rent" ? <StayRent stay={stay} repo={repo} now={now} /> : <StayHome stay={stay} repo={repo} uid={user.uid} now={now} />}
             {/* Moved out: moving into another place on EasyStay takes that owner's code, as in the app. */}
-            {tab === "stay" && stayEnded(stay) && <LinkStay repo={repo} again />}
+            {tab === "stay" && stayEnded(stay) && (caretaker ? <CaretakerNoStay /> : <LinkStay repo={repo} again />)}
           </>
         )}
       </div>
@@ -123,6 +127,24 @@ function Intro({ action, children, again = false }: { action?: React.ReactNode; 
       </div>
       {children}
       {action && <div>{action}</div>}
+    </Panel>
+  );
+}
+
+/** In place of the invite code, for someone who looks after a place for its owner. */
+function CaretakerNoStay() {
+  return (
+    <Panel tone="soft" className="flex flex-col items-start gap-3.5">
+      <span className="flex size-12 items-center justify-center rounded-2xl bg-white text-brand">
+        <Building2 aria-hidden className="size-6" />
+      </span>
+      <div className="flex flex-col gap-1.5">
+        <h2 className="text-lg font-extrabold">You’re a caretaker</h2>
+        <p className="text-sm leading-relaxed text-muted-2">{IS_CARETAKER}</p>
+      </div>
+      <ButtonLink href="/manage" size="sm" variant="neutral">
+        Manage properties
+      </ButtonLink>
     </Panel>
   );
 }

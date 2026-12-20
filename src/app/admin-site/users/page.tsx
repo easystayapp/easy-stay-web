@@ -38,7 +38,8 @@ import { DatePicker } from "@/components/ui/date-picker";
 
 /* ------------------------------------------------------------------ access */
 
-function Access({ u, reload }: { u: AdminUserDetail["user"]; reload: () => void }) {
+function Access({ u, caretakerOf, reload }: { u: AdminUserDetail["user"]; caretakerOf: AdminUserDetail["caretakerOf"]; reload: () => void }) {
+  const now = useNow();
   const role = useAction();
   const ban = useAction();
   const [banReason, setBanReason] = useState("");
@@ -70,6 +71,32 @@ function Access({ u, reload }: { u: AdminUserDetail["user"]; reload: () => void 
       )}
       {u.role === "rejected" && u.rejectReason && <p className="mt-1 text-sm text-muted-2">Told: “{u.rejectReason}”</p>}
 
+      {caretakerOf.length > 0 && (
+        <div className="mt-4">
+          <h3 className="text-sm font-bold">Caretaker of</h3>
+          <ul className="mt-1 divide-y divide-ink/[0.07] text-sm">
+            {caretakerOf.map((c) => (
+              <li key={c.buildingId} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+                <span className="min-w-0">
+                  <Link href={`/buildings/${encodeURIComponent(c.buildingId)}`} className="font-semibold">{c.name || "Unnamed building"}</Link>
+                  <span className="text-muted-2">, owned by </span>
+                  <Link href={`/users?uid=${encodeURIComponent(c.ownerId)}`}>{c.ownerName ?? "an owner"}</Link>
+                </span>
+                {c.teamUntil <= now && <Pill tone="gray">Paused</Pill>}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-xs text-muted-2">
+            Only the owner adds and removes caretakers, in the app. Paused means the owner’s Pro plan has ended: they’re still listed and get access back when it’s renewed.
+          </p>
+          {u.alsoTenant && (
+            <p className="mt-1 text-xs font-semibold text-brand-dark">
+              Also linked to a stay that hasn’t ended. A tenant can’t be a caretaker now, so this is from before that rule: the owner can remove them, or the stay can end.
+            </p>
+          )}
+        </div>
+      )}
+
       {/* Only owners have owner tools to block; a blocked owner keeps this to be unblocked. */}
       {hasOwnerTools(u.role, u.requestsStopped) && (
         <div className="mt-4">
@@ -99,7 +126,7 @@ function Access({ u, reload }: { u: AdminUserDetail["user"]; reload: () => void 
         </div>
       )}
 
-      <div className={hasOwnerTools(u.role, u.requestsStopped) ? "mt-5 border-t border-ink/[0.07] pt-4" : "mt-4"}>
+      <div className={hasOwnerTools(u.role, u.requestsStopped) || caretakerOf.length > 0 ? "mt-5 border-t border-ink/[0.07] pt-4" : "mt-4"}>
         <h3 className="text-sm font-bold">Account</h3>
         {u.banned ? (
           <Button className="mt-2" size="sm" variant="neutral" disabled={ban.busy} onClick={() => setBan(false)}>
@@ -138,6 +165,9 @@ function Plan({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
     <Panel icon={CreditCard} title="Plan and free premium">
       {u.access === "superAdmin" && (
         <p className="mb-3 text-sm text-muted-2">This plan only switches on their owner tools. The admin console needs no plan.</p>
+      )}
+      {u.access === "caretaker" && (
+        <p className="mb-3 text-sm text-muted-2">Caretakers work under their owner’s plan. A plan here would only be for owner tools of their own.</p>
       )}
       <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[9rem_1fr]">
         <dt className="text-muted-2">Paid plan</dt>
@@ -334,7 +364,7 @@ function Detail({ uid }: { uid: string }) {
       {/* min-w-0: a wide table (payments, listings) scrolls inside its card instead of widening the column past the screen. */}
       <div className="grid items-start gap-x-4 xl:grid-cols-2">
         <div className="min-w-0">
-          <Access u={u} reload={reload} />
+          <Access u={u} caretakerOf={d.caretakerOf} reload={reload} />
           {r && (
             <Panel icon={UserRoundPlus} title="Owner request">
               <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[6rem_1fr]">
@@ -419,6 +449,7 @@ const WHO = [
   ["all", "Everyone"],
   ["seeker", "Seekers"],
   ["tenant", "Tenants"],
+  ["caretaker", "Caretakers"],
   ["owner", "Owners"],
   ["superAdmin", "Super admins"],
 ] as const satisfies readonly (readonly ["all" | AdminAccess, string])[];
@@ -472,8 +503,8 @@ function matchesStatus(u: AdminUserListRow, status: Status) {
 function matchesPlan(u: AdminUserListRow, plan: PlanFilter, now: number) {
   const paid = !!u.plan && u.plan.activeUntil > now;
   const trial = !!u.trialEndsAt && u.trialEndsAt > now;
-  // A super admin needs no plan, so one without a running plan is never "ended" or "never had one".
-  if (u.access === "superAdmin" && !paid && !trial && (plan === "ended" || plan === "none")) return false;
+  // A super admin needs no plan, and a caretaker works under the owner's, so neither is "ended" or "never had one".
+  if ((u.access === "superAdmin" || u.access === "caretaker") && !paid && !trial && (plan === "ended" || plan === "none")) return false;
   switch (plan) {
     case "any": return true;
     case "paid": return paid;
@@ -510,14 +541,15 @@ function PlanCell({ u, now }: { u: AdminUserListRow; now: number }) {
   const plan = u.plan && u.plan.activeUntil > now ? u.plan : null;
   const trial = u.trialEndsAt && u.trialEndsAt > now ? u.trialEndsAt : null;
   if (u.access === "superAdmin" && !plan && !trial) return <span className="text-muted-2" title="Super admins use the admin console without a plan">Not needed</span>;
+  if (u.access === "caretaker" && !plan && !trial) return <span className="text-muted-2" title="Caretakers work under the plan of the owner who added them">Owner’s plan</span>;
   if (plan) return <><Pill tone="blue">{planName(plan.tier)}</Pill><span className="block text-xs text-muted-2">until {dateIN(plan.activeUntil)}</span></>;
   if (trial) return <><Pill tone="green">Free premium</Pill><span className="block text-xs text-muted-2">until {dateIN(trial)}</span></>;
   if (u.plan || u.trialEndsAt) return <span className="text-muted-2">Ended</span>;
   return <span className="text-muted-2">None</span>;
 }
 
-/** The person's role, then anything else true of the account (an owner request, owner tools off, a ban). */
-function RolePills({ u }: { u: { access: AdminAccess; role: string | null; banned: boolean; requestsStopped: boolean } }) {
+/** The person's role, then anything else true of the account (an owner request, owner tools off, caretaking, a ban). */
+function RolePills({ u }: { u: Parameters<typeof accountTags>[0] & { access: AdminAccess } }) {
   return (
     <span className="flex flex-wrap items-center gap-1.5">
       <Pill tone={accessTone(u.access)}>{ACCESS_LABEL[u.access]}</Pill>
@@ -728,7 +760,10 @@ function Users() {
   const back = list.size ? `/users?${list}` : "/users";
   return (
     <>
-      <PageHeader title="All users" description="Every tenant and owner. Filter the list, then open someone to block them or activate a plan." />
+      <PageHeader
+        title="All users"
+        description="Every seeker, tenant, caretaker and owner. Filter the list, then open someone to block them, activate a plan or see the places they look after."
+      />
       {uid ? (
         <>
           <Link href={q ? `/users?q=${encodeURIComponent(q)}` : back} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold">

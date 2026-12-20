@@ -33,6 +33,9 @@ function Details({ me }: { me: Me }) {
   const [editing, setEditing] = useState(!me.displayName);
   const [name, setName] = useState(me.displayName);
   const looksAfter = caring?.working.length ?? 0;
+  // Places on hold (the owner's plan lapsed) still make them a caretaker.
+  const paused = caring?.paused.length ?? 0;
+  const listed = looksAfter + paused;
 
   const save = async () => {
     const ok = await run(async () => {
@@ -48,7 +51,12 @@ function Details({ me }: { me: Me }) {
         <CardHead
           title="Your details"
           icon={UserRound}
-          right={<Pill tone={isOwner ? "green" : looksAfter > 0 ? "blue" : "gray"}>{isOwner ? "Owner" : looksAfter > 0 ? "Caretaker" : "Seeker"}</Pill>}
+          right={
+            <span className="flex flex-wrap items-center justify-end gap-1.5">
+              <Pill tone={isOwner ? "green" : looksAfter > 0 ? "blue" : "gray"}>{isOwner ? "Owner" : looksAfter > 0 ? "Caretaker" : listed > 0 ? "Caretaker · paused" : "Seeker"}</Pill>
+              {isOwner && listed > 0 && <Pill tone="blue">Also a caretaker</Pill>}
+            </span>
+          }
         />
         <div className="flex items-start gap-4 px-5 py-4">
           <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-brand text-xl font-bold text-white" aria-hidden>
@@ -70,7 +78,9 @@ function Details({ me }: { me: Me }) {
                   : "You can list and manage properties, and still browse."
                 : looksAfter > 0
                   ? `You look after ${looksAfter} ${looksAfter === 1 ? "place" : "places"} for ${looksAfter === 1 ? "its owner" : "their owners"}.`
-                  : "You can browse, save and contact owners."}
+                  : listed > 0
+                    ? `You look after ${listed} ${listed === 1 ? "place" : "places"} for ${listed === 1 ? "its owner" : "their owners"}. It’s paused for now: the owner’s Pro plan isn’t active.`
+                    : "You can browse, save and contact owners."}
             </p>
           </div>
         </div>

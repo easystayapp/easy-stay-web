@@ -502,7 +502,10 @@ export interface AdminUserRow {
   name: string;
   email: string | null;
   phone: string | null;
-  /** pending | owner | admin | rejected | blocked, or null for a seeker. */
+  /**
+   * The owner request: pending | owner | admin | rejected | blocked, or null. Never "caretaker" or
+   * "tenant": those come from buildings and stays (see AdminAccess).
+   */
   role: string | null;
   trialEndsAt: number | null;
   plan: AdminPlan | null;
@@ -510,12 +513,18 @@ export interface AdminUserRow {
 }
 
 /** The role the console shows a person as (worked out, not stored: see services/ops/access.ts). */
-export type AdminAccess = "seeker" | "tenant" | "owner" | "superAdmin";
+export type AdminAccess = "seeker" | "tenant" | "caretaker" | "owner" | "superAdmin";
 
 export interface AdminUserWithAccess extends AdminUserRow {
   access: AdminAccess;
   /** Stopped from asking to be an owner: role "blocked", but never an owner (userMeta.requestsStopped). */
   requestsStopped: boolean;
+  /** Listed as a caretaker, but every owner's plan that lets them work has run out (buildings.teamUntil). */
+  caretakerPaused: boolean;
+  /** Listed as a caretaker and linked to a live stay too: data from before the two were kept apart. */
+  alsoTenant: boolean;
+  /** An owner or super admin who is also listed as a caretaker on someone else's building. */
+  alsoCaretaker: boolean;
 }
 
 /** A row of the All users table. */
@@ -596,6 +605,17 @@ export interface AdminUserDetail {
   planChange: { at: number; by: string; byName: string | null; reason: string; from: number; to: number } | null;
   /** Caretakers across the owner's buildings, and until when they may work (buildings.teamUntil, the Worker's; the latest). */
   team: { caretakers: number; until: number | null };
+  /** Other owners' buildings this person is listed on as a caretaker; empty if none. */
+  caretakerOf: AdminCaretakerOf[];
+}
+
+/** A building someone looks after for its owner. Paused once `teamUntil` (0 when never set) has passed. */
+export interface AdminCaretakerOf {
+  buildingId: string;
+  name: string;
+  ownerId: string;
+  ownerName: string | null;
+  teamUntil: number;
 }
 
 export interface AdminPlanRequest {

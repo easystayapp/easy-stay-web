@@ -19,6 +19,7 @@ import { Avatar, ErrorNote } from "@/components/ui/primitives";
 import { ProfileSkeleton } from "@/components/ui/profile-skeleton";
 import { storeOwnerHint } from "@/lib/client/prefs";
 import { api, errorMessage } from "@/lib/client/api";
+import { siteRole, siteRoleLabel } from "@/lib/stay/caretaker";
 import type { Me } from "@/types/api";
 import { formatPhone } from "@/lib/domain/format";
 
@@ -39,8 +40,20 @@ function Row({ href, icon: Icon, label, hint, badge }: { href: string; icon: Luc
 function PersonalDetails({ me }: { me: Me }) {
   const { refreshMe, signOut } = useAuth();
   // Someone living in a place as a tenant isn't asked to list a property or to look after one.
-  const { stay, living: lives, caretaker, loading: stayLoading } = useStay();
+  const { stay, living: lives, caretaker, caretaking, caredPlaces, loading: stayLoading } = useStay();
   const living = lives || stayLoading;
+  const role = siteRole({ ownerStatus: me.ownerStatus, ownerToolsOn: me.ownerToolsOn, caretaker: caretaking, living: lives });
+  const places = `${caredPlaces} ${caredPlaces === 1 ? "place" : "places"} for ${caredPlaces === 1 ? "its owner" : "their owners"}`;
+  const roleText = {
+    owner: "Your account is verified as an owner. You can also browse, save and contact owners.",
+    pendingOwner: "We'll call you to verify. Meanwhile you can browse, save and contact owners.",
+    caretaker:
+      caretaking === "paused"
+        ? `You look after ${places}. It’s paused for now: the owner’s Pro plan isn’t active.`
+        : `You look after ${places}. You can also browse, save and contact owners.`,
+    tenant: `You live at ${stay?.placeName || "your stay"}. You can also browse, save and contact owners`,
+    seeker: "You can browse, save and contact owners",
+  }[role];
   const router = useRouter();
   const toast = useToast();
   const [editing, setEditing] = useState(!me.displayName);
@@ -94,13 +107,13 @@ function PersonalDetails({ me }: { me: Me }) {
         {error && <ErrorNote>{error}</ErrorNote>}
       </div>
 
-      <div className={`flex flex-col gap-1 rounded-2xl px-4 py-3.5 ${me.ownerStatus === "pending" ? "bg-warn-bg" : "bg-surface"}`}>
-        <span className={`text-xs font-extrabold tracking-[0.06em] ${me.ownerStatus === "pending" ? "text-warn" : "text-muted-2"}`}>
-          {me.ownerStatus === "pending" ? "OWNER · VERIFICATION PENDING" : "SEEKER"}
+      <div className={`flex flex-col gap-1 rounded-2xl px-4 py-3.5 ${role === "pendingOwner" ? "bg-warn-bg" : "bg-surface"}`}>
+        <span className="flex flex-wrap items-center gap-2">
+          <span className={`text-xs font-extrabold tracking-[0.06em] ${role === "pendingOwner" ? "text-warn" : "text-muted-2"}`}>{siteRoleLabel(role, caretaking)}</span>
+          {role === "owner" && caretaking !== "none" && <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-ink">Also a caretaker</span>}
+          {role === "caretaker" && me.ownerStatus === "pending" && <span className="rounded-full bg-warn-bg px-2 py-0.5 text-[11px] font-bold text-warn">Owner verification pending</span>}
         </span>
-        <span className="text-[13px] text-muted-2">
-          {me.ownerStatus === "pending" ? "We'll call you to verify. Meanwhile you can browse, save and contact owners." : lives ? `You live at ${stay?.placeName || "your stay"}. You can also browse, save and contact owners` : "You can browse, save and contact owners"}
-        </span>
+        <span className="text-[13px] text-muted-2">{roleText}</span>
       </div>
 
       {me.ownerStatus !== "blocked" && !(living && me.ownerStatus !== "pending") && (
@@ -125,13 +138,26 @@ function PersonalDetails({ me }: { me: Me }) {
       )}
 
       <div className="divide-y divide-line overflow-hidden rounded-[20px] border border-line">
-        <Row href="/my-stay" icon={DoorOpen} label="My Stay" hint={lives ? "Your room, rent, payments and complaints" : "Living in a PG or rented place? Link it with your owner's invite code"} />
+        <Row
+          href="/my-stay"
+          icon={DoorOpen}
+          label="My Stay"
+          hint={
+            lives
+              ? "Your room, rent, payments and complaints"
+              : caretaking !== "none"
+                ? "As a caretaker, you can’t also link a stay as a tenant"
+                : "Living in a PG or rented place? Link it with your owner's invite code"
+          }
+        />
         <Row href={tabHref("saved")} icon={Heart} label="Saved properties" badge={me.savedCount} />
         <Row href="/profile/alerts" icon={BellRing} label="New-place alerts" hint="Hear when a place is listed near you" />
         <Row href={tabHref("ratings")} icon={Star} label="My ratings" />
         <Row href="/profile/reports" icon={Flag} label="Reports & grievances" hint="Track what you've reported" />
         {caretaker ? (
           <Row href="/manage" icon={Building2} label="Manage properties" hint="Rooms, tenants and rent of the places you look after" />
+        ) : caretaking === "paused" ? (
+          <Row href="/manage" icon={Building2} label="Manage properties" hint="Paused for now: the owner’s Pro plan isn’t active" />
         ) : (
           !living && <Row href="/manage" icon={Building2} label="Caretaker of a place?" hint="Accept the owner's invite, then manage its rooms, tenants and rent" />
         )}

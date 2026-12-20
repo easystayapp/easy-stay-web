@@ -177,6 +177,28 @@ export interface CaretakerInvite {
   ownerName: string;
 }
 
+/**
+ * The invites waiting for the signed-in person. `blockedAsTenant`: they live in a place as a tenant,
+ * so the Worker would refuse to accept any of them until that stay ends (the invites still show).
+ */
+export interface CaretakerInvites {
+  invites: CaretakerInvite[];
+  blockedAsTenant: boolean;
+}
+
+/** Why someone living in a place as a tenant can't accept a caretaker invite. */
+export const TENANT_CANT_CARETAKE = "You’re living in a place as a tenant on EasyStay, so you can’t also be a caretaker. You can accept once your stay ends.";
+
+/** The Worker's answer to caretaker_invites: the well-formed invites, and whether accepting is blocked. */
+export function caretakerInvitesFrom(r: Record<string, unknown>): CaretakerInvites {
+  const text = (v: unknown) => (typeof v === "string" ? v : "");
+  const invites = (Array.isArray(r.invites) ? r.invites : []).flatMap((i: unknown) => {
+    const d = (typeof i === "object" && i !== null ? i : {}) as Record<string, unknown>;
+    return text(d.buildingId) === "" ? [] : [{ buildingId: text(d.buildingId), name: text(d.name), area: text(d.area), ownerName: text(d.ownerName) }];
+  });
+  return { invites, blockedAsTenant: r.blocked === "tenant" };
+}
+
 type Live<T> = (onData: (all: T[]) => void, onError: (e: Error) => void) => Unsubscribe;
 
 /**
@@ -378,19 +400,27 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
     };
   }
 
+  /**
+   * Whether `uid` lives in a place as a tenant now: a tenancy linked to them with no move-out
+   * recorded (users.activeTenancyId stays after a move-out, so it isn't asked). Kept current; false
+   * when the tenancies can't be read. Someone living as a tenant can't be a caretaker.
+   */
+  function observeLivingAsTenant(uid: string, onData: (living: boolean) => void): Unsubscribe {
+    return onSnapshot(
+      query(col("tenancies"), where("linkedUid", "==", uid)),
+      (s) => onData(s.docs.some((x) => tenancyFromFirestore(x.id, x.data()).leftAt === null)),
+      () => onData(false),
+    );
+  }
+
   /** Places owners invited the signed-in person to look after, by the email they sign in with. */
-  async function caretakerInvites(): Promise<CaretakerInvite[]> {
+  async function caretakerInvites(): Promise<CaretakerInvites> {
     me();
     try {
-      const r = await call("caretaker_invites");
-      const text = (v: unknown) => (typeof v === "string" ? v : "");
-      return (Array.isArray(r.invites) ? r.invites : []).flatMap((i: unknown) => {
-        const d = (typeof i === "object" && i !== null ? i : {}) as Record<string, unknown>;
-        return text(d.buildingId) === "" ? [] : [{ buildingId: text(d.buildingId), name: text(d.name), area: text(d.area), ownerName: text(d.ownerName) }];
-      });
+      return caretakerInvitesFrom(await call("caretaker_invites"));
     } catch (e) {
       // No verified email on this sign-in: nobody could have invited it.
-      if (e instanceof WorkerError && e.code === "no_email") return [];
+      if (e instanceof WorkerError && e.code === "no_email") return { invites: [], blockedAsTenant: false };
       throw new ManageError("network");
     }
   }
@@ -404,6 +434,7 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
       const code = e instanceof WorkerError ? e.code : "";
       if (code === "no_invite" || code === "no_email") throw new ManageError("notFound", "This invite is no longer open. Ask the owner to invite the email you sign in with.");
       if (code === "tenant_here") throw new ManageError("invalid", "You live here as a tenant, so you can’t also be this place’s caretaker. Ask the owner if this is a mistake.");
+      if (code === "is_tenant") throw new ManageError("invalid", TENANT_CANT_CARETAKE);
       if (code === "own_building") throw new ManageError("invalid", "This is your own property.");
       if (code === "busy") throw new ManageError("invalid", "Couldn’t accept just now. Please try again.");
       throw new ManageError("network");
@@ -974,6 +1005,7 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
     observeOwner,
     observeManaged,
     observeCaretaking,
+    observeLivingAsTenant,
     caretakerInvites,
     acceptCaretaker,
     loadOwner,

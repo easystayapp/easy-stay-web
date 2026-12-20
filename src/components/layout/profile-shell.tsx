@@ -7,6 +7,7 @@ import { useStay } from "@/components/stay/stay-provider";
 import { useAuth } from "@/hooks/use-auth";
 import { Avatar } from "@/components/ui/primitives";
 import { cx } from "@/lib/client/cx";
+import { siteRole, siteRoleLabel } from "@/lib/stay/caretaker";
 import type { Me } from "@/types/api";
 
 export const PROFILE_TABS = ["details", "saved", "ratings"] as const;
@@ -32,19 +33,22 @@ export function dashboardProfileHref(tab: string | null): string {
 export function ProfileShell({ me, active, children }: { me: Me; active: ProfileTab; children: ReactNode }) {
   const router = useRouter();
   const { signOut } = useAuth();
-  const { living: lives, loading } = useStay();
+  const { living: lives, loading, caretaking } = useStay();
   // Unknown until the stay has loaded: offer nothing rather than flash the owner's links to a tenant.
   const living = lives || loading;
+  const role = siteRole({ ownerStatus: me.ownerStatus, ownerToolsOn: me.ownerToolsOn, caretaker: caretaking, living: lives });
   const links: { tab: ProfileTab | null; href: string; label: string }[] = [
     { tab: "details", href: tabHref("details"), label: "Personal details" },
     { tab: null, href: "/my-stay", label: "My Stay" },
+    // Someone who looks after a place for its owner manages it there (paused places show there too).
+    ...(caretaking !== "none" ? [{ tab: null, href: "/manage", label: "Manage properties" }] : []),
     // Someone living in a place as a tenant isn't asked to list a property or to look after one.
     ...(living
       ? []
       : [
           { tab: null, href: "/owner/setup", label: "Own a property?" },
-          // Someone who looks after a place for its owner manages it there, and accepts the invite there.
-          { tab: null, href: "/manage", label: "Caretaker of a place?" },
+          // Where an invite to look after a place is accepted.
+          ...(caretaking === "none" ? [{ tab: null, href: "/manage", label: "Caretaker of a place?" }] : []),
         ]),
     { tab: "saved", href: tabHref("saved"), label: "Saved properties" },
     { tab: null, href: "/profile/alerts", label: "New-place alerts" },
@@ -58,7 +62,7 @@ export function ProfileShell({ me, active, children }: { me: Me; active: Profile
           <Avatar name={me.displayName || "E"} />
           <div className="flex min-w-0 flex-col">
             <span className="truncate text-[15px] font-extrabold">{me.displayName || "Your account"}</span>
-            <span className="text-[11px] font-extrabold tracking-[0.06em] text-muted-foreground">SEEKER</span>
+            <span className="text-[11px] font-extrabold tracking-[0.06em] text-muted-foreground">{siteRoleLabel(role, caretaking)}</span>
           </div>
         </div>
         <ul className="flex flex-col gap-1">

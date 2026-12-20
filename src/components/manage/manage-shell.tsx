@@ -16,7 +16,6 @@ import { useAuth } from "@/hooks/use-auth";
 import { complaintWaiting, visitNeedsAnswer } from "@/lib/manage/community";
 import { isActive as staying, monthKey, unpaidMonths } from "@/lib/manage/models";
 import type { Dashboard } from "@/lib/manage/views";
-import { stayEnded } from "@/lib/stay/stay";
 import type { Me } from "@/types/api";
 import { CaretakingPanel } from "./caretaking";
 import { ManageProvider, useManage } from "./manage-context";
@@ -136,56 +135,39 @@ const Gate = ({ children }: { children: React.ReactNode }) => (
 
 /**
  * Opens the dashboard for an owner, or for someone who looks after at least one place for an owner.
- * Anyone else sees how to become an owner, and any caretaker invites waiting for their email.
+ * Anyone else sees how to become an owner, and any caretaker invites waiting for their email; someone
+ * living in a place as a tenant sees why they can't accept those (the Worker refuses it too).
  */
 function Admit({ me, children }: { me: Me; children: React.ReactNode }) {
-  const { isOwner, caring } = useManage();
+  const { isOwner, caring, livingAsTenant } = useManage();
   if (isOwner || (caring && caring.working.length > 0)) return <Frame me={me}>{children}</Frame>;
-  if (!caring) return <PageSpinner label="Opening your dashboard" />;
+  if (!caring || livingAsTenant === null) return <PageSpinner label="Opening your dashboard" />;
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center gap-4 p-4 py-10">
       <div>
-        <h1 className="text-xl font-bold tracking-tight">Looking after a place for its owner?</h1>
-        <p className="mt-1 text-sm text-muted-2">Accept the owner’s invite and its rooms, tenants and rent open here.</p>
+        <h1 className="text-xl font-bold tracking-tight">{livingAsTenant ? "Manage is for owners and caretakers" : "Looking after a place for its owner?"}</h1>
+        <p className="mt-1 text-sm text-muted-2">{livingAsTenant ? "You’re living in a place as a tenant: your room, rent and complaints are in My Stay." : "Accept the owner’s invite and its rooms, tenants and rent open here."}</p>
       </div>
       <div>
         <CaretakingPanel links={false} />
       </div>
-      <div className="[&>div]:p-0">
-        <NotOwnerYet me={me} />
-      </div>
-      <Link href="/" className="flex items-center justify-center gap-1.5 text-sm font-bold">
-        <ArrowLeft className="size-4" aria-hidden /> Back to EasyStay
+      {/* As on the public site, someone living in a place as a tenant isn't asked to list one (a request they sent still shows). */}
+      {(!livingAsTenant || me.ownerStatus === "pending") && (
+        <div className="[&>div]:p-0">
+          <NotOwnerYet me={me} />
+        </div>
+      )}
+      <Link href={livingAsTenant ? "/my-stay" : "/"} className="flex items-center justify-center gap-1.5 text-sm font-bold">
+        <ArrowLeft className="size-4" aria-hidden /> {livingAsTenant ? "Back to My Stay" : "Back to EasyStay"}
       </Link>
     </main>
   );
 }
 
-/**
- * Whether `uid` lives somewhere as a tenant now (linked, no move-out recorded). The dashboard doesn't
- * load My Stay otherwise, so this reads just the stay; false until it has loaded.
- */
-function useLivingAsTenant(uid: string): boolean {
-  const [living, setLiving] = useState<{ uid: string; living: boolean } | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    let stop: (() => void) | undefined;
-    void import("@/lib/stay/client").then(({ makeStayRepo }) => {
-      if (cancelled) return;
-      stop = makeStayRepo().observeStay(uid, (stay) => setLiving({ uid, living: stay !== null && !stayEnded(stay) }));
-    });
-    return () => {
-      cancelled = true;
-      stop?.();
-    };
-  }, [uid]);
-  return living?.uid === uid && living.living;
-}
-
 function Frame({ me, children }: { me: Me; children: React.ReactNode }) {
-  const { isOwner } = useManage();
+  const { isOwner, livingAsTenant } = useManage();
   // Owners keep Caretaker invites: it is also where they see who looks after their places.
-  const tenantCaretaker = useLivingAsTenant(me.id) && !isOwner;
+  const tenantCaretaker = livingAsTenant === true && !isOwner;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [barTitle, setBarTitle] = useState<BarTitle | null>(null);
   // Mounted only after sign-in on the client, so reading localStorage here can't mismatch the server render.

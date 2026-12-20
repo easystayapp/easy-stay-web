@@ -14,12 +14,13 @@ const HIDE_ON = [/^\/properties\/[^/]+(\/rate)?$/, /^\/inbox\/[^/]+$/];
  * Phone navigation, as in the app (`app.dart`). Someone living in a place gets "Rent" where Saved
  * was (Saved stays in their profile), owners included, and My Stay. Owners and caretakers get
  * Manage, which opens the dashboard, in place of Search; owners not living anywhere also get
- * "My listings". My Stay shows for anyone with a stay, and for seekers who might link one.
+ * "My listings". My Stay shows for anyone with a stay, and for seekers who might link one (not
+ * caretakers, paused ones included: they can't link a stay as a tenant).
  */
 export function BottomNav() {
   const pathname = usePathname();
   const { me } = useAuth();
-  const { stay, living, caretaker } = useStay();
+  const { stay, living, caretaker, caretaking } = useStay();
   if (HIDE_ON.some((re) => re.test(pathname))) return null;
   const owner = !!me?.ownerToolsOn;
   const manages = owner || caretaker;
@@ -33,7 +34,7 @@ export function BottomNav() {
       : owner
         ? { href: "/manage/listings", label: "My listings", icon: LayoutGrid, active: false }
         : { href: "/saved", label: "Saved", icon: Heart, active: pathname === "/saved" },
-    ...(stay !== null || !manages ? [{ href: "/my-stay", label: "My Stay", icon: KeyRound, active: pathname === "/my-stay" }] : []),
+    ...(stay !== null || (!manages && caretaking === "none") ? [{ href: "/my-stay", label: "My Stay", icon: KeyRound, active: pathname === "/my-stay" }] : []),
     // An owner's profile is in the Manage dashboard.
     { href: owner ? "/manage/profile" : "/profile", label: "Profile", icon: User, active: pathname.startsWith("/profile") },
   ];

@@ -22,6 +22,11 @@ interface ManageValue {
   owns: (x: { ownerId: string }) => boolean;
   /** The places they look after for other owners. Null until loaded. */
   caring: Caretaking | null;
+  /**
+   * They live in a place as a tenant now (a linked stay with no move-out recorded), so they can't
+   * accept a caretaker invite. Null until loaded.
+   */
+  livingAsTenant: boolean | null;
   /** What the live lists cover: all they own, plus the places they look after. */
   scope: Scope;
   /** Changes when `scope` does: part of the key of a live list read for it. */
@@ -146,6 +151,7 @@ export function ManageProvider({ uid, isOwner, children }: { uid: string; isOwne
   const [state, setState] = useState<{ raw: OwnerData | null; error: string | null; now: number }>(() => ({ raw: null, error: null, now: Date.now() }));
 
   const [caring, setCaring] = useState<Caretaking | null>(null);
+  const [tenant, setTenant] = useState<{ uid: string; living: boolean } | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [assumed] = useState(trialAssumed);
   const [planRequest, setPlanRequest] = useState<PlanRequest | null>(null);
@@ -155,6 +161,8 @@ export function ManageProvider({ uid, isOwner, children }: { uid: string; isOwne
   const [visits, setVisits] = useState<Visit[]>([]);
 
   useEffect(() => repo.observeCaretaking(uid, setCaring, () => setCaring((c) => c ?? NOT_CARING)), [repo, uid]);
+  useEffect(() => repo.observeLivingAsTenant(uid, (living) => setTenant({ uid, living })), [repo, uid]);
+  const livingAsTenant = tenant?.uid === uid ? tenant.living : null;
 
   // The buildings to load, as text: the effects below start over only when this set changes, not
   // each time one of the buildings is edited.
@@ -199,6 +207,7 @@ export function ManageProvider({ uid, isOwner, children }: { uid: string; isOwne
       isOwner,
       owns: (x: { ownerId: string }) => isOwner && x.ownerId === uid,
       caring,
+      livingAsTenant,
       scope,
       scopeKey: scopeKey(scope),
       repo,
@@ -216,7 +225,7 @@ export function ManageProvider({ uid, isOwner, children }: { uid: string; isOwne
       complaints,
       visits,
     };
-  }, [uid, isOwner, caring, scope, repo, tools, data, error, now, account, plan, planRequest, invites, rentToConfirm, complaints, visits]);
+  }, [uid, isOwner, caring, livingAsTenant, scope, repo, tools, data, error, now, account, plan, planRequest, invites, rentToConfirm, complaints, visits]);
   return <ManageCtx.Provider value={value}>{children}</ManageCtx.Provider>;
 }
 

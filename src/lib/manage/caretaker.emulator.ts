@@ -342,11 +342,14 @@ describe("when the owner's plan lapses", () => {
 describe("caretaker invites", () => {
   test("lists what the Worker found for the email, and nothing for a sign-in without one", async () => {
     worker.caretaker_invites = () => ({ invites: [{ buildingId: "b9", name: "Green Nest", area: "Kondapur", ownerName: "Meera" }, { name: "no id" }, "junk"] });
-    expect(await repo.caretakerInvites()).toEqual([{ buildingId: "b9", name: "Green Nest", area: "Kondapur", ownerName: "Meera" }]);
+    expect(await repo.caretakerInvites()).toEqual({ invites: [{ buildingId: "b9", name: "Green Nest", area: "Kondapur", ownerName: "Meera" }], blockedAsTenant: false });
+    // Someone living in a place as a tenant still sees their invites, marked as not acceptable.
+    worker.caretaker_invites = () => ({ invites: [{ buildingId: "b9", name: "Green Nest", area: "Kondapur", ownerName: "Meera" }], blocked: "tenant" });
+    expect(await repo.caretakerInvites()).toEqual({ invites: [{ buildingId: "b9", name: "Green Nest", area: "Kondapur", ownerName: "Meera" }], blockedAsTenant: true });
     worker.caretaker_invites = () => {
       throw new WorkerError(403, "no_email");
     };
-    expect(await repo.caretakerInvites()).toEqual([]);
+    expect(await repo.caretakerInvites()).toEqual({ invites: [], blockedAsTenant: false });
     delete worker.caretaker_invites;
     await expect(repo.caretakerInvites()).rejects.toThrow(/Couldn't reach EasyStay/);
   });
@@ -364,9 +367,25 @@ describe("caretaker invites", () => {
     await expect(repo.acceptCaretaker("b9")).rejects.toThrow(/no longer open/);
     refuse(409, "tenant_here");
     await expect(repo.acceptCaretaker("b9")).rejects.toThrow(/live here as a tenant/);
+    refuse(409, "is_tenant");
+    await expect(repo.acceptCaretaker("b9")).rejects.toThrow("You’re living in a place as a tenant on EasyStay, so you can’t also be a caretaker. You can accept once your stay ends.");
     refuse(409, "own_building");
     await expect(repo.acceptCaretaker("b9")).rejects.toThrow(/your own property/);
     delete worker.caretaker_accept;
     await expect(repo.acceptCaretaker("b9")).rejects.toThrow(/Couldn't reach EasyStay/);
+  });
+});
+
+describe("living in a place as a tenant", () => {
+  test("is a tenancy linked to them with no move-out; a moved-out one doesn't count", async () => {
+    const living = (ok: (v: boolean) => boolean) => first<boolean>((onData) => repo.observeLivingAsTenant(ravi, onData), ok);
+    expect(await living(() => true)).toBe(false);
+    // The Worker's part of linking Ravi to a stay in another owner's building (not one he looks after).
+    const stay = admin.collection("tenancies").doc();
+    await stay.set({ ownerId: owner, buildingId: notCared, unitId: "u-x", bed: "A", name: "Ravi", phone: "9876500000", rent: 7000, deposit: 0, joinedAt: Date.now() - DAY_MS, dueDay: 5, leftAt: null, linkedUid: ravi });
+    expect(await living((v) => v)).toBe(true);
+    await stay.update({ leftAt: Date.now() });
+    expect(await living((v) => !v)).toBe(false);
+    await stay.delete();
   });
 });

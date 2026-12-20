@@ -27,7 +27,9 @@ export function SiteHeader() {
   const pathname = usePathname();
   const { ready, user, me } = useAuth();
   const ownerOn = !!me?.ownerToolsOn;
-  const { stay, living, caretaker, loading: stayLoading } = useStay();
+  const { stay, living, caretaker, caretaking, loading: stayLoading } = useStay();
+  // Looks after a place for its owner (paused too) and isn't an owner: shown as such beside their name.
+  const caretakerOnly = !ownerOn && caretaking !== "none";
   // Someone living in a place as a tenant isn't asked to list a property (and not while we don't know yet).
   const offerListing = !ownerOn && !living && !(user && stayLoading);
 
@@ -50,8 +52,8 @@ export function SiteHeader() {
               Manage properties
             </Link>
           )}
-          {/* For tenants; an owner sees it only while they are someone's tenant. */}
-          {user && (stay !== null || !ownerOn) && (
+          {/* For tenants; an owner or a caretaker sees it only while they are someone's tenant (a caretaker can't link a stay). */}
+          {user && (stay !== null || (!ownerOn && caretaking === "none")) && (
             <Link href="/my-stay" aria-current={pathname === "/my-stay" ? "page" : undefined} className={navLink(pathname === "/my-stay")}>
               My Stay
             </Link>
@@ -95,9 +97,11 @@ export function SiteHeader() {
                   {ownerOn && (
                     <Pill>Owner</Pill>
                   )}
+                  {caretakerOnly && <Pill>Caretaker</Pill>}
                 </span>
               )}
               {ownerOn && <span className="sr-only">Property owner</span>}
+              {caretakerOnly && <span className="sr-only">Caretaker</span>}
             </Link>
           ) : (
             <ButtonLink href={`/login?next=${encodeURIComponent(pathname)}`} variant="outline" size="sm" className="h-11 rounded-xl px-5">

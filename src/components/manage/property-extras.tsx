@@ -241,6 +241,7 @@ export function CaretakersCard({ building }: { building: Building }) {
       <div className="space-y-4 p-5 text-sm">
         <p className="max-w-[65ch] text-muted-2">
           A caretaker can add tenants, mark rent paid, answer complaints and put rooms online for this property. They can’t see your other properties, delete this one or change your plan.
+          Someone living in a place as a tenant on EasyStay can’t be a caretaker.
         </p>
         {people.length + building.caretakerEmails.length > 0 && (
           <ul className="divide-y divide-ink/[0.07] rounded-xl border border-ink/[0.07] bg-white/50">

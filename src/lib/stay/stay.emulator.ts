@@ -154,6 +154,19 @@ describe("what a linked tenant sees", () => {
       throw new WorkerError(409, "already_linked");
     };
     await expect(stays.acceptInvite("123456")).rejects.toThrow(/already linked to a stay/);
+    // A caretaker of any place (also one paused for now) can't link a stay as a tenant.
+    worker.invite_check = () => {
+      throw new WorkerError(409, "is_caretaker");
+    };
+    await expect(stays.checkInvite("123456")).rejects.toThrow("You look after a place for its owner as a caretaker, so you can’t also join a stay as a tenant. Ask the owner who added you to remove you first.");
+    worker.invite_redeem = () => {
+      throw new WorkerError(409, "is_caretaker");
+    };
+    await expect(stays.acceptInvite("123456")).rejects.toMatchObject({ kind: "isCaretaker" });
+    worker.invite_redeem = () => {
+      throw new WorkerError(409, "caretaker_here");
+    };
+    await expect(stays.acceptInvite("123456")).rejects.toMatchObject({ kind: "caretakerHere" });
 
     worker.rent_sent = () => ({});
     await stays.reportPaid(tenancyId, month, { utr: " 123456789012 ", proof: null });

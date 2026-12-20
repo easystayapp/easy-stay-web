@@ -124,13 +124,15 @@ test("all users says when there are more accounts than it reads", async () => {
   expect(capped).toBe(true);
 });
 
-test("all users shows four roles: seeker, tenant, owner and super admin", async () => {
+test("all users shows five roles: seeker, tenant, caretaker, owner and super admin", async () => {
   await put("users", {
     sa1: { name: "Flag Admin", superAdmin: true },
     ma1: { name: "Meta Admin", role: "owner" },
     x9: { name: "Former Tenant" },
+    k1: { name: "Kavya", role: "rejected" },
   });
   await put("userMeta", { ma1: { admin: true } });
+  await put("buildings", { bd1: { ownerId: "o1", name: "Sunrise PG", teamUntil: NOW + DAY, members: { o1: "owner", k1: "caretaker" } } });
   // x9 stayed once but moved out: a seeker again.
   await put("tenancies", { ty9: { ownerId: "o1", buildingId: "bd1", name: "Former", rent: 1, deposit: 0, joinedAt: 1, leftAt: 2, linkedUid: "x9" } });
   const access = Object.fromEntries((await listUsers(repos, admin)).items.map((u) => [u.id, u.access]));
@@ -141,6 +143,7 @@ test("all users shows four roles: seeker, tenant, owner and super admin", async 
     o2: "owner", // role "admin": an owner who gets admin alerts
     b1: "owner", // a blocked owner is still an owner, shown with a tag
     t1: "tenant", // linked to a current stay
+    k1: "caretaker", // listed on someone else's building; a declined owner request doesn't change that
     p1: "seeker", // an owner request is not a role
     r1: "seeker",
     s1: "seeker",
@@ -155,4 +158,54 @@ test("roles can be worked out for a few people at a time", async () => {
   expect(accessOf({ id: "t1" }, facts)).toBe("tenant");
   expect(accessOf({ id: "s1" }, facts)).toBe("superAdmin");
   expect(accessOf({ id: "p1", role: "pending" }, facts)).toBe("seeker");
+});
+
+test("caretakers come from buildings.members on someone else's building, paused or not", async () => {
+  await put("users", {
+    c1: { name: "Chitra" },
+    c2: { name: "Pavan" },
+    c3: { name: "Bhanu" },
+    c4: { name: "Gita" },
+    c5: { name: "Sunil", role: "pending" },
+  });
+  await put("buildings", {
+    // c1 works here; o2, an approved owner, caretakes too. memberNames keeps Gita, who was removed.
+    bd2: { ownerId: "o1", name: "Lake PG", teamUntil: NOW + DAY, members: { o1: "owner", c1: "caretaker", c3: "caretaker", o2: "caretaker" }, memberNames: { c4: "Gita" } },
+    // Never had a plan for caretakers (no teamUntil): paused. c1 still works at bd2, so isn't paused.
+    bd3: { ownerId: "o2", name: "Hill PG", members: { o2: "owner", c1: "caretaker", c2: "caretaker" } },
+    bd4: { ownerId: "o1", name: "Old PG", teamUntil: NOW - DAY, members: { c2: "caretaker" } },
+    // Listed on their own building only: that's not caretaking.
+    bd5: { ownerId: "c5", name: "Own PG", teamUntil: NOW + DAY, members: { c5: "caretaker" } },
+  });
+  // c3 was linked to a stay before tenants and caretakers were kept apart.
+  await put("tenancies", { ty5: { ownerId: "o2", buildingId: "bd3", name: "Bhanu", rent: 1, deposit: 0, joinedAt: 1, leftAt: null, linkedUid: "c3" } });
+  const rows = Object.fromEntries((await listUsers(repos, admin, { now: NOW })).items.map((u) => [u.id, u]));
+  const flags = (caretakerPaused: boolean, alsoTenant: boolean, alsoCaretaker: boolean) => ({ caretakerPaused, alsoTenant, alsoCaretaker });
+  expect(rows.c1).toMatchObject({ access: "caretaker", ...flags(false, false, false) });
+  expect(rows.c2).toMatchObject({ access: "caretaker", ...flags(true, false, false) });
+  expect(rows.c3).toMatchObject({ access: "caretaker", ...flags(false, true, false) });
+  expect(rows.o2).toMatchObject({ access: "owner", ...flags(false, false, true) });
+  expect(rows.c4).toMatchObject({ access: "seeker", ...flags(false, false, false) });
+  expect(rows.c5).toMatchObject({ access: "seeker", ...flags(false, false, false) });
+  expect(rows.t1).toMatchObject({ access: "tenant", ...flags(false, false, false) });
+  expect(rows.o1).toMatchObject({ access: "owner", ...flags(false, false, false) });
+});
+
+test("caretakers are found the same way for a few people, whatever their uid looks like", async () => {
+  const { accessFacts, accessOf } = await import("./access");
+  await put("buildings", {
+    bd2: { ownerId: "o1", teamUntil: NOW - DAY, members: { "9digit": "caretaker", s1: "caretaker" } },
+    bd3: { ownerId: "o2", teamUntil: NOW + DAY, members: { s1: "caretaker", "odd.uid": "caretaker" } },
+  });
+  // A uid that starts with a digit is queried as members.<uid>.
+  const few = await accessFacts(repos, ["9digit", "s1", "t1"], { now: NOW });
+  expect(accessOf({ id: "9digit" }, few)).toBe("caretaker");
+  expect(few.paused.has("9digit")).toBe(true);
+  expect(accessOf({ id: "s1" }, few)).toBe("caretaker");
+  expect(few.paused.has("s1")).toBe(false);
+  expect([...few.caretaking.get("s1")!].map((b) => b.id).sort()).toEqual(["bd2", "bd3"]);
+  expect(accessOf({ id: "t1" }, few)).toBe("tenant");
+  // A dot can't go in a field path, so this one is found by reading the buildings.
+  const odd = await accessFacts(repos, ["odd.uid"], { now: NOW });
+  expect(accessOf({ id: "odd.uid" }, odd)).toBe("caretaker");
 });

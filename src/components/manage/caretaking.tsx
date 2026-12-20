@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CardHead, EmptyState, ErrorCallout, Pill } from "@/components/admin/ui";
 import { Button, ButtonLink } from "@/components/ui/button";
 import type { Building } from "@/lib/manage/models";
-import type { CaretakerInvite } from "@/lib/manage/repo";
+import { type CaretakerInvite, TENANT_CANT_CARETAKE } from "@/lib/manage/repo";
 import { useManage, useManageAction } from "./manage-context";
 
 const forOwner = (name: string) => `Managing for ${name || "the owner"}`;
@@ -41,19 +41,23 @@ const Place = ({ tone, name, line, right }: { tone: keyof typeof TONE; name: Rea
  * Places owners asked the signed-in person to look after: the invites waiting for their answer
  * (sent to the email they sign in with), the places they manage now, and the ones on hold because
  * the owner's plan lapsed. `links` off where the dashboard isn't open yet (the sign-in gate).
+ * Someone living in a place as a tenant still sees their invites, without Accept: a tenant can't
+ * also be a caretaker (the Worker refuses it, and says so with the list).
  */
 export function CaretakingPanel({ links = true }: { links?: boolean }) {
-  const { repo, caring, email } = useManage();
+  const { repo, caring, email, livingAsTenant } = useManage();
   const { busy, run } = useManageAction();
   const [invites, setInvites] = useState<CaretakerInvite[] | null>(null);
+  const [blockedByWorker, setBlockedByWorker] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [accepting, setAccepting] = useState<string | null>(null);
 
   const load = useCallback(
     () =>
       repo.caretakerInvites().then(
-        (all) => {
-          setInvites(all);
+        (r) => {
+          setInvites(r.invites);
+          setBlockedByWorker(r.blockedAsTenant);
           setFailed(null);
         },
         (e: unknown) => setFailed(e instanceof Error ? e.message : "Couldn’t load your invites."),
@@ -73,6 +77,7 @@ export function CaretakingPanel({ links = true }: { links?: boolean }) {
 
   const working = caring?.working ?? [];
   const paused = caring?.paused ?? [];
+  const blocked = blockedByWorker || livingAsTenant === true;
 
   return (
     <>
@@ -91,21 +96,30 @@ export function CaretakingPanel({ links = true }: { links?: boolean }) {
               <Mail className="size-4" />
             </span>
             <p className="max-w-[60ch] text-sm text-muted-2">
-              No invites{email ? ` for ${email}` : ""}. Ask the owner to invite the email you signed in with: they add it under Caretakers on their property.
+              {blocked
+                ? `No invites${email ? ` for ${email}` : ""}. You’re living in a place as a tenant on EasyStay, so you can’t also be a caretaker while your stay lasts.`
+                : `No invites${email ? ` for ${email}` : ""}. Ask the owner to invite the email you signed in with: they add it under Caretakers on their property.`}
             </p>
           </div>
         ) : (
-          <ul className="divide-y divide-ink/[0.07]">
-            {invites.map((i) => (
-              <Place
-                key={i.buildingId}
-                tone="invite"
-                name={i.name || "A property"}
-                line={[i.area, forOwner(i.ownerName)].filter(Boolean).join(" · ")}
-                right={<Button size="sm" loading={accepting === i.buildingId} disabled={busy} onClick={() => void accept(i)}>Accept</Button>}
-              />
-            ))}
-          </ul>
+          <>
+            {blocked && (
+              <div className="border-b border-ink/[0.07] px-5 py-3">
+                <p className="max-w-[65ch] text-sm text-muted-2">{TENANT_CANT_CARETAKE}</p>
+              </div>
+            )}
+            <ul className="divide-y divide-ink/[0.07]">
+              {invites.map((i) => (
+                <Place
+                  key={i.buildingId}
+                  tone="invite"
+                  name={i.name || "A property"}
+                  line={[i.area, forOwner(i.ownerName)].filter(Boolean).join(" · ")}
+                  right={blocked ? <Pill>Waiting</Pill> : <Button size="sm" loading={accepting === i.buildingId} disabled={busy} onClick={() => void accept(i)}>Accept</Button>}
+                />
+              ))}
+            </ul>
+          </>
         )}
       </section>
 

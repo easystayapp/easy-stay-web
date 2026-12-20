@@ -141,6 +141,26 @@ test("a user's page shows role, free premium, plan, listings and payment history
   expect(d.planRequest).toMatchObject({ tier: "MULTI" });
 });
 
+test("a caretaker's page lists the buildings they look after, each owner, and paused ones; never their own", async () => {
+  const t = Date.now();
+  await put("users", { c1: { name: "Chitra", email: "chitra@example.com" } });
+  await put("buildings", {
+    b1: { ownerId: "o1", name: "Sunrise PG", teamUntil: t + DAY, members: { o1: "owner", c1: "caretaker" } },
+    b2: { ownerId: "p1", name: "Hill Flat", teamUntil: t - DAY, members: { p1: "owner", c1: "caretaker" } },
+    b3: { ownerId: "c1", name: "Own Place", members: { c1: "caretaker" } },
+    // Removed: only the name is left behind.
+    b4: { ownerId: "o1", name: "Old Place", memberNames: { c1: "Chitra" } },
+  });
+  const d = await userDetail(repos, admin, "c1", { now: t });
+  expect(d.user).toMatchObject({ access: "caretaker", caretakerPaused: false, alsoTenant: false, alsoCaretaker: false });
+  expect(d.caretakerOf).toEqual([
+    { buildingId: "b2", name: "Hill Flat", ownerId: "p1", ownerName: "Asha", teamUntil: t - DAY },
+    { buildingId: "b1", name: "Sunrise PG", ownerId: "o1", ownerName: "Meena", teamUntil: t + DAY },
+  ]);
+  expect((await searchUsers(repos, admin, "chitra@example.com")).items[0]).toMatchObject({ id: "c1", access: "caretaker" });
+  expect((await userDetail(repos, admin, "o1")).caretakerOf).toEqual([]);
+});
+
 test("block sets role blocked; unblock returns them to owner or pending only", async () => {
   await setUserRole(repos, admin, "o1", { role: "blocked" });
   expect((await users().get("o1"))?.role).toBe("blocked");

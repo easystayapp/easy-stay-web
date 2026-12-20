@@ -14,9 +14,9 @@ export const roleLabel = (role: string | null) => (role ? ROLE_LABEL[role] ?? ro
 export const roleTone = (role: string | null) =>
   role === "blocked" ? ("red" as const) : role === "pending" ? ("amber" as const) : role === "owner" || role === "admin" ? ("green" as const) : ("gray" as const);
 
-/** The four roles the console shows (worked out on the server: services/ops/access.ts). */
-export const ACCESS_LABEL: Record<AdminAccess, string> = { seeker: "Seeker", tenant: "Tenant", owner: "Owner", superAdmin: "Super admin" };
-export const accessTone = (a: AdminAccess) => ({ seeker: "gray", tenant: "blue", owner: "green", superAdmin: "ink" } as const)[a];
+/** The five roles the console shows (worked out on the server: services/ops/access.ts). */
+export const ACCESS_LABEL: Record<AdminAccess, string> = { seeker: "Seeker", tenant: "Tenant", caretaker: "Caretaker", owner: "Owner", superAdmin: "Super admin" };
+export const accessTone = (a: AdminAccess) => ({ seeker: "gray", tenant: "blue", caretaker: "violet", owner: "green", superAdmin: "ink" } as const)[a];
 
 /**
  * An approved or blocked owner: someone whose owner tools a plan can switch on. A person stopped
@@ -25,12 +25,26 @@ export const accessTone = (a: AdminAccess) => ({ seeker: "gray", tenant: "blue",
 export const hasOwnerTools = (role: string | null, requestsStopped = false) =>
   role === "owner" || role === "admin" || (role === "blocked" && !requestsStopped);
 
-/** What else is true of the account, beside its role: an owner request, owner tools off, a ban. */
-export function accountTags(u: { role: string | null; banned: boolean; requestsStopped: boolean }): [label: string, tone: "amber" | "gray" | "red"][] {
+/**
+ * What else is true of the account, beside its role: an owner request, owner tools off, caretaking
+ * paused or alongside another role, a ban.
+ */
+export function accountTags(u: {
+  role: string | null;
+  banned: boolean;
+  requestsStopped: boolean;
+  caretakerPaused: boolean;
+  alsoTenant: boolean;
+  alsoCaretaker: boolean;
+}): [label: string, tone: "amber" | "gray" | "red"][] {
   const tags: [string, "amber" | "gray" | "red"][] = [];
   if (u.role === "pending") tags.push(["Owner request waiting", "amber"]);
   if (u.role === "rejected") tags.push(["Owner request declined", "gray"]);
   if (u.role === "blocked") tags.push(u.requestsStopped ? ["Can’t ask to be an owner", "red"] : ["Owner tools blocked", "red"]);
+  if (u.alsoCaretaker) tags.push(["Also a caretaker", "gray"]);
+  if (u.caretakerPaused) tags.push(["Caretaker access paused", "gray"]);
+  // A tenant can't be a caretaker: only older data has both, for the team to sort out.
+  if (u.alsoTenant) tags.push(["Also a tenant", "red"]);
   if (u.banned) tags.push(["Banned", "red"]);
   return tags;
 }
