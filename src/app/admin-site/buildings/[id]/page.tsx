@@ -354,7 +354,12 @@ export default function Page() {
             {b.food ? " · food served" : ""} · {b.address || "No address"}
           </>
         }
-        actions={<CopyId id={b.id} />}
+        actions={
+          <span className="flex flex-wrap items-center gap-3">
+            <Link href={`/buildings/${encodeURIComponent(b.id)}/edit`} className="text-sm font-bold">Edit rooms and tenants</Link>
+            <CopyId id={b.id} />
+          </span>
+        }
       />
       <Summary d={d} />
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">

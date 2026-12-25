@@ -1012,6 +1012,55 @@ export interface AdminCities {
   items: AdminCity[];
 }
 
+/** A room of an owner's own property, as the admin console edits it. Codes are the app's (PG_HOSTEL, SHARING_2…). */
+export interface OwnerRoomEdit {
+  id: string;
+  floor: number;
+  number: string;
+  name: string;
+  type: "PG_HOSTEL" | "ROOM" | "FLAT";
+  size: string;
+  rent: number;
+  deposit: number | null;
+  listing: { id: string; status: string; blocked: boolean } | null;
+  beds: {
+    key: string;
+    /** Offered online now. */
+    toLet: boolean;
+    /** Set while someone lives there; `tenant` is null if their record is missing. */
+    tenancyId: string | null;
+    tenant: { id: string; name: string; phone: string; rent: number; deposit: number; joinedAt: number; dueDay: number | null; linked: boolean; noticeDate: number | null } | null;
+  }[];
+}
+
+export interface OwnerBuildingEdit {
+  /** Only a super admin may change an owner's property. */
+  canEdit: boolean;
+  building: {
+    id: string;
+    ownerId: string;
+    ownerName: string;
+    name: string;
+    kind: "PG" | "FLATS";
+    city: string;
+    locality: string;
+    houseNumber: string;
+    landmark: string;
+    pinCode: string;
+    gender: "MALE" | "FEMALE" | "ANYONE";
+    furnishing: "FURNISHED" | "SEMI" | "UNFURNISHED" | null;
+    food: boolean;
+    amenities: ("WIFI" | "AC" | "PARKING" | "ATTACHED_BATH")[];
+    electricity: "INCLUDED" | "METERED" | "FIXED" | null;
+    description: string;
+    showWhenFull: boolean;
+    photos: number;
+  };
+  floors: { floor: number; rooms: OwnerRoomEdit[] }[];
+  /** Tenants who moved out, newest first. */
+  former: { id: string; name: string; phone: string; room: string; leftAt: number }[];
+}
+
 /** The site text the team edits: the Help and About pages, and the WhatsApp opening messages. */
 export interface AdminSiteContent {
   pages: { slug: string; title: string; intro: string | null; sections: { anchor: string | null; heading: string | null; paragraphs: string[]; items: string[] }[] }[];
