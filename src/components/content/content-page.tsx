@@ -7,9 +7,17 @@ import { getPage, legalPage } from "@/lib/server/services/content";
 import { ProsePage } from "./prose-page";
 
 async function load(slug: string): Promise<Page | null> {
-  // Legal pages live in code, so they render even when the database can't be reached.
+  // Legal pages live in code, so they render even when the database can't be reached
+  // (then without the details the team filled in).
   const legal = legalPage(slug);
-  if (legal) return legal;
+  if (legal) {
+    try {
+      return (await getPage(await getRepositories(), slug)) ?? legal;
+    } catch (err) {
+      console.error(`[easystay] Could not load the legal details for "${slug}"`, err);
+      return legal;
+    }
+  }
   try {
     return await getPage(await getRepositories(), slug);
   } catch (err) {

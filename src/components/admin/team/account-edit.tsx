@@ -20,6 +20,9 @@ function Form({ a, onSaved }: { a: AdminAccountEdit; onSaved: () => void }) {
   const [problems, setProblems] = useState<Record<string, string>>({});
   const act = useAction();
   const bad = (k: string) => (problems[k] ? true : undefined);
+  // The server names the field it refused; its message goes under that field.
+  const why = (k: string) => (problems[k] ? act.error : null);
+  const placed = Object.keys(problems).some((k) => ["name", "phone", "contactPhone", "whatsappPhone"].includes(k));
   const save = () =>
     act.run(async () => {
       setProblems({});
@@ -43,18 +46,18 @@ function Form({ a, onSaved }: { a: AdminAccountEdit; onSaved: () => void }) {
       }}
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Name">
+        <Field label="Name" error={why("name")}>
           <input className={field} maxLength={60} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={bad("name")} />
         </Field>
-        <Field label="Mobile number" optional>
+        <Field label="Mobile number" optional error={why("phone")}>
           <input className={field} type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} aria-invalid={bad("phone")} />
         </Field>
         {a.owner && (
           <>
-            <Field label="Listing contact number" hint="Seekers call this. A change is copied onto all their listings.">
+            <Field label="Listing contact number" error={why("contactPhone")} hint="Seekers call this. A change is copied onto all their listings.">
               <input className={field} type="tel" inputMode="tel" autoComplete="off" value={contact} onChange={(e) => setContact(e.target.value)} aria-invalid={bad("contactPhone")} />
             </Field>
-            <Field label="WhatsApp number" optional hint="Only if it differs from the contact number.">
+            <Field label="WhatsApp number" optional error={why("whatsappPhone")} hint="Only if it differs from the contact number.">
               <input className={field} type="tel" inputMode="tel" autoComplete="off" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} aria-invalid={bad("whatsappPhone")} />
             </Field>
             <label className="flex cursor-pointer gap-2.5 text-sm sm:col-span-2">
@@ -70,7 +73,7 @@ function Form({ a, onSaved }: { a: AdminAccountEdit; onSaved: () => void }) {
       <div className="mt-4">
         <Button type="submit" size="sm" loading={act.busy}>Save changes</Button>
       </div>
-      <Note error={act.error} done={act.done} />
+      <Note error={placed ? null : act.error} done={act.done} />
     </form>
   );
 }
@@ -84,7 +87,7 @@ export function AccountEdit({ uid, onSaved }: { uid: string; onSaved: () => void
         {error && <ErrorCallout>Couldn’t load these details: {error}</ErrorCallout>}
         {data && (
           <Form
-            key={JSON.stringify(data)}
+            key={data.id}
             a={data}
             onSaved={() => {
               void reload();
@@ -93,7 +96,6 @@ export function AccountEdit({ uid, onSaved }: { uid: string; onSaved: () => void
           />
         )}
       </Panel>
-      <DeleteAccount uid={uid} name={data?.name ?? ""} />
     </>
   );
 }

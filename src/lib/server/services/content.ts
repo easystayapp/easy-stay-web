@@ -2,7 +2,7 @@
 import { greetingFor, popularLocalities, type Catalog, type Page } from "@/lib/domain/content";
 import type { PropertyType } from "@/lib/domain/types";
 import type { Repositories } from "../repositories";
-import { LEGAL_PAGES } from "../seed/legal";
+import { LEGAL_PAGES, fillLegal } from "../seed/legal";
 import { cachedRead, TAGS } from "../cache";
 
 async function loadCatalog(repos: Repositories): Promise<Catalog> {
@@ -46,13 +46,21 @@ export async function greeting(repos: Repositories, type: PropertyType): Promise
 
 /**
  * A page's text. Terms, privacy and delete-account always come from code
- * (`seed/legal.ts`) so they match what the app links to; the rest from the CMS.
+ * (`seed/legal.ts`) so they match what the app links to, with their blanks (support email,
+ * legal name…) filled from what the team saved; the rest from the CMS.
  */
 export async function getPage(repos: Repositories, slug: string): Promise<Page | null> {
-  return legalPage(slug) ?? repos.content.getPage(slug);
+  const legal = legalPage(slug);
+  if (!legal) return repos.content.getPage(slug);
+  return fillLegal(legal, await legalValues(repos));
 }
 
-/** Terms, privacy or delete-account, straight from code: no database needed. Null for other slugs. */
+/** The blanks of the legal pages the team filled in (Admin › Site pages), through the shared cache. */
+export function legalValues(repos: Repositories): Promise<Record<string, string>> {
+  return cachedRead({ key: ["legal-values", "v1"], tags: [TAGS.catalog], revalidate: 3600 }, async () => (await repos.content.getDoc("legal"))?.values ?? {});
+}
+
+/** Terms, privacy or delete-account, straight from code with its blanks unfilled: no database needed. Null for other slugs. */
 export function legalPage(slug: string): Page | null {
   const legal = LEGAL_PAGES.find((p) => p.slug === slug);
   return legal ? structuredClone(legal) : null;

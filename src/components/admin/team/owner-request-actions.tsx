@@ -70,7 +70,7 @@ export function OwnerRequestActions({
         </>
       ) : state === "stopped" ? (
         <>
-          <p className="mb-2 text-xs text-muted-2">They can’t ask to be an owner. Letting them puts them back as turned down, free to update their details and ask again.</p>
+          <p className="mb-2 text-xs text-muted-2">They can’t ask to be an owner. Letting them puts them back as rejected, free to update their details and ask again.</p>
           <div className={row}>
             <Button size="sm" variant="neutral" disabled={busy} onClick={() => decide("allow")}>
               Let them ask again

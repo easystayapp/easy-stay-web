@@ -4,7 +4,7 @@ import Image from "next/image";
 import { browserSessionPersistence, setPersistence, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { adminFetch } from "@/lib/client/admin-api";
+import { AdminApiError, adminFetch } from "@/lib/client/admin-api";
 import { firebaseAuth } from "@/lib/client/firebase";
 import { Field, field } from "@/components/admin/ui";
 
@@ -27,8 +27,19 @@ export default function AdminLogin() {
     } catch (err) {
       await signOut(firebaseAuth()).catch(() => {});
       const code = (err as { code?: string }).code;
+      const status = err instanceof AdminApiError ? err.status : null;
       setError(
-        code?.startsWith("auth/") ? "Incorrect email or password." : "This account doesn’t have admin access. Ask an EasyStay admin to add it.",
+        code === "auth/network-request-failed"
+          ? "Couldn’t reach EasyStay. Check your connection and try again."
+          : code === "auth/too-many-requests"
+            ? "Too many attempts. Wait a few minutes, then try again."
+            : code?.startsWith("auth/")
+              ? "Incorrect email or password."
+              : status === 403 && err instanceof AdminApiError && /verify your email/i.test(err.message)
+                ? "Verify this account’s email address first, then sign in again."
+                : status === 401 || status === 403
+                  ? "This account doesn’t have admin access. Ask an EasyStay admin to add it."
+                  : "Couldn’t check your access just now. Try again in a moment.",
       );
     } finally {
       setBusy(false);

@@ -6,12 +6,12 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { FIELD, PhoneLink, buildingApi, buildingHref, ownerHref } from "@/components/admin/field/parts";
 import { Select } from "@/components/admin/select";
-import { CardHead, ConfirmButton, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, Pill, field, useAction, useAdminGet } from "@/components/admin/ui";
+import { CardHead, ConfirmButton, ErrorCallout, Field, Flash, ListSkeleton, Note, PageHeader, Panel, Pill, field, useAction, useAdminGet } from "@/components/admin/ui";
 import { ListingStatusPill } from "@/components/manage/listing-ui";
 import { KIND_LABEL, RowButtons, RupeeField, Table, floorLabel, rupees, td } from "@/components/manage/ui";
 import { WebsiteLinkCard, listingUrl } from "@/components/manage/website-link";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { adminFetch } from "@/lib/client/admin-api";
+import { AdminApiError, adminFetch } from "@/lib/client/admin-api";
 import { PROPERTY_TYPE_LABEL, SHARING_BY_TYPE, SHARING_FIELD_LABEL, SHARING_LABEL } from "@/lib/domain/catalog";
 import type { PropertyType, SharingOption } from "@/lib/domain/types";
 import type { FieldBuildingDetail, FieldRoom } from "@/types/api";
@@ -150,10 +150,18 @@ function RoomRow({ r, locked, onDone }: { r: FieldRoom; locked: boolean; onDone:
     setFree(String(r.freeBeds));
     setEditing(true);
   };
+  const [problems, setProblems] = useState<Record<string, string>>({});
+  const why = (k: string) => (problems[k] ? act.error : null);
   const save = () =>
     act.run(async () => {
-      onDone(await adminFetch<FieldBuildingDetail>(api, { method: "PUT", body: { number: number.trim(), sharing, rent, deposit, freeBeds: Math.min(beds, Number(free)) } }));
-      setEditing(false);
+      setProblems({});
+      try {
+        onDone(await adminFetch<FieldBuildingDetail>(api, { method: "PUT", body: { number: number.trim(), sharing, rent, deposit, freeBeds: Math.min(beds, Number(free)) } }));
+        setEditing(false);
+      } catch (e) {
+        if (e instanceof AdminApiError && e.details) setProblems(e.details);
+        throw e;
+      }
     }, "Saved.");
   const remove = () => act.run(async () => onDone(await adminFetch<FieldBuildingDetail>(api, { method: "DELETE" })), "Removed.");
 
@@ -162,16 +170,16 @@ function RoomRow({ r, locked, onDone }: { r: FieldRoom; locked: boolean; onDone:
       <tr>
         <td colSpan={6} className="px-5 py-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <Field label="Number">
-              <input className={field} maxLength={12} value={number} onChange={(e) => setNumber(e.target.value)} />
+            <Field label="Number" error={why("number")}>
+              <input className={field} maxLength={12} value={number} onChange={(e) => setNumber(e.target.value)} aria-invalid={problems.number ? true : undefined} />
             </Field>
             <Field label={SHARING_FIELD_LABEL[r.type]}>
               <Select value={sharing} onChange={setSharing} options={SHARING_BY_TYPE[r.type].map((s) => [s, SHARING_LABEL[s]] as const)} />
             </Field>
-            <Field label="Monthly rent">
+            <Field label="Monthly rent" error={why("rent")}>
               <RupeeField value={rent} onChange={setRent} />
             </Field>
-            <Field label="Deposit" optional>
+            <Field label="Deposit" optional error={why("deposit")}>
               <RupeeField value={deposit} onChange={setDeposit} />
             </Field>
             <Field label={whole ? "Available now?" : "Beds free now"}>
@@ -182,7 +190,7 @@ function RoomRow({ r, locked, onDone }: { r: FieldRoom; locked: boolean; onDone:
             <Button size="xs" loading={act.busy} onClick={() => void save()}>Save room</Button>
             <Button size="xs" variant="ghost" disabled={act.busy} onClick={() => setEditing(false)}>Cancel</Button>
           </div>
-          <Note error={act.error} />
+          <Note error={["number", "rent", "deposit"].some((k) => problems[k]) ? null : act.error} />
         </td>
       </tr>
     );
@@ -257,6 +265,12 @@ export default function FieldBuilding() {
   // Every change answers with the property as it now is.
   const [changed, setChanged] = useState<FieldBuildingDetail | null>(null);
   const data = changed ?? loaded;
+  // A saved or deleted room's row is redrawn or gone, taking its own note along: say it once above the rooms.
+  const [roomsSavedAt, setRoomsSavedAt] = useState<number | null>(null);
+  const roomsChanged = (next: FieldBuildingDetail) => {
+    setChanged(next);
+    setRoomsSavedAt(Date.now());
+  };
   const act = useAction();
   const del = useAction();
   const b = data?.building;
@@ -292,7 +306,11 @@ export default function FieldBuilding() {
                   <dt className="text-muted-2">Rooms</dt>
                   <dd className="tabular-nums">{b.rooms} <span className="text-muted-2">· {b.beds} beds · {b.freeBeds} free · {b.onlineRooms} online</span></dd>
                 </dl>
-                {locked && <p className="mt-3 max-w-[60ch] text-sm text-muted-2">This property is in {owner.name}’s own account now. They manage its rooms and tenants from Manage.</p>}
+                {locked && (
+                  <p className="mt-3 max-w-[60ch] text-sm text-muted-2">
+                    This property is in {owner.name}’s own account now. They manage its rooms and tenants from Manage. <Link href={`/buildings/${encodeURIComponent(id)}`} className="font-bold">Open it under PGs & buildings</Link>
+                  </p>
+                )}
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                   {!locked && <ButtonLink href={`${buildingHref(id)}/edit`} size="sm" variant="neutral"><Pencil aria-hidden /> Edit details</ButtonLink>}
                   {data.link && (
@@ -334,8 +352,9 @@ export default function FieldBuilding() {
               )}
             </div>
 
+            <Flash>{roomsSavedAt && `Rooms saved at ${new Date(roomsSavedAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}. The property’s page shows the change within a minute.`}</Flash>
             {data.floors.map((f) => (
-              <Floor key={f.floor} d={data} floor={f.floor} rooms={f.rooms} onDone={setChanged} />
+              <Floor key={f.floor} d={data} floor={f.floor} rooms={f.rooms} onDone={roomsChanged} />
             ))}
 
             {!locked && (

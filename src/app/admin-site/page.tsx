@@ -3,8 +3,9 @@
 import { CreditCard } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { useBarTitle } from "@/components/admin/admin-shell";
+import { useBarTitle, useSuperAdmin } from "@/components/admin/admin-shell";
 import { AttentionList } from "@/components/admin/overview/attention-list";
+import { ControlCentre } from "@/components/admin/overview/control-centre";
 import { CityTable } from "@/components/admin/overview/city-table";
 import { FigureList } from "@/components/admin/overview/figure-list";
 import { ListingMix } from "@/components/admin/overview/listing-mix";
@@ -56,6 +57,7 @@ function useRange(): [OverviewRange, (r: OverviewRange) => void] {
 
 function OverviewBody() {
   const [range, setRange] = useRange();
+  const superAdmin = useSuperAdmin();
   const { data, error, loading } = useAdminGet<AdminOverview>(`/overview?days=${range}`);
   // Another range's counts stay on screen, dimmed, while this one is counted.
   const switching = !!data && data.days !== range && loading;
@@ -84,10 +86,11 @@ function OverviewBody() {
         !error && <OverviewSkeleton />
       ) : (
         <div aria-busy={switching} className={`transition-opacity ${switching ? "opacity-60" : ""}`}>
+          {/* What is waiting comes first: it is why most visits to this page happen. */}
+          <AttentionList attention={data.attention} capped={data.queuesCapped} />
+          <StatCards data={data} />
           {/* A server still holding counts from before the chart existed sends no trend. */}
           {data.trend?.length > 0 && <TrendChart trend={data.trend} days={data.days ?? 7} bucket={data.bucket ?? "day"} />}
-          <StatCards data={data} />
-          <AttentionList attention={data.attention} capped={data.queuesCapped} />
           <div className="grid gap-4 lg:grid-cols-3">
             <div className="lg:col-span-2"><ListingMix total={data.listings.total} /></div>
             <FigureList
@@ -101,6 +104,7 @@ function OverviewBody() {
             />
             <div className="lg:col-span-3"><CityTable cities={data.cities} /></div>
           </div>
+          <div className="mt-6"><ControlCentre superAdmin={superAdmin} /></div>
         </div>
       )}
     </>
@@ -110,9 +114,9 @@ function OverviewBody() {
 function OverviewSkeleton() {
   return (
     <div aria-busy className="space-y-4">
-      <Skeleton className="h-72 rounded-2xl bg-surface" />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28 rounded-2xl bg-surface" />)}</div>
       <Skeleton className="h-48 rounded-2xl bg-surface" />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28 rounded-2xl bg-surface" />)}</div>
+      <Skeleton className="h-72 rounded-2xl bg-surface" />
       <div className="grid gap-4 lg:grid-cols-3">
         <Skeleton className="h-56 rounded-2xl bg-surface lg:col-span-2" />
         <Skeleton className="h-56 rounded-2xl bg-surface" />

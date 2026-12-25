@@ -24,7 +24,7 @@ const check = "flex items-start gap-2 text-sm font-semibold text-ink";
  * plan of the other tier, and activating again right after an activation, each need a tick.
  * `more`: opened on purpose to add months to a plan that was just activated.
  */
-export function ActivatePlan({ uid, current, defaultTier = "PREMIUM", more = false, onDone }: { uid: string; current: AdminPlan | null; defaultTier?: string; more?: boolean; onDone: () => void }) {
+export function ActivatePlan({ uid, current, defaultTier = "PREMIUM", more = false, onDone, onCancel }: { uid: string; current: AdminPlan | null; defaultTier?: string; more?: boolean; onDone: () => void; onCancel?: () => void }) {
   // The plan chosen; until someone picks, the cheapest offered plan with the access they asked for.
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [months, setMonths] = useState(1);
@@ -177,9 +177,12 @@ export function ActivatePlan({ uid, current, defaultTier = "PREMIUM", more = fal
         </>
       )}
 
-      <Button type="submit" className="mt-3" size="sm" disabled={busy || !ready}>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Button type="submit" size="sm" disabled={busy || !ready}>
         {askAgain && plan?.tier === tier ? `Add ${monthsText(months)} of ${tierName}` : `Activate ${tierName}`}
       </Button>
+        {onCancel && <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>Cancel</Button>}
+      </div>
       <Note error={error} done={done} />
     </form>
   );

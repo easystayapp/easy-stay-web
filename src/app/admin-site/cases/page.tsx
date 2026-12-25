@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { CopyId, EmptyState, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, Pill, Segmented, field, useAction, useAdminGet } from "@/components/admin/ui";
+import { ConfirmButton, CopyId, EmptyState, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, Pill, Segmented, field, useAction, useAdminGet } from "@/components/admin/ui";
 import { adminFetch, ago, until } from "@/lib/client/admin-api";
 import { REPORT_REASON_LABEL, type Case, type CaseStatus } from "@/lib/domain/ops";
 
@@ -40,7 +40,13 @@ function CaseRow({ c, onDone }: { c: Row; onDone: () => void }) {
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-2">
-          {c.targetType === "property" ? <Link href={`/listings?id=${encodeURIComponent(c.targetId)}`}>Listing</Link> : TARGET[c.targetType] ?? c.targetType}
+          {c.targetType === "property" ? (
+            <Link href={`/listings?id=${encodeURIComponent(c.targetId)}`}>Open the listing</Link>
+          ) : c.targetType === "user" ? (
+            <Link href={`/users?uid=${encodeURIComponent(c.targetId)}`}>Open the person</Link>
+          ) : (
+            TARGET[c.targetType] ?? c.targetType
+          )}
           {c.targetType !== "platform" && <CopyId id={c.targetId} />}
         </p>
         <p className="text-xs text-muted-2">
@@ -70,8 +76,13 @@ function CaseRow({ c, onDone }: { c: Row; onDone: () => void }) {
           </Field>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {c.status === "open" && <Button size="sm" variant="neutral" disabled={busy} onClick={() => act("acknowledge")}>Acknowledge</Button>}
-            <Button size="sm" disabled={busy || !text.trim()} onClick={() => act("resolve")}>Resolve</Button>
-            <Button size="sm" variant="destructive" disabled={busy || !text.trim()} onClick={() => act("reject")}>Reject</Button>
+            {/* Closing sends the reply and can't be reopened; hiding a listing with it takes a second click. */}
+            {hide ? (
+              <ConfirmButton confirmText="Yes, resolve and hide the listing" disabled={busy || !text.trim()} onConfirm={() => act("resolve")}>Resolve and hide</ConfirmButton>
+            ) : (
+              <Button size="sm" disabled={busy || !text.trim()} onClick={() => act("resolve")}>Resolve</Button>
+            )}
+            <ConfirmButton confirmText="Yes, reject and send the reply" disabled={busy || !text.trim()} onConfirm={() => act("reject")}>Reject</ConfirmButton>
             {c.targetType === "property" && (
               <label className="ml-1 flex items-center gap-2 text-sm font-semibold">
                 <input type="checkbox" className="size-4 accent-primary" checked={hide} onChange={(e) => setHide(e.target.checked)} /> Also hide the listing
@@ -86,7 +97,7 @@ function CaseRow({ c, onDone }: { c: Row; onDone: () => void }) {
   );
 }
 
-function Takedown({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
+function Takedown({ onDone, onClose, onStarted }: { onDone: () => void; onClose: () => void; onStarted: () => void }) {
   const [id, setId] = useState("");
   const [details, setDetails] = useState("");
   const { busy, error, done, run } = useAction();
@@ -101,7 +112,8 @@ function Takedown({ onDone, onClose }: { onDone: () => void; onClose: () => void
         </Field>
       </div>
       <Button className="mt-3" size="sm" disabled={busy || !id} onClick={async () => {
-          const ok = await run(async () => { await adminFetch("/cases", { method: "POST", body: { propertyId: id, details } }); onDone(); }, "Takedown started. It’s in the New list below.");
+          const ok = await run(async () => { await adminFetch("/cases", { method: "POST", body: { propertyId: id, details } }); onDone(); }, "Takedown started. It’s in the New list.");
+          if (ok) onStarted();
           if (ok) { setId(""); setDetails(""); }
         }}>
         Start takedown
@@ -126,8 +138,23 @@ function Cases() {
     router.replace(`${path}?${next}`, { scroll: false });
   };
   const qs = new URLSearchParams({ status, ...(kind ? { kind } : {}), ...(overdue ? { overdue: "1" } : {}) });
-  const { data, error, loading, reload } = useAdminGet<{ items: Row[] }>(`/cases?${qs}`);
-  const statusLabel = STATUSES.find(([s]) => s === status)?.[1] ?? status;
+  const { data, error, loading, reload } = useAdminGet<{ items: Row[]; next: number | null }>(`/cases?${qs}`);
+  const statusLabel = overdue ? "Overdue" : (STATUSES.find(([s]) => s === status)?.[1] ?? status);
+  // Later pages (50 at a time, oldest first), kept beside the first and dropped when the filters change.
+  const view = qs.toString();
+  const [more, setMore] = useState<{ view: string; items: Row[]; next: number | null } | null>(null);
+  const extra = more?.view === view ? more : null;
+  const next = extra ? extra.next : (data?.next ?? null);
+  const older = useAction();
+  const showMore = () =>
+    older.run(async () => {
+      const page = await adminFetch<{ items: Row[]; next: number | null }>(`/cases?${view}&after=${next}`);
+      setMore({ view, items: [...(extra?.items ?? []), ...page.items], next: page.next });
+    });
+  const refresh = () => {
+    setMore(null);
+    return reload();
+  };
 
   return (
     <>
@@ -135,10 +162,11 @@ function Cases() {
         title="Grievances & takedowns"
         description="Grievances: reply in 24 hours, resolve in 15 days. Takedowns: 36 hours."
       />
-      {takedown && <Takedown onDone={reload} onClose={() => setTakedown(false)} />}
+      {takedown && <Takedown onDone={reload} onClose={() => setTakedown(false)} onStarted={() => { if (status !== "open" || overdue) router.replace(path, { scroll: false }); }} />}
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Segmented label="Status" options={STATUSES} value={status as CaseStatus} onChange={(s) => setParam("status", s)} />
+        {/* Overdue cases are new and acknowledged ones together, so the status tabs give way to that view. */}
+        {!overdue && <Segmented label="Status" options={STATUSES} value={status as CaseStatus} onChange={(s) => setParam("status", s)} />}
         {kind && (
           <button type="button" onClick={() => setParam("kind", null)} className="inline-flex items-center gap-1 rounded-full bg-blush px-3 py-1.5 text-xs font-bold text-brand-dark hover:bg-blush-2">
             {KIND[kind] ?? kind}s only <X className="size-3.5" aria-hidden /><span className="sr-only">Clear filter</span>
@@ -157,7 +185,7 @@ function Cases() {
         )}
       </div>
 
-      {error && <ErrorCallout>Couldn’t load cases: {error}</ErrorCallout>}
+      {error && <ErrorCallout onRetry={() => void reload()}>Couldn’t load cases: {error}</ErrorCallout>}
       {loading && !data ? (
         <ListSkeleton />
       ) : data?.items.length === 0 ? (
@@ -165,7 +193,15 @@ function Cases() {
           {kind || overdue ? "Nothing matches these filters. Clear them to see every case with this status." : "Cases appear here when someone reports a listing or files a grievance."}
         </EmptyState>
       ) : (
-        data?.items.map((c) => <CaseRow key={c.id} c={c} onDone={reload} />)
+        <>
+          {[...(data?.items ?? []), ...(extra?.items ?? [])].map((c) => <CaseRow key={c.id} c={c} onDone={refresh} />)}
+          {next !== null && (
+            <div className="text-center">
+              <Button size="sm" variant="neutral" loading={older.busy} onClick={() => void showMore()}>Show the next 50</Button>
+              <Note error={older.error} />
+            </div>
+          )}
+        </>
       )}
     </>
   );

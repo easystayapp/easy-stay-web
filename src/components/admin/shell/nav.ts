@@ -1,53 +1,69 @@
 import {
-  BedDouble, BadgeIndianRupee, Building, Building2, CreditCard, DoorOpen, Flag, HousePlus, MapPinned, NotebookPen, ShieldUser, IndianRupee, LayoutDashboard, ListChecks, Scale, ScrollText, ShieldCheck, UserPlus, UserRoundCheck, UsersRound, type LucideIcon,
+  BedDouble, BadgeIndianRupee, CalendarClock, Building, Building2, CreditCard, DoorOpen, Flag, House, HousePlus, MapPinned, NotebookPen, ShieldUser, IndianRupee, LayoutDashboard, ListChecks, Scale, ScrollText, ShieldCheck, Star, UserPlus, UserRoundCheck, UsersRound, type LucideIcon,
 } from "lucide-react";
 import type { AdminAttention } from "@/types/api";
 
-export type NavItem = { href: string; label: string; icon: LucideIcon };
+/** `keywords`: other words the team might type in search to find the page (what it holds, not its name). */
+export type NavItem = { href: string; label: string; icon: LucideIcon; keywords?: string[] };
 
-/** Sidebar sections. The first has no heading: it's the home page. */
+/** Sidebar sections, by what the team works on. The first has no heading: it's the home page. */
 export const SECTIONS: { title?: string; items: NavItem[] }[] = [
   { items: [{ href: "/", label: "Overview", icon: LayoutDashboard }] },
   {
     title: "Owners",
     items: [
-      { href: "/owners", label: "Owners", icon: UserRoundCheck },
-      { href: "/owner-requests", label: "Owner requests", icon: UserPlus },
-      { href: "/plan-requests", label: "Plan requests", icon: CreditCard },
-      { href: "/revenue", label: "Payments & revenue", icon: IndianRupee },
-      { href: "/verifications", label: "Verification queue", icon: ShieldCheck },
+      { href: "/owners", label: "Owners", icon: UserRoundCheck, keywords: ["landlord", "block owner", "premium"] },
+      { href: "/owner-requests", label: "Owner requests", icon: UserPlus, keywords: ["approve", "reject", "new owner"] },
+      { href: "/verifications", label: "Verification queue", icon: ShieldCheck, keywords: ["kyc", "aadhaar", "pan", "noc", "documents"] },
     ],
   },
   {
-    title: "Field team",
-    items: [{ href: "/field", label: "Add properties", icon: HousePlus }],
+    title: "Properties",
+    items: [
+      { href: "/field", label: "Add properties", icon: HousePlus, keywords: ["field team", "register", "add owner", "to-let board", "qr", "handover", "claim link"] },
+      { href: "/listings", label: "Listings", icon: Building2, keywords: ["feature", "pause", "block listing", "verified"] },
+      { href: "/buildings", label: "PGs & buildings", icon: Building, keywords: ["property", "rooms", "beds", "floors", "hostel"] },
+    ],
   },
   {
-    title: "PGs & tenants",
+    title: "Tenants & visits",
     items: [
-      { href: "/buildings", label: "PGs & buildings", icon: Building },
-      { href: "/tenants", label: "Current stays", icon: BedDouble },
+      { href: "/tenants", label: "Current stays", icon: BedDouble, keywords: ["tenants", "rent due"] },
       { href: "/tenants/moved-out", label: "Moved out", icon: DoorOpen },
+      { href: "/visits", label: "Visit requests", icon: CalendarClock, keywords: ["bookings", "appointments"] },
     ],
   },
   {
     title: "Safety",
     items: [
       { href: "/reports", label: "Reported listings", icon: Flag },
-      { href: "/cases", label: "Grievances & takedowns", icon: Scale },
+      { href: "/cases", label: "Grievances & takedowns", icon: Scale, keywords: ["complaints", "cases"] },
+      { href: "/reviews", label: "Ratings & reviews", icon: Star, keywords: ["stars", "feedback"] },
     ],
   },
   {
-    title: "Manage",
+    title: "Plans & money",
     items: [
-      { href: "/listings", label: "Listings", icon: Building2 },
-      { href: "/users", label: "All users", icon: UsersRound },
-      { href: "/plans", label: "Plans", icon: BadgeIndianRupee },
+      { href: "/plan-requests", label: "Plan requests", icon: CreditCard },
+      { href: "/revenue", label: "Payments & revenue", icon: IndianRupee, keywords: ["money", "ledger", "utr", "renewals"] },
+      { href: "/plans", label: "Plans", icon: BadgeIndianRupee, keywords: ["pricing", "premium", "pro"] },
       { href: "/plan-features", label: "Plan features", icon: ListChecks },
-      { href: "/cities", label: "Cities & localities", icon: MapPinned },
-      { href: "/content", label: "Site pages & messages", icon: NotebookPen },
-      { href: "/team", label: "Admin team", icon: ShieldUser },
-      { href: "/audit", label: "Audit log", icon: ScrollText },
+    ],
+  },
+  {
+    title: "Website",
+    items: [
+      { href: "/cities", label: "Cities & localities", icon: MapPinned, keywords: ["areas", "locations"] },
+      { href: "/home-page", label: "Home page", icon: House, keywords: ["faq", "questions", "steps", "budgets", "shortcuts", "welcome"] },
+      { href: "/content", label: "Site pages & messages", icon: NotebookPen, keywords: ["help", "about", "terms", "privacy", "legal", "whatsapp", "greeting"] },
+    ],
+  },
+  {
+    title: "People & access",
+    items: [
+      { href: "/users", label: "All users", icon: UsersRound, keywords: ["accounts", "ban", "seekers"] },
+      { href: "/team", label: "Admin team", icon: ShieldUser, keywords: ["admins", "super admin", "access"] },
+      { href: "/audit", label: "Audit log", icon: ScrollText, keywords: ["history", "changes"] },
     ],
   },
 ];

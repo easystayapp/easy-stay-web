@@ -2,16 +2,16 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense } from "react";
 import { UserRoundCheck } from "lucide-react";
-import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pager, Pill, Segmented, field, useAdminGet, useNow, usePaged } from "@/components/admin/ui";
+import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pager, Pill, Segmented, field, useAdminGet, useNow, usePaged, useUrlParam } from "@/components/admin/ui";
 import { planName } from "@/components/admin/team/labels";
 import { dateIN } from "@/lib/client/admin-api";
 import { formatPhone } from "@/lib/domain/format";
 import type { AdminCappedList, AdminUserRow } from "@/types/api";
 
 type Status = "approved" | "blocked" | "rejected";
-const STATUSES = [["approved", "Approved"], ["blocked", "Blocked"], ["rejected", "Not approved"]] as const;
+const STATUSES = [["approved", "Approved"], ["blocked", "Blocked"], ["rejected", "Rejected"]] as const;
 const EMPTY: Record<Status, string> = {
   approved: "No approved owners yet. Approve someone from Owner requests.",
   blocked: "No one is blocked.",
@@ -29,7 +29,7 @@ function OwnerCards({ rows, now }: { rows: AdminUserRow[]; now: number }) {
         const trial = u.trialEndsAt && u.trialEndsAt > now ? u.trialEndsAt : null;
         return (
           <li key={u.id}>
-            <Link href={`/users?uid=${encodeURIComponent(u.id)}`} className="block px-4 py-3 text-ink no-underline hover:bg-surface focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
+            <Link href={`/users?uid=${encodeURIComponent(u.id)}&from=owners`} className="block px-4 py-3 text-ink no-underline hover:bg-surface focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
               <span className="flex items-center justify-between gap-2">
                 <span className="min-w-0 truncate font-bold">{u.name || "No name"}</span>
                 {plan ? <Pill tone="blue">{planName(plan.tier)}</Pill> : <span className="text-xs text-muted-2">Free</span>}
@@ -64,7 +64,7 @@ function OwnerTable({ rows, now }: { rows: AdminUserRow[]; now: number }) {
               <tr key={u.id} className="relative focus-within:bg-surface hover:bg-surface">
                 <td className="px-5 py-3">
                   <Link
-                    href={`/users?uid=${encodeURIComponent(u.id)}`}
+                    href={`/users?uid=${encodeURIComponent(u.id)}&from=owners`}
                     className="font-bold text-ink no-underline after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand"
                   >
                     {u.name || "No name"}
@@ -75,7 +75,7 @@ function OwnerTable({ rows, now }: { rows: AdminUserRow[]; now: number }) {
                 <td className="px-3 py-3">
                   <span className="flex flex-wrap items-center gap-1.5">
                     {plan ? <Pill tone="blue">{planName(plan.tier)}</Pill> : <span className="text-muted-2">Free</span>}
-                    {u.role === "admin" && <Pill tone="amber">Gets owner alerts</Pill>}
+                    {u.role === "admin" && <Pill tone="amber">Gets admin alerts</Pill>}
                   </span>
                   {plan && <span className="block text-xs text-muted-2">until {dateIN(plan.activeUntil)}</span>}
                 </td>
@@ -94,7 +94,8 @@ function Owners() {
   const router = useRouter();
   const path = usePathname();
   const status = (STATUSES.find(([s]) => s === sp.get("status"))?.[0] ?? "approved") as Status;
-  const [filter, setFilter] = useState("");
+  // In the address, so Back from an owner brings the same filtered list.
+  const [filter, setFilter] = useUrlParam<string>("f", "");
   const { data, error, loading } = useAdminGet<AdminCappedList<AdminUserRow>>(`/owners?status=${status}`);
   const now = useNow();
   const q = filter.trim().toLowerCase();
@@ -115,7 +116,7 @@ function Owners() {
           onChange={(e) => setFilter(e.target.value)}
         />
       </div>
-      {error ? (
+      {error && !data ? (
         <ErrorCallout>Couldn’t load owners: {error}</ErrorCallout>
       ) : loading && !data ? (
         <ListSkeleton />

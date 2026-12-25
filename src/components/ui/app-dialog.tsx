@@ -17,6 +17,7 @@ export function AppDialog({
   description,
   hideTitle,
   wide,
+  keepOnOutsideClick,
   children,
 }: {
   open: boolean;
@@ -25,6 +26,8 @@ export function AppDialog({
   description?: string;
   hideTitle?: boolean;
   wide?: boolean;
+  /** For a form: a click outside doesn't close it and lose what was typed (Esc and the form's Cancel still do). */
+  keepOnOutsideClick?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -33,6 +36,7 @@ export function AppDialog({
         <DialogOverlay className="z-[60] bg-ink/45 backdrop-blur-[2px]" />
         <DialogPrimitive.Content
           {...(description ? {} : { "aria-describedby": undefined })}
+          onPointerDownOutside={keepOnOutsideClick ? (e) => e.preventDefault() : undefined}
           className={cn(
             "fixed inset-x-0 bottom-0 z-[60] flex max-h-[92vh] flex-col overflow-y-auto rounded-t-[28px] bg-white px-[22px] pt-3 pb-7 text-foreground outline-none",
             // Phones: the sheet rises from the bottom edge and drops back down, quicker on the way out.

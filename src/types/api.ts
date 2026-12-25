@@ -3,6 +3,7 @@
  * Dates are ISO strings. These never expose storage details, and owner
  * contact numbers only appear in `ContactInfo` (after login).
  */
+import type { HomeContent, WelcomeContent } from "@/lib/domain/content";
 import type { ListingAction, ReminderKind } from "@/lib/domain/listing";
 import type {
   CaseKind,
@@ -983,6 +984,12 @@ export interface AdminListingEdit {
   editable: EditableProperty;
   /** Why it can't be changed here (a room of a property, or one the team added); null when it can. */
   locked: string | null;
+  /** Where a locked listing is changed instead (an admin console path), when that is known. */
+  manageHref: string | null;
+  /** Shown first in its locality until then (ms); null when not featured now. */
+  featuredUntil: number | null;
+  /** Whether the signed-in admin may feature it (super admins only). */
+  canFeature: boolean;
   owner: { id: string; name: string; phone: string };
 }
 
@@ -1065,6 +1072,64 @@ export interface OwnerBuildingEdit {
 export interface AdminSiteContent {
   pages: { slug: string; title: string; intro: string | null; sections: { anchor: string | null; heading: string | null; paragraphs: string[]; items: string[] }[] }[];
   greetings: Record<PropertyType, string>;
+  /** The home page's sections and the sign-in welcome cards. */
+  home: HomeContent;
+  welcome: WelcomeContent;
+  /**
+   * The blanks of the terms, privacy and delete-account pages. `example` is the placeholder the
+   * page shows while `value` is empty; `fixed` ones are written into the code and can't change here.
+   */
+  legal: { canEdit: boolean; items: { key: string; label: string; example: string; value: string; fixed: boolean }[] };
+}
+
+/** A visit a seeker asked for, as the team sees it. */
+export interface AdminVisit {
+  id: string;
+  propertyId: string;
+  propertyName: string;
+  ownerId: string;
+  ownerName: string | null;
+  seekerId: string;
+  seekerName: string;
+  seekerPhone: string;
+  /** Midnight of the visit day, and the hours as "10-12". */
+  date: number;
+  slot: string;
+  note: string;
+  /** REQUESTED | ACCEPTED | …, as the app stores it. */
+  status: string;
+  /** Who moved it last. */
+  lastBy: "seeker" | "owner";
+  createdAt: number;
+}
+
+export interface AdminVisits {
+  items: AdminVisit[];
+  /** True when only the latest were fetched and older ones exist. */
+  capped: boolean;
+}
+
+/** One person's rating of a listing, as the team sees it. */
+export interface AdminReview {
+  propertyId: string;
+  userId: string;
+  /** Null when the listing has since been deleted. */
+  listingName: string | null;
+  city: string | null;
+  authorName: string;
+  relation: string;
+  /** Average of the rated factors, 1 to 5. */
+  combined: number;
+  review: string;
+  verified: boolean;
+  at: number;
+}
+
+export interface AdminReviews {
+  items: AdminReview[];
+  /** True when only the latest were fetched and older ones exist. */
+  capped: boolean;
+  canDelete: boolean;
 }
 
 export interface AdminTeamMember {

@@ -138,5 +138,5 @@ test("a room nobody lives in and then the whole property can be deleted; a room 
   const r = rooms(await addOwnerRooms(repos, boss, "b2", { floor: 0, first: "1", count: 1, type: "PG_HOSTEL", size: "SHARING_1", rent: 5000 }))[0];
   await expect(setOwnerRoomOnline(repos, boss, r.id, { action: "offer" })).rejects.toThrow("at least 3 photos");
   await repos.docs<Raw>("buildings").set("b3", { ownerId: "fo_abc", name: "Team's", kind: "PG", city: "Hyderabad", locality: "Madhapur", gender: "MALE", photoUrls: [], floors: [], createdAt: 1 });
-  await expect(getOwnerBuilding(repos, boss, "b3")).rejects.toThrow("Field team");
+  await expect(getOwnerBuilding(repos, boss, "b3")).rejects.toThrow("Add properties");
 });

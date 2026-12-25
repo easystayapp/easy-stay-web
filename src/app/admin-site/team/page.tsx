@@ -53,7 +53,7 @@ export default function Team() {
               {data.items.map((m) => (
                 <tr key={m.uid}>
                   <td className={td("first")}>
-                    <Link href={`/users?uid=${encodeURIComponent(m.uid)}`} className="font-bold text-ink hover:text-brand-dark">{m.name || m.email || "No name"}</Link>
+                    <Link href={`/users?uid=${encodeURIComponent(m.uid)}&from=team`} className="font-bold text-ink hover:text-brand-dark">{m.name || m.email || "No name"}</Link>
                     {m.self && <span className="ml-2 text-xs text-muted-2">You</span>}
                     {m.name && m.email && <span className="block text-muted-2">{m.email}</span>}
                   </td>

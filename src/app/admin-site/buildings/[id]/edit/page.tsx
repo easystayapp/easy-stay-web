@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Select } from "@/components/admin/select";
-import { CardHead, ConfirmButton, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, Pill, field, useAction, useAdminGet } from "@/components/admin/ui";
+import { CardHead, ConfirmButton, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, Pill, field, useAction, useAdminGet, Flash, Notice } from "@/components/admin/ui";
 import { Chip } from "@/components/manage/building-form";
 import { AMENITY_LABEL, ELECTRICITY_LABEL, END_REASON_LABEL, FURNISHING_LABEL, GENDER_LABEL, KIND_LABEL, RupeeField, TYPE_LABEL, floorLabel, rupees, sizeLabel } from "@/components/manage/ui";
 import { Button } from "@/components/ui/button";
@@ -107,25 +107,30 @@ function Details({ d, onDone }: { d: D; onDone: Done }) {
 
 /* -------------------------------------------------------------------- rooms */
 
-function RoomFields({ kind, type, setType, size, setSize, rent, setRent, deposit, setDeposit, fixedType }: {
+/** The room fields that show their own error; anything else the server refuses is said under the form. */
+const ROOM_FIELDS = ["first", "count", "number", "type", "size", "rent", "deposit"];
+
+function RoomFields({ kind, type, setType, size, setSize, rent, setRent, deposit, setDeposit, fixedType, why = () => null }: {
   kind: "PG" | "FLATS"; type: PropertyTypeCode; setType: (t: PropertyTypeCode) => void; size: string; setSize: (s: string) => void;
   rent: number | null; setRent: (n: number | null) => void; deposit: number | null; setDeposit: (n: number | null) => void; fixedType?: boolean;
+  /** What the server refused, by field: shown under that field. */
+  why?: (field: string) => string | null;
 }) {
   const types = KIND_UNIT_TYPES[kind];
   return (
     <>
       {types.length > 1 && !fixedType && (
-        <Field label="Kind">
+        <Field label="Kind" error={why("type")}>
           <Select value={type} onChange={(t) => { setType(t); setSize(UNIT_SIZES[t][0]); }} options={types.map((t) => [t, TYPE_LABEL[t]] as const)} />
         </Field>
       )}
-      <Field label="Size">
+      <Field label="Size" error={why("size")}>
         <Select value={size} onChange={setSize} options={UNIT_SIZES[type].map((s) => [s, sizeLabel(s)] as const)} />
       </Field>
-      <Field label="Monthly rent" hint={type === "PG_HOSTEL" ? "Per bed." : "For the whole unit."}>
+      <Field label="Monthly rent" hint={type === "PG_HOSTEL" ? "Per bed." : "For the whole unit."} error={why("rent")}>
         <RupeeField value={rent} onChange={setRent} />
       </Field>
-      <Field label="Deposit" optional>
+      <Field label="Deposit" optional error={why("deposit")}>
         <RupeeField value={deposit} onChange={setDeposit} />
       </Field>
     </>
@@ -142,6 +147,8 @@ function AddRooms({ d, onDone }: { d: D; onDone: Done }) {
   const [rent, setRent] = useState<number | null>(null);
   const [deposit, setDeposit] = useState<number | null>(null);
   const act = useAction();
+  const [problems, setProblems] = useState<Record<string, string>>({});
+  const why = (k: string) => (problems[k] ? act.error : null);
   const n = Math.max(1, Math.min(50, parseInt(count, 10) || 1));
   return (
     <form
@@ -149,8 +156,14 @@ function AddRooms({ d, onDone }: { d: D; onDone: Done }) {
       onSubmit={(e) => {
         e.preventDefault();
         void act.run(async () => {
-          onDone(await adminFetch<D>(`/owner-buildings/${enc(d.building.id)}/rooms`, { method: "POST", body: { floor: Number(floor), first: first.trim(), count: n, type, size, rent, deposit } }));
-          setFirst("");
+          setProblems({});
+          try {
+            onDone(await adminFetch<D>(`/owner-buildings/${enc(d.building.id)}/rooms`, { method: "POST", body: { floor: Number(floor), first: first.trim(), count: n, type, size, rent, deposit } }));
+            setFirst("");
+          } catch (e) {
+            setProblems(details(e));
+            throw e;
+          }
         }, n === 1 ? "Room added." : `${n} rooms added.`);
       }}
     >
@@ -158,19 +171,19 @@ function AddRooms({ d, onDone }: { d: D; onDone: Done }) {
         <Field label="Floor">
           <Select value={floor} onChange={setFloor} options={floorOptions} />
         </Field>
-        <Field label="First number" hint="e.g. 101">
-          <input className={field} maxLength={12} autoComplete="off" value={first} onChange={(e) => setFirst(e.target.value)} />
+        <Field label="First number" hint="e.g. 101" error={why("first")}>
+          <input className={field} maxLength={12} autoComplete="off" value={first} onChange={(e) => setFirst(e.target.value)} aria-invalid={problems.first ? true : undefined} />
         </Field>
-        <Field label="How many" hint="Numbered on from the first, all alike.">
-          <input className={field} type="number" inputMode="numeric" min={1} max={50} value={count} onChange={(e) => setCount(e.target.value)} />
+        <Field label="How many" hint="Numbered on from the first, all alike." error={why("count")}>
+          <input className={field} type="number" inputMode="numeric" min={1} max={50} value={count} onChange={(e) => setCount(e.target.value)} aria-invalid={problems.count ? true : undefined} />
         </Field>
-        <RoomFields kind={kind} type={type} setType={setType} size={size} setSize={setSize} rent={rent} setRent={setRent} deposit={deposit} setDeposit={setDeposit} />
+        <RoomFields kind={kind} type={type} setType={setType} size={size} setSize={setSize} rent={rent} setRent={setRent} deposit={deposit} setDeposit={setDeposit} why={why} />
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <Button type="submit" size="sm" loading={act.busy}><Plus aria-hidden /> {n === 1 ? "Add room" : `Add ${n} rooms`}</Button>
         <span className="text-xs text-muted-2">New rooms start vacant and offline. Put a bed online from the room once it’s added.</span>
       </div>
-      <Note error={act.error} done={act.done} />
+      <Note error={ROOM_FIELDS.some((k) => problems[k]) ? null : act.error} done={act.done} />
     </form>
   );
 }
@@ -305,9 +318,15 @@ function Room({ d, r, onDone }: { d: D; r: OwnerRoomEdit; onDone: Done }) {
   const [rent, setRent] = useState<number | null>(r.rent);
   const [deposit, setDeposit] = useState<number | null>(r.deposit);
   const act = useAction();
+  const [problems, setProblems] = useState<Record<string, string>>({});
+  // Only while the room's own form is open: the same action state also serves the online buttons.
+  const why = (k: string) => (open === "room" && problems[k] ? act.error : null);
   const can = d.canEdit;
   const online = (action: "offer" | "withdraw" | "repost", bed: string | undefined, ok: string) =>
-    act.run(async () => onDone(await adminFetch<D>(`/owner-rooms/${enc(r.id)}/online`, { method: "POST", body: { action, bed } })), ok);
+    act.run(async () => {
+      setProblems({});
+      onDone(await adminFetch<D>(`/owner-rooms/${enc(r.id)}/online`, { method: "POST", body: { action, bed } }));
+    }, ok);
   const listing = r.listing && (LISTING[r.listing.status] ?? { label: r.listing.status, tone: "gray" as const });
   const empty = r.beds.every((b) => !b.tenancyId);
   return (
@@ -328,13 +347,13 @@ function Room({ d, r, onDone }: { d: D; r: OwnerRoomEdit; onDone: Done }) {
       {open === "room" && (
         <div className="mt-2 rounded-xl admin-well p-3">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <Field label="Number">
-              <input className={field} maxLength={12} value={number} onChange={(e) => setNumber(e.target.value)} />
+            <Field label="Number" error={why("number")}>
+              <input className={field} maxLength={12} value={number} onChange={(e) => setNumber(e.target.value)} aria-invalid={problems.number ? true : undefined} />
             </Field>
             <Field label="Floor">
               <Select value={floor} onChange={setFloor} options={floorOptions} />
             </Field>
-            <RoomFields kind={d.building.kind} type={r.type} setType={() => {}} size={size} setSize={setSize} rent={rent} setRent={setRent} deposit={deposit} setDeposit={setDeposit} fixedType />
+            <RoomFields kind={d.building.kind} type={r.type} setType={() => {}} size={size} setSize={setSize} rent={rent} setRent={setRent} deposit={deposit} setDeposit={setDeposit} fixedType why={why} />
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button
@@ -342,8 +361,14 @@ function Room({ d, r, onDone }: { d: D; r: OwnerRoomEdit; onDone: Done }) {
               loading={act.busy}
               onClick={() =>
                 void act.run(async () => {
-                  onDone(await adminFetch<D>(`/owner-rooms/${enc(r.id)}`, { method: "PUT", body: { number: number.trim(), floor: Number(floor), size, rent, deposit } }));
-                  setOpen(null);
+                  setProblems({});
+                  try {
+                    onDone(await adminFetch<D>(`/owner-rooms/${enc(r.id)}`, { method: "PUT", body: { number: number.trim(), floor: Number(floor), size, rent, deposit } }));
+                    setOpen(null);
+                  } catch (e) {
+                    setProblems(details(e));
+                    throw e;
+                  }
                 }, "Saved.")
               }
             >
@@ -399,7 +424,7 @@ function Room({ d, r, onDone }: { d: D; r: OwnerRoomEdit; onDone: Done }) {
           </li>
         ))}
       </ul>
-      <Note error={act.error} done={act.done} />
+      <Note error={open === "room" && ROOM_FIELDS.some((k) => problems[k]) ? null : act.error} done={act.done} />
     </li>
   );
 }
@@ -410,7 +435,13 @@ export default function EditOwnerBuilding() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { data: loaded, error, loading } = useAdminGet<D>(`/owner-buildings/${enc(id)}`);
-  const [changed, setChanged] = useState<D | null>(null);
+  const [changed, setChangedData] = useState<D | null>(null);
+  // Said once at the top: the form that made a change is often redrawn or closed by it, taking its own note along.
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const setChanged = (next: D) => {
+    setChangedData(next);
+    setSavedAt(Date.now());
+  };
   const d = changed ?? loaded;
   return (
     <>
@@ -418,13 +449,19 @@ export default function EditOwnerBuilding() {
       <Link href={`/buildings/${enc(id)}`} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold">
         <ArrowLeft className="size-4" aria-hidden /> Back to the property
       </Link>
-      {error && <ErrorCallout>Couldn’t open this property: {error}</ErrorCallout>}
+      {error && (
+        <ErrorCallout>
+          Couldn’t open this property: {error}{" "}
+          {/team added/i.test(error) && <Link href={`/field/buildings/${enc(id)}`} className="font-bold">Open it under Add properties</Link>}
+        </ErrorCallout>
+      )}
       {loading && !d ? (
         <ListSkeleton rows={3} />
       ) : (
         d && (
           <>
-            {!d.canEdit && <ErrorCallout>Only a super admin can change an owner’s property. You can look, but not edit.</ErrorCallout>}
+            {!d.canEdit && <Notice>Only a super admin can change an owner’s property. You can look, but not edit.</Notice>}
+            <Flash>{savedAt && `Saved at ${new Date(savedAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}. The owner’s app and their tenants see the change now.`}</Flash>
             <p className="mb-4 max-w-[75ch] text-sm text-muted-2">
               {KIND_LABEL[d.building.kind]} of <Link href={`/users?uid=${enc(d.building.ownerId)}`} className="font-bold">{d.building.ownerName || "the owner"}</Link>. Changes are saved as if the owner made them, so they show in the owner’s app and to their tenants at once. Tell the owner before changing rent or tenants.
             </p>

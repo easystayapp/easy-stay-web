@@ -10,7 +10,10 @@ import { EmptyState, ErrorCallout, Field, ListSkeleton, PageHeader, Panel, Segme
 import { ListingForm } from "@/components/manage/listing-form";
 import { ButtonLink } from "@/components/ui/button";
 import { formatPhone } from "@/lib/domain/format";
+import type { PropertyInput } from "@/lib/domain/validation";
 import type { FieldDashboard, FieldOwnerRow } from "@/types/api";
+
+type Kept = { kept: PropertyInput | null; keep: (input: PropertyInput) => void };
 
 const WAYS = [["PG", "PG with rooms"], ["FLATS", "Building with flats or rooms"], ["single", "One listing only"]] as const;
 type Way = (typeof WAYS)[number][0];
@@ -21,25 +24,27 @@ const WAY_NOTE: Record<Way, string> = {
 };
 
 /** A property with rooms: its shared details now, its floors and rooms on the next screen. */
-function BuildingForm({ owner, kind }: { owner: FieldOwnerRow; kind: "PG" | "FLATS" }) {
+function BuildingForm({ owner, kind, kept, keep }: { owner: FieldOwnerRow; kind: "PG" | "FLATS" } & Kept) {
   const backend = useMemo(() => buildingBackend(owner, kind), [owner, kind]);
-  return <ListingForm existing={null} contactPhone={owner.phone} backend={backend} shared={{ id: null, type: kind === "PG" ? "pg" : "flat", saveLabel: "Save and add rooms" }} />;
+  return <ListingForm existing={null} contactPhone={owner.phone} backend={backend} shared={{ id: null, type: kind === "PG" ? "pg" : "flat", saveLabel: "Save and add rooms" }} initial={kept} onInput={keep} />;
 }
 
 function Form({ owner }: { owner: FieldOwnerRow }) {
   const [way, setWay] = useState<Way>("PG");
+  // What has been typed so far, so choosing another kind starts its form from it instead of from empty.
+  const [kept, keep] = useState<PropertyInput | null>(null);
   return (
     <>
       <Panel icon={Building2} title="What are you adding?">
         <Segmented label="What are you adding" options={WAYS} value={way} onChange={setWay} />
-        <p className="mt-2 max-w-[70ch] text-sm text-muted-2">{WAY_NOTE[way]}</p>
+        <p className="mt-2 max-w-[70ch] text-sm text-muted-2">{WAY_NOTE[way]} You can change this while filling the form: what you typed is kept.</p>
       </Panel>
-      {way === "single" ? <SingleForm owner={owner} /> : <BuildingForm key={way} owner={owner} kind={way} />}
+      {way === "single" ? <SingleForm owner={owner} kept={kept} keep={keep} /> : <BuildingForm key={way} owner={owner} kind={way} kept={kept} keep={keep} />}
     </>
   );
 }
 
-function SingleForm({ owner }: { owner: FieldOwnerRow }) {
+function SingleForm({ owner, kept, keep }: { owner: FieldOwnerRow } & Kept) {
   const [verified, setVerified] = useState(true);
   const backend = useMemo(() => fieldBackend(owner, verified), [owner, verified]);
   return (
@@ -57,7 +62,7 @@ function SingleForm({ owner }: { owner: FieldOwnerRow }) {
           </span>
         </label>
       </Panel>
-      <ListingForm existing={null} contactPhone={owner.phone} backend={backend} />
+      <ListingForm existing={null} contactPhone={owner.phone} backend={backend} initial={kept} onInput={keep} />
     </>
   );
 }
@@ -70,7 +75,8 @@ function Body() {
   const open = (data?.owners ?? []).filter((o) => !o.linkedUid);
   const owner = open.find((o) => o.id === ownerId);
   if (error) return <ErrorCallout>Couldn’t load the owners: {error}</ErrorCallout>;
-  if (loading && !data) return <ListSkeleton rows={2} />;
+  // Just after "Add owner" the kept list doesn't have them yet: wait for the fresh one before saying they're missing.
+  if (loading && (!data || (ownerId && !owner) || open.length === 0)) return <ListSkeleton rows={2} />;
   if (owner) return <Form key={owner.id} owner={owner} />;
   if (open.length === 0) {
     return (

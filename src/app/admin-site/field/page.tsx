@@ -3,9 +3,9 @@
 import { Building2, HousePlus, Plus, UserRoundPlus, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { AccessPill, BuildingsTable, ListingsTable, OwnerForm, PhoneLink, newListingHref, ownerHref } from "@/components/admin/field/parts";
-import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pager, Panel, Segmented, usePaged, useAdminGet } from "@/components/admin/ui";
+import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pager, Panel, Segmented, usePaged, useAdminGet, useUrlState } from "@/components/admin/ui";
 import { Figure } from "@/components/manage/premium-ui";
 import { RowButtons, Table, Toolbar, td } from "@/components/manage/ui";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -15,13 +15,27 @@ import type { FieldDashboard } from "@/types/api";
 const TABS = [["buildings", "Properties with rooms"], ["listings", "Single listings"], ["owners", "Owners"]] as const;
 type Tab = (typeof TABS)[number][0];
 
+const FIELD_VIEW = { tab: "buildings", q: "" };
+
+export default function Page() {
+  // The tab and search are read from the address, which isn't known while the page is prerendered.
+  return (
+    <Suspense>
+      <FieldHome />
+    </Suspense>
+  );
+}
+
 /** Properties the team adds for owners it calls or visits, and those owners. */
-export default function FieldHome() {
+function FieldHome() {
   const router = useRouter();
   const { data, error, loading, reload } = useAdminGet<FieldDashboard>("/field");
-  const [tab, setTab] = useState<Tab>("buildings");
+  // In the address, so Back from an owner or a property brings the same tab and search.
+  const [{ tab: tabParam, q: find }, setUrl] = useUrlState(FIELD_VIEW);
+  const tab: Tab = TABS.some(([t]) => t === tabParam) ? (tabParam as Tab) : "buildings";
+  const setTab = (t: Tab) => setUrl({ tab: t });
+  const setFind = (q: string) => setUrl({ q });
   const [adding, setAdding] = useState(false);
-  const [find, setFind] = useState("");
 
   const q = find.trim().toLowerCase();
   const digits = q.replace(/\D/g, "");

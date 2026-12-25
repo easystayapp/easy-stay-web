@@ -1,26 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useSuperAdmin } from "@/components/admin/admin-shell";
 import { ConfirmButton, Field, Note, field, useAction } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { adminFetch } from "@/lib/client/admin-api";
 
-let asked: Promise<boolean> | null = null;
-/** Whether the signed-in admin is a super admin. Asked once per page load. */
-export function useSuperAdmin(): boolean {
-  const [yes, setYes] = useState(false);
-  useEffect(() => {
-    let live = true;
-    asked ??= adminFetch<{ superAdmin?: boolean }>("/me").then((m) => m.superAdmin === true, () => false);
-    void asked.then((v) => {
-      if (live) setYes(v);
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
-  return yes;
-}
+export { useSuperAdmin };
 
 /**
  * Deletes a record for good, with a reason kept in the audit log. Only a super admin sees it:

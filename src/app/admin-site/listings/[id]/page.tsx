@@ -1,10 +1,10 @@
 "use client";
 
-import { ArrowLeft, ExternalLink, Trash2, Wrench } from "lucide-react";
+import { ArrowLeft, ArrowRight, ExternalLink, Sparkles, Trash2, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ConfirmButton, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, field, useAction, useAdminGet } from "@/components/admin/ui";
+import { ConfirmButton, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, Pill, field, useAction, useAdminGet } from "@/components/admin/ui";
 import { ListingForm, type ListingFormBackend } from "@/components/manage/listing-form";
 import { ListingStatusPill } from "@/components/manage/listing-ui";
 import { listingUrl } from "@/components/manage/website-link";
@@ -95,6 +95,36 @@ function Delete({ id }: { id: string }) {
   );
 }
 
+const when = (ms: number) => new Date(ms).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+
+/** Shows the listing first in its locality for a while, whatever the owner's plan. Super admins only. */
+function Featured({ d }: { d: AdminListingEdit }) {
+  const [until, setUntil] = useState(d.featuredUntil);
+  const act = useAction();
+  const set = (days: number) =>
+    act.run(async () => setUntil((await adminFetch<{ featuredUntil: number | null }>(api(d.editable.id, "feature"), { method: "POST", body: { days } })).featuredUntil), days ? `Featured for ${days} days.` : "No longer featured.");
+  return (
+    <Panel icon={Sparkles} title="Featured" right={until ? <Pill tone="amber">Until {when(until)}</Pill> : <Pill>Not featured</Pill>}>
+      <p className="mb-3 max-w-[70ch] text-sm text-muted-2">
+        A featured listing shows first in its locality with a Featured tag. Owners on Premium feature one of their own for 7 days; here it can be given to any listing that is online.
+      </p>
+      {d.canFeature ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {[7, 14, 30].map((days) => (
+            <Button key={days} size="sm" variant="neutral" disabled={act.busy} onClick={() => void set(days)}>
+              {until ? `Reset to ${days} days` : `Feature for ${days} days`}
+            </Button>
+          ))}
+          {until && <ConfirmButton confirmText="Yes, stop featuring" disabled={act.busy} onConfirm={() => void set(0)}>Stop featuring</ConfirmButton>}
+        </div>
+      ) : (
+        <p className="text-sm text-muted-2">Only a super admin can feature a listing.</p>
+      )}
+      <Note error={act.error} done={act.done} />
+    </Panel>
+  );
+}
+
 /** Edits, pauses or deletes any owner's listing. */
 export default function EditListing() {
   const { id } = useParams<{ id: string }>();
@@ -114,9 +144,21 @@ export default function EditListing() {
         <ListSkeleton rows={2} />
       ) : (
         d && backend && (d.locked ? (
-          <ErrorCallout>{d.locked}</ErrorCallout>
+          <>
+          <Featured d={d} />
+          <Panel icon={Wrench} title="Changed somewhere else">
+            <p className="max-w-[70ch] text-sm text-muted-2">{d.locked}</p>
+            {d.manageHref && (
+              <Link href={d.manageHref} className="mt-3 inline-flex items-center gap-1 text-sm font-bold">
+                {d.manageHref.startsWith("/field") ? "Open it under Add properties" : "Edit the property’s rooms and tenants"}
+                <ArrowRight className="size-4" aria-hidden />
+              </Link>
+            )}
+          </Panel>
+          </>
         ) : (
           <>
+            <Featured d={d} />
             <div className="mb-4 grid items-start gap-x-4 lg:grid-cols-2">
               <Status d={d} onDone={setChanged} />
               <Delete id={id} />

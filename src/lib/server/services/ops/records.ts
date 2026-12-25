@@ -67,7 +67,7 @@ export async function deleteOwnerRequest(repos: Repositories, auth: AuthUser, ui
     return { next, result: { before: cur.role as string } };
   });
   if (outcome === "missing") throw new DomainError("not_found", "User not found.");
-  if (outcome === "state") throw new DomainError("conflict", "Only a request that is waiting or was turned down can be deleted. An approved owner is blocked or deleted from their page.");
+  if (outcome === "state") throw new DomainError("conflict", "Only a request that is waiting or was rejected can be deleted. An approved owner is blocked or deleted from their page.");
   await audit(repos, { actorId: auth.uid, action: "owner_request.delete", targetType: "user", targetId: uid, before: outcome.before, after: null, note: reason });
   return { ok: true };
 }

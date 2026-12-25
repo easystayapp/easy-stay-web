@@ -2,9 +2,9 @@
 
 import { CalendarClock, ChartColumn, Download, Hourglass, IndianRupee, Phone, ReceiptIndianRupee, Search, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { Fragment, useMemo, useState } from "react";
+import { Suspense, Fragment, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pager, Pill, Segmented, field, useAdminGet, usePaged } from "@/components/admin/ui";
+import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pager, Pill, Segmented, field, useAdminGet, usePaged, useUrlParam } from "@/components/admin/ui";
 import { Select } from "@/components/admin/select";
 import { PaymentFix } from "@/components/admin/revenue/payment-fix";
 import { PLAN_SERIES, RevenueChart, monthLong, monthTotal } from "@/components/admin/revenue/revenue-chart";
@@ -15,7 +15,7 @@ import { csvCell } from "@/lib/manage/premium";
 import type { AdminPlanHolder, AdminRevenue, AdminRevenuePayment, AdminRevenueTotal, AdminTrialHolder } from "@/types/api";
 
 const DAY_MS = 86_400_000;
-const userHref = (uid: string) => `/users?uid=${encodeURIComponent(uid)}`;
+const userHref = (uid: string) => `/users?uid=${encodeURIComponent(uid)}&from=revenue`;
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const tierColor = (tier: string) => PLAN_SERIES.find((s) => s.key === (tier === "PREMIUM" ? "premium" : tier === "MULTI" ? "multi" : "other"))!.color;
 /** "in 3 days", "today", "5 days ago" for a date, by India-time calendar days. */
@@ -260,7 +260,8 @@ function FixButton({ p, open, onClick }: { p: AdminRevenuePayment; open: boolean
 
 function Ledger({ r, month, setMonth, reload }: { r: AdminRevenue; month: string | null; setMonth: (m: string | null) => void; reload: () => Promise<void> }) {
   const [tier, setTier] = useState<Tier>("all");
-  const [filter, setFilter] = useState("");
+  // In the address (?q=), so a person's page can open the ledger already narrowed to them.
+  const [filter, setFilter] = useUrlParam<string>("q", "");
   const [open, setOpen] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const q = filter.trim().toLowerCase();
@@ -395,7 +396,16 @@ function Ledger({ r, month, setMonth, reload }: { r: AdminRevenue; month: string
 
 /* --------------------------------------------------------------------- page */
 
-export default function Revenue() {
+export default function Page() {
+  // The ledger's search is read from the address, which isn't known while the page is prerendered.
+  return (
+    <Suspense>
+      <Revenue />
+    </Suspense>
+  );
+}
+
+function Revenue() {
   const { data, error, loading, reload } = useAdminGet<AdminRevenue>("/revenue");
   const [month, setMonth] = useState<string | null>(null);
   const empty = useMemo(() => data && data.payments.length === 0 && data.active.every((t) => t.owners === 0) && data.trials.length === 0 && data.ended.length === 0, [data]);

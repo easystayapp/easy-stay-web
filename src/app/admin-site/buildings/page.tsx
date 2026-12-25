@@ -3,8 +3,8 @@
 import { Ban, Building, IndianRupee, MessageSquareWarning, UsersRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
-import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pager, Pill, field, useAdminGet, useNow, usePaged } from "@/components/admin/ui";
+import { Suspense } from "react";
+import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pager, Pill, field, useAdminGet, useNow, usePaged, useUrlState } from "@/components/admin/ui";
 import { KIND_LABEL, Occupancy, teamPaused } from "@/components/admin/team/building-parts";
 import { planText } from "@/components/admin/team/labels";
 import { rupees } from "@/lib/client/admin-api";
@@ -51,7 +51,7 @@ function Rent({ b }: { b: AdminBuildingRow }) {
 function Owner({ b, now }: { b: AdminBuildingRow; now: number }) {
   return (
     <>
-      <Link href={`/users?uid=${encodeURIComponent(b.ownerId)}`} className="block font-semibold">{b.ownerName || "No name"}</Link>
+      <Link href={b.ownerId.startsWith("fo_") ? `/field/owners/${encodeURIComponent(b.ownerId)}` : `/users?uid=${encodeURIComponent(b.ownerId)}`} className="block font-semibold">{b.ownerName || "No name"}</Link>
       <span className="block text-xs text-muted-2">{planText(b.ownerPlan, now)}</span>
     </>
   );
@@ -112,12 +112,17 @@ function TableView({ rows, now }: { rows: AdminBuildingRow[]; now: number }) {
   );
 }
 
+const BUILDING_FILTERS = { view: "all", f: "" };
+
 function Buildings() {
   const owner = useSearchParams().get("owner");
   const now = useNow();
   const { data, error, loading } = useAdminGet<AdminCappedList<AdminBuildingRow>>(owner ? `/buildings?owner=${encodeURIComponent(owner)}` : "/buildings");
-  const [view, setView] = useState<View>("all");
-  const [filter, setFilter] = useState("");
+  // In the address, so Back from a property brings the same list.
+  const [{ view: viewParam, f: filter }, setUrl] = useUrlState(BUILDING_FILTERS);
+  const view: View = VIEWS.some((v) => v.id === viewParam) ? (viewParam as View) : "all";
+  const setView = (v: View) => setUrl({ view: v });
+  const setFilter = (f: string) => setUrl({ f });
   const q = filter.trim().toLowerCase();
   const all = data?.items ?? [];
   const active = VIEWS.find((v) => v.id === view)!;

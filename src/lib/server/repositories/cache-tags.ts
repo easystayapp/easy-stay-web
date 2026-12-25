@@ -88,6 +88,8 @@ export function withCacheTags(r: Repositories): Repositories {
     ratings: {
       ...ratings,
       upsert: (rating) => then(ratings.upsert(rating), () => [TAGS.ratings(rating.propertyId)]),
+      // The listing's own page shows the count and average too.
+      delete: (propertyId, userId) => then(ratings.delete(propertyId, userId), () => [TAGS.ratings(propertyId), ...listing(propertyId)]),
     },
   };
 }

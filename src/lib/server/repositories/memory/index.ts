@@ -182,6 +182,12 @@ export function createMemoryRepositories(): Repositories {
       async listByUser(userId) {
         return [...s.ratings.values()].filter((r) => r.userId === userId).map(clone);
       },
+      async listRecent(limit) {
+        return [...s.ratings.values()].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime()).slice(0, limit).map(clone);
+      },
+      async delete(propertyId, userId) {
+        return s.ratings.delete(`${propertyId}_${userId}`);
+      },
     },
 
     contacts: {

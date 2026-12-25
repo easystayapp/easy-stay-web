@@ -4,13 +4,14 @@
  *   cities/{id}        { name, label, state, localities[], popular[], order, active, updatedAt }
  *   config/app         { defaultCityId, greetings{PG_HOSTEL|ROOM|FLAT: text}, updatedAt }
  *   content/home       { budgets[], categories[{…, types[PG_HOSTEL…], genders[MALE…], food}], steps[], updatedAt }
+ *   content/legal      { values{ supportEmail, legalName, … }, updatedAt }   (blanks of the legal pages)
  *   content/welcome    { roles[{ audience: "seeker"|"owner", title, body }], updatedAt }
  *   pages/{slug}       { title, intro, sections[{ anchor, heading, paragraphs[], items[] }], updatedAt }
  *
  * Enum values use the Android codes, so the mobile app can read the same documents.
  */
 import type { Firestore } from "firebase-admin/firestore";
-import type { AppConfig, Category, City, HomeContent, Page, WelcomeContent } from "@/lib/domain/content";
+import type { AppConfig, Category, City, HomeContent, LegalDetails, Page, WelcomeContent } from "@/lib/domain/content";
 import { PROPERTY_TYPES, type Gender, type PropertyType } from "@/lib/domain/types";
 import type { ContentDocs, ContentRepository } from "../types";
 import { GENDER, TYPE, type Doc } from "./schema";
@@ -21,6 +22,7 @@ const DOC_PATH: Record<keyof ContentDocs, [string, string]> = {
   app: [CONTENT_COLLECTIONS.config, "app"],
   home: [CONTENT_COLLECTIONS.content, "home"],
   welcome: [CONTENT_COLLECTIONS.content, "welcome"],
+  legal: [CONTENT_COLLECTIONS.content, "legal"],
 };
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -77,6 +79,9 @@ const fromDoc = {
     roles: list(d.roles)
       .map((r) => ({ audience: r.audience === "owner" ? "owner" : "seeker", title: str(r.title), body: str(r.body) }) as const),
   }),
+  legal: (d: Doc): LegalDetails => ({
+    values: Object.fromEntries(Object.entries((d.values as Doc | undefined) ?? {}).filter((e): e is [string, string] => typeof e[1] === "string")),
+  }),
 };
 
 const toDoc = {
@@ -86,6 +91,7 @@ const toDoc = {
   }),
   home: (v: HomeContent): Doc => ({ ...v, categories: v.categories.map(categoryOut) }),
   welcome: (v: WelcomeContent): Doc => ({ ...v }),
+  legal: (v: LegalDetails): Doc => ({ values: { ...v.values } }),
 };
 
 function pageIn(slug: string, d: Doc): Page {

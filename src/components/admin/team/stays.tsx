@@ -2,10 +2,9 @@
 
 import { BedDouble, CalendarClock, DoorOpen, IndianRupee, Smartphone, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
 import { Select, type SelectOption } from "@/components/admin/select";
 import { Button } from "@/components/ui/button";
-import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pager, Pill, field, useAdminGet, usePaged } from "@/components/admin/ui";
+import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pager, Pill, field, useAdminGet, usePaged, useUrlState } from "@/components/admin/ui";
 import { dateIN, rupees } from "@/lib/client/admin-api";
 import { formatPhone } from "@/lib/domain/format";
 import type { AdminCappedList, AdminTenancyRow } from "@/types/api";
@@ -186,14 +185,18 @@ function pickList(rows: AdminTenancyRow[], pick: (t: AdminTenancyRow) => SelectO
   return [...seen].sort((a, b) => a[1].localeCompare(b[1]));
 }
 
+const STAY_FILTERS = { view: "all", f: "", owner: "", building: "", reason: "" };
+
 /** Tenants as owners recorded them in the app. The website only reads stays; owners change them in the app. */
 export function Stays({ status }: { status: "current" | "past" }) {
   const { data, error, loading } = useAdminGet<AdminCappedList<AdminTenancyRow>>(`/tenancies?status=${status}`);
-  const [view, setView] = useState<View>("all");
-  const [filter, setFilter] = useState("");
-  const [owner, setOwner] = useState("");
-  const [building, setBuilding] = useState("");
-  const [reason, setReason] = useState("");
+  // In the address, so Back from a property or an owner brings the same list.
+  const [{ view: viewParam, f: filter, owner, building, reason }, setUrl] = useUrlState(STAY_FILTERS);
+  const view: View = VIEWS.some((v) => v.id === viewParam) ? (viewParam as View) : "all";
+  const setView = (v: View) => setUrl({ view: v });
+  const setFilter = (f: string) => setUrl({ f });
+  const setBuilding = (b: string) => setUrl({ building: b });
+  const setReason = (r: string) => setUrl({ reason: r });
   const q = filter.trim().toLowerCase();
   const all = data?.items ?? [];
   const current = status === "current";
@@ -209,12 +212,7 @@ export function Stays({ status }: { status: "current" | "past" }) {
   const rows = scoped.filter((t) => active.test(t) && (!q || haystack(t).includes(q)) && (!reason || t.endReason === reason));
   const filtered = q !== "" || owner !== "" || building !== "" || reason !== "";
   const paged = usePaged(rows, [status, view, q, owner, building, reason].join("|"));
-  const clear = () => {
-    setFilter("");
-    setOwner("");
-    setBuilding("");
-    setReason("");
-  };
+  const clear = () => setUrl({ f: "", owner: "", building: "", reason: "" });
 
   return (
     <>
@@ -272,8 +270,7 @@ export function Stays({ status }: { status: "current" | "past" }) {
             className="w-full sm:w-52"
             value={owner}
             onChange={(v) => {
-              setOwner(v);
-              if (v && !all.some((t) => t.ownerId === v && t.buildingId === building)) setBuilding("");
+              setUrl({ owner: v, ...(v && !all.some((t) => t.ownerId === v && t.buildingId === building) ? { building: "" } : {}) });
             }}
             options={[["", "All owners"], ...owners]}
           />

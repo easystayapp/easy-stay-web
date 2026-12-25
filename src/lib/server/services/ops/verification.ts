@@ -334,7 +334,11 @@ export async function adminListing(repos: Repositories, auth: AuthUser, id: stri
     // Added by the team for an owner who has no account yet (services/ops/field.ts).
     p.ownerId.startsWith("fo_") ? repos.docs<{ id: string; name?: string; email?: string | null }>(PATHS.fieldOwners).get(p.ownerId) : null,
   ]);
+  // A room's listing belongs to a property: the console links the two.
+  const unit = p.unitId ? await repos.docs<{ id: string; buildingId?: unknown }>("units").get(p.unitId) : null;
   return {
+    buildingId: typeof unit?.buildingId === "string" ? unit.buildingId : null,
+    featuredUntil: p.featuredUntil && p.featuredUntil.getTime() > Date.now() ? p.featuredUntil.getTime() : null,
     id: p.id, title: p.title, type: p.type, status: p.status, rent: p.rent,
     city: p.location.city, locality: p.location.locality, ownerId: p.ownerId,
     ownerName: owner?.displayName ?? fieldOwner?.name ?? null, ownerEmail: owner?.email ?? fieldOwner?.email ?? null,

@@ -20,7 +20,7 @@ function Group({ g, onDone }: { g: AdminReportGroup; onDone: () => void }) {
       icon={Flag}
       title={
         <span className="flex flex-wrap items-center gap-2">
-          <Link href={`/listings?id=${encodeURIComponent(g.propertyId)}`} className="text-ink">{l?.name ?? "Deleted listing"}</Link>
+          {l ? <Link href={`/listings?id=${encodeURIComponent(g.propertyId)}`} className="text-ink">{l.name}</Link> : <span className="text-muted-2">A listing that has been deleted</span>}
           <Pill tone={g.count > 1 ? "red" : "amber"}>{g.count} {g.count === 1 ? "report" : "reports"}</Pill>
           {l?.adminBlocked && <Pill tone="red">Blocked</Pill>}
         </span>

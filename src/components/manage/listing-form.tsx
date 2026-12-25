@@ -106,20 +106,36 @@ export function ListingForm({
   contactPhone,
   backend = OWNER_BACKEND,
   shared,
+  initial,
+  onInput,
 }: {
   existing: EditableProperty | null;
   contactPhone: string;
   backend?: ListingFormBackend;
   /** Set for a property with rooms: the form asks only for what its rooms share. */
   shared?: SharedDetails;
+  /**
+   * For a new listing whose form may be swapped for another (the team's "what are you adding?"):
+   * `onInput` reports what is typed, and `initial` starts the next form from it, so nothing is lost.
+   */
+  initial?: PropertyInput | null;
+  onInput?: (input: PropertyInput) => void;
 }) {
   const router = useRouter();
   const toast = useToast();
   const { city } = useCity();
   const { cities } = useCatalog();
   const [input, setInput] = useState<PropertyInput>(
-    () => existing?.input ?? shared?.input ?? (shared ? { ...emptyPropertyInput(city), type: shared.type, sharing: SHARING_BY_TYPE[shared.type][0] } : emptyPropertyInput(city)),
+    () =>
+      existing?.input ??
+      shared?.input ??
+      // Carried over from the form this one replaced; a property with rooms fixes the kind, and the sharing follows it.
+      (initial ? (shared && initial.type !== shared.type ? { ...initial, type: shared.type, sharing: SHARING_BY_TYPE[shared.type][0] } : initial) : null) ??
+      (shared ? { ...emptyPropertyInput(city), type: shared.type, sharing: SHARING_BY_TYPE[shared.type][0] } : emptyPropertyInput(city)),
   );
+  useEffect(() => {
+    onInput?.(input);
+  }, [input, onInput]);
   const [checked, setChecked] = useState<ValidationMode | null>(null);
   const [busy, setBusy] = useState<"save" | "publish" | "delete" | null>(null);
   const [otherWhatsapp, setOtherWhatsapp] = useState(!!existing?.input.whatsapp);

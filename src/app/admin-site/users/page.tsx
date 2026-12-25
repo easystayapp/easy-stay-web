@@ -28,7 +28,7 @@ import {
 } from "@/components/admin/ui";
 import { PlanDates } from "@/components/admin/team/plan-dates";
 import { ActivatePlan } from "@/components/admin/team/activate-plan";
-import { AccountEdit } from "@/components/admin/team/account-edit";
+import { AccountEdit, DeleteAccount } from "@/components/admin/team/account-edit";
 import { BlockListing } from "@/components/admin/team/block-listing";
 import { ACCESS_LABEL, LISTING_STATUS, accessTone, accountTags, hasOwnerTools, listingStatusTone, planName, planText } from "@/components/admin/team/labels";
 import { OwnerRequestActions } from "@/components/admin/team/owner-request-actions";
@@ -214,7 +214,7 @@ function Plan({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
 
       <div className="mt-5 border-t border-ink/[0.07] pt-4">
         {open === "activate" ? (
-          <ActivatePlan uid={u.id} current={u.plan} defaultTier={d.planRequest?.tier ?? u.plan?.tier ?? "PREMIUM"} onDone={reload} />
+          <ActivatePlan uid={u.id} current={u.plan} defaultTier={d.planRequest?.tier ?? u.plan?.tier ?? "PREMIUM"} onDone={reload} onCancel={() => setOpen(null)} />
         ) : open === "dates" && u.plan ? (
           <PlanDates
             uid={u.id}
@@ -247,7 +247,7 @@ function Plan({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
         <div className="mt-5 overflow-x-auto border-t border-ink/[0.07] pt-4">
           <div className="mb-2 flex items-baseline justify-between gap-3">
             <h3 className="text-sm font-bold">Payments</h3>
-            <Link href="/revenue" className="text-xs font-bold">Correct or void in Payments &amp; revenue</Link>
+            <Link href={`/revenue?q=${encodeURIComponent(ledgerSearch(u))}`} className="text-xs font-bold">Correct or void in Payments &amp; revenue</Link>
           </div>
           <table className="w-full min-w-[480px] text-sm">
             <thead className="text-left text-xs text-muted-2">
@@ -292,7 +292,11 @@ function Listings({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
       title={`Listings (${d.listings.length})`}
       right={
         d.user.role && d.user.role !== "pending" ? (
-          <Link href={`/buildings?owner=${encodeURIComponent(d.user.id)}`} className="text-sm font-bold">PGs & buildings</Link>
+          <span className="flex flex-wrap gap-x-3 gap-y-1 text-sm font-bold">
+            <Link href={`/buildings?owner=${encodeURIComponent(d.user.id)}`}>PGs & buildings</Link>
+            <Link href={`/listings?owner=${encodeURIComponent(d.user.id)}`}>All listings</Link>
+            <Link href={`/visits?ownerId=${encodeURIComponent(d.user.id)}`}>Visit requests</Link>
+          </span>
         ) : undefined
       }
     >
@@ -334,13 +338,14 @@ function Listings({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
 
 function Detail({ uid }: { uid: string }) {
   const { data: d, error, loading, reload } = useAdminGet<AdminUserDetail>(`/users/${encodeURIComponent(uid)}`);
-  if (error) return <ErrorCallout>Couldn’t open this person: {error}</ErrorCallout>;
   if (loading && !d) return <ListSkeleton rows={2} />;
-  if (!d) return null;
+  // A failed refresh keeps the person on screen: only a first load that fails has nothing to show.
+  if (!d) return error ? <ErrorCallout onRetry={() => void reload()}>Couldn’t open this person: {error}</ErrorCallout> : null;
   const u = d.user;
   const r = u.ownerRequest;
   return (
     <>
+      {error && <ErrorCallout onRetry={() => void reload()}>Couldn’t refresh this person: {error}</ErrorCallout>}
       <Panel
         icon={UserRound}
         title={
@@ -359,6 +364,7 @@ function Detail({ uid }: { uid: string }) {
             </a>
           )}
           <CopyId id={u.id} />
+          <Link href={`/audit?target=${encodeURIComponent(u.id)}`} className="font-semibold">What the team did on this account</Link>
         </p>
       </Panel>
 
@@ -366,7 +372,7 @@ function Detail({ uid }: { uid: string }) {
       <div className="grid items-start gap-x-4 xl:grid-cols-2">
         <div className="min-w-0">
           <Access u={u} caretakerOf={d.caretakerOf} reload={reload} />
-          <AccountEdit key={`${u.id}:${u.name}:${u.phone ?? ""}`} uid={u.id} onSaved={reload} />
+          <AccountEdit key={u.id} uid={u.id} onSaved={reload} />
           {r && (
             <Panel icon={UserRoundPlus} title="Owner request">
               <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[6rem_1fr]">
@@ -402,6 +408,8 @@ function Detail({ uid }: { uid: string }) {
         <div className="min-w-0">
           {(u.access !== "superAdmin" || hasOwnerTools(u.role, u.requestsStopped) || !!u.plan || !!u.trialEndsAt) && <Plan d={d} reload={reload} />}
           <Listings d={d} reload={reload} />
+          {/* Last: the one thing here that can't be undone. */}
+          <DeleteAccount uid={u.id} name={u.name ?? ""} />
         </div>
       </div>
     </>
@@ -413,9 +421,20 @@ function Detail({ uid }: { uid: string }) {
 function Results({ q, back }: { q: string; back: string }) {
   const { data, error, loading } = useAdminGet<{ items: AdminUserWithAccess[] }>(`/users?q=${encodeURIComponent(q)}`);
   const now = useNow();
-  if (error) return <ErrorCallout>Couldn’t search: {error}</ErrorCallout>;
+  const again = (
+    <p className="mt-3 text-sm">
+      <Link href={back} className="font-semibold">Back to all users</Link>
+    </p>
+  );
+  if (error) return <><ErrorCallout>Couldn’t search: {error}</ErrorCallout>{again}</>;
   if (loading && !data) return <ListSkeleton rows={1} />;
-  if (!data?.items.length) return <EmptyState title="No one found">Lookup needs the full email, the mobile number, the exact name or the user id.</EmptyState>;
+  if (!data?.items.length)
+    return (
+      <>
+        <EmptyState title={`No one found for “${q}”`}>Lookup needs the full email, the mobile number, the exact name or the user id. Press Ctrl K (⌘K on a Mac) to try again, or filter the full list.</EmptyState>
+        {again}
+      </>
+    );
   return (
     <section className="admin-card overflow-hidden rounded-2xl">
       <CardHead icon={UsersRound} title={`Lookup: “${q}”`} right={<span className="shrink-0 text-xs text-muted-2 tabular-nums">{data.items.length}</span>} />
@@ -458,7 +477,7 @@ const WHO = [
 const STATUSES = [
   ["any", "Any status"],
   ["pending", "Owner request waiting"],
-  ["rejected", "Owner request declined"],
+  ["rejected", "Owner request rejected"],
   ["blocked", "Owner tools blocked"],
   ["stopped", "Can’t ask to be an owner"],
   ["banned", "Banned"],
@@ -713,7 +732,7 @@ function AllUsers() {
         <Select aria-label="Sort" className="w-full sm:w-auto sm:min-w-48" options={SORTS} value={sort} onChange={(v) => set({ sort: v })} />
       </div>
 
-      {error ? (
+      {error && !data ? (
         <ErrorCallout>Couldn’t load users: {error}</ErrorCallout>
       ) : loading && !data ? (
         <ListSkeleton />
@@ -757,6 +776,18 @@ function AllUsers() {
   );
 }
 
+/** What finds this person's payments in the ledger: the last ten digits of their number, else their name. */
+const ledgerSearch = (u: { phone: string | null; name: string | null }) => (u.phone ? u.phone.replace(/\D/g, "").slice(-10) : (u.name ?? ""));
+
+const FROM: Record<string, [href: string, name: string]> = {
+  owners: ["/owners", "owners"],
+  "owner-requests": ["/owner-requests", "owner requests"],
+  "plan-requests": ["/plan-requests", "plan requests"],
+  revenue: ["/revenue", "payments & revenue"],
+  team: ["/team", "the admin team"],
+  verifications: ["/verifications", "the verification queue"],
+};
+
 function Users() {
   const sp = useSearchParams();
   const uid = sp.get("uid");
@@ -764,7 +795,10 @@ function Users() {
   const list = new URLSearchParams(sp.toString());
   list.delete("uid");
   list.delete("q");
+  list.delete("from");
   const back = list.size ? `/users?${list}` : "/users";
+  // Opened from another page's list: go back there, not to the full list of users.
+  const origin = FROM[sp.get("from") ?? ""];
   return (
     <>
       <PageHeader
@@ -773,9 +807,9 @@ function Users() {
       />
       {uid ? (
         <>
-          <Link href={q ? `/users?q=${encodeURIComponent(q)}` : back} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold">
+          <Link href={origin ? origin[0] : q ? `/users?q=${encodeURIComponent(q)}` : back} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold">
             <ArrowLeft className="size-4" aria-hidden />
-            {q ? "Back to lookup" : "Back to all users"}
+            {origin ? `Back to ${origin[1]}` : q ? "Back to lookup" : "Back to all users"}
           </Link>
           <Detail key={uid} uid={uid} />
         </>

@@ -31,7 +31,7 @@ function Request({ r, wanted, onDone }: { r: AdminPlanRequest; wanted: CatalogPl
       icon={CreditCard}
       title={
         <span className="flex flex-wrap items-center gap-2">
-          <Link href={`/users?uid=${encodeURIComponent(r.uid)}`} className="text-ink">{r.name || "No name"}</Link>
+          <Link href={`/users?uid=${encodeURIComponent(r.uid)}&from=plan-requests`} className="text-ink">{r.name || "No name"}</Link>
           <Pill tone={roleTone(r.role)}>{roleLabel(r.role)}</Pill>
           {activated && <Pill tone="green">{r.state === "clearing" ? "Activated · clearing" : "Activated"}</Pill>}
         </span>
@@ -62,7 +62,7 @@ function Request({ r, wanted, onDone }: { r: AdminPlanRequest; wanted: CatalogPl
       </div>
       <div className="mt-4 border-t border-ink/[0.07] pt-4">
         {form ? (
-          <ActivatePlan uid={r.uid} current={r.current} defaultTier={r.tier} more={open === "more"} onDone={onDone} />
+          <ActivatePlan uid={r.uid} current={r.current} defaultTier={r.tier} more={open === "more"} onDone={onDone} onCancel={() => setOpen(null)} />
         ) : activated ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="max-w-[65ch] text-sm text-muted-2">

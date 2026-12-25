@@ -104,6 +104,14 @@ export async function myCases(repos: Repositories, auth: AuthUser) {
 
 export async function listCases(repos: Repositories, auth: AuthUser, opts: { status?: unknown; kind?: unknown; overdue?: unknown; after?: unknown }) {
   await requireAdmin(repos, auth);
+  if (opts.overdue === "1") {
+    // Overdue is counted over new and acknowledged cases alike (see countQueues), so the list is too.
+    const kind: [string, "==", unknown][] = typeof opts.kind === "string" ? [["kind", "==", opts.kind]] : [];
+    const both = await Promise.all((["open", "acknowledged"] as const).map((s) => store(repos).query({ where: [["status", "==", s], ...kind], orderBy: ["createdAt", "asc"], limit: 100 })));
+    const now = Date.now();
+    const items = both.flat().map((c) => ({ ...c, overdue: isOverdue(c, now) })).filter((c) => c.overdue).sort((a, b) => a.createdAt - b.createdAt);
+    return { items, next: null };
+  }
   const where: [string, "==", unknown][] = [["status", "==", typeof opts.status === "string" ? opts.status : "open"]];
   if (typeof opts.kind === "string") where.push(["kind", "==", opts.kind]);
   const after = Number(opts.after);

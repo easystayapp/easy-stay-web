@@ -83,6 +83,14 @@ export interface WelcomeContent {
   roles: WelcomeRole[];
 }
 
+/**
+ * The blanks of the legal pages the team has filled in (support email, legal name…), by the
+ * key they have in `seed/legal.ts`. The wording of the pages stays in code.
+ */
+export interface LegalDetails {
+  values: Record<string, string>;
+}
+
 export interface AppConfig {
   defaultCityId: string;
   /** WhatsApp opening message per property type. `{noun}` → "PG" | "room" | "flat". */

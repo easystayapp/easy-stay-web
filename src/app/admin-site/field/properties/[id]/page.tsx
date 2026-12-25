@@ -103,7 +103,11 @@ function Body() {
                   <dd className="tabular-nums">{l.viewCount}</dd>
                 </dl>
                 {l.adminBlockReason && <p className="mt-3 text-sm font-semibold text-brand-dark">Blocked by EasyStay: {l.adminBlockReason}</p>}
-                {l.handedOver && <p className="mt-3 max-w-[60ch] text-sm text-muted-2">This listing is in {owner.name}’s own account now. They edit, pause and repost it from Manage.</p>}
+                {l.handedOver && (
+                  <p className="mt-3 max-w-[60ch] text-sm text-muted-2">
+                    This listing is in {owner.name}’s own account now. They edit, pause and repost it from Manage. <Link href={`/listings?id=${encodeURIComponent(l.id)}`} className="font-bold">Open it under Listings</Link>
+                  </p>
+                )}
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                   <a href={listingUrl(l)} target="_blank" rel="noreferrer noopener" className="inline-flex h-10 items-center gap-1.5 rounded-[10px] border-[1.5px] border-border bg-white px-3.5 text-[13px] font-bold text-ink no-underline hover:border-input">
                     <ExternalLink className="size-4" aria-hidden /> View on easystay.in<span className="sr-only"> (new tab)</span>

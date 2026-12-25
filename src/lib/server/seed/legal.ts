@@ -40,6 +40,43 @@ export function missingLegalValues(): (keyof typeof LEGAL)[] {
   return (Object.keys(LEGAL) as (keyof typeof LEGAL)[]).filter((k) => /^\[.*\]$/.test(LEGAL[k]));
 }
 
+export type LegalKey = keyof typeof LEGAL;
+export const LEGAL_KEYS = Object.keys(LEGAL) as LegalKey[];
+const isBlank = (v: string) => /^\[.*\]$/.test(v);
+
+/** What each blank is, for the team filling it in from the admin console. */
+export const LEGAL_LABELS: Record<LegalKey, string> = {
+  supportEmail: "Support email",
+  supportPhone: "Support phone",
+  legalName: "Legal name of the business",
+  address: "Registered address",
+  city: "City whose courts have jurisdiction",
+  grievanceOfficer: "Grievance officer’s name",
+  effectiveDate: "Effective date of the terms and policy",
+  deletionReplyDays: "Days to reply to a deletion request",
+  privacyReplyDays: "Days to reply to a data request",
+  taxNote: "Tax note on prices (for example GST)",
+  standardPriceNote: "What the struck-through price is",
+  paymentMethod: "How owners pay EasyStay",
+  refundPolicy: "Refund policy",
+};
+
+/**
+ * A legal page with its blanks filled from what the team saved. Only a value still holding its
+ * `[PLACEHOLDER]` here can be filled that way: one written into LEGAL above always wins.
+ */
+export function fillLegal(page: Page, values: Record<string, string>): Page {
+  const swaps = LEGAL_KEYS.flatMap((k) => (isBlank(LEGAL[k]) && values[k]?.trim() ? [[LEGAL[k], values[k].trim()] as const] : []));
+  if (!swaps.length) return page;
+  const fill = (t: string) => swaps.reduce((out, [blank, value]) => out.replaceAll(blank, value), t);
+  return {
+    ...page,
+    title: fill(page.title),
+    intro: page.intro == null ? null : fill(page.intro),
+    sections: page.sections.map((s) => ({ ...s, heading: s.heading == null ? null : fill(s.heading), paragraphs: s.paragraphs.map(fill), items: s.items.map(fill) })),
+  };
+}
+
 const L = LEGAL;
 const section = (heading: string | null, paragraphs: string[] = [], items: string[] = []): PageSection => ({
   anchor: null,

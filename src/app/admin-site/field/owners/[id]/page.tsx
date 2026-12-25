@@ -22,7 +22,7 @@ interface Handover {
 }
 
 /** Moves the owner's listings to their own EasyStay account and makes that account an owner. */
-function GiveAccess({ o, listings, onDone }: { o: FieldOwnerRow; listings: number; onDone: () => void }) {
+function GiveAccess({ o, listings, hasBuildings, onDone }: { o: FieldOwnerRow; listings: number; hasBuildings: boolean; onDone: () => void }) {
   const [account, setAccount] = useState(o.email ?? "");
   const [given, setGiven] = useState<Handover | null>(null);
   const act = useAction();
@@ -46,7 +46,7 @@ function GiveAccess({ o, listings, onDone }: { o: FieldOwnerRow; listings: numbe
   }
   return (
     <Panel icon={KeyRound} title="Give owner access" right={<AccessPill o={o} />}>
-      <ClaimLink o={o} listings={listings} onChanged={onDone} />
+      <ClaimLink o={o} listings={listings} hasBuildings={hasBuildings} onChanged={onDone} />
       <details className="mt-5 border-t border-ink/[0.07] pt-4">
         <summary className="cursor-pointer text-sm font-bold">Or link an account yourself</summary>
         <p className="mt-2 max-w-[70ch] text-sm text-muted-2">
@@ -76,7 +76,7 @@ const daysLeft = (until: number) => Math.max(1, Math.ceil((until - Date.now()) /
  * The link the owner opens to take over their listings. It is shown once, when made: only its
  * fingerprint is kept, so a link that was lost is replaced by a new one.
  */
-function ClaimLink({ o, listings, onChanged }: { o: FieldOwnerRow; listings: number; onChanged: () => void }) {
+function ClaimLink({ o, listings, hasBuildings, onChanged }: { o: FieldOwnerRow; listings: number; hasBuildings: boolean; onChanged: () => void }) {
   const [link, setLink] = useState<FieldClaimLink | null>(null);
   const [copied, setCopied] = useState(false);
   const act = useAction();
@@ -141,7 +141,7 @@ function ClaimLink({ o, listings, onChanged }: { o: FieldOwnerRow; listings: num
       )}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {listings === 0 ? (
-          <p className="text-sm text-muted-2">Add a property first: the link hands over this owner’s listings.</p>
+          <p className="text-sm text-muted-2">{hasBuildings ? "Put at least one room online first: the link hands over this owner’s listings, and a property with no free bed has none." : "Add a property first: the link hands over this owner’s listings."}</p>
         ) : out ? (
           <>
             <ConfirmButton confirmText="Yes, replace it" disabled={act.busy} onConfirm={make}>Make a new link</ConfirmButton>
@@ -244,7 +244,7 @@ export default function FieldOwnerPage() {
               )}
             </section>
 
-            <GiveAccess o={o} listings={o.listings} onDone={() => void reload()} />
+            <GiveAccess o={o} listings={o.listings} hasBuildings={data.buildings.length > 0} onDone={() => void reload()} />
 
             {!o.linkedUid && o.listings === 0 && data.buildings.length === 0 && (
               <Panel icon={Trash2} title="Remove">

@@ -7,7 +7,7 @@ export const ROLE_LABEL: Record<string, string> = {
   pending: "Waiting for approval",
   owner: "Owner",
   admin: "Owner, gets admin alerts",
-  rejected: "Not approved",
+  rejected: "Owner request rejected",
   blocked: "Blocked",
 };
 export const roleLabel = (role: string | null) => (role ? ROLE_LABEL[role] ?? role : "Seeker");
@@ -39,7 +39,7 @@ export function accountTags(u: {
 }): [label: string, tone: "amber" | "gray" | "red"][] {
   const tags: [string, "amber" | "gray" | "red"][] = [];
   if (u.role === "pending") tags.push(["Owner request waiting", "amber"]);
-  if (u.role === "rejected") tags.push(["Owner request declined", "gray"]);
+  if (u.role === "rejected") tags.push(["Owner request rejected", "gray"]);
   if (u.role === "blocked") tags.push(u.requestsStopped ? ["Can’t ask to be an owner", "red"] : ["Owner tools blocked", "red"]);
   if (u.alsoCaretaker) tags.push(["Also a caretaker", "gray"]);
   if (u.caretakerPaused) tags.push(["Caretaker access paused", "gray"]);

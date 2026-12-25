@@ -242,6 +242,7 @@ export default function Plans() {
           open={editing !== null}
           onClose={() => setEditing(null)}
           wide
+          keepOnOutsideClick
           title={editing === "new" ? "New plan" : `Edit ${editing?.name ?? "plan"}`}
           description={editing === "new" ? "Name it, choose what it unlocks and its price, and tick what its card lists." : undefined}
         >

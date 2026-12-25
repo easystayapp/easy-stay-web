@@ -20,15 +20,27 @@ import { sendListingEvent } from "../events";
 import { toEditable } from "../mappers";
 import { deleteMedia, verifyPhotos } from "../media";
 import { ensureSlug } from "../slugs";
+import { effectiveStatus } from "@/lib/domain/listing";
+import { isSuperAdmin, requireSuperAdmin } from "./admin-team";
 import { audit, requireAdmin } from "./guard";
-import { text } from "./team-shared";
+import { propertiesRaw, text } from "./team-shared";
 
 const ACTIONS: readonly ListingAction[] = ["pause", "resume", "mark_rented", "repost"];
 const REVIVING: readonly ListingAction[] = ["resume", "repost"];
-const ROOM = "This listing is a room of a property. Its details and status follow the room, which the owner manages. You can block or hide it instead.";
-const TEAM = "The team added this listing. Change it under Field team › Add properties.";
+const ROOM = "This listing is a room of a property. Its details and status follow the room, so change the room from its property. You can also block or hide the listing.";
+const TEAM = "The team added this listing. Change it under Properties › Add properties.";
 
 const lockOf = (p: Property): string | null => (p.unitId ? ROOM : p.ownerId.startsWith("fo_") ? TEAM : null);
+
+/** The console page where a locked listing is changed: its property's rooms, or the Field team's screens. */
+async function manageHref(repos: Repositories, p: Property): Promise<string | null> {
+  const team = p.ownerId.startsWith("fo_");
+  if (!p.unitId) return team ? `/field/properties/${encodeURIComponent(p.id)}` : null;
+  const unit = await repos.docs<{ id: string; buildingId?: unknown }>("units").get(p.unitId);
+  const buildingId = typeof unit?.buildingId === "string" ? unit.buildingId : null;
+  if (!buildingId) return null;
+  return team ? `/field/buildings/${encodeURIComponent(buildingId)}` : `/buildings/${encodeURIComponent(buildingId)}/edit`;
+}
 
 async function load(repos: Repositories, id: string): Promise<Property> {
   const p = await repos.properties.get(id);
@@ -52,6 +64,9 @@ export async function getAdminListingEdit(repos: Repositories, auth: AuthUser, i
   return {
     editable: toEditable({ ...p, slug }),
     locked,
+    manageHref: locked ? await manageHref(repos, p) : null,
+    featuredUntil: p.featuredUntil && p.featuredUntil.getTime() > Date.now() ? p.featuredUntil.getTime() : null,
+    canFeature: await isSuperAdmin(repos, auth),
     owner: { id: p.ownerId, name: owner?.displayName ?? "", phone: p.contact.phone },
   };
 }
@@ -121,4 +136,33 @@ export async function deleteAdminListing(repos: Repositories, auth: AuthUser, id
   await audit(repos, { actorId: auth.uid, action: "listing.delete", targetType: "property", targetId: id, before: { ownerId: p.ownerId, title: p.title, status: p.status }, after: null, note: reason });
   if (p.status !== "draft") await sendListingEvent(repos, auth, p);
   return { ok: true };
+}
+
+/* ---------------------------------------------------------------- featured */
+
+const FEATURE_DAYS = [7, 14, 30];
+const DAY_MS = 86_400_000;
+
+/**
+ * Body: { days: 7 | 14 | 30 | 0, note? }. Shows a live listing first in its locality with a
+ * Featured tag for that long, whatever the owner's plan; 0 ends it now. Rooms of a property and
+ * team-added listings can be featured too. Super admin only: owners pay for this with Premium.
+ *
+ * `featuredUntil` is otherwise the Worker's field (an owner's own "Feature a listing" goes
+ * through it), so it is written straight to the document, as a block is.
+ */
+export async function setAdminFeatured(repos: Repositories, auth: AuthUser, id: string, body: Record<string, unknown>): Promise<{ featuredUntil: number | null }> {
+  await requireSuperAdmin(repos, auth);
+  const p = await load(repos, id);
+  const days = Number(body.days);
+  if (days !== 0 && !FEATURE_DAYS.includes(days)) throw new DomainError("invalid_input", "Choose 7, 14 or 30 days.", { days: "invalid" });
+  const now = Date.now();
+  if (days > 0) {
+    if (p.adminBlocked) throw new DomainError("conflict", "This listing is blocked. Unblock it first.");
+    if (effectiveStatus(p, new Date(now)) !== "active") throw new DomainError("conflict", "Only a listing that is online can be featured.");
+  }
+  const until = days > 0 ? now + days * DAY_MS : 0;
+  await propertiesRaw(repos).merge(id, { featuredUntil: until });
+  await audit(repos, { actorId: auth.uid, action: days > 0 ? "listing.feature" : "listing.unfeature", targetType: "property", targetId: id, before: p.featuredUntil?.getTime() ?? null, after: until || null, note: text(body.note, 300) || null });
+  return { featuredUntil: until || null };
 }

@@ -263,6 +263,7 @@ export default function PlanFeatures() {
           open={editing !== null}
           onClose={() => setEditing(null)}
           wide
+          keepOnOutsideClick
           title={typeof editing === "string" ? "New feature" : "Edit feature"}
         >
           {editing !== null && (

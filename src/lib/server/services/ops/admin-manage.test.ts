@@ -66,7 +66,7 @@ test("a room of a property and a listing the team added are not changed from her
   await expect(updateAdminListing(repos, admin, "p1", { input: toInput(p) })).rejects.toThrow("room of a property");
   await expect(deleteAdminListing(repos, admin, "p1", { reason: "x" })).rejects.toThrow("room of a property");
   seed({ properties: [makeProperty({ id: "p2", ownerId: "fo_abc" })] });
-  await expect(adminListingAction(repos, admin, "p2", { action: "pause" })).rejects.toThrow("Field team");
+  await expect(adminListingAction(repos, admin, "p2", { action: "pause" })).rejects.toThrow("Add properties");
 });
 
 /* ---------------------------------------------------------------- accounts */
@@ -188,7 +188,7 @@ test("only a super admin deletes cases, reports, submissions and requests, each 
   await deleteVerification(repos, admin, "v1", { reason: "Uploaded twice" });
   expect(await repos.docs<Raw>("verifications").get("v1")).toBeNull();
 
-  await expect(deleteOwnerRequest(repos, admin, "o9", { reason: "x" })).rejects.toThrow("waiting or was turned down");
+  await expect(deleteOwnerRequest(repos, admin, "o9", { reason: "x" })).rejects.toThrow("waiting or was rejected");
   await deleteOwnerRequest(repos, admin, "s1", { reason: "Asked by mistake" });
   expect(await repos.docs<Raw>("users").get("s1")).toEqual({ id: "s1", name: "Asha" });
   await deletePlanRequest(repos, admin, "s1", { reason: "Asked by mistake" });

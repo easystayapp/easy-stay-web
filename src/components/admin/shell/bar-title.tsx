@@ -14,7 +14,12 @@ export function useBarTitle(title: string, description?: ReactNode) {
   const { set } = useContext(BarTitleCtx);
   useEffect(() => {
     set({ title, description });
-    return () => set(null);
+    // Pages are client components, so the tab's name is set here; it makes several open tabs tellable apart.
+    document.title = `${title} · EasyStay Admin`;
+    return () => {
+      set(null);
+      document.title = "EasyStay Admin";
+    };
   }, [set, title, description]);
 }
 

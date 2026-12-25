@@ -15,9 +15,14 @@ import { CommandPalette, ShortcutHint, useCommandShortcut } from "./shell/comman
 import { SECTIONS, isActive } from "./shell/nav";
 import { CountBadge, QueueCountsProvider, useQueueBadges } from "./shell/queue-counts";
 
-type Admin = { uid: string; email: string | null; name: string | null };
+type Admin = { uid: string; email: string | null; name: string | null; superAdmin?: boolean };
 const AdminCtx = createContext<Admin | null>(null);
 export const useAdmin = () => useContext(AdminCtx)!;
+/**
+ * Whether the signed-in admin is a super admin, as the API said at sign-in. It only decides what
+ * the console offers: the API checks again on every super-admin action.
+ */
+export const useSuperAdmin = () => useContext(AdminCtx)?.superAdmin === true;
 
 export { useBarTitle } from "./shell/bar-title";
 
@@ -112,6 +117,10 @@ function Frame({ admin, children }: { admin: Admin; children: React.ReactNode })
 
   return (
     <div className="flex min-h-screen gap-4 p-2 animate-in fade-in-0 duration-300 ease-emphasized md:p-4">
+      {/* Keyboard users skip the two dozen sidebar links. */}
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-white">
+        Skip to content
+      </a>
       {/* Desktop: a blush glass sidebar that folds to an icon rail. */}
       <aside
         className={`admin-chrome hidden shrink-0 flex-col rounded-2xl md:sticky md:top-4 md:flex md:h-[calc(100dvh-2rem)] motion-safe:transition-[width] motion-safe:duration-200 motion-safe:ease-out ${
@@ -156,7 +165,7 @@ function Frame({ admin, children }: { admin: Admin; children: React.ReactNode })
                     <span className="sr-only">Close menu</span>
                   </DialogPrimitive.Close>
                 </div>
-                <NavList path={path} className="flex-1 overflow-y-auto px-3 py-4" />
+                <NavList path={path} className="flex-1 overflow-y-auto px-3 py-4" onNavigate={() => setDrawerOpen(false)} />
                 <div className="border-t border-line p-3">
                   <AccountChip admin={admin} />
                 </div>
@@ -193,7 +202,7 @@ function Frame({ admin, children }: { admin: Admin; children: React.ReactNode })
           </button>
         </header>
 
-        <main className="min-w-0 flex-1 px-2 pt-2 pb-6 md:px-4 md:pt-4">
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-2 pt-2 pb-6 outline-none md:px-4 md:pt-4">
           <div className="mx-auto max-w-6xl">
             <BarTitleCtx.Provider value={bar}>{children}</BarTitleCtx.Provider>
           </div>
@@ -240,7 +249,7 @@ function CollapseButton({ collapsed, onClick }: { collapsed: boolean; onClick: (
   );
 }
 
-function NavList({ path, compact = false, className = "" }: { path: string; compact?: boolean; className?: string }) {
+function NavList({ path, compact = false, className = "", onNavigate }: { path: string; compact?: boolean; className?: string; onNavigate?: () => void }) {
   const badges = useQueueBadges();
   return (
     <nav aria-label="Admin" className={className}>
@@ -256,6 +265,7 @@ function NavList({ path, compact = false, className = "" }: { path: string; comp
                 <li key={href}>
                   <Link
                     href={href}
+                    onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
                     title={compact ? (badge ? `${label} (${badge.text} waiting)` : label) : undefined}
                     className={`relative flex h-9 items-center gap-3 rounded-xl text-sm font-medium whitespace-nowrap no-underline ${compact ? "justify-center" : "px-3"} ${
@@ -308,7 +318,7 @@ function AccountChip({ admin, compact = false }: { admin: Admin; compact?: boole
   const initial = (
     <span
       className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-bold text-white"
-      title={compact ? `Signed in as ${shown}` : undefined}
+      title={compact ? `Signed in as ${shown}${admin.superAdmin ? " (super admin)" : ""}` : undefined}
       aria-hidden
     >
       {shown.charAt(0).toUpperCase()}
@@ -339,7 +349,7 @@ function AccountChip({ admin, compact = false }: { admin: Admin; compact?: boole
       {initial}
       <span className="min-w-0 flex-1 leading-tight">
         <span className="block truncate text-sm font-bold" title={shown}>{shown}</span>
-        <span className="block text-xs text-muted-2">Admin</span>
+        <span className="block truncate text-xs text-muted-2" title={admin.email ?? undefined}>{admin.superAdmin ? "Super admin" : "Admin"}{admin.name && admin.email ? ` · ${admin.email}` : ""}</span>
       </span>
       {signOutButton}
     </div>

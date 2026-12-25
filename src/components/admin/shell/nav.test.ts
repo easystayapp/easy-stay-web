@@ -45,10 +45,15 @@ test("palette lookups: email and phone find a user, a bare id opens a user or a 
   expect(lookupActions("ow")).toEqual([]);
 });
 
-test("owners, and PGs with their tenants, each have their own section with their own pages", () => {
+test("each area of EasyStay has its own section, and no page is listed twice", () => {
   const hrefs = (title: string) => SECTIONS.find((s) => s.title === title)?.items.map((i) => i.href);
-  expect(hrefs("Owners")).toEqual(["/owners", "/owner-requests", "/plan-requests", "/revenue", "/verifications"]);
-  expect(hrefs("PGs & tenants")).toEqual(["/buildings", "/tenants", "/tenants/moved-out"]);
+  expect(hrefs("Owners")).toEqual(["/owners", "/owner-requests", "/verifications"]);
+  expect(hrefs("Properties")).toEqual(["/field", "/listings", "/buildings"]);
+  expect(hrefs("Tenants & visits")).toEqual(["/tenants", "/tenants/moved-out", "/visits"]);
+  expect(hrefs("Plans & money")).toEqual(["/plan-requests", "/revenue", "/plans", "/plan-features"]);
+  const all = SECTIONS.flatMap((s) => s.items.map((i) => i.href));
+  expect(new Set(all).size).toBe(all.length);
+  for (const s of SECTIONS) expect(s.items.length).toBeLessThanOrEqual(5);
 });
 
 test("a nested page lights up only its own item, not its parent", () => {

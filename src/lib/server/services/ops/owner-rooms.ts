@@ -75,7 +75,7 @@ async function loadBuilding(repos: Repositories, id: string): Promise<Building> 
   const d = await buildings(repos).get(id);
   const b = d ? buildingFromFirestore(id, d) : null;
   if (!b) throw new DomainError("not_found", "Property not found.");
-  if (b.ownerId.startsWith("fo_")) throw new DomainError("conflict", "The team added this property. Change it under Field team › Add properties.");
+  if (b.ownerId.startsWith("fo_")) throw new DomainError("conflict", "The team added this property. Change it under Properties › Add properties.");
   return b;
 }
 

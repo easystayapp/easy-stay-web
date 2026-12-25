@@ -10,7 +10,7 @@
  * - `null` and missing optional values round-trip as `null`.
  * - Methods documented as atomic must be atomic in the backing store.
  */
-import type { AppConfig, City, HomeContent, Page, WelcomeContent } from "@/lib/domain/content";
+import type { AppConfig, City, HomeContent, Page, LegalDetails, WelcomeContent } from "@/lib/domain/content";
 import type { SearchFilters } from "@/lib/domain/search";
 import type {
   ContactChannel,
@@ -105,6 +105,10 @@ export interface RatingRepository {
   upsert(rating: NewRating): Promise<Rating>;
   listByProperty(propertyId: ID): Promise<Rating[]>;
   listByUser(userId: ID): Promise<Rating[]>;
+  /** The latest ratings across every listing, newest first (the team's review page). */
+  listRecent(limit: number): Promise<Rating[]>;
+  /** Removes one person's rating of a listing. Returns false when there was none. */
+  delete(propertyId: ID, userId: ID): Promise<boolean>;
 }
 
 export interface ContactRepository {
@@ -146,6 +150,7 @@ export interface ContentDocs {
   app: AppConfig;
   home: HomeContent;
   welcome: WelcomeContent;
+  legal: LegalDetails;
 }
 
 /**

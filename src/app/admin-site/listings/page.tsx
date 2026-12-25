@@ -7,7 +7,7 @@ import { LISTING_STATUS, listingStatusTone } from "@/components/admin/team/label
 import type { AdminListingRow } from "@/types/api";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Suspense, useId, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Select } from "@/components/admin/select";
 import {
   CardHead,
@@ -32,6 +32,9 @@ import type { PropertyType } from "@/lib/domain/types";
 import { WOMEN_FIRST_CHECKS, WOMEN_FIRST_LABEL, WOMEN_FIRST_VALID_DAYS, womenFirstUntil, type PropertySafety, type WomenFirstChecks } from "@/lib/domain/ops";
 
 interface Listing {
+  /** The property this room's listing belongs to; null for a listing on its own. */
+  buildingId: string | null;
+  featuredUntil: number | null;
   id: string;
   title: string;
   type: string;
@@ -155,7 +158,7 @@ function Detail({ l, reload }: { l: Listing; reload: () => void }) {
   ] as const;
   return (
     <div className="grid max-w-5xl gap-x-4 lg:grid-cols-2">
-      <Panel icon={Building2} title="Listing">
+      <Panel icon={Building2} title="Listing" right={<ButtonLink size="sm" variant="neutral" href={`/listings/${encodeURIComponent(l.id)}`}>Edit, feature or delete</ButtonLink>}>
         <div className="flex gap-4">
           {l.photo && (
             // Signed storage URL from the admin API: next/image can't optimise it.
@@ -173,6 +176,7 @@ function Detail({ l, reload }: { l: Listing; reload: () => void }) {
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               <Pill tone={listingStatusTone(l.status.toUpperCase())}>{LISTING_STATUS[l.status.toUpperCase()] ?? sentence(l.status)}</Pill>
+              {l.featuredUntil && <Pill tone="amber">Featured until {dateIN(l.featuredUntil)}</Pill>}
               {l.adminBlocked && <Pill tone="red">Blocked by EasyStay</Pill>}
               {l.safety.hidden && <Pill tone="red">Hidden on the website</Pill>}
               {l.safety.ownerKycVerified && (
@@ -196,14 +200,21 @@ function Detail({ l, reload }: { l: Listing; reload: () => void }) {
             </Link>
             {l.addedByTeam && <span className="block text-muted-2">Added by the team. The owner has no account yet.</span>}
             {l.ownerEmail && <span className="block truncate text-muted-2">{l.ownerEmail}</span>}
-            <span className="mt-1 block">
+            <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
               <CopyId id={l.ownerId} />
+              <Link href={`/listings?owner=${encodeURIComponent(l.ownerId)}`} className="font-semibold">All their listings</Link>
             </span>
           </dd>
-          <dt className="text-muted-2">Change</dt>
-          <dd>
-            <Link href={`/listings/${encodeURIComponent(l.id)}`} className="font-bold">Edit, pause or delete this listing</Link>
-          </dd>
+          {l.buildingId && (
+            <>
+              <dt className="text-muted-2">Property</dt>
+              <dd>
+                <Link href={l.addedByTeam ? `/field/buildings/${encodeURIComponent(l.buildingId)}` : `/buildings/${encodeURIComponent(l.buildingId)}`} className="font-semibold">
+                  Open the property this room belongs to
+                </Link>
+              </dd>
+            </>
+          )}
           <dt className="text-muted-2">NOCs</dt>
           <dd>
             <ul className="space-y-0.5">
@@ -350,6 +361,7 @@ function Results() {
           </Field>
           <Field label="Owner id">
             <input
+              key={filters.owner}
               className={`${field} font-mono`}
               defaultValue={filters.owner}
               onBlur={(e) => set("owner", e.target.value.trim())}
@@ -372,7 +384,14 @@ function Results() {
       {loading && !data ? (
         <ListSkeleton rows={2} />
       ) : data?.items.length === 0 ? (
-        <EmptyState title="No listings match">Try another city or status, or clear the filters.</EmptyState>
+        <>
+          <EmptyState title="No listings match">Try another city or status, or clear the filters.</EmptyState>
+          {qs.size > 0 && (
+            <p className="mt-3 text-center">
+              <Button size="sm" variant="neutral" onClick={() => router.replace("/listings", { scroll: false })}>Clear filters</Button>
+            </p>
+          )}
+        </>
       ) : (
         <section className="admin-card overflow-hidden rounded-2xl">
           <CardHead
@@ -407,7 +426,7 @@ function Results() {
                     <td className="px-4 py-2.5">
                       {/* The link's ::after covers the row, so the whole row opens the listing. */}
                       <Link
-                        href={`/listings?id=${encodeURIComponent(l.id)}`}
+                        href={`/listings?${new URLSearchParams([...qs, ["id", l.id]])}`}
                         className="font-bold text-ink no-underline outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand"
                       >
                         {l.name}
@@ -443,22 +462,25 @@ function Listings() {
   const sp = useSearchParams();
   const id = sp.get("id");
   const { data, error, loading, reload } = useAdminGet<Listing>(id ? `/properties/${encodeURIComponent(id)}` : null);
+  // The list's filters ride along in the address, so going back shows the same list.
+  const list = new URLSearchParams(sp);
+  list.delete("id");
   return (
     <>
       <PageHeader
         title="Listings"
-        description="Find any listing to block it, score it or record a visit."
+        description="Find any listing to edit, pause, feature, block or delete it, score it or record a visit."
       />
       {!id ? (
         <Results />
       ) : (
         <>
-          <Link href="/listings" className="mb-3 inline-flex items-center gap-1 text-sm font-semibold">
+          <Link href={list.size ? `/listings?${list}` : "/listings"} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold">
             <ArrowLeft className="size-4" aria-hidden />
-            All listings
+            {list.size ? "Back to the filtered list" : "All listings"}
           </Link>
-          {error && <ErrorCallout>Couldn’t open that listing: {error}</ErrorCallout>}
-          {loading && !data ? <ListSkeleton rows={2} /> : data && <Detail key={data.id + data.safety.updatedAt} l={data} reload={reload} />}
+          {error && <ErrorCallout onRetry={() => void reload()}>Couldn’t open that listing: {error}</ErrorCallout>}
+          {loading && !data ? <ListSkeleton rows={2} /> : data && <Detail key={data.id} l={data} reload={reload} />}
         </>
       )}
     </>

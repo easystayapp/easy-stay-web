@@ -20,7 +20,7 @@ export async function isSuperAdmin(repos: Repositories, auth: AuthUser): Promise
 
 export async function requireSuperAdmin(repos: Repositories, auth: AuthUser) {
   await requireAdmin(repos, auth);
-  if (!(await isSuperAdmin(repos, auth))) throw new DomainError("forbidden", "Only a super admin can change the admin team.");
+  if (!(await isSuperAdmin(repos, auth))) throw new DomainError("forbidden", "Only a super admin can do this.");
 }
 
 export async function listAdminTeam(repos: Repositories, auth: AuthUser): Promise<AdminTeam> {

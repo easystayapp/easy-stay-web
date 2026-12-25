@@ -67,7 +67,7 @@ function OwnerPanel({ d, now }: { d: Detail; now: number }) {
     <Panel icon={UserRound} title="Owner and caretakers">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <Link href={`/users?uid=${encodeURIComponent(b.ownerId)}`} className="font-bold text-ink">{b.ownerName || "No name"}</Link>
+          <Link href={b.ownerId.startsWith("fo_") ? `/field/owners/${encodeURIComponent(b.ownerId)}` : `/users?uid=${encodeURIComponent(b.ownerId)}`} className="font-bold text-ink">{b.ownerName || "No name"}</Link>
           <p className="text-sm text-muted-2">
             {b.ownerPhone ? <a href={tel(b.ownerPhone)} className="font-semibold">{formatPhone(b.ownerPhone)}</a> : "No phone"}
             {" · "}
@@ -139,7 +139,12 @@ function Rooms({ d }: { d: Detail }) {
                         <p className="font-bold">{r.name}</p>
                         <p className="text-xs text-muted-2">{UNIT_TYPE_LABEL[r.type] ?? r.type} · {rupees(r.rent)}{r.type === "PG_HOSTEL" ? " a bed" : ""}</p>
                       </div>
-                      {listing && (listing.adminBlocked ? <Pill tone="red">Blocked</Pill> : <Pill tone={listingStatusTone(listing.status)}>{LISTING_STATUS[listing.status] ?? listing.status}</Pill>)}
+                      {listing && (
+                        <Link href={`/listings?id=${encodeURIComponent(listing.id)}`} title="Open this room’s listing" className="shrink-0 no-underline">
+                          {listing.adminBlocked ? <Pill tone="red">Blocked</Pill> : <Pill tone={listingStatusTone(listing.status)}>{LISTING_STATUS[listing.status] ?? listing.status}</Pill>}
+                          <span className="sr-only"> listing: open it</span>
+                        </Link>
+                      )}
                     </div>
                     <ul className="grid grid-cols-2 gap-1.5">
                       {r.spaces.map((s) => <Space key={s.key} s={s} />)}
@@ -175,7 +180,14 @@ function Tenants({ d }: { d: Detail }) {
       <CardHead
         icon={UserRound}
         title={`Tenants staying (${d.tenants.length})`}
-        right={d.pastTenants > 0 ? <span className="text-xs text-muted-2 tabular-nums">{d.pastTenants} moved out</span> : undefined}
+        right={
+          <span className="flex items-center gap-3 text-xs">
+            {d.pastTenants > 0 && <span className="text-muted-2 tabular-nums">{d.pastTenants} moved out</span>}
+            <Link href={d.building.ownerId.startsWith("fo_") ? `/field/buildings/${encodeURIComponent(d.building.id)}` : `/buildings/${encodeURIComponent(d.building.id)}/edit`} className="text-sm font-bold">
+              Edit tenants
+            </Link>
+          </span>
+        }
       />
       {d.tenants.length === 0 ? (
         <p className="px-5 py-4 text-sm text-muted-2">No one is staying here right now.</p>
@@ -356,7 +368,11 @@ export default function Page() {
         }
         actions={
           <span className="flex flex-wrap items-center gap-3">
-            <Link href={`/buildings/${encodeURIComponent(b.id)}/edit`} className="text-sm font-bold">Edit rooms and tenants</Link>
+            {b.ownerId.startsWith("fo_") ? (
+              <Link href={`/field/buildings/${encodeURIComponent(b.id)}`} className="text-sm font-bold">Edit under Add properties</Link>
+            ) : (
+              <Link href={`/buildings/${encodeURIComponent(b.id)}/edit`} className="text-sm font-bold">Edit rooms and tenants</Link>
+            )}
             <CopyId id={b.id} />
           </span>
         }
@@ -372,7 +388,7 @@ export default function Page() {
           <OwnerPanel d={d} now={now} />
           <Listings d={d} reload={() => void reload()} />
           <p className="px-1 text-xs text-muted-2">
-            Added {dateIN(b.createdAt)}. Rooms, tenants, rent and complaints are the owner’s records; only they and their caretakers change them. <Link href={`/audit?target=${encodeURIComponent(b.id)}`}>Actions on this property</Link>
+            Added {dateIN(b.createdAt)}. Rooms, tenants and rent are the owner’s records: a super admin can correct them under “Edit rooms and tenants”, and every change is logged. <Link href={`/audit?target=${encodeURIComponent(b.id)}`}>Actions on this property</Link>
           </p>
         </div>
       </div>

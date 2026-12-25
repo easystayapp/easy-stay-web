@@ -83,6 +83,20 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
               <CommandPrimitive.Empty className="px-4 py-8 text-center text-sm text-muted-2">
                 Nothing matches. Try an email, a phone number or an id.
               </CommandPrimitive.Empty>
+              {SECTIONS.map((s) => (
+                <CommandPrimitive.Group key={s.title ?? "home"} heading={s.title ?? "Pages"} className={groupClass}>
+                  {s.items.map(({ href, label, icon: Icon, keywords }) => (
+                    <CommandPrimitive.Item key={href} value={label} keywords={[href.slice(1), ...(keywords ?? [])]} onSelect={() => go(href)} className={itemClass}>
+                      <Icon className="size-4 shrink-0 text-muted-2" aria-hidden />
+                      <span className="flex-1">{label}</span>
+                      {badges[href] && (
+                        <span className={`rounded-full px-1.5 text-[11px] font-bold tabular-nums ${badges[href]!.urgent ? "bg-brand text-white" : "bg-blush text-brand-dark"}`}>
+                          {badges[href]!.text} waiting
+                        </span>
+                      )}
+                    </CommandPrimitive.Item>
+                  ))}
+              {/* After the pages: typing “faq” or “payments” should open that page on Enter, not a user search. */}
               {lookups.length > 0 && (
                 <CommandPrimitive.Group heading="Look up" className={groupClass}>
                   {lookups.map((l) => (
@@ -94,19 +108,6 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                   ))}
                 </CommandPrimitive.Group>
               )}
-              {SECTIONS.map((s) => (
-                <CommandPrimitive.Group key={s.title ?? "home"} heading={s.title ?? "Pages"} className={groupClass}>
-                  {s.items.map(({ href, label, icon: Icon }) => (
-                    <CommandPrimitive.Item key={href} value={label} keywords={[href.slice(1)]} onSelect={() => go(href)} className={itemClass}>
-                      <Icon className="size-4 shrink-0 text-muted-2" aria-hidden />
-                      <span className="flex-1">{label}</span>
-                      {badges[href] && (
-                        <span className={`rounded-full px-1.5 text-[11px] font-bold tabular-nums ${badges[href]!.urgent ? "bg-brand text-white" : "bg-blush text-brand-dark"}`}>
-                          {badges[href]!.text} waiting
-                        </span>
-                      )}
-                    </CommandPrimitive.Item>
-                  ))}
                 </CommandPrimitive.Group>
               ))}
               <CommandPrimitive.Group heading="Account" className={groupClass}>

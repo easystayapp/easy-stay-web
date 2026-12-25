@@ -280,6 +280,7 @@ function MiniTrend({
         <div
           ref={box}
           tabIndex={0}
+          role="group"
           aria-label={`${label} each ${bucket}. Use the left and right arrow keys to read each ${bucket}.`}
           className="relative rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
           style={{ height: HEIGHT }}

@@ -331,6 +331,16 @@ export function createFirestoreRepositories(): Repositories {
         const snap = await reviews.where("userId", "==", userId).get();
         return snap.docs.map((d) => ratingIn(d.id, d.data())).filter((r): r is Rating => !!r);
       },
+      async listRecent(limit) {
+        const snap = await reviews.orderBy("updatedAt", "desc").limit(limit).get();
+        return snap.docs.map((d) => ratingIn(d.id, d.data())).filter((r): r is Rating => !!r);
+      },
+      async delete(propertyId, userId) {
+        const ref = reviews.doc(reviewId(propertyId, userId));
+        if (!(await ref.get()).exists) return false;
+        await ref.delete();
+        return true;
+      },
     },
 
     contacts: {

@@ -1,9 +1,11 @@
 "use client";
 
 import { History } from "lucide-react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { useAdmin } from "@/components/admin/admin-shell";
+import { Button } from "@/components/ui/button";
 import { CardHead, CopyId, EmptyState, ErrorCallout, Field, ListSkeleton, PageHeader, field, useAdminGet } from "@/components/admin/ui";
 import type { AuditEntry } from "@/lib/domain/ops";
 import { upperMeridiem } from "@/lib/domain/format";
@@ -46,6 +48,80 @@ const ACTION: Record<string, string> = {
   "listing.block": "Blocked a listing",
   "listing.unblock": "Unblocked a listing",
   "building.block": "Blocked a property’s listings",
+  "admin.add": "Added an admin",
+  "admin.remove": "Removed an admin",
+  "user.edit": "Edited an account",
+  "user.delete": "Deleted an account",
+  "listing.edit": "Edited a listing",
+  "listing.delete": "Deleted a listing",
+  "listing.pause": "Paused a listing",
+  "listing.resume": "Resumed a listing",
+  "listing.mark_rented": "Marked a listing rented",
+  "listing.repost": "Reposted a listing",
+  "listing.feature": "Featured a listing",
+  "listing.unfeature": "Stopped featuring a listing",
+  "listing.verified": "Changed a listing’s verified tick",
+  "review.delete": "Deleted a review",
+  "visit.delete": "Deleted a visit request",
+  "case.delete": "Deleted a case",
+  "report.delete": "Deleted reports",
+  "verification.delete": "Deleted a verification submission",
+  "owner_request.delete": "Deleted an owner request",
+  "plan_request.delete": "Deleted a plan request",
+  "city.add": "Added a city",
+  "city.edit": "Edited a city",
+  "city.default": "Changed the default city",
+  "city.delete": "Deleted a city",
+  "page.edit": "Edited a site page",
+  "home.edit": "Edited the home page",
+  "welcome.edit": "Edited the welcome cards",
+  "legal.edit": "Edited the legal pages’ details",
+  "greetings.edit": "Edited the WhatsApp messages",
+  "field_owner.create": "Added an owner (team)",
+  "field_owner.update": "Edited a team-added owner",
+  "field_owner.delete": "Removed a team-added owner",
+  "field_owner.claim_link": "Made a hand-over link",
+  "field_owner.claim_cancel": "Cancelled a hand-over link",
+  "field_building.create": "Registered a property (team)",
+  "field_building.update": "Edited a team-added property",
+  "field_building.delete": "Deleted a team-added property",
+  "field_building.repost": "Reposted a team-added property’s rooms",
+  "field_building.verified": "Changed a team-added property’s verified tick",
+  "field_floor.delete": "Deleted a floor (team)",
+  "field_rooms.add": "Added rooms (team)",
+  "field_room.update": "Edited a room (team)",
+  "field_room.delete": "Deleted a room (team)",
+  "field_listing.create": "Added a listing (team)",
+  "field_listing.update": "Edited a team-added listing",
+  "field_listing.delete": "Deleted a team-added listing",
+  "owner_building.edit": "Edited an owner’s property",
+  "owner_building.delete": "Deleted an owner’s property",
+  "owner_rooms.add": "Added rooms to an owner’s property",
+  "owner_room.edit": "Edited an owner’s room",
+  "owner_room.delete": "Deleted an owner’s room",
+  "owner_room.offer": "Put an owner’s room online",
+  "owner_room.withdraw": "Took an owner’s room offline",
+  "owner_room.repost": "Reposted an owner’s room",
+  "owner_tenant.add": "Added a tenant for an owner",
+  "owner_tenant.edit": "Edited an owner’s tenant",
+  "owner_tenant.move_out": "Recorded a move-out for an owner",
+  "owner_tenant.delete": "Deleted an owner’s tenant record",
+};
+/** An action not named above still reads as words: "field_listing.pause" → "Field listing: pause". */
+const actionText = (a: string) => ACTION[a] ?? a.replace(/[._]/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+/** Where the thing an entry is about can be opened, by its kind. */
+const TARGET: Record<string, (id: string) => [href: string, label: string]> = {
+  user: (id) => [`/users?uid=${encodeURIComponent(id)}`, "Open the person"],
+  property: (id) => [`/listings?id=${encodeURIComponent(id)}`, "Open the listing"],
+  building: (id) => [`/buildings/${encodeURIComponent(id)}`, "Open the property"],
+  fieldOwner: (id) => [`/field/owners/${encodeURIComponent(id)}`, "Open the owner"],
+  city: () => ["/cities", "Cities"],
+  plan: () => ["/plans", "Plans"],
+  plan_feature: () => ["/plan-features", "Plan features"],
+  planPayment: () => ["/revenue", "Payments"],
+  content: (id) => [id.startsWith("home") || id === "welcome" ? "/home-page" : "/content", "Open the editor"],
+  page: () => ["/content", "Open the editor"],
 };
 
 const when = (ms: number) =>
@@ -95,7 +171,12 @@ function Audit() {
     const t = setTimeout(() => setTarget(input.trim()), 300);
     return () => clearTimeout(t);
   }, [input]);
-  const { data, error, loading } = useAdminGet<{ items: AuditEntry[] }>(`/audit${target ? `?targetId=${encodeURIComponent(target)}` : ""}`);
+  // Older pages are reached one at a time; the cursors passed are kept so "Newer" can go back.
+  const [cursors, setCursors] = useState<{ target: string; after: number[] }>({ target, after: [] });
+  const after = cursors.target === target ? cursors.after : [];
+  const at = after.at(-1);
+  const query = new URLSearchParams({ ...(target ? { targetId: target } : {}), ...(at ? { after: String(at) } : {}) }).toString();
+  const { data, error, loading } = useAdminGet<{ items: AuditEntry[]; next: number | null }>(`/audit${query ? `?${query}` : ""}`);
 
   return (
     <>
@@ -121,9 +202,12 @@ function Audit() {
                 </time>
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-semibold">{ACTION[a.action] ?? a.action}</span>
+                    <span className="font-semibold">{actionText(a.action)}</span>
+                    {TARGET[a.targetType] && <Link href={TARGET[a.targetType](a.targetId)[0]} className="text-xs font-bold">{TARGET[a.targetType](a.targetId)[1]}</Link>}
                     <CopyId id={a.targetId} />
-                    <span className="text-xs text-muted-2">by {a.actorId === me.uid ? "you" : <CopyId id={a.actorId} />}</span>
+                    <span className="text-xs text-muted-2">
+                      by {a.actorId === me.uid ? "you" : <Link href={`/users?uid=${encodeURIComponent(a.actorId)}`} className="font-semibold">another admin</Link>}
+                    </span>
                   </p>
                   <Change before={a.before} after={a.after} />
                   {a.note && <p className="mt-1 text-muted-2">“{a.note}”</p>}
@@ -131,6 +215,13 @@ function Audit() {
               </li>
             ))}
           </ol>
+          {(after.length > 0 || data?.next) && (
+            <p className="flex items-center justify-between gap-3 border-t border-ink/[0.07] px-5 py-3">
+              <Button size="sm" variant="neutral" disabled={after.length === 0} onClick={() => setCursors({ target, after: after.slice(0, -1) })}>Newer</Button>
+              <span className="text-xs text-muted-2">50 at a time</span>
+              <Button size="sm" variant="neutral" disabled={!data?.next} onClick={() => data?.next && setCursors({ target, after: [...after, data.next] })}>Older</Button>
+            </p>
+          )}
         </section>
       )}
     </>

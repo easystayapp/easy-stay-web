@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, ChevronLeft, ChevronRight, Copy, type LucideIcon } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -79,18 +80,44 @@ export function PageHeader({
   );
 }
 
-/** A labelled form control. The label wraps the control, so clicking it focuses the input. */
-export const Field = ({ label, hint, optional, children, className = "" }: { label: string; hint?: string; optional?: boolean; children: React.ReactNode; className?: string }) => (
+/**
+ * A labelled form control. The label wraps the control, so clicking it focuses the input.
+ * `error`: what is wrong with this field, shown under it in place of the hint.
+ */
+export const Field = ({ label, hint, optional, error, children, className = "" }: { label: string; hint?: string; optional?: boolean; error?: string | null | false; children: React.ReactNode; className?: string }) => (
   <label className={`block ${className}`}>
     <span className="mb-1 block text-xs font-bold text-ink">{label}{optional && <span className="font-medium text-muted-2"> (optional)</span>}</span>
     {children}
-    {hint && <span className="mt-1 block text-xs text-muted-2">{hint}</span>}
+    {error ? <span role="alert" className="mt-1 block text-xs font-semibold text-brand-dark">{error}</span> : hint && <span className="mt-1 block text-xs text-muted-2">{hint}</span>}
   </label>
 );
 
 /** A load failure: what happened, in the interface's voice. */
-export const ErrorCallout = ({ children }: { children: React.ReactNode }) => (
-  <p role="alert" className="mb-4 rounded-2xl border border-blush-line/70 bg-blush/80 px-4 py-3 text-sm font-semibold text-brand-dark backdrop-blur-md">{children}</p>
+export const ErrorCallout = ({ children, onRetry }: { children: React.ReactNode; onRetry?: () => void }) => (
+  <p role="alert" className="mb-4 rounded-2xl border border-blush-line/70 bg-blush/80 px-4 py-3 text-sm font-semibold text-brand-dark backdrop-blur-md">
+    {children}
+    {onRetry && (
+      <button type="button" onClick={onRetry} className="ml-2 font-bold underline underline-offset-2">
+        Try again
+      </button>
+    )}
+  </p>
+);
+
+/**
+ * What just happened, said at the top of a list whose row has gone with the action (a request
+ * approved, a record deleted): the row's own note leaves the screen with it.
+ */
+export const Flash = ({ children }: { children?: React.ReactNode }) =>
+  children ? (
+    <p role="status" className="mb-4 rounded-2xl border border-ok/20 bg-ok-bg px-4 py-3 text-sm font-semibold text-ok">
+      {children}
+    </p>
+  ) : null;
+
+/** Something the team should know that is not a failure (a standing gap, a limit). Not announced as an alert. */
+export const Notice = ({ children }: { children: React.ReactNode }) => (
+  <p className="mb-4 rounded-2xl border border-warn/25 bg-warn-bg px-4 py-3 text-sm font-semibold text-warn">{children}</p>
 );
 
 /** What an empty list means and what to do next. */
@@ -135,25 +162,33 @@ export function CopyId({ id }: { id: string }) {
  */
 export function ConfirmButton({ children, confirmText, onConfirm, disabled, size = "sm" }: { children: React.ReactNode; confirmText: string; onConfirm: () => void; disabled?: boolean; size?: "sm" | "xs" }) {
   const [armed, setArmed] = useState(false);
+  const wrap = useRef<HTMLSpanElement>(null);
+  const wasArmed = useRef(false);
   useEffect(() => {
+    // Disarming swaps the buttons: put the keyboard back on the one that is left, not on <body>.
+    if (!armed && wasArmed.current && document.activeElement === document.body) wrap.current?.querySelector("button")?.focus();
+    wasArmed.current = armed;
     if (!armed) return;
     const t = setTimeout(() => setArmed(false), 5000);
     return () => clearTimeout(t);
   }, [armed]);
-  if (!armed) {
-    // In a table row the delete sits beside the row's main action, which is tinted: keep it an outline so the two don't read alike.
-    return size === "xs" ? (
-      <Button size="xs" variant="neutral" className="text-destructive hover:border-destructive/40 hover:text-destructive" disabled={disabled} onClick={() => setArmed(true)}>{children}</Button>
-    ) : (
-      <Button size={size} variant="destructive" disabled={disabled} onClick={() => setArmed(true)}>{children}</Button>
-    );
-  }
   return (
-    <span className="inline-flex items-center gap-1">
-      <Button size={size} className="bg-destructive text-white hover:bg-destructive/90 hover:text-white" disabled={disabled} autoFocus onClick={() => { setArmed(false); onConfirm(); }}>
-        {confirmText}
-      </Button>
-      <Button size={size} variant="ghost" onClick={() => setArmed(false)}>Cancel</Button>
+    <span ref={wrap} className="inline-flex items-center gap-1">
+      {!armed ? (
+        // In a table row the delete sits beside the row's main action, which is tinted: keep it an outline so the two don't read alike.
+        size === "xs" ? (
+          <Button size="xs" variant="neutral" className="text-destructive hover:border-destructive/40 hover:text-destructive" disabled={disabled} onClick={() => setArmed(true)}>{children}</Button>
+        ) : (
+          <Button size={size} variant="destructive" disabled={disabled} onClick={() => setArmed(true)}>{children}</Button>
+        )
+      ) : (
+        <>
+          <Button size={size} className="bg-destructive text-white hover:bg-destructive/90 hover:text-white" disabled={disabled} autoFocus onClick={() => { setArmed(false); onConfirm(); }}>
+            {confirmText}
+          </Button>
+          <Button size={size} variant="ghost" onClick={() => setArmed(false)}>Cancel</Button>
+        </>
+      )}
     </span>
   );
 }
@@ -361,4 +396,44 @@ export function Pager({ page, pages, size, total, setPage }: { page: number; pag
       </span>
     </nav>
   );
+}
+
+/**
+ * A filter kept in the address (?key=value), so Back and a shared link bring the same view back.
+ * `fallback` is the value that leaves the address clean.
+ */
+export function useUrlParam<T extends string = string>(key: string, fallback: T): [T, (v: T) => void] {
+  const sp = useSearchParams();
+  const router = useRouter();
+  const path = usePathname();
+  const value = (sp.get(key) as T | null) ?? fallback;
+  const set = (v: T) => {
+    const next = new URLSearchParams(sp);
+    if (v === fallback || v === "") next.delete(key);
+    else next.set(key, v);
+    const qs = next.toString();
+    router.replace(qs ? `${path}?${qs}` : path, { scroll: false });
+  };
+  return [value, set];
+}
+
+/**
+ * Several filters kept in the address at once: `set` takes a patch, so two filters can change in
+ * one go. `defaults` gives each key's value when it is absent; pass the same object every render.
+ */
+export function useUrlState<T extends Record<string, string>>(defaults: T): [T, (patch: Partial<T>) => void] {
+  const sp = useSearchParams();
+  const router = useRouter();
+  const path = usePathname();
+  const values = Object.fromEntries(Object.keys(defaults).map((k) => [k, sp.get(k) ?? defaults[k]])) as T;
+  const set = (patch: Partial<T>) => {
+    const next = new URLSearchParams(sp);
+    for (const [k, v] of Object.entries(patch) as [string, string][]) {
+      if (v === defaults[k] || v === "") next.delete(k);
+      else next.set(k, v);
+    }
+    const qs = next.toString();
+    router.replace(qs ? `${path}?${qs}` : path, { scroll: false });
+  };
+  return [values, set];
 }

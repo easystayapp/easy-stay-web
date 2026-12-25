@@ -2,12 +2,14 @@
 
 import { MapPinned, Pencil, Plus } from "lucide-react";
 import { useState } from "react";
-import { CardHead, ConfirmButton, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, Pill, field, useAction, useAdminGet } from "@/components/admin/ui";
+import { EmptyState, CardHead, ConfirmButton, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, Pill, field, useAction, useAdminGet } from "@/components/admin/ui";
 import { RowButtons, Table, td } from "@/components/manage/ui";
 import { Button } from "@/components/ui/button";
 import { AdminApiError, adminFetch } from "@/lib/client/admin-api";
 import type { AdminCities, AdminCity } from "@/types/api";
 
+/** Brings the form into view when it opens (once per open: the function never changes, so React calls it only on mount). */
+const reveal = (el: HTMLDivElement | null) => el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 const lines = (s: string) => s.split(/[\n,]/).map((x) => x.trim()).filter(Boolean);
 
 /** Adds a city or edits one. Localities are typed one per line. */
@@ -43,19 +45,19 @@ function CityForm({ city, onSaved, onCancel }: { city: AdminCity | null; onSaved
       }}
     >
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Field label="City" hint="The short name shown on the site.">
-          <input className={field} maxLength={40} value={label} onChange={(e) => setLabel(e.target.value)} aria-invalid={bad("label")} />
+        <Field label="City" hint="The short name shown on the site." error={problems.label && act.error}>
+          <input autoFocus className={field} maxLength={40} value={label} onChange={(e) => setLabel(e.target.value)} aria-invalid={bad("label")} />
         </Field>
         <Field label="Full name" optional={!city} hint={city ? "Saved on its listings, so it can’t change." : "If longer than the short name, e.g. a metropolitan region."}>
           <input className={field} maxLength={80} value={name} disabled={!!city} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label="State">
+        <Field label="State" error={problems.state && act.error}>
           <input className={field} maxLength={40} value={state} onChange={(e) => setState(e.target.value)} aria-invalid={bad("state")} />
         </Field>
         <Field label="Position" optional hint="Lower numbers come first.">
           <input className={field} type="number" inputMode="numeric" min={0} max={999} value={order} onChange={(e) => setOrder(e.target.value)} />
         </Field>
-        <Field label="Localities" hint={`One per line. ${count} now. Owners choose from these when listing.`} className="sm:col-span-2">
+        <Field label="Localities" hint={`One per line. ${count} now. Owners choose from these when listing.`} error={problems.localities && act.error} className="sm:col-span-2">
           <textarea className={`${field} h-56 resize-y py-2`} value={localities} onChange={(e) => setLocalities(e.target.value)} aria-invalid={bad("localities")} />
         </Field>
         <Field label="Popular localities" optional hint="Up to 12, one per line, from the list beside. Shown first as quick choices." className="sm:col-span-2">
@@ -95,7 +97,9 @@ export default function Cities() {
         actions={<Button size="sm" onClick={() => setEditing("new")}><Plus aria-hidden /> Add city</Button>}
       />
       {error && <ErrorCallout>Couldn’t load the cities: {error}</ErrorCallout>}
+      {data && data.items.length === 0 && !editing && <EmptyState title="No cities yet">Add the first city EasyStay works in, with the localities owners choose from.</EmptyState>}
       {editing && (editing === "new" || open) && (
+        <div ref={reveal} key={editing} className="scroll-mt-24">
         <Panel icon={editing === "new" ? Plus : Pencil} title={editing === "new" ? "Add a city" : `Edit ${open!.label}`}>
           <CityForm
             key={editing}
@@ -107,6 +111,7 @@ export default function Cities() {
             }}
           />
         </Panel>
+        </div>
       )}
       {loading && !data ? (
         <ListSkeleton rows={3} />

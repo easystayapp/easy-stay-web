@@ -59,7 +59,7 @@ export async function decideOwnerRequest(repos: Repositories, auth: AuthUser, ui
       decision === "allow"
         ? "This person can already ask."
         : decision === "stop"
-          ? "Only someone waiting for approval or turned down can be stopped."
+          ? "Only someone waiting for approval or rejected can be stopped."
           : "This request is no longer waiting. Someone may have handled it already.",
     );
   }
