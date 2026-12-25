@@ -37,6 +37,30 @@ export function HealthPill({ score, className }: { score: number; className?: st
   );
 }
 
+/**
+ * The green tick beside a listing's name: the EasyStay team confirmed the place is real, on a
+ * visit or a call with the owner.
+ */
+export function VerifiedTick({ className, label = "Verified by EasyStay" }: { className?: string; label?: string }) {
+  return (
+    <span title={label} className="inline-flex shrink-0 align-[-0.15em]">
+      {/* Filled green with the check stroked in white. */}
+      <BadgeCheck aria-hidden className={cx("size-[1.05em] fill-emerald-600 text-white", className)} />
+      <span className="sr-only"> {label}</span>
+    </span>
+  );
+}
+
+/** "Verified by EasyStay" spelled out, for the listing's page. */
+export function VerifiedPill({ className }: { className?: string }) {
+  return (
+    <span className={cx("inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[11px] font-extrabold text-emerald-700", className)}>
+      <BadgeCheck aria-hidden className="size-3.5 fill-emerald-600 text-white" />
+      Verified by EasyStay
+    </span>
+  );
+}
+
 export function WomenFirstPill({ className }: { className?: string }) {
   return (
     <span className={cx("inline-flex items-center gap-1 rounded-md bg-tag-bg px-1.5 py-0.5 text-[11px] font-extrabold text-tag-dark", className)}>
@@ -120,6 +144,7 @@ export function SafetySection({ safety }: { safety: SafetyBadge | null }) {
   const nothing =
     !safety ||
     (safety.healthScore == null &&
+      !safety.verified &&
       !safety.ownerKycVerified &&
       !safety.photosVerified &&
       !safety.womenFirst.verified &&
@@ -166,6 +191,16 @@ export function SafetySection({ safety }: { safety: SafetyBadge | null }) {
                 </li>
               );
             })}
+            <li className="flex items-center gap-3 py-2.5">
+              <ShieldCheck aria-hidden className="size-4 text-brand" />
+              <span className="flex flex-1 items-center gap-1 text-sm font-semibold">
+                Checked by the EasyStay team
+                <InfoTip label="What the green tick means">Our team visited this place or confirmed it with the owner on a call. Still see the room yourself before you pay.</InfoTip>
+              </span>
+              <span className={cx("text-[13px] font-bold", safety.verified ? "text-emerald-700" : "text-muted-foreground")}>
+                {safety.verified ? "Verified" : "Not yet"}
+              </span>
+            </li>
             <li className="flex items-center gap-3 py-2.5">
               <BadgeCheck aria-hidden className="size-4 text-brand" />
               <span className="flex-1 text-sm font-semibold">Owner identity (KYC)</span>

@@ -1,5 +1,6 @@
 "use client";
 
+import type { UploadTicket, UploadedPhoto } from "@/types/api";
 import { firebaseAuth } from "./firebase";
 
 export class AdminApiError extends Error {
@@ -22,6 +23,28 @@ export async function adminFetch<T>(path: string, init?: { method?: string; body
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new AdminApiError(res.status, data?.error?.message ?? "Request failed.", data?.error?.details ?? null);
   return data as T;
+}
+
+/**
+ * Uploads a listing photo for an owner the team added: straight to storage when it issues upload
+ * URLs, else through the admin API.
+ */
+export async function adminUploadPhoto(ownerId: string, file: File): Promise<UploadedPhoto> {
+  const ticket = await adminFetch<UploadTicket>("/field/uploads/presign", { method: "POST", body: { ownerId, contentType: file.type, size: file.size } });
+  if (ticket.mode === "direct") {
+    const res = await fetch(ticket.uploadUrl, { method: ticket.method, headers: ticket.headers, body: file }).catch(() => null);
+    if (!res?.ok) throw new AdminApiError(res?.status ?? 0, "Photo upload failed. Check your connection and try again.");
+    return { url: ticket.url, path: ticket.path };
+  }
+  const user = firebaseAuth().currentUser;
+  if (!user) throw new AdminApiError(401, "Signed out.");
+  const form = new FormData();
+  form.append("file", file);
+  form.append("ownerId", ownerId);
+  const res = await fetch("/api/admin/field/uploads", { method: "POST", headers: { Authorization: `Bearer ${await user.getIdToken()}` }, body: form, cache: "no-store" });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new AdminApiError(res.status, data?.error?.message ?? "Photo upload failed.");
+  return data as UploadedPhoto;
 }
 
 export const ago = (ms: number) => {

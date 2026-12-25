@@ -135,6 +135,11 @@ export function createMemoryRepositories(): Repositories {
       async listByOwner(ownerId) {
         return [...s.properties.values()].filter((p) => p.ownerId === ownerId).map(clone);
       },
+      async transferOwner(fromOwnerId, toOwnerId) {
+        const moved = [...s.properties.values()].filter((p) => p.ownerId === fromOwnerId);
+        for (const p of moved) p.ownerId = toOwnerId;
+        return moved.map((p) => p.id);
+      },
       async findCandidates(f, limit) {
         const city = f.city.trim().toLowerCase();
         return [...s.properties.values()]

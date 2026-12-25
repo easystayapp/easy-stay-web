@@ -2,6 +2,7 @@
 
 import { Bell, BedDouble, Megaphone, Plus, Printer } from "lucide-react";
 import Link from "next/link";
+import { Fragment } from "react";
 import { CardHead, EmptyState, Segmented } from "@/components/admin/ui";
 import { AccountScreen, LoadNote, useLoaded } from "@/components/manage/account";
 import { OwnerOnly } from "@/components/manage/caretaking";
@@ -10,11 +11,13 @@ import { useManage } from "@/components/manage/manage-context";
 import { useView } from "@/components/manage/parts";
 import { Figure } from "@/components/manage/premium-ui";
 import { RowButtons, Table, Toolbar, rupees, td } from "@/components/manage/ui";
+import { CopyLinkButton } from "@/components/manage/website-link";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { PropertyImage } from "@/components/ui/property-image";
 import { useListingActions } from "@/hooks/use-listing-actions";
 import { api } from "@/lib/client/api";
 import { LISTING_DAYS, MIN_RATINGS_TO_SHOW } from "@/lib/domain/catalog";
+import { groupListings } from "@/lib/manage/listing-groups";
 import type { OwnerListing } from "@/types/api";
 
 const FILTERS = ["all", "active", "expired", "rented", "paused", "draft"] as const;
@@ -31,6 +34,14 @@ const timeLeft = (l: OwnerListing) => (l.status === "active" && l.daysLeft != nu
 /** Close enough to the end that it is worth a second look. */
 const endingSoon = (l: OwnerListing) => l.status === "active" && l.daysLeft != null && l.daysLeft <= 3;
 const views = (n: number) => `${n} ${n === 1 ? "view" : "views"}`;
+/** "3 rooms: 2 active · 1 rented": where a property's listed rooms stand. */
+const roomsSummary = (rooms: OwnerListing[]) =>
+  `${rooms.length} ${rooms.length === 1 ? "room" : "rooms"}: ${(["active", "paused", "expired", "rented", "draft"] as const)
+    .flatMap((st) => {
+      const n = rooms.filter((l) => l.status === st).length;
+      return n ? [`${n} ${FILTER_LABEL[st].toLowerCase().replace("drafts", "draft")}`] : [];
+    })
+    .join(" · ")}`;
 const ratingOf = (l: OwnerListing) => (l.rating.count >= MIN_RATINGS_TO_SHOW && l.rating.average != null ? `★ ${l.rating.average.toFixed(1)}` : null);
 
 export default function Listings() {
@@ -45,14 +56,108 @@ export default function Listings() {
 function Body() {
   const listings = useLoaded(api.myListings);
   const actions = useListingActions(() => void listings.reload());
+  const { data: d } = useManage();
   const [filter, setFilter] = useView(FILTERS, "all");
   const data = listings.data;
   if (!data) return <LoadNote loaded={listings} what="your listings" />;
 
-  const shown = filter === "all" ? data.items : data.items.filter((l) => l.status === filter);
   const filters = FILTERS.filter((f) => f !== "draft" || data.counts.draft > 0 || filter === "draft");
   const r = data.reminder;
   const reminded = r && data.items.find((l) => l.id === r.propertyId);
+
+  // One entry per property: a room's listing sits under its property, by the room's name.
+  const all = groupListings(data.items, d);
+  const groups = all.map((g) => ({ ...g, all: g.rows, rows: filter === "all" ? g.rows : g.rows.filter((x) => x.l.status === filter) })).filter((g) => g.rows.length > 0);
+  type Group = (typeof groups)[number];
+
+  /** The property a group of rooms belongs to, and where its rooms stand. */
+  const groupHead = (g: Group) => {
+    const first = g.all[0].l;
+    return (
+      <>
+        <PropertyImage src={first.coverUrl} alt="" seed={g.key} className="size-11 shrink-0 rounded-xl" iconSize={18} />
+        <div className="min-w-0 flex-1 text-sm">
+          <span className="block truncate font-bold text-ink">{g.name}</span>
+          <span className="block truncate text-muted-2">{first.locality}, {first.city} · {roomsSummary(g.all.map((x) => x.l))}</span>
+        </div>
+        <ButtonLink href="/manage/rooms" size="xs" variant="neutral" className="shrink-0" title="Rooms are changed from Rooms & beds">
+          <BedDouble aria-hidden /> Rooms & beds
+        </ButtonLink>
+      </>
+    );
+  };
+
+  /** One listing on a phone; `room` names it when it sits under its property. */
+  const card = (l: OwnerListing, room: string | null) => (
+    <>
+      <div className="flex items-start gap-3">
+        {room === null && <PropertyImage src={l.coverUrl} alt="" seed={l.id} className="size-12 shrink-0 rounded-xl" iconSize={18} />}
+        <div className="min-w-0 flex-1 text-sm">
+          <Link href={`/properties/${l.id}`} className="block truncate font-bold text-ink">{room ?? l.title}</Link>
+          {room === null ? <span className="block truncate text-muted-2">{l.locality}, {l.city}{bedsNote(l)}</span> : bedsNote(l) && <span className="block truncate text-muted-2">{bedsNote(l).slice(3)}</span>}
+        </div>
+        <ListingStatusPill status={l.status} blocked={!!l.adminBlockReason} />
+      </div>
+      {l.adminBlockReason && <p className="mt-2 text-sm font-semibold text-brand-dark">{l.adminBlockReason}</p>}
+      <p className="mt-2 text-sm text-muted-2">
+        <span className="font-semibold text-ink tabular-nums">{rupees(l.rent)}</span>/month ·{" "}
+        {l.status === "draft" ? "Not published yet" : <Link href={`/manage/listings/${l.id}/stats`} className={statsLink}>{views(l.viewCount)}</Link>}
+        {ratingOf(l) && ` · ${ratingOf(l)}`}
+        {timeLeft(l) && <> · <span className={endingSoon(l) ? "font-semibold text-warn" : ""}>{timeLeft(l)}</span></>}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-1.5"><RowActions l={l} actions={actions} grouped={room !== null} /></div>
+    </>
+  );
+
+  /** One listing in the table. */
+  const row = (l: OwnerListing, room: string | null) => (
+    <tr key={l.id}>
+      <td className={`${td("first")} min-w-[14rem]`}>
+        {room === null ? (
+          <div className="flex items-center gap-3">
+            <PropertyImage src={l.coverUrl} alt="" seed={l.id} className="size-11 shrink-0 rounded-xl" iconSize={18} />
+            <div className="min-w-0">
+              <Link href={`/properties/${l.id}`} className="line-clamp-2 max-w-[20rem] font-bold text-ink hover:text-brand-dark">{l.title}</Link>
+              <span className="block text-muted-2">
+                {l.locality}, {l.city}
+                {bedsNote(l)}
+              </span>
+              {l.adminBlockReason && <span className="mt-0.5 block max-w-[24rem] font-semibold text-brand-dark">{l.adminBlockReason}</span>}
+            </div>
+          </div>
+        ) : (
+          // Indented past the property's photo, so the rooms read as its own.
+          <div className="min-w-0 pl-14">
+            <Link href={`/properties/${l.id}`} className="font-bold text-ink hover:text-brand-dark">{room}</Link>
+            {bedsNote(l) && <span className="block text-muted-2">{bedsNote(l).slice(3)}</span>}
+            {l.adminBlockReason && <span className="mt-0.5 block max-w-[24rem] font-semibold text-brand-dark">{l.adminBlockReason}</span>}
+          </div>
+        )}
+      </td>
+      <td className={`${td()} whitespace-nowrap`}>
+        <ListingStatusPill status={l.status} blocked={!!l.adminBlockReason} />
+        {timeLeft(l) && <span className={`mt-1 block text-xs ${endingSoon(l) ? "font-semibold text-warn" : "text-muted-2"}`}>{timeLeft(l)}</span>}
+      </td>
+      <td className={`${td()} whitespace-nowrap`}>
+        <span className="font-semibold tabular-nums">{rupees(l.rent)}</span>
+        <span className="block text-xs text-muted-2">a month</span>
+      </td>
+      <td className={`${td()} whitespace-nowrap`}>
+        {/* Nobody has seen a draft, so it has no figures to open. */}
+        {l.status === "draft" ? (
+          <span className="text-xs text-muted-2">Not published yet</span>
+        ) : (
+          <>
+            <Link href={`/manage/listings/${l.id}/stats`} className={`${statsLink} tabular-nums`} title="See statistics">{views(l.viewCount)}</Link>
+            <span className="mt-1 block text-xs text-muted-2 tabular-nums">{ratingOf(l) ?? "No ratings yet"}</span>
+          </>
+        )}
+      </td>
+      <td className={td("last")}>
+        <RowButtons><RowActions l={l} actions={actions} size="xs" grouped={room !== null} /></RowButtons>
+      </td>
+    </tr>
+  );
 
   return (
     <>
@@ -99,76 +204,45 @@ function Body() {
         </EmptyState>
       ) : (
         <section className="admin-card mb-4 rounded-2xl">
-          <CardHead title={filter === "all" ? "Listings" : `${FILTER_LABEL[filter]} listings`} icon={Megaphone} right={<span className="text-xs text-muted-2">{shown.length}</span>} />
-          {shown.length === 0 ? (
+          <CardHead title={filter === "all" ? "Listings" : `${FILTER_LABEL[filter]} listings`} icon={Megaphone} right={<span className="text-xs text-muted-2">{groups.reduce((n, g) => n + g.rows.length, 0)}</span>} />
+          {groups.length === 0 ? (
             <p className="px-5 py-8 text-center text-sm text-muted-2">No {FILTER_LABEL[filter].toLowerCase()} listings.</p>
           ) : (
             <div className="@container">
               {/* A narrow column: one block per listing, so its actions are in reach without scrolling sideways. */}
               <ul className="divide-y divide-ink/[0.07] @[44rem]:hidden">
-                {shown.map((l) => (
-                  <li key={l.id} className="px-5 py-4">
-                    <div className="flex items-start gap-3">
-                      <PropertyImage src={l.coverUrl} alt="" seed={l.id} className="size-12 shrink-0 rounded-xl" iconSize={18} />
-                      <div className="min-w-0 flex-1 text-sm">
-                        <Link href={`/properties/${l.id}`} className="block truncate font-bold text-ink">{l.title}</Link>
-                        <span className="block truncate text-muted-2">{l.locality}, {l.city}{bedsNote(l)}</span>
-                      </div>
-                      <ListingStatusPill status={l.status} blocked={!!l.adminBlockReason} />
-                    </div>
-                    {l.adminBlockReason && <p className="mt-2 text-sm font-semibold text-brand-dark">{l.adminBlockReason}</p>}
-                    <p className="mt-2 text-sm text-muted-2">
-                      <span className="font-semibold text-ink tabular-nums">{rupees(l.rent)}</span>/month ·{" "}
-                      {l.status === "draft" ? "Not published yet" : <Link href={`/manage/listings/${l.id}/stats`} className={statsLink}>{views(l.viewCount)}</Link>}
-                      {ratingOf(l) && ` · ${ratingOf(l)}`}
-                      {timeLeft(l) && <> · <span className={endingSoon(l) ? "font-semibold text-warn" : ""}>{timeLeft(l)}</span></>}
-                    </p>
-                    <div className="mt-3 flex flex-wrap gap-1.5"><RowActions l={l} actions={actions} /></div>
-                  </li>
-                ))}
+                {groups.map((g) =>
+                  g.name === null ? (
+                    <li key={g.key} className="px-5 py-4">{card(g.rows[0].l, null)}</li>
+                  ) : (
+                    <li key={g.key}>
+                      <div className="flex items-start gap-3 bg-ink/[0.025] px-5 py-3">{groupHead(g)}</div>
+                      <ul className="divide-y divide-ink/[0.07] border-t border-ink/[0.07]">
+                        {g.rows.map(({ l, room }) => (
+                          <li key={l.id} className="py-4 pr-5 pl-8">{card(l, room)}</li>
+                        ))}
+                      </ul>
+                    </li>
+                  ),
+                )}
               </ul>
               {/* Five columns, so the actions stay on screen at laptop width: how long is left sits under the status, the rating under the views. */}
               <div className="hidden @[44rem]:block">
               <Table head={["Listing", "Status", "Rent", "Views", "Actions"]} min="44rem">
-                {shown.map((l) => (
-                  <tr key={l.id}>
-                    <td className={`${td("first")} min-w-[14rem]`}>
-                      <div className="flex items-center gap-3">
-                        <PropertyImage src={l.coverUrl} alt="" seed={l.id} className="size-11 shrink-0 rounded-xl" iconSize={18} />
-                        <div className="min-w-0">
-                          <Link href={`/properties/${l.id}`} className="line-clamp-2 max-w-[20rem] font-bold text-ink hover:text-brand-dark">{l.title}</Link>
-                          <span className="block text-muted-2">
-                            {l.locality}, {l.city}
-                            {bedsNote(l)}
-                          </span>
-                          {l.adminBlockReason && <span className="mt-0.5 block max-w-[24rem] font-semibold text-brand-dark">{l.adminBlockReason}</span>}
-                        </div>
-                      </div>
-                    </td>
-                    <td className={`${td()} whitespace-nowrap`}>
-                      <ListingStatusPill status={l.status} blocked={!!l.adminBlockReason} />
-                      {timeLeft(l) && <span className={`mt-1 block text-xs ${endingSoon(l) ? "font-semibold text-warn" : "text-muted-2"}`}>{timeLeft(l)}</span>}
-                    </td>
-                    <td className={`${td()} whitespace-nowrap`}>
-                      <span className="font-semibold tabular-nums">{rupees(l.rent)}</span>
-                      <span className="block text-xs text-muted-2">a month</span>
-                    </td>
-                    <td className={`${td()} whitespace-nowrap`}>
-                      {/* Nobody has seen a draft, so it has no figures to open. */}
-                      {l.status === "draft" ? (
-                        <span className="text-xs text-muted-2">Not published yet</span>
-                      ) : (
-                        <>
-                          <Link href={`/manage/listings/${l.id}/stats`} className={`${statsLink} tabular-nums`} title="See statistics">{views(l.viewCount)}</Link>
-                          <span className="mt-1 block text-xs text-muted-2 tabular-nums">{ratingOf(l) ?? "No ratings yet"}</span>
-                        </>
-                      )}
-                    </td>
-                    <td className={td("last")}>
-                      <RowButtons><RowActions l={l} actions={actions} size="xs" /></RowButtons>
-                    </td>
-                  </tr>
-                ))}
+                {groups.map((g) =>
+                  g.name === null ? (
+                    row(g.rows[0].l, null)
+                  ) : (
+                    <Fragment key={g.key}>
+                      <tr className="bg-ink/[0.025]">
+                        <td colSpan={5} className="px-5 py-3">
+                          <div className="flex items-center gap-3">{groupHead(g)}</div>
+                        </td>
+                      </tr>
+                      {g.rows.map(({ l, room }) => row(l, room))}
+                    </Fragment>
+                  ),
+                )}
               </Table>
               </div>
             </div>
@@ -181,7 +255,7 @@ function Body() {
 }
 
 /** What the owner may do with a listing from here; a room's listing follows the room instead. */
-function RowActions({ l, actions, size = "sm" }: { l: OwnerListing; actions: ReturnType<typeof useListingActions>; size?: "sm" | "xs" }) {
+function RowActions({ l, actions, size = "sm", grouped = false }: { l: OwnerListing; actions: ReturnType<typeof useListingActions>; size?: "sm" | "xs"; grouped?: boolean }) {
   // A row's one main action is soft in the table and solid in a phone's block; the rest are neutral.
   const main = size === "xs" ? "soft" : "primary";
   // Only a live listing gets one: its QR code would open a page seekers cannot use.
@@ -193,10 +267,14 @@ function RowActions({ l, actions, size = "sm" }: { l: OwnerListing; actions: Ret
   if (l.managedInApp) {
     return (
       <>
-        <ButtonLink href="/manage/rooms" size={size} variant="neutral" title="This listing follows a room: it is changed from Rooms & beds">
-          <BedDouble aria-hidden /> Manage in Rooms & beds
-        </ButtonLink>
+        {/* Under its property, the property's row already links there. */}
+        {!grouped && (
+          <ButtonLink href="/manage/rooms" size={size} variant="neutral" title="This listing follows a room: it is changed from Rooms & beds">
+            <BedDouble aria-hidden /> Manage in Rooms & beds
+          </ButtonLink>
+        )}
         {poster}
+        {l.status === "active" && !l.adminBlockReason && <CopyLinkButton id={l.id} size={size} />}
       </>
     );
   }
@@ -214,7 +292,7 @@ function RowActions({ l, actions, size = "sm" }: { l: OwnerListing; actions: Ret
       </>
     );
   }
-  if (l.status === "active") return <>{edit}{poster}{pause}{rented}</>;
+  if (l.status === "active") return <>{edit}{poster}<CopyLinkButton id={l.id} size={size} />{pause}{rented}</>;
   if (l.status === "paused") {
     return (
       <>

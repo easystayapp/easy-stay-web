@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useSaved } from "@/hooks/use-saved";
 import { PhotoSlider } from "@/components/property/photo-slider";
-import { CardSafetyRow, FreshnessLabel } from "@/components/property/safety-badges";
+import { CardSafetyRow, FreshnessLabel, VerifiedTick } from "@/components/property/safety-badges";
 import { PropertyImage } from "@/components/ui/property-image";
 import { RatingPill, Tag } from "@/components/ui/primitives";
 import { cx } from "@/lib/client/cx";
@@ -101,7 +101,10 @@ export function PropertyCard({ p, imageHeight = "h-[180px]" }: { p: Card; imageH
       {/* Fills the card, so cards in a row are the same height with the price on the same line at the bottom. */}
       <div className="flex flex-1 flex-col gap-1.5 px-4 pt-3.5 pb-4">
         <div className="flex items-start justify-between gap-2">
-          <span title={p.title} className="line-clamp-2 text-base leading-snug font-bold group-hover:text-brand-dark">{p.title}</span>
+          <span title={p.title} className="line-clamp-2 text-base leading-snug font-bold group-hover:text-brand-dark">
+            {p.title}
+            {p.safety?.verified && <> <VerifiedTick /></>}
+          </span>
           <RatingPill average={p.rating.average} count={p.rating.count} />
         </div>
         <span className="flex min-w-0 items-center gap-1 text-[13px] text-muted-foreground">
@@ -131,7 +134,10 @@ export function PropertyRow({ p }: { p: Card }) {
         <Tag className="self-start">
           {PROPERTY_TYPE_SHORT[p.type]} · {GENDER_LABEL[p.availableFor]}
         </Tag>
-        <span className="truncate text-base font-bold">{p.title}</span>
+        <span className="flex min-w-0 items-center gap-1 text-base font-bold">
+          <span className="truncate">{p.title}</span>
+          {p.safety?.verified && <VerifiedTick />}
+        </span>
         <span className="text-[13px] text-muted-foreground">
           {p.locality}, {p.city}
         </span>

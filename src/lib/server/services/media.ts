@@ -11,9 +11,9 @@ export const PHOTO_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
 /** Same folder the Android app's Worker uploads to, in the shared R2 bucket. */
-const ownerPrefix = (uid: string) => `properties/${uid}/`;
+export const ownerPrefix = (uid: string) => `properties/${uid}/`;
 
-function checkFile(contentType: unknown, size: unknown): string {
+export function checkFile(contentType: unknown, size: unknown): string {
   const ext = typeof contentType === "string" ? PHOTO_TYPES[contentType] : undefined;
   if (!ext) throw new DomainError("invalid_input", "Photos must be JPG, PNG or WebP.");
   if (typeof size !== "number" || size <= 0) throw new DomainError("invalid_input", "That file looks empty.");

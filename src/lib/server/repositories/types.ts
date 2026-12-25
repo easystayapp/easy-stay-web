@@ -61,6 +61,12 @@ export interface PropertyRepository {
   delete(id: ID): Promise<void>;
   listByOwner(ownerId: ID): Promise<Property[]>;
   /**
+   * Moves every listing of `fromOwnerId` (drafts included) to `toOwnerId` in one atomic write:
+   * the listing's owner and the owner on its private contact. Returns the ids moved. Used when
+   * EasyStay hands the listings it added for an owner over to that owner's own account.
+   */
+  transferOwner(fromOwnerId: ID, toOwnerId: ID): Promise<ID[]>;
+  /**
    * Candidate listings for a search. Adapters may use any of the filters to
    * narrow the result in the database, but must never drop a listing that
    * `matchesFilters` would accept. Services re-apply every filter, sort and
@@ -199,6 +205,8 @@ export const PATHS = {
   cases: "cases",
   audit: "auditLog",
   notifications: "notifications",
+  /** Owners the team added by phone, before they have an account (see services/ops/field.ts). */
+  fieldOwners: "fieldOwners",
 } as const;
 
 export interface Repositories {

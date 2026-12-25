@@ -253,6 +253,23 @@ export function createFirestoreRepositories(): Repositories {
         ]);
         return [...(await fromSnaps(live.docs)), ...(await fromSnaps(unpublished.docs))];
       },
+      async transferOwner(fromOwnerId, toOwnerId) {
+        const [live, unpublished] = await Promise.all([
+          props.where("ownerId", "==", fromOwnerId).get(),
+          drafts.where("ownerId", "==", fromOwnerId).get(),
+        ]);
+        // Two writes a listing; a batch holds 500. One person's listings are far fewer.
+        if (live.size * 2 + unpublished.size > 450) throw new Error(`Too many listings to move at once (${live.size + unpublished.size})`);
+        const batch = fs.batch();
+        const at = Date.now();
+        for (const d of live.docs) {
+          batch.update(d.ref, { ownerId: toOwnerId, updatedAt: at });
+          batch.set(contactRef(d.id), { ownerId: toOwnerId }, { merge: true });
+        }
+        for (const d of unpublished.docs) batch.update(d.ref, { ownerId: toOwnerId, "contact.ownerId": toOwnerId, updatedAt: at });
+        await batch.commit();
+        return [...live.docs, ...unpublished.docs].map((d) => d.id);
+      },
       async findCandidates(_f: SearchFilters, limit) {
         // City and text are matched in memory: Android stores display names
         // ("Mumbai Metropolitan Region (MMR)") and no search tokens. So the query depends on

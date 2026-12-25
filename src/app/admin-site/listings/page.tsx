@@ -46,6 +46,8 @@ interface Listing {
   safety: PropertySafety;
   adminBlocked: boolean;
   adminBlockReason: string | null;
+  /** Added by the team for an owner with no account yet (Add properties). */
+  addedByTeam?: boolean;
 }
 
 const isPast = (ms: number, now = Date.now()) => now > ms;
@@ -104,6 +106,42 @@ function WomenFirstPanel({ l, reload }: { l: Listing; reload: () => void }) {
   );
 }
 
+/** The green "Verified by EasyStay" tick seekers see beside the listing's name. */
+function VerifiedPanel({ l, reload }: { l: Listing; reload: () => void }) {
+  const [note, setNote] = useState("");
+  const act = useAction();
+  const on = l.safety.verified === true;
+  return (
+    <Panel
+      icon={BadgeCheck}
+      title="Verified by EasyStay"
+      right={on ? <Pill tone="green">Tick showing{l.safety.verifiedAt ? ` since ${dateIN(l.safety.verifiedAt)}` : ""}</Pill> : <Pill tone="gray">No tick</Pill>}
+    >
+      <p className="mb-3 text-sm text-muted-2">
+        A green tick beside the listing’s name on easystay.in. Give it only once the team has visited the place or confirmed it with the owner on a call.
+      </p>
+      <Field label="How it was confirmed" hint="Kept in the audit log.">
+        <input className={field} value={note} onChange={(e) => setNote(e.target.value)} />
+      </Field>
+      <Button
+        className="mt-3"
+        size="sm"
+        variant={on ? "neutral" : "primary"}
+        disabled={act.busy}
+        onClick={() =>
+          act.run(async () => {
+            await adminFetch(`/properties/${l.id}/verified`, { method: "PUT", body: { verified: !on, note } });
+            reload();
+          }, on ? "Tick removed." : "Seekers now see the green tick.")
+        }
+      >
+        {on ? "Remove the tick" : "Give the green tick"}
+      </Button>
+      <Note error={act.error} done={act.done} />
+    </Panel>
+  );
+}
+
 function Detail({ l, reload }: { l: Listing; reload: () => void }) {
   const [score, setScore] = useState(l.safety.healthScore?.toString() ?? "");
   const [publish, setPublish] = useState(l.safety.healthPublished);
@@ -153,9 +191,10 @@ function Detail({ l, reload }: { l: Listing; reload: () => void }) {
           </dd>
           <dt className="text-muted-2">Owner</dt>
           <dd className="min-w-0">
-            <Link href={`/users?uid=${encodeURIComponent(l.ownerId)}`} className="block font-semibold">
+            <Link href={l.addedByTeam ? `/field/owners/${encodeURIComponent(l.ownerId)}` : `/users?uid=${encodeURIComponent(l.ownerId)}`} className="block font-semibold">
               {l.ownerName ?? "No name"}
             </Link>
+            {l.addedByTeam && <span className="block text-muted-2">Added by the team. The owner has no account yet.</span>}
             {l.ownerEmail && <span className="block truncate text-muted-2">{l.ownerEmail}</span>}
             <span className="mt-1 block">
               <CopyId id={l.ownerId} />
@@ -208,6 +247,7 @@ function Detail({ l, reload }: { l: Listing; reload: () => void }) {
         </Button>
         <Note error={health.error} done={health.done} />
       </Panel>
+      <VerifiedPanel l={l} reload={reload} />
       <WomenFirstPanel l={l} reload={reload} />
       <Panel icon={Ban} title={l.adminBlocked ? "Blocked listing" : "Block listing"}>
         <BlockListing id={l.id} blocked={l.adminBlocked} reason={l.adminBlockReason} onDone={reload} />

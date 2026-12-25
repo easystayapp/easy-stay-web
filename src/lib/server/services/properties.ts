@@ -160,7 +160,10 @@ async function readListingPart(repos: Repositories, id: string): Promise<Listing
 }
 
 async function readOwnerPart(repos: Repositories, ownerId: string): Promise<OwnerPart> {
-  const [owner, theirs] = await Promise.all([repos.users.get(ownerId), repos.properties.listByOwner(ownerId)]);
+  const [user, theirs] = await Promise.all([repos.users.get(ownerId), repos.properties.listByOwner(ownerId)]);
+  // A listing the team added for an owner with no account yet: their name is on the team's record.
+  const added = !user && ownerId.startsWith("fo_") ? await repos.docs<{ id: string; name?: string; createdAt?: number }>(PATHS.fieldOwners).get(ownerId) : null;
+  const owner = user ?? (added?.name ? { displayName: added.name, createdAt: new Date(added.createdAt ?? Date.now()) } : null);
   return {
     owner: owner && { displayName: owner.displayName, createdAt: owner.createdAt },
     listings: theirs.map(({ status, expiresAt, adminBlocked, ratingSummary }) => ({ status, expiresAt, adminBlocked, ratingSummary })),

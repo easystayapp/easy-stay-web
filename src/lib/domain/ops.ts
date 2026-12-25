@@ -170,6 +170,12 @@ export interface PropertySafety {
   noc: { fire: Ms | null; structural: Ms | null; electrical: Ms | null };
   photosVerified: boolean;
   ownerKycVerified: boolean;
+  /**
+   * "Verified by EasyStay": the team confirmed this place is real (a visit, or a call with the
+   * owner). Shown as the green tick beside the listing's name.
+   */
+  verified: boolean;
+  verifiedAt: Ms | null;
   /** Women-First checks, each confirmed by an admin on a site visit. */
   womenFirst: WomenFirstChecks;
   /**
@@ -215,6 +221,8 @@ export const emptySafety = (propertyId: string, now: Ms): PropertySafety => ({
   noc: { fire: null, structural: null, electrical: null },
   photosVerified: false,
   ownerKycVerified: false,
+  verified: false,
+  verifiedAt: null,
   womenFirst: emptyWomenFirst(),
   womenFirstUntil: null,
   hidden: false,
@@ -255,6 +263,8 @@ export function safetyBadge(raw: PropertySafety | null, now: Ms) {
     },
     photosVerified: s.photosVerified,
     ownerKycVerified: s.ownerKycVerified,
+    verified: s.verified === true,
+    verifiedAt: s.verified === true ? s.verifiedAt : null,
   };
 }
 

@@ -78,6 +78,8 @@ export function withCacheTags(r: Repositories): Repositories {
       create: (data) => then(properties.create(data), (p) => [...listing(p.id), TAGS.owner(p.ownerId)]),
       update: (id, patch) => then(properties.update(id, patch), () => listing(id)),
       delete: (id) => then(properties.delete(id), () => listing(id)),
+      transferOwner: (from, to) =>
+        then(properties.transferOwner(from, to), (ids) => [TAGS.listings, TAGS.owner(from), TAGS.owner(to), ...ids.map((id) => TAGS.listing(id))]),
       refreshRatingSummary: (id) => then(properties.refreshRatingSummary(id), () => listing(id)),
     },
     ratings: {

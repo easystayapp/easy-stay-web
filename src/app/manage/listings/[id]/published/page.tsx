@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useCallback } from "react";
 import { AccountScreen, LoadNote, useLoaded } from "@/components/manage/account";
 import { ListingStatusPill } from "@/components/manage/listing-ui";
+import { WebsiteLinkCard } from "@/components/manage/website-link";
 import { Figure } from "@/components/manage/premium-ui";
 import { dateIN, rupees } from "@/components/manage/ui";
 import { ButtonLink } from "@/components/ui/button";
@@ -54,6 +55,7 @@ export default function Published() {
           </div>
         </section>
       )}
+      {p && <WebsiteLinkCard id={p.id} className="mx-auto mt-4 max-w-xl" />}
     </AccountScreen>
   );
 }

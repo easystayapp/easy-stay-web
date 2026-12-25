@@ -10,7 +10,18 @@ import { MAX_PHOTOS, MIN_PHOTOS } from "@/lib/domain/catalog";
 import type { Photo } from "@/lib/domain/types";
 
 /** 3–5 listing photos. First photo is the cover; tap ★ to make another the cover. */
-export function PhotoUploader({ photos, onChange, invalid }: { photos: Photo[]; onChange: (p: Photo[]) => void; invalid?: boolean }) {
+export function PhotoUploader({
+  photos,
+  onChange,
+  invalid,
+  upload = api.uploadPhoto,
+}: {
+  photos: Photo[];
+  onChange: (p: Photo[]) => void;
+  invalid?: boolean;
+  /** Where a chosen file goes. The owner's own upload by default; the admin console passes its own. */
+  upload?: (file: File) => Promise<Photo>;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const toast = useToast();
   const [uploading, setUploading] = useState(0);
@@ -27,7 +38,7 @@ export function PhotoUploader({ photos, onChange, invalid }: { photos: Photo[]; 
     setUploading((n) => n + batch.length);
     for (const file of batch) {
       try {
-        const uploaded = await api.uploadPhoto(file);
+        const uploaded = await upload(file);
         onChange([...latest.current, uploaded]);
         latest.current = [...latest.current, uploaded];
       } catch (e) {

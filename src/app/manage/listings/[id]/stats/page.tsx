@@ -1,5 +1,6 @@
 "use client";
 
+import { WebsiteLinkCard } from "@/components/manage/website-link";
 import { ArrowLeft, CalendarClock, ExternalLink, Eye, Info, Star } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -126,6 +127,8 @@ function Body({ id }: { id: string }) {
         <Info className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
         A view is counted when someone opens your property, once per person per day. Who viewed it stays private.
       </p>
+
+      <WebsiteLinkCard id={id} className="mt-4 max-w-2xl" />
     </>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- user-uploaded photos */
+import { VerifiedTick } from "@/components/property/safety-badges";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { StarIcon } from "@/components/ui/primitives";
@@ -192,6 +193,7 @@ export function FeaturedCarousel({ items, city }: { items: FeaturedStay[]; city:
                       className="truncate text-sm font-bold text-ink outline-none after:absolute after:inset-0 after:rounded-[18px] after:content-[''] hover:text-ink focus-visible:after:ring-2 focus-visible:after:ring-brand focus-visible:after:ring-inset"
                     >
                       {p.title}
+                      {p.safety?.verified && <> <VerifiedTick /></>}
                     </Link>
                     <span className="flex items-center gap-1 text-xs text-muted-foreground">
                       {p.rating.count >= 3 && p.rating.average != null ? (

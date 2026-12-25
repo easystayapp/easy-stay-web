@@ -36,7 +36,7 @@ export function factorAverages(p: Property): Record<RatingFactor, number | null>
 
 export function toCardSafety(s: SafetyBadge | null | undefined): CardSafety | null {
   if (!s) return null;
-  return { healthScore: s.healthScore, womenFirst: s.womenFirst.verified, ownerVerified: s.ownerKycVerified };
+  return { healthScore: s.healthScore, womenFirst: s.womenFirst.verified, ownerVerified: s.ownerKycVerified, verified: s.verified };
 }
 
 export function toCard(p: Property, safety?: SafetyBadge | null): PropertyCard {

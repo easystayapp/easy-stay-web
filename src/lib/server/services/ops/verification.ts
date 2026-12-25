@@ -274,6 +274,24 @@ export async function setWomenFirst(
   return { ok: true };
 }
 
+/**
+ * "Verified by EasyStay": the green tick beside a listing's name. Tick it only once the team has
+ * confirmed the place is real, on a visit or a call with the owner.
+ */
+export async function setVerified(repos: Repositories, auth: AuthUser, propertyId: string, body: { verified?: unknown; note?: unknown }) {
+  await requireAdmin(repos, auth);
+  if (!(await repos.properties.get(propertyId))) throw new DomainError("not_found", "Listing not found.");
+  const verified = body.verified === true;
+  const now = Date.now();
+  const before = (await safetyStore(repos).get(propertyId))?.verified === true;
+  await safetyStore(repos).merge(propertyId, { ...base(propertyId, now), verified, verifiedAt: verified ? now : null });
+  await audit(repos, {
+    actorId: auth.uid, action: "listing.verified", targetType: "property", targetId: propertyId,
+    before, after: verified, note: typeof body.note === "string" ? body.note.slice(0, 300) : null,
+  });
+  return { ok: true };
+}
+
 /** Hide (or restore) a listing. A hidden listing is paused and the owner can't resume it. */
 export async function moderateListing(
   repos: Repositories,
@@ -306,11 +324,17 @@ export async function adminListing(repos: Repositories, auth: AuthUser, id: stri
   await requireAdmin(repos, auth);
   const p = await repos.properties.get(id);
   if (!p) throw new DomainError("not_found", "Listing not found.");
-  const [safety, owner] = await Promise.all([safetyStore(repos).get(id), repos.users.get(p.ownerId)]);
+  const [safety, owner, fieldOwner] = await Promise.all([
+    safetyStore(repos).get(id),
+    repos.users.get(p.ownerId),
+    // Added by the team for an owner who has no account yet (services/ops/field.ts).
+    p.ownerId.startsWith("fo_") ? repos.docs<{ id: string; name?: string; email?: string | null }>(PATHS.fieldOwners).get(p.ownerId) : null,
+  ]);
   return {
     id: p.id, title: p.title, type: p.type, status: p.status, rent: p.rent,
     city: p.location.city, locality: p.location.locality, ownerId: p.ownerId,
-    ownerName: owner?.displayName ?? null, ownerEmail: owner?.email ?? null,
+    ownerName: owner?.displayName ?? fieldOwner?.name ?? null, ownerEmail: owner?.email ?? fieldOwner?.email ?? null,
+    addedByTeam: !!fieldOwner,
     photo: p.photos[0]?.url ?? null,
     adminBlocked: p.adminBlocked,
     adminBlockReason: p.adminBlockReason,

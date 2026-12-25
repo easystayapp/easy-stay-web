@@ -1,5 +1,6 @@
 "use client";
 
+import { VerifiedTick } from "@/components/property/safety-badges";
 import { Heart } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -50,6 +51,7 @@ function SavedList() {
             {available ? (
               <Link href={`/properties/${p.id}`} className="truncate text-base font-bold text-ink hover:text-brand">
                 {p.title}
+                {p.safety?.verified && <> <VerifiedTick /></>}
               </Link>
             ) : (
               <span className="truncate text-base font-bold text-muted-foreground">{p.title}</span>

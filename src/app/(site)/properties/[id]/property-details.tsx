@@ -9,13 +9,13 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ContactSheet } from "@/components/property/contact-sheet";
 import { InfoTip } from "@/components/ui/info-tip";
-import { AboutCard, InfoTile, OfferGrid, Section, SectionHeading, SectionTabs, ShareButton, SimilarStays, type Offer, type Tab } from "@/components/property/detail-sections";
+import { AboutCard, InfoTile, OfferGrid, Section, SectionHeading, SectionTabs, ShareButton, ShareRow, SimilarStays, type Offer, type Tab } from "@/components/property/detail-sections";
 import { Gallery } from "@/components/property/gallery";
 import { LocationMap } from "@/components/property/location-map";
 import { OwnerCard } from "@/components/property/owner-card";
 import { RatingsSection } from "@/components/property/ratings-section";
 import { ReportDialog } from "@/components/property/report-dialog";
-import { FreshnessLabel, HealthPill, SafetySection, WomenFirstPill } from "@/components/property/safety-badges";
+import { FreshnessLabel, HealthPill, SafetySection, VerifiedPill, VerifiedTick, WomenFirstPill } from "@/components/property/safety-badges";
 import { SaveButton } from "@/components/property/property-card";
 import { SosButton } from "@/components/safety/sos-button";
 import { useAuth } from "@/hooks/use-auth";
@@ -142,6 +142,10 @@ export function PropertyDetails() {
     setVisitDialog("book");
   };
 
+  /** The green tick: the EasyStay team confirmed this place. */
+  const verified = !!p.safety?.verified;
+  const shareText = `${p.title} · ${formatRupees(p.rent)}/month · ${areaName(p.locality)}, ${p.city}. See photos on EasyStay:`;
+
   /** Headline numbers in the highlights card. */
   const stats: [LucideIcon, string, string][] = [
     [Users, p.type === "flat" ? "Size" : "Sharing", SHARING_LABEL[p.sharing]],
@@ -244,7 +248,10 @@ export function PropertyDetails() {
   /** Title, badges and freshness: above the gallery on desktop, below it on phones. */
   const titleBlock = (
     <div className="flex flex-col gap-2.5">
-      <h1 className="text-[26px] leading-tight font-extrabold tracking-tight md:text-[34px]">{p.title}</h1>
+      <h1 className="text-[26px] leading-tight font-extrabold tracking-tight md:text-[34px]">
+        {p.title}
+        {verified && <> <VerifiedTick /></>}
+      </h1>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm text-muted-foreground">
         <span className="flex items-center gap-1">
           <MapPin aria-hidden className="size-4 text-brand" />
@@ -273,6 +280,7 @@ export function PropertyDetails() {
         ) : (
           <StatusBadge status={p.status} />
         )}
+        {verified && <VerifiedPill className="py-1" />}
         {p.safety?.healthScore != null && <HealthPill score={p.safety.healthScore} className="py-1" />}
         {p.safety?.womenFirst && <WomenFirstPill className="py-1" />}
       </div>
@@ -332,6 +340,20 @@ export function PropertyDetails() {
       <div className="mt-5 md:hidden">{titleBlock}</div>
 
         <div className="mt-6 flex min-w-0 flex-col gap-10 md:col-span-2 md:mt-3 lg:col-span-1 lg:col-start-1 lg:row-start-3">
+          {/* Phones and tablets have no booking card: the rent, and sharing right under it, go here. */}
+          <div className="-mb-4 flex flex-col gap-3 rounded-[22px] border border-line bg-white p-5 shadow-[var(--shadow-card)] lg:hidden">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <span className="flex items-baseline gap-1">
+                <span className="text-[26px] leading-none font-extrabold text-brand">{formatRupees(p.rent)}</span>
+                <span className="text-sm font-semibold text-muted-foreground">/month</span>
+              </span>
+              <span className="text-[13px] font-semibold text-muted-foreground">
+                Deposit <span className="font-bold text-ink">{p.deposit != null ? formatRupees(p.deposit) : "ask owner"}</span>
+              </span>
+            </div>
+            <ShareRow title={p.title} text={shareText} className="border-t border-line-3 pt-3" />
+          </div>
+
           {/* Highlights */}
           <div className="flex flex-col gap-4 rounded-[22px] border border-line bg-white p-5 shadow-[var(--shadow-card)]">
             <dl className="grid grid-cols-3 gap-3">
@@ -457,6 +479,7 @@ export function PropertyDetails() {
                   <InfoTip label="How contact works">You deal with the owner directly, with no broker or commission. Their number shows after you log in.</InfoTip>
                 </span>
               </div>
+              <ShareRow title={p.title} text={shareText} />
               <div className="flex justify-between rounded-xl bg-surface px-4 py-3 text-sm">
                 <span className="font-semibold text-muted-foreground">Security deposit</span>
                 <span className="font-bold">{p.deposit != null ? formatRupees(p.deposit) : "Ask owner"}</span>

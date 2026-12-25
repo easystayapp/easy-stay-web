@@ -26,7 +26,7 @@ import {
   SHARING_LABEL,
 } from "@/lib/domain/catalog";
 import { formatPhone } from "@/lib/domain/format";
-import { AMENITIES, ELECTRICITY_BILLING, FURNISHINGS, GENDERS, PROPERTY_TYPES } from "@/lib/domain/types";
+import { AMENITIES, ELECTRICITY_BILLING, FURNISHINGS, GENDERS, PROPERTY_TYPES, type Photo } from "@/lib/domain/types";
 import { type FieldErrors, type PropertyInput, type ValidationMode, checkPropertyInput, emptyPropertyInput } from "@/lib/domain/validation";
 import type { EditableProperty } from "@/types/api";
 import { type ChecklistStep, ChecklistSteps, Chip, FormCard, SuggestInput } from "./building-form";
@@ -36,6 +36,36 @@ import { Dictation } from "@/components/ui/voice-button";
 import { DatePicker } from "@/components/ui/date-picker";
 
 const LISTINGS = "/manage/listings";
+
+/**
+ * Where the form saves to. The owner's own listings by default; the admin console passes one that
+ * adds listings for an owner the team reached by phone.
+ */
+export interface ListingFormBackend {
+  /** The list to go back to: Cancel, and after a save or a delete. */
+  listHref: string;
+  /** False: a new listing is published in one step, and there is no "save as draft". */
+  drafts: boolean;
+  create(input: PropertyInput, publish: boolean): Promise<{ id: string }>;
+  update(id: string, input: PropertyInput): Promise<unknown>;
+  publish(id: string): Promise<unknown>;
+  remove(id: string): Promise<unknown>;
+  /** Where to go once a listing is live. */
+  publishedHref(id: string): string;
+  upload?: (file: File) => Promise<Photo>;
+  /** Replaces the note about the owner's own contact number. */
+  contactNote?: React.ReactNode;
+}
+
+const OWNER_BACKEND: ListingFormBackend = {
+  listHref: LISTINGS,
+  drafts: true,
+  create: (input, publish) => api.createProperty(input, publish),
+  update: (id, input) => api.updateProperty(id, input),
+  publish: (id) => api.listingAction(id, "publish"),
+  remove: (id) => api.deleteProperty(id),
+  publishedHref: (id) => `${LISTINGS}/${id}/published`,
+};
 const MAX_TITLE = 80;
 const MAX_DESCRIPTION = 1500;
 
@@ -55,7 +85,15 @@ function checklist(input: PropertyInput): ChecklistStep[] {
  * A listing on EasyStay that isn't a room of a managed property: a PG, room, flat or hotel room the
  * owner only advertises. One form adds it (as a draft, or published straight away) and edits it.
  */
-export function ListingForm({ existing, contactPhone }: { existing: EditableProperty | null; contactPhone: string }) {
+export function ListingForm({
+  existing,
+  contactPhone,
+  backend = OWNER_BACKEND,
+}: {
+  existing: EditableProperty | null;
+  contactPhone: string;
+  backend?: ListingFormBackend;
+}) {
   const router = useRouter();
   const toast = useToast();
   const { city } = useCity();
@@ -76,7 +114,11 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
   }, [attempt]);
 
   // A new listing and a draft are saved as drafts until they are published; a published one must stay publishable.
-  const draft = !existing || existing.status === "draft";
+  const draft = backend.drafts && (!existing || existing.status === "draft");
+  // Without drafts, a new listing goes live with the one save.
+  const direct = !backend.drafts && !existing;
+  /** Not live yet: show what it still needs. */
+  const pending = draft || direct;
   const blocked = existing?.adminBlockReason ?? null;
   const set = (patch: Partial<PropertyInput>) => setInput((i) => ({ ...i, ...patch }));
   const errors: FieldErrors = checked ? checkPropertyInput(input, checked).errors : {};
@@ -88,7 +130,7 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
   const steps = checklist(input);
   const stepsDone = steps.filter((s) => s.done).length;
   const publishable = draft && !blocked;
-  const saveLabel = !draft ? "Save changes" : existing ? "Save draft" : "Save as draft";
+  const saveLabel = direct ? "Publish property" : !draft ? "Save changes" : existing ? "Save draft" : "Save as draft";
   const errorCount = Object.keys(errors).length;
   const fixNote = errorCount === 0 ? null : errorCount === 1 ? "1 detail needs fixing first." : `${errorCount} details need fixing first.`;
 
@@ -105,14 +147,14 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
     try {
       let id = existing?.id;
       if (existing) {
-        await api.updateProperty(existing.id, input);
-        if (publish) await api.listingAction(existing.id, "publish");
+        await backend.update(existing.id, input);
+        if (publish) await backend.publish(existing.id);
       } else {
-        id = (await api.createProperty(input, publish)).id;
+        id = (await backend.create(input, publish)).id;
       }
-      if (publish) return router.push(`${LISTINGS}/${id}/published`);
+      if (publish) return router.push(backend.publishedHref(id!));
       toast(existing && !draft ? "Changes saved" : "Saved as draft");
-      router.push(LISTINGS);
+      router.push(backend.listHref);
     } catch (e) {
       toast(errorMessage(e), "error");
       setBusy(null);
@@ -123,9 +165,9 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
     if (!existing) return;
     setBusy("delete");
     try {
-      await api.deleteProperty(existing.id);
+      await backend.remove(existing.id);
       toast("Listing deleted");
-      router.push(LISTINGS);
+      router.push(backend.listHref);
     } catch (e) {
       toast(errorMessage(e), "error");
       setBusy(null);
@@ -155,7 +197,7 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        void save(false);
+        void save(direct);
       }}
     >
      <div className="grid items-start gap-4 @4xl:grid-cols-[minmax(0,1fr)_20rem]">
@@ -240,7 +282,7 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
             <p className="mb-3 text-sm text-muted-2">
               Add {MIN_PHOTOS} to {MAX_PHOTOS} clear, well-lit photos. The first one is the cover; tap the star on another to make it the cover.
             </p>
-            <PhotoUploader photos={input.photos} onChange={(photos) => set({ photos })} invalid={!!errors.photos} />
+            <PhotoUploader photos={input.photos} onChange={(photos) => set({ photos })} invalid={!!errors.photos} upload={backend.upload} />
             <Problem>{errors.photos}</Problem>
           </div>
         </section>
@@ -283,7 +325,11 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
             <p className="text-sm">
               <span className="block font-bold">{formatPhone(contactPhone)}</span>
               <span className="block text-muted-2">
-                Your listing contact number: seekers call it{otherWhatsapp ? "" : " and WhatsApp it"} once they log in. Change it for every listing in <ButtonLink href="/manage/settings" size="xs" variant="ghost" className="inline-flex align-baseline">Owner settings</ButtonLink>
+                {backend.contactNote ?? (
+                  <>
+                    Your listing contact number: seekers call it{otherWhatsapp ? "" : " and WhatsApp it"} once they log in. Change it for every listing in <ButtonLink href="/manage/settings" size="xs" variant="ghost" className="inline-flex align-baseline">Owner settings</ButtonLink>
+                  </>
+                )}
               </span>
             </p>
             <label className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold">
@@ -324,8 +370,8 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
       {/* Taller than a small laptop's screen with the preview in it, so the panel scrolls on its own; the margin leaves room for the cards' shadows. */}
       <aside className="space-y-4 @4xl:sticky @4xl:top-24 @4xl:-mx-2 @4xl:max-h-[calc(100dvh-7rem)] @4xl:overflow-y-auto @4xl:px-2 @4xl:pb-4 @4xl:[scrollbar-width:thin]">
         {/* Beside the form on a wide screen: what is still needed, and the buttons always in reach. */}
-        <section className={`admin-card rounded-2xl ${draft ? "" : "hidden @4xl:block"}`}>
-          {draft && (
+        <section className={`admin-card rounded-2xl ${pending ? "" : "hidden @4xl:block"}`}>
+          {pending && (
             <>
               <CardHead title={stepsDone === steps.length ? "Ready to publish" : "Before you publish"} icon={ListChecks} right={<span className="text-xs text-muted-2 tabular-nums">{stepsDone} of {steps.length}</span>} />
               <div className="px-4 pt-4">
@@ -336,11 +382,11 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
               <ChecklistSteps steps={steps} />
             </>
           )}
-          <div className={`hidden space-y-2 p-3 @4xl:block ${draft ? "border-t border-ink/[0.07]" : ""}`}>
+          <div className={`hidden space-y-2 p-3 @4xl:block ${pending ? "border-t border-ink/[0.07]" : ""}`}>
             {fixNote && <p role="alert" className="text-xs font-semibold text-brand-dark">{fixNote}</p>}
             {publishable && <Button size="sm" block loading={busy === "publish"} disabled={busy !== null} onClick={() => void save(true)}>Publish property</Button>}
             <div className="grid grid-cols-2 gap-2">
-              <ButtonLink href={LISTINGS} size="sm" variant="ghost" block>Cancel</ButtonLink>
+              <ButtonLink href={backend.listHref} size="sm" variant="ghost" block>Cancel</ButtonLink>
               <Button type="submit" size="sm" block variant={publishable ? "neutral" : "primary"} loading={busy === "save"} disabled={busy !== null}>{saveLabel}</Button>
             </div>
           </div>
@@ -349,7 +395,7 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
           <CardHead title="As seekers will see it" icon={Eye} />
           <div className="space-y-3 p-4">
             <ListingPreviewCard input={input} />
-            {draft && <LiveWindowNote />}
+            {pending && <LiveWindowNote />}
           </div>
         </section>
       </aside>
@@ -359,10 +405,10 @@ export function ListingForm({ existing, contactPhone }: { existing: EditableProp
       <div className="sticky bottom-2 z-20 mt-4 @4xl:hidden">
         <div className="admin-float flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl p-2">
           <p className={`min-w-0 px-2 text-xs font-semibold ${fixNote ? "w-full pt-1 text-brand-dark sm:w-auto sm:flex-1 sm:pt-0" : "hidden flex-1 text-muted-2 sm:block"}`} role={fixNote ? "alert" : undefined}>
-            {fixNote ?? (draft ? (stepsDone === steps.length ? "Ready to publish." : `${stepsDone} of ${steps.length} done for publishing.`) : "")}
+            {fixNote ?? (pending ? (stepsDone === steps.length ? "Ready to publish." : `${stepsDone} of ${steps.length} done for publishing.`) : "")}
           </p>
           <span className="ml-auto flex items-center gap-2">
-            <ButtonLink href={LISTINGS} size="sm" variant="ghost">Cancel</ButtonLink>
+            <ButtonLink href={backend.listHref} size="sm" variant="ghost">Cancel</ButtonLink>
             <Button type="submit" size="sm" variant={publishable ? "neutral" : "primary"} loading={busy === "save"} disabled={busy !== null}>{saveLabel}</Button>
             {publishable && <Button size="sm" loading={busy === "publish"} disabled={busy !== null} onClick={() => void save(true)}>Publish</Button>}
           </span>

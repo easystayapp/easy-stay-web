@@ -1,7 +1,7 @@
 "use client";
 
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Share2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Link2, MessageCircle, Share2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { PropertyCard } from "@/components/property/property-card";
 import { api } from "@/lib/client/api";
 import { cx } from "@/lib/client/cx";
@@ -228,6 +228,58 @@ export function ShareButton({ title, className }: { title: string; className?: s
       {copied ? <Check aria-hidden className="size-4 text-ok" /> : <Share2 aria-hidden className="size-4" />}
       {copied ? "Link copied" : "Share"}
     </button>
+  );
+}
+
+const noSubscribe = () => () => {};
+
+/** This page's own address, without whatever was added to the link that brought the visitor here. */
+const pageUrl = () => `${window.location.origin}${window.location.pathname}`;
+
+/**
+ * Share this place, right under its rent: WhatsApp (how most people here pass a PG on), copy the
+ * link, or the phone's own share sheet where there is one. `text` is the line sent with the link.
+ */
+export function ShareRow({ title, text, className }: { title: string; text: string; className?: string }) {
+  const [copied, setCopied] = useState(false);
+  // Known only in the browser: the server and the first render say no, so the markup matches.
+  const canShare = useSyncExternalStore(noSubscribe, () => typeof navigator.share === "function", () => false);
+
+  const copy = async () => {
+    const url = pageUrl();
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      window.prompt("Copy this link", url);
+    }
+  };
+  const whatsapp = () => {
+    window.open(`https://wa.me/?text=${encodeURIComponent(`${text}\n${pageUrl()}`)}`, "_blank", "noopener,noreferrer");
+  };
+  const more = () => void navigator.share({ title, text, url: pageUrl() }).catch(() => {});
+
+  const btn = "inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[10px] border-[1.5px] border-line bg-white px-2.5 text-[13px] font-bold text-ink hover:border-input";
+  return (
+    <div className={cx("flex flex-col gap-2", className)}>
+      <span className="text-[11px] font-extrabold tracking-[0.12em] text-muted-foreground uppercase">Share this place</span>
+      <div className="flex gap-2">
+        <button type="button" onClick={whatsapp} className={btn}>
+          <MessageCircle aria-hidden className="size-4 shrink-0 text-chat" />
+          WhatsApp
+        </button>
+        <button type="button" onClick={copy} className={btn}>
+          {copied ? <Check aria-hidden className="size-4 shrink-0 text-ok" /> : <Link2 aria-hidden className="size-4 shrink-0" />}
+          <span aria-live="polite">{copied ? "Copied" : "Copy link"}</span>
+        </button>
+        {canShare && (
+          <button type="button" onClick={more} aria-label="More ways to share" className={cx(btn, "max-w-11 flex-none px-0")}>
+            <Share2 aria-hidden className="size-4 shrink-0" />
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 

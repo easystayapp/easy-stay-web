@@ -47,6 +47,8 @@ export interface CardSafety {
   healthScore: number | null;
   womenFirst: boolean;
   ownerVerified: boolean;
+  /** Verified by EasyStay: the green tick beside the name. */
+  verified: boolean;
 }
 
 export interface PropertyCard {
@@ -872,4 +874,68 @@ export interface AdminRevenue {
   /** Every payment paid on or after the first of the 12 months, newest first, voided ones included. */
   payments: AdminRevenuePayment[];
   capped: boolean;
+}
+
+/* ------------------------------------------------- admin: properties the team adds */
+
+/** An owner the team added by phone. They have no account until `linkedUid` is set (handover). */
+export interface FieldOwnerRow {
+  id: string;
+  name: string;
+  /** E.164. */
+  phone: string;
+  whatsapp: string | null;
+  email: string | null;
+  address: string;
+  note: string;
+  createdAt: number;
+  listings: number;
+  liveListings: number;
+  /** The owner's own EasyStay account, once their listings were handed over to it. */
+  linkedUid: string | null;
+  linkedAt: number | null;
+}
+
+/** A listing the team added for an owner. */
+export interface FieldListingRow {
+  id: string;
+  /** The FieldOwnerRow it was added for. */
+  fieldOwnerId: string;
+  ownerName: string;
+  title: string;
+  type: PropertyType;
+  sharing: SharingOption;
+  locality: string;
+  city: string;
+  rent: number;
+  availableFor: Gender;
+  furnishing: Furnishing | null;
+  food: boolean;
+  amenities: Amenity[];
+  status: ListingStatus;
+  daysLeft: number | null;
+  expiresAt: string | null;
+  coverUrl: string | null;
+  viewCount: number;
+  /** Green tick on the public site. */
+  verified: boolean;
+  /** Now in the owner's own account: the team can no longer change it here. */
+  handedOver: boolean;
+  adminBlockReason: string | null;
+}
+
+export interface FieldDashboard {
+  owners: FieldOwnerRow[];
+  listings: FieldListingRow[];
+}
+
+export interface FieldOwnerDetail {
+  owner: FieldOwnerRow;
+  listings: FieldListingRow[];
+}
+
+export interface FieldListingDetail {
+  listing: FieldListingRow;
+  owner: FieldOwnerRow;
+  editable: EditableProperty;
 }
