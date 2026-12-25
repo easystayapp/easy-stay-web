@@ -1,14 +1,18 @@
 "use client";
 
-import { ArrowLeft, HousePlus, KeyRound, Plus, Trash2, UserRound } from "lucide-react";
+import { ArrowLeft, Check, Copy, HousePlus, KeyRound, LinkIcon, MessageCircle, Plus, Trash2, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
-import { AccessPill, FIELD, ListingsTable, OwnerForm, PhoneLink, newListingHref } from "@/components/admin/field/parts";
+import { AccessPill, BuildingsTable, FIELD, ListingsTable, OwnerForm, PhoneLink, newListingHref } from "@/components/admin/field/parts";
 import { CardHead, ConfirmButton, CopyId, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, field, useAction, useAdminGet } from "@/components/admin/ui";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { adminFetch, dateIN } from "@/lib/client/admin-api";
-import type { FieldOwnerDetail, FieldOwnerRow } from "@/types/api";
+import { formatPhone } from "@/lib/domain/format";
+import type { FieldClaimLink, FieldOwnerDetail, FieldOwnerRow } from "@/types/api";
+
+/** How long a claim link works (the server's CLAIM_DAYS). */
+const CLAIM_LINK_DAYS = 7;
 
 interface Handover {
   uid: string;
@@ -42,27 +46,114 @@ function GiveAccess({ o, listings, onDone }: { o: FieldOwnerRow; listings: numbe
   }
   return (
     <Panel icon={KeyRound} title="Give owner access" right={<AccessPill o={o} />}>
+      <ClaimLink o={o} listings={listings} onChanged={onDone} />
+      <details className="mt-5 border-t border-ink/[0.07] pt-4">
+        <summary className="cursor-pointer text-sm font-bold">Or link an account yourself</summary>
+        <p className="mt-2 max-w-[70ch] text-sm text-muted-2">
+          For an owner who has already signed in at easystay.in: enter the email they used. Their account becomes an owner and the listings move to it.
+        </p>
+        <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(e) => e.preventDefault()}>
+          <Field label="Owner’s sign-in email" hint="Or their user id, from All users." className="min-w-0 flex-1 basis-64">
+            <input className={field} autoComplete="off" spellCheck={false} placeholder="owner@gmail.com" value={account} onChange={(e) => setAccount(e.target.value)} />
+          </Field>
+          {/* The hint sits under the field; the button lines up with the input, not the hint. */}
+          <span className="pb-5">
+            <ConfirmButton confirmText="Yes, move the listings" disabled={act.busy || !account.trim()} onConfirm={give}>
+              Give access
+            </ConfirmButton>
+          </span>
+        </form>
+        <Note error={act.error} done={act.done} />
+      </details>
+      <p className="mt-4 text-xs text-muted-2">Once the owner has access the listings are theirs to change, and the team can no longer edit them here.</p>
+    </Panel>
+  );
+}
+
+const daysLeft = (until: number) => Math.max(1, Math.ceil((until - Date.now()) / 86_400_000));
+
+/**
+ * The link the owner opens to take over their listings. It is shown once, when made: only its
+ * fingerprint is kept, so a link that was lost is replaced by a new one.
+ */
+function ClaimLink({ o, listings, onChanged }: { o: FieldOwnerRow; listings: number; onChanged: () => void }) {
+  const [link, setLink] = useState<FieldClaimLink | null>(null);
+  const [copied, setCopied] = useState(false);
+  const act = useAction();
+  const path = `/field/owners/${encodeURIComponent(o.id)}/claim`;
+  const make = () =>
+    void act.run(async () => {
+      setLink(await adminFetch<FieldClaimLink>(path, { method: "POST" }));
+      onChanged();
+    }, "Link ready. Send it to the owner now: it is shown only this once.");
+  const cancel = () =>
+    void act.run(async () => {
+      await adminFetch(path, { method: "DELETE" });
+      setLink(null);
+      onChanged();
+    }, "Link cancelled.");
+  const message = link
+    ? `Hello ${o.name.split(" ")[0]}, your ${listings === 1 ? "property is" : "properties are"} live on EasyStay. Open this link to manage ${listings === 1 ? "it" : "them"} yourself (edit, pause, repost, see views). It works once, for ${CLAIM_LINK_DAYS} days: ${link.url}`
+    : "";
+  const out = link ?? o.claim;
+  return (
+    <div>
       <ol className="max-w-[70ch] list-decimal space-y-1 pl-5 text-sm text-muted-2">
-        <li>Ask {o.name} to open easystay.in and sign in with Google once. That creates their account.</li>
-        <li>Enter the email they signed in with below.</li>
+        <li>Make a link and send it to {o.name} on WhatsApp.</li>
+        <li>They open it, log in with Google or their mobile number, and confirm their mobile number ({formatPhone(o.phone)}).</li>
         <li>
-          Their account becomes an owner and {listings === 0 ? "any listings you add before then move" : listings === 1 ? "the 1 listing here moves" : `the ${listings} listings here move`} to it, with photos, views and ratings. Nothing is entered again.
+          Their account becomes an owner and {listings === 1 ? "the 1 listing here moves" : `the ${listings} listings here move`} to it, with photos, views and ratings. Nothing is entered again.
         </li>
       </ol>
-      <form className="mt-4 flex flex-wrap items-end gap-2" onSubmit={(e) => e.preventDefault()}>
-        <Field label="Owner’s sign-in email" hint="Or their user id, from All users." className="min-w-0 flex-1 basis-64">
-          <input className={field} autoComplete="off" spellCheck={false} placeholder="owner@gmail.com" value={account} onChange={(e) => setAccount(e.target.value)} />
-        </Field>
-        {/* The hint sits under the field; the button lines up with the input, not the hint. */}
-        <span className="pb-5">
-          <ConfirmButton confirmText="Yes, move the listings" disabled={act.busy || !account.trim()} onConfirm={give}>
-            Give access
-          </ConfirmButton>
-        </span>
-      </form>
-      <p className="text-xs text-muted-2">After this the listings are theirs to change, and the team can no longer edit them here.</p>
+      {link && (
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <input readOnly aria-label="Claim link" value={link.url} onFocus={(e) => e.currentTarget.select()} className="admin-field h-10 min-w-0 flex-1 basis-64 rounded-xl px-3 font-mono text-xs text-ink outline-none" />
+          <Button
+            size="sm"
+            variant="neutral"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(link.url);
+              } catch {
+                window.prompt("Copy this link", link.url);
+              }
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1800);
+            }}
+          >
+            {copied ? <Check aria-hidden className="text-ok" /> : <Copy aria-hidden />} {copied ? "Copied" : "Copy"}
+          </Button>
+          <a
+            href={`https://wa.me/${(o.whatsapp ?? o.phone).replace(/\D/g, "")}?text=${encodeURIComponent(message)}`}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="inline-flex h-10 items-center gap-1.5 rounded-[10px] bg-ok px-3.5 text-[13px] font-bold text-white no-underline hover:text-white"
+          >
+            <MessageCircle className="size-4" aria-hidden /> Send on WhatsApp<span className="sr-only"> (new tab)</span>
+          </a>
+        </div>
+      )}
+      {out && (
+        <p className="mt-3 text-sm text-muted-2">
+          {link ? "Send it now: this page won’t show it again. " : `A link made ${o.claim ? `on ${dateIN(o.claim.createdAt)}` : "earlier"} is out. `}
+          It works once, for {daysLeft(out.expiresAt)} more {daysLeft(out.expiresAt) === 1 ? "day" : "days"}.
+        </p>
+      )}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {listings === 0 ? (
+          <p className="text-sm text-muted-2">Add a property first: the link hands over this owner’s listings.</p>
+        ) : out ? (
+          <>
+            <ConfirmButton confirmText="Yes, replace it" disabled={act.busy} onConfirm={make}>Make a new link</ConfirmButton>
+            <ConfirmButton confirmText="Yes, cancel it" disabled={act.busy} onConfirm={cancel}>Cancel link</ConfirmButton>
+            <span className="text-xs text-muted-2">A new link ends the one that is out.</span>
+          </>
+        ) : (
+          <Button size="sm" loading={act.busy} onClick={make}><LinkIcon aria-hidden /> Make claim link</Button>
+        )}
+      </div>
       <Note error={act.error} done={act.done} />
-    </Panel>
+    </div>
   );
 }
 
@@ -136,18 +227,26 @@ export default function FieldOwnerPage() {
                   )
                 }
               />
-              {data.listings.length === 0 ? (
+              {data.listings.length === 0 && data.buildings.length === 0 ? (
                 <p className="px-5 py-8 text-center text-sm text-muted-2">
-                  {o.linkedUid ? "No properties were added for this owner." : "No properties yet. Add the first one: it goes live as soon as you publish it."}
+                  {o.linkedUid ? "No properties were added for this owner." : "No properties yet. Add the first one: a PG or building with its rooms, or a single listing."}
                 </p>
               ) : (
-                <ListingsTable rows={data.listings} onChanged={() => void reload()} />
+                <>
+                  {data.buildings.length > 0 && <BuildingsTable rows={data.buildings} />}
+                  {data.listings.length > 0 && (
+                    <>
+                      {data.buildings.length > 0 && <p className="border-t border-ink/[0.07] px-5 pt-4 text-xs font-bold text-muted-2">Single listings</p>}
+                      <ListingsTable rows={data.listings} onChanged={() => void reload()} />
+                    </>
+                  )}
+                </>
               )}
             </section>
 
-            <GiveAccess o={o} listings={data.listings.length} onDone={() => void reload()} />
+            <GiveAccess o={o} listings={o.listings} onDone={() => void reload()} />
 
-            {!o.linkedUid && data.listings.length === 0 && (
+            {!o.linkedUid && o.listings === 0 && data.buildings.length === 0 && (
               <Panel icon={Trash2} title="Remove">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="max-w-[60ch] text-sm text-muted-2">Added by mistake? An owner with no properties can be removed.</p>

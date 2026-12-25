@@ -253,6 +253,9 @@ export function createFirestoreRepositories(): Repositories {
         ]);
         return [...(await fromSnaps(live.docs)), ...(await fromSnaps(unpublished.docs))];
       },
+      async linkUnit(id, unitId, availableBeds) {
+        await props.doc(id).update({ unitId, availableBeds });
+      },
       async setSlug(id, slug) {
         await props.doc(id).update({ slug });
       },

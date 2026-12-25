@@ -63,6 +63,11 @@ export interface PropertyRepository {
   /** Stores the listing's link name on a published listing (see services/slugs.ts). Touches nothing else. */
   setSlug(id: ID, slug: string): Promise<void>;
   /**
+   * Ties a published listing to the room it advertises (`units/{unitId}`) and says how many of
+   * its beds are free. Only for rooms EasyStay's team adds: an owner's rooms are tied by the app.
+   */
+  linkUnit(id: ID, unitId: ID, availableBeds: number): Promise<void>;
+  /**
    * Moves every listing of `fromOwnerId` (drafts included) to `toOwnerId` in one atomic write:
    * the listing's owner and the owner on its private contact. Returns the ids moved. Used when
    * EasyStay hands the listings it added for an owner over to that owner's own account.
@@ -211,6 +216,8 @@ export const PATHS = {
   fieldOwners: "fieldOwners",
   /** `{slug}` → the listing it opens: who owns each website link name (see services/slugs.ts). */
   listingSlugs: "listingSlugs",
+  /** One-time links that hand a team-added owner's listings to the account that opens them (services/ops/field-claims.ts). */
+  fieldClaims: "fieldClaims",
 } as const;
 
 export interface Repositories {

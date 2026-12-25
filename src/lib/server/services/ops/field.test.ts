@@ -19,6 +19,7 @@ import {
   updateFieldListing,
   updateFieldOwner,
 } from "./field";
+import { cancelClaimLink, claimListings, claimPreview, createClaimLink } from "./field-claims";
 import { setVerified } from "./verification";
 
 type Raw = { id: string } & Record<string, unknown>;
@@ -190,4 +191,104 @@ test("giving access keeps an existing owner's settings and refuses a blocked acc
   expect((await repos.users.get("own"))!.owner!.contactPhone).toBe("+919111111111");
   expect((await repos.docs<Raw>("users").get("own"))!.role).toBe("owner");
   expect((await repos.properties.listByOwner("own")).length).toBe(1);
+});
+
+/* ------------------------------------------------------------ claim links */
+
+const tokenOf = (url: string) => url.split("/claim/")[1];
+
+test("an owner takes over their listings with a claim link and their mobile number", async () => {
+  const o = await owner({ address: "Plot 12, Road 3, Madhapur" });
+  await expect(createClaimLink(repos, admin, o.id)).rejects.toThrow("Add a property");
+  const a = await createFieldListing(repos, admin, { ownerId: o.id, input: await input(o.id), verified: true });
+  await expect(createClaimLink(repos, stranger, o.id)).rejects.toThrow("Admin access required.");
+
+  const link = await createClaimLink(repos, admin, o.id);
+  const token = tokenOf(link.url);
+  expect(token).toMatch(/^[A-Za-z0-9_-]{32}$/);
+  // Only a fingerprint is stored: the database never holds a working link.
+  expect(JSON.stringify(await repos.docs<Raw>("fieldClaims").query({ limit: 10 }))).not.toContain(token);
+  expect((await fieldOwnerDetail(repos, admin, o.id)).owner.claim).toMatchObject({ expiresAt: link.expiresAt });
+
+  // Anyone holding the link sees what it hands over, but never the number.
+  const seen = await claimPreview(repos, token);
+  expect(seen).toMatchObject({ status: "open", ownerName: "Ramesh", phoneHint: "10", listings: [{ id: a.listing.id, title: "Sri Sai PG" }] });
+  expect(JSON.stringify(seen)).not.toContain("9876543210");
+
+  await account("new1", { name: "", email: "ramesh@example.com" });
+  memoryStore().users.get("new1")!.displayName = "";
+  const me = makeAuth("new1");
+  await expect(claimListings(repos, me, token, { phone: "12" })).rejects.toThrow("10-digit");
+  await expect(claimListings(repos, me, token, { phone: "9000000001" })).rejects.toThrow("4 tries left");
+
+  expect(await claimListings(repos, me, token, { phone: "98765 43210" })).toEqual({ ok: true, listings: 1 });
+  // The listing is theirs, still live and verified.
+  expect(await repos.properties.get(a.listing.id)).toMatchObject({ ownerId: "new1", status: "active" });
+  expect((await getPropertyDetail(repos, a.listing.id, null)).safety?.verified).toBe(true);
+  // The account is as an approved owner request leaves it: request on file, tools on, name filled in.
+  expect((await repos.docs<Raw>("users").get("new1"))!.role).toBe("owner");
+  expect(await repos.users.get("new1")).toMatchObject({
+    displayName: "Ramesh Rao",
+    phone: "+919876543210",
+    ownerRequest: { name: "Ramesh Rao", phone: "+919876543210", address: "Plot 12, Road 3, Madhapur" },
+    owner: { enabled: true, contactPhone: "+919876543210" },
+  });
+  expect((await fieldOwnerDetail(repos, admin, o.id)).owner).toMatchObject({ linkedUid: "new1", claim: null });
+  expect(await audits()).toEqual(expect.arrayContaining(["field_owner.claim_link", "field_owner.claim"]));
+
+  // The link is spent.
+  expect((await claimPreview(repos, token)).status).toBe("used");
+  await account("other", { name: "Other", email: "o@example.com" });
+  await expect(claimListings(repos, makeAuth("other"), token, { phone: "9876543210" })).rejects.toThrow("already used");
+});
+
+test("a claim link ends when replaced, cancelled, expired or guessed at", async () => {
+  const o = await owner();
+  const { listing } = await createFieldListing(repos, admin, { ownerId: o.id, input: await input(o.id) });
+  await account("u1", { name: "U", email: "u@example.com" });
+  const me = makeAuth("u1");
+  const right = { phone: "9876543210" };
+
+  const first = tokenOf((await createClaimLink(repos, admin, o.id)).url);
+  const second = tokenOf((await createClaimLink(repos, admin, o.id)).url);
+  expect((await claimPreview(repos, first)).status).toBe("invalid");
+  await expect(claimListings(repos, me, first, right)).rejects.toThrow("doesn’t work");
+
+  await cancelClaimLink(repos, admin, o.id);
+  expect((await claimPreview(repos, second)).status).toBe("invalid");
+  expect((await fieldOwnerDetail(repos, admin, o.id)).owner.claim).toBeNull();
+
+  // Five wrong numbers end a link, even for someone who then finds the right one.
+  const third = tokenOf((await createClaimLink(repos, admin, o.id)).url);
+  for (let i = 0; i < 4; i++) await expect(claimListings(repos, me, third, { phone: "9000000001" })).rejects.toThrow("left");
+  await expect(claimListings(repos, me, third, { phone: "9000000001" })).rejects.toThrow("stopped working");
+  await expect(claimListings(repos, me, third, right)).rejects.toThrow("doesn’t work");
+
+  const fourth = tokenOf((await createClaimLink(repos, admin, o.id)).url);
+  const doc = (await repos.docs<Raw>("fieldClaims").query({ where: [["revokedAt", "==", null]], limit: 5 }))[0];
+  await repos.docs<Raw>("fieldClaims").merge(doc.id, { expiresAt: Date.now() - 1 });
+  expect((await claimPreview(repos, fourth)).status).toBe("expired");
+  await expect(claimListings(repos, me, fourth, right)).rejects.toThrow("expired");
+
+  expect((await claimPreview(repos, "not-a-token")).status).toBe("invalid");
+  expect((await repos.properties.get(listing.id))!.ownerId).toBe(o.id);
+});
+
+test("a blocked account can't claim, and the link stays usable; an existing owner keeps their own numbers", async () => {
+  const o = await owner();
+  const { listing } = await createFieldListing(repos, admin, { ownerId: o.id, input: await input(o.id) });
+  const token = tokenOf((await createClaimLink(repos, admin, o.id)).url);
+
+  await account("blk", { name: "Blocked", email: "blk@example.com", role: "blocked" });
+  memoryStore().users.get("blk")!.role = "blocked";
+  await expect(claimListings(repos, makeAuth("blk"), token, { phone: "9876543210" })).rejects.toThrow("blocked");
+  expect((await claimPreview(repos, token)).status).toBe("open");
+
+  await account("own", { name: "Rahul", email: "own@example.com", role: "owner" }, true);
+  const settings = memoryStore().users.get("own")!.owner!;
+  settings.contactPhone = "+919111111111";
+  settings.visitSlots = ["10-12"];
+  await claimListings(repos, makeAuth("own"), token, { phone: "9876543210" });
+  expect(await repos.properties.get(listing.id)).toMatchObject({ ownerId: "own", contact: { phone: "+919111111111" }, visitSlots: ["10-12"] });
+  expect((await repos.users.get("own"))!.owner!.contactPhone).toBe("+919111111111");
 });

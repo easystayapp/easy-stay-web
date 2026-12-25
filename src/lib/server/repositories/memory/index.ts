@@ -135,6 +135,10 @@ export function createMemoryRepositories(): Repositories {
       async listByOwner(ownerId) {
         return [...s.properties.values()].filter((p) => p.ownerId === ownerId).map(clone);
       },
+      async linkUnit(id, unitId, availableBeds) {
+        const cur = s.properties.get(id);
+        if (cur) Object.assign(cur, { unitId, availableBeds });
+      },
       async setSlug(id, slug) {
         const cur = s.properties.get(id);
         if (cur) cur.slug = slug;

@@ -29,6 +29,7 @@ import { blockReason, toEditable } from "../mappers";
 import { ensureSlug, withSlugs } from "../slugs";
 import { checkFile, deleteMedia, ownerPrefix, verifyPhotos } from "../media";
 import { audit, getMeta, requireAdmin } from "./guard";
+import { fieldBuildingRows, transferFieldBuildings } from "./field-buildings";
 import { searchUsers } from "./people";
 import { text, usersRaw, withoutId } from "./team-shared";
 
@@ -44,19 +45,24 @@ export interface FieldOwner {
   note: string;
   /** Every listing added for this owner, kept after handover so the team still sees its work. */
   listingIds: string[];
+  /** Properties with rooms added for this owner (`buildings/{id}`), kept after handover too. */
+  buildingIds?: string[];
   createdBy: string;
   createdAt: number;
   updatedAt: number;
   linkedUid: string | null;
   linkedAt: number | null;
   linkedBy: string | null;
+  /** The claim link that is out now (see field-claims.ts): its record id and when it stops working. */
+  claim?: { id: string; createdAt: number; expiresAt: number } | null;
 }
 
 /** Ids start with this, so one is never mistaken for an account's uid. */
 export const FIELD_OWNER_PREFIX = "fo_";
 export const isFieldOwnerId = (id: string) => id.startsWith(FIELD_OWNER_PREFIX);
 
-const store = (repos: Repositories) => repos.docs<FieldOwner>(PATHS.fieldOwners);
+export const fieldOwnerStore = (repos: Repositories) => repos.docs<FieldOwner>(PATHS.fieldOwners);
+const store = fieldOwnerStore;
 const safetyStore = (repos: Repositories) => repos.docs<PropertySafety>(PATHS.safety);
 
 /** What the team may do to a listing it added. Publishing is part of adding: there are no drafts here. */
@@ -88,7 +94,7 @@ function ownerFields(body: Record<string, unknown>) {
   };
 }
 
-function ownerRow(o: FieldOwner, listings: Property[], now: Date): FieldOwnerRow {
+export function ownerRow(o: FieldOwner, listings: Property[], now: Date): FieldOwnerRow {
   return {
     id: o.id,
     name: o.name,
@@ -102,10 +108,11 @@ function ownerRow(o: FieldOwner, listings: Property[], now: Date): FieldOwnerRow
     liveListings: listings.filter((p) => effectiveStatus(p, now) === "active" && !p.adminBlocked).length,
     linkedUid: o.linkedUid ?? null,
     linkedAt: o.linkedAt ?? null,
+    claim: !o.linkedUid && o.claim && o.claim.expiresAt > now.getTime() ? { createdAt: o.claim.createdAt, expiresAt: o.claim.expiresAt } : null,
   };
 }
 
-function listingRow(p: Property, o: FieldOwner, verified: boolean, now: Date): FieldListingRow {
+export function listingRow(p: Property, o: FieldOwner, verified: boolean, now: Date): FieldListingRow {
   return {
     id: p.id,
     slug: p.slug ?? null,
@@ -132,26 +139,26 @@ function listingRow(p: Property, o: FieldOwner, verified: boolean, now: Date): F
   };
 }
 
-async function loadOwner(repos: Repositories, id: string): Promise<FieldOwner> {
+export async function loadOwner(repos: Repositories, id: string): Promise<FieldOwner> {
   const o = isFieldOwnerId(id) ? await store(repos).get(id) : null;
   if (!o) throw new DomainError("not_found", "That owner isn’t in the list.");
   return { ...o, listingIds: Array.isArray(o.listingIds) ? o.listingIds : [] };
 }
 
 /** An owner the team may still change: after handover the account is the owner’s own. */
-async function loadOpenOwner(repos: Repositories, id: string): Promise<FieldOwner> {
+export async function loadOpenOwner(repos: Repositories, id: string): Promise<FieldOwner> {
   const o = await loadOwner(repos, id);
   if (o.linkedUid) throw new DomainError("conflict", "This owner now manages their own listings. Changes are theirs to make.");
   return o;
 }
 
-async function verifiedIds(repos: Repositories, ids: string[]): Promise<Set<string>> {
+export async function verifiedIds(repos: Repositories, ids: string[]): Promise<Set<string>> {
   const rows = ids.length ? await safetyStore(repos).getMany(ids) : [];
   return new Set(rows.filter((s) => s.verified === true).map((s) => s.id));
 }
 
 /** The listings of each owner, from one batched read. Deleted ones drop out. */
-async function listingsOf(repos: Repositories, owners: FieldOwner[]): Promise<Map<string, Property[]>> {
+export async function listingsOf(repos: Repositories, owners: FieldOwner[]): Promise<Map<string, Property[]>> {
   const ids = owners.flatMap((o) => o.listingIds ?? []);
   // Each with its website link name: the team copies the link and prints it on boards.
   const byId = new Map((ids.length ? await withSlugs(repos, await repos.properties.getMany(ids)) : []).map((p) => [p.id, p]));
@@ -165,10 +172,11 @@ export async function fieldDashboard(repos: Repositories, auth: AuthUser): Promi
   const mine = await listingsOf(repos, owners);
   const verified = await verifiedIds(repos, [...mine.values()].flat().map((p) => p.id));
   const listings = owners
-    .flatMap((o) => (mine.get(o.id) ?? []).map((p) => ({ row: listingRow(p, o, verified.has(p.id), now), at: p.createdAt.getTime() })))
+    // A room of a property is shown under its property, not as a listing of its own.
+    .flatMap((o) => (mine.get(o.id) ?? []).filter((p) => !p.unitId).map((p) => ({ row: listingRow(p, o, verified.has(p.id), now), at: p.createdAt.getTime() })))
     .sort((a, b) => b.at - a.at)
     .map((x) => x.row);
-  return { owners: owners.map((o) => ownerRow(o, mine.get(o.id) ?? [], now)), listings };
+  return { owners: owners.map((o) => ownerRow(o, mine.get(o.id) ?? [], now)), listings, buildings: await fieldBuildingRows(repos, owners) };
 }
 
 export async function fieldOwnerDetail(repos: Repositories, auth: AuthUser, id: string): Promise<FieldOwnerDetail> {
@@ -177,7 +185,11 @@ export async function fieldOwnerDetail(repos: Repositories, auth: AuthUser, id: 
   const now = new Date();
   const listings = (await listingsOf(repos, [o])).get(o.id) ?? [];
   const verified = await verifiedIds(repos, listings.map((p) => p.id));
-  return { owner: ownerRow(o, listings, now), listings: listings.map((p) => listingRow(p, o, verified.has(p.id), now)) };
+  return {
+    owner: ownerRow(o, listings, now),
+    listings: listings.filter((p) => !p.unitId).map((p) => listingRow(p, o, verified.has(p.id), now)),
+    buildings: await fieldBuildingRows(repos, [o]),
+  };
 }
 
 export async function createFieldOwner(repos: Repositories, auth: AuthUser, body: Record<string, unknown>): Promise<FieldOwnerRow> {
@@ -235,6 +247,7 @@ export async function deleteFieldOwner(repos: Repositories, auth: AuthUser, id: 
   const o = await loadOwner(repos, id);
   if (o.linkedUid) throw new DomainError("conflict", "This owner was given access. The record stays as the history of that.");
   if ((await repos.properties.listByOwner(id)).length) throw new DomainError("conflict", "Delete this owner’s listings first.");
+  if ((o.buildingIds ?? []).length) throw new DomainError("conflict", "Delete this owner’s properties first.");
   await store(repos).delete(id);
   await audit(repos, { actorId: auth.uid, action: "field_owner.delete", targetType: "fieldOwner", targetId: id, before: { name: o.name, phone: o.phone }, after: null });
   return { ok: true };
@@ -242,7 +255,7 @@ export async function deleteFieldOwner(repos: Repositories, auth: AuthUser, id: 
 
 /* ----------------------------------------------------------------- listings */
 
-function listingFields(input: PropertyInput, o: FieldOwner) {
+export function listingFields(input: PropertyInput, o: FieldOwner) {
   return {
     type: input.type,
     sharing: input.sharing,
@@ -269,7 +282,7 @@ function editable(p: Property, o: FieldOwner, now = new Date()) {
   return e;
 }
 
-async function setVerifiedFlag(repos: Repositories, propertyId: string, verified: boolean, now: number) {
+export async function setVerifiedFlag(repos: Repositories, propertyId: string, verified: boolean, now: number) {
   await safetyStore(repos).merge(propertyId, { verified, verifiedAt: verified ? now : null, updatedAt: now });
 }
 
@@ -288,6 +301,8 @@ async function loadFieldListing(repos: Repositories, id: string): Promise<{ p: P
 async function loadOpenListing(repos: Repositories, id: string) {
   const found = await loadFieldListing(repos, id);
   if (found.p.ownerId !== found.o.id) throw new DomainError("conflict", "This listing is now in the owner’s own account. Changes are theirs to make.");
+  // A room's listing follows its room: rent, beds and whether it is online are set on the property's page.
+  if (found.p.unitId) throw new DomainError("conflict", "This is a room of a property. Change it from the property’s page.");
   return found;
 }
 
@@ -430,42 +445,79 @@ export async function handoverFieldOwner(repos: Repositories, auth: AuthUser, id
   if (items.length > 1) throw new DomainError("conflict", "More than one account matches. Use the account’s user id instead.", { account: "ambiguous" });
   const uid = items[0].id;
   if (uid === auth.uid) throw new DomainError("forbidden", "Use the owner’s account, not your own.");
-  if ((await getMeta(repos, uid)).banned) throw new DomainError("conflict", "That account is banned.");
+  return linkFieldOwner(repos, auth, o, uid, { actorId: auth.uid, action: "field_owner.handover" });
+}
+
+/**
+ * Hands the owner's listings to the account `uid` and leaves that account exactly as EasyStay's
+ * usual path does: an owner request on file and approved. So the app's owner switches get their
+ * defaults, the admin screens show who they are, and the Worker's job greets them and starts
+ * their free premium as for any owner it finds approved.
+ *
+ * `auth` is whoever is signed in (the admin, or the owner claiming): its token carries the
+ * listing events. The caller has already checked that this person may link `o` to `uid`.
+ */
+export async function linkFieldOwner(repos: Repositories, auth: AuthUser, o: FieldOwner, uid: string, by: { actorId: string; action: string }) {
+  if (o.linkedUid) throw new DomainError("conflict", "This owner already manages their own listings.");
+  if ((await getMeta(repos, uid)).banned) throw new DomainError("conflict", "That account is suspended.");
   const user = await repos.users.get(uid);
   if (!user) throw new DomainError("not_found", "User not found.");
   if (user.role === "blocked") throw new DomainError("conflict", "That account is blocked from owner tools. Unblock it from its page first.");
 
   const now = new Date();
-  // Owner tools: kept as they are when the person already set them up.
-  if (!user.owner) {
-    const owner: OwnerSettings = {
-      enabled: true,
-      enabledAt: now,
-      contactPhone: o.phone,
-      whatsappPhone: o.whatsapp ?? null,
-      contactMethod: "both",
-      greeting: null,
-      notify: { expiryReminders: true, newRating: true, weeklySummary: false },
-      visitSlots: [],
+  const theirs = await repos.properties.listByOwner(o.id);
+  // Owner tools: kept as they are when the person already set them up, and switched on.
+  const owner: OwnerSettings = {
+    contactPhone: o.phone,
+    whatsappPhone: o.whatsapp ?? null,
+    contactMethod: "both",
+    greeting: null,
+    notify: { expiryReminders: true, newRating: true, weeklySummary: false },
+    visitSlots: [],
+    ...user.owner,
+    enabled: true,
+    enabledAt: user.owner?.enabledAt ?? now,
+  };
+  const approved = isApprovedRole(user.role);
+  if (!approved) {
+    // The request they would have filled in, from what the team took down on the phone.
+    const request = user.ownerRequest ?? {
+      name: o.name,
+      phone: o.phone,
+      address: o.address || theirs.map((p) => [p.location.address, p.location.locality, p.location.city].filter(Boolean).join(", ")).find(Boolean) || "",
+      geo: null,
     };
-    await repos.users.update(uid, { owner, phone: user.phone ?? o.phone, ...(user.displayName.trim() ? {} : { displayName: o.name }), updatedAt: now });
-  }
-  if (!isApprovedRole(user.role)) {
+    await repos.users.saveOwnerRequest(uid, { request, owner, at: now });
+    // Approved on the spot: the team has already spoken to them. The notice to the admins about
+    // a waiting request is marked as sent, since nobody needs to act on it.
     const done = await usersRaw(repos).update<boolean>(uid, (cur) => {
       if (!cur || cur.role === "blocked") return { result: false };
-      return { next: { ...withoutId(cur), role: "owner" }, result: true };
+      const next: Record<string, unknown> = { ...withoutId(cur), role: "owner" };
+      if (next.approvalNotice === "waiting") next.approvalNotice = "sent";
+      delete next.rejectReason;
+      return { next, result: true };
     });
     if (!done) throw new DomainError("conflict", "That account changed just now. Try again.");
+  } else if (!user.owner?.enabled) {
+    await repos.users.update(uid, { owner, updatedAt: now });
   }
+  if (!user.displayName.trim()) await repos.users.update(uid, { displayName: o.name, updatedAt: now });
 
   const moved = await repos.properties.transferOwner(o.id, uid);
-  await store(repos).merge(o.id, { linkedUid: uid, linkedAt: now.getTime(), linkedBy: auth.uid, updatedAt: now.getTime() });
+  // Their properties with rooms go with the listings: the same rooms, now under their Manage.
+  await transferFieldBuildings(repos, o, uid);
+  // An owner who already had settings: the listings take their number and visit times, as their own do.
+  if (user.owner) {
+    const contact = { phone: owner.contactPhone, whatsapp: owner.whatsappPhone, method: owner.contactMethod };
+    await Promise.all(moved.map((id) => repos.properties.update(id, { contact, visitSlots: owner.visitSlots })));
+  }
+  await store(repos).merge(o.id, { linkedUid: uid, linkedAt: now.getTime(), linkedBy: by.actorId, claim: null, updatedAt: now.getTime() });
   await audit(repos, {
-    actorId: auth.uid, action: "field_owner.handover", targetType: "fieldOwner", targetId: o.id,
-    before: { role: user.role }, after: { uid, role: isApprovedRole(user.role) ? user.role : "owner", listings: moved },
+    actorId: by.actorId, action: by.action, targetType: "fieldOwner", targetId: o.id,
+    before: { role: user.role }, after: { uid, role: approved ? user.role : "owner", listings: moved },
   });
   // So the app's feed and alerts catch up with the new owner at once.
   const listings = await repos.properties.getMany(moved);
   await Promise.all(listings.filter((p) => p.status !== "draft").map((p) => sendListingEvent(repos, auth, p)));
-  return { ok: true, uid, name: user.displayName || o.name, email: user.email, listings: moved.length };
+  return { ok: true as const, uid, name: user.displayName || o.name, email: user.email, listings: moved.length };
 }

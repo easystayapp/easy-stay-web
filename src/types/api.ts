@@ -926,6 +926,26 @@ export interface FieldOwnerRow {
   /** The owner's own EasyStay account, once their listings were handed over to it. */
   linkedUid: string | null;
   linkedAt: number | null;
+  /** A claim link that is out and still works; null when there is none (the link itself is shown only once, when made). */
+  claim: { createdAt: number; expiresAt: number } | null;
+}
+
+/** A claim link just made: shown once, since only its fingerprint is stored. */
+export interface FieldClaimLink {
+  url: string;
+  expiresAt: number;
+}
+
+/** What the claim page shows before the owner signs in. */
+export interface ClaimPreview {
+  /** open: can be claimed. used: already claimed. expired, or invalid (unknown, cancelled or replaced). */
+  status: "open" | "used" | "expired" | "invalid";
+  /** Only when open. */
+  ownerName: string | null;
+  /** The last two digits of the mobile number to confirm ("••••••••10"). */
+  phoneHint: string | null;
+  listings: { id: string; title: string; locality: string; city: string; coverUrl: string | null }[];
+  expiresAt: number | null;
 }
 
 /** A listing the team added for an owner. */
@@ -958,14 +978,74 @@ export interface FieldListingRow {
   adminBlockReason: string | null;
 }
 
+/** A room (or flat) of a property the team registered. */
+export interface FieldRoom {
+  id: string;
+  /** 0 = ground floor. */
+  floor: number;
+  number: string;
+  /** "Room 101" / "Flat 3". */
+  name: string;
+  type: PropertyType;
+  sharing: SharingOption;
+  /** Per bed for a PG room, otherwise for the whole room or flat. */
+  rent: number;
+  deposit: number | null;
+  /** Beds in it (1 for a private room or a flat). */
+  beds: number;
+  /** Beds offered now. Above 0, the room is online. */
+  freeBeds: number;
+  /** Its listing, once it has been online. */
+  listing: { id: string; slug: string | null; status: ListingStatus; daysLeft: number | null; adminBlockReason: string | null } | null;
+}
+
+/** A property with floors and rooms that the team registered for an owner. */
+export interface FieldBuildingRow {
+  id: string;
+  fieldOwnerId: string;
+  ownerName: string;
+  name: string;
+  kind: "PG" | "FLATS";
+  locality: string;
+  city: string;
+  coverUrl: string | null;
+  rooms: number;
+  beds: number;
+  freeBeds: number;
+  /** Rooms seekers can open now. */
+  onlineRooms: number;
+  /** Rooms with a free bed whose 15 days ran out: "Repost" brings them back. */
+  expiredRooms: number;
+  verified: boolean;
+  /** Now in the owner's own account: read-only for the team. */
+  handedOver: boolean;
+  createdAt: number;
+}
+
+export interface FieldBuildingDetail {
+  building: FieldBuildingRow;
+  owner: FieldOwnerRow;
+  /** The shared details, as the form edits them (a room's type, size and rent are its own). */
+  input: PropertyInput;
+  floors: { floor: number; rooms: FieldRoom[] }[];
+  /**
+   * A live room's listing under the property's name and lowest rent: its page shows the whole
+   * property, so its link and its To-Let board stand for all of it. Null while no room is online.
+   */
+  link: FieldListingRow | null;
+}
+
 export interface FieldDashboard {
   owners: FieldOwnerRow[];
+  /** Listings that stand alone (a room of a property is counted under `buildings`). */
   listings: FieldListingRow[];
+  buildings: FieldBuildingRow[];
 }
 
 export interface FieldOwnerDetail {
   owner: FieldOwnerRow;
   listings: FieldListingRow[];
+  buildings: FieldBuildingRow[];
 }
 
 export interface FieldListingDetail {

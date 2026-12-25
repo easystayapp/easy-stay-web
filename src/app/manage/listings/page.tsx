@@ -1,8 +1,8 @@
 "use client";
 
-import { Bell, BedDouble, Megaphone, Plus, Printer } from "lucide-react";
+import { Bell, BedDouble, ChevronDown, Megaphone, Plus, Printer } from "lucide-react";
 import Link from "next/link";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { CardHead, EmptyState, Segmented } from "@/components/admin/ui";
 import { AccountScreen, LoadNote, useLoaded } from "@/components/manage/account";
 import { OwnerOnly } from "@/components/manage/caretaking";
@@ -11,7 +11,6 @@ import { useManage } from "@/components/manage/manage-context";
 import { useView } from "@/components/manage/parts";
 import { Figure } from "@/components/manage/premium-ui";
 import { RowButtons, Table, Toolbar, rupees, td } from "@/components/manage/ui";
-import { CopyLinkButton } from "@/components/manage/website-link";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { PropertyImage } from "@/components/ui/property-image";
 import { useListingActions } from "@/hooks/use-listing-actions";
@@ -59,6 +58,7 @@ function Body() {
   const actions = useListingActions(() => void listings.reload());
   const { data: d } = useManage();
   const [filter, setFilter] = useView(FILTERS, "all");
+  const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
   const data = listings.data;
   if (!data) return <LoadNote loaded={listings} what="your listings" />;
 
@@ -70,17 +70,35 @@ function Body() {
   const all = groupListings(data.items, d);
   const groups = all.map((g) => ({ ...g, all: g.rows, rows: filter === "all" ? g.rows : g.rows.filter((x) => x.l.status === filter) })).filter((g) => g.rows.length > 0);
   type Group = (typeof groups)[number];
+  // A property's rooms are folded under it: its row says where they stand. A filter opens them,
+  // since the rooms are then what was asked for. `toggled` holds the ones the owner flipped.
+  const isOpen = (g: Group) => (filter !== "all") !== toggled.has(g.key);
+  const toggle = (g: Group) =>
+    setToggled((cur) => {
+      const next = new Set(cur);
+      if (!next.delete(g.key)) next.add(g.key);
+      return next;
+    });
 
   /** The property a group of rooms belongs to, and where its rooms stand. */
   const groupHead = (g: Group) => {
     const first = g.all[0].l;
     return (
       <>
-        <PropertyImage src={first.coverUrl} alt="" seed={g.key} className="size-11 shrink-0 rounded-xl" iconSize={18} />
-        <div className="min-w-0 flex-1 text-sm">
-          <span className="block truncate font-bold text-ink">{g.name}</span>
-          <span className="block truncate text-muted-2">{first.locality}, {first.city} · {roomsSummary(g.all.map((x) => x.l))}</span>
-        </div>
+        <button
+          type="button"
+          aria-expanded={isOpen(g)}
+          onClick={() => toggle(g)}
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        >
+          <ChevronDown aria-hidden className={`size-4 shrink-0 text-muted-2 transition-transform ${isOpen(g) ? "" : "-rotate-90"}`} />
+          <PropertyImage src={first.coverUrl} alt="" seed={g.key} className="size-11 shrink-0 rounded-xl" iconSize={18} />
+          <span className="min-w-0 flex-1 text-sm">
+            <span className="block truncate font-bold text-ink">{g.name}</span>
+            <span className="block truncate text-muted-2">{first.locality}, {first.city} · {roomsSummary(g.all.map((x) => x.l))}</span>
+          </span>
+          <span className="sr-only">{isOpen(g) ? "Hide rooms" : "Show rooms"}</span>
+        </button>
         <ButtonLink href="/manage/rooms" size="xs" variant="neutral" className="shrink-0" title="Rooms are changed from Rooms & beds">
           <BedDouble aria-hidden /> Rooms & beds
         </ButtonLink>
@@ -218,11 +236,13 @@ function Body() {
                   ) : (
                     <li key={g.key}>
                       <div className="flex items-start gap-3 bg-ink/[0.025] px-5 py-3">{groupHead(g)}</div>
-                      <ul className="divide-y divide-ink/[0.07] border-t border-ink/[0.07]">
-                        {g.rows.map(({ l, room }) => (
-                          <li key={l.id} className="py-4 pr-5 pl-8">{card(l, room)}</li>
-                        ))}
-                      </ul>
+                      {isOpen(g) && (
+                        <ul className="divide-y divide-ink/[0.07] border-t border-ink/[0.07]">
+                          {g.rows.map(({ l, room }) => (
+                            <li key={l.id} className="py-4 pr-5 pl-8">{card(l, room)}</li>
+                          ))}
+                        </ul>
+                      )}
                     </li>
                   ),
                 )}
@@ -240,7 +260,7 @@ function Body() {
                           <div className="flex items-center gap-3">{groupHead(g)}</div>
                         </td>
                       </tr>
-                      {g.rows.map(({ l, room }) => row(l, room))}
+                      {isOpen(g) && g.rows.map(({ l, room }) => row(l, room))}
                     </Fragment>
                   ),
                 )}
@@ -275,7 +295,6 @@ function RowActions({ l, actions, size = "sm", grouped = false }: { l: OwnerList
           </ButtonLink>
         )}
         {poster}
-        {l.status === "active" && !l.adminBlockReason && <CopyLinkButton l={l} size={size} />}
       </>
     );
   }
@@ -293,7 +312,7 @@ function RowActions({ l, actions, size = "sm", grouped = false }: { l: OwnerList
       </>
     );
   }
-  if (l.status === "active") return <>{edit}{poster}<CopyLinkButton l={l} size={size} />{pause}{rented}</>;
+  if (l.status === "active") return <>{edit}{poster}{pause}{rented}</>;
   if (l.status === "paused") {
     return (
       <>

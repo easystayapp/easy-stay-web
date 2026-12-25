@@ -1,10 +1,10 @@
 "use client";
 
-import { HousePlus, Plus, UserRoundPlus, UsersRound } from "lucide-react";
+import { Building2, HousePlus, Plus, UserRoundPlus, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { AccessPill, ListingsTable, OwnerForm, PhoneLink, newListingHref, ownerHref } from "@/components/admin/field/parts";
+import { AccessPill, BuildingsTable, ListingsTable, OwnerForm, PhoneLink, newListingHref, ownerHref } from "@/components/admin/field/parts";
 import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pager, Panel, Segmented, usePaged, useAdminGet } from "@/components/admin/ui";
 import { Figure } from "@/components/manage/premium-ui";
 import { RowButtons, Table, Toolbar, td } from "@/components/manage/ui";
@@ -12,14 +12,14 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { dateIN } from "@/lib/client/admin-api";
 import type { FieldDashboard } from "@/types/api";
 
-const TABS = [["listings", "Properties"], ["owners", "Owners"]] as const;
+const TABS = [["buildings", "Properties with rooms"], ["listings", "Single listings"], ["owners", "Owners"]] as const;
 type Tab = (typeof TABS)[number][0];
 
 /** Properties the team adds for owners it calls or visits, and those owners. */
 export default function FieldHome() {
   const router = useRouter();
   const { data, error, loading, reload } = useAdminGet<FieldDashboard>("/field");
-  const [tab, setTab] = useState<Tab>("listings");
+  const [tab, setTab] = useState<Tab>("buildings");
   const [adding, setAdding] = useState(false);
   const [find, setFind] = useState("");
 
@@ -27,10 +27,13 @@ export default function FieldHome() {
   const digits = q.replace(/\D/g, "");
   const owners = (data?.owners ?? []).filter((o) => !q || o.name.toLowerCase().includes(q) || (digits.length >= 4 && o.phone.includes(digits)));
   const listings = (data?.listings ?? []).filter((l) => !q || [l.title, l.ownerName, l.locality, l.city].some((s) => s.toLowerCase().includes(q)));
+  const buildings = (data?.buildings ?? []).filter((b) => !q || [b.name, b.ownerName, b.locality, b.city].some((s) => s.toLowerCase().includes(q)));
+  const pagedBuildings = usePaged(buildings, q);
   const pagedOwners = usePaged(owners, q);
   const pagedListings = usePaged(listings, q);
-  const live = (data?.listings ?? []).filter((l) => l.status === "active" && !l.adminBlockReason).length;
-  const expired = (data?.listings ?? []).filter((l) => l.status === "expired" && !l.handedOver).length;
+  const all = data?.buildings ?? [];
+  const live = (data?.listings ?? []).filter((l) => l.status === "active" && !l.adminBlockReason).length + all.filter((b) => b.onlineRooms > 0).length;
+  const expired = (data?.listings ?? []).filter((l) => l.status === "expired" && !l.handedOver).length + all.filter((b) => !b.handedOver && b.expiredRooms > 0).length;
   const handed = (data?.owners ?? []).filter((o) => o.linkedUid).length;
 
   return (
@@ -69,14 +72,14 @@ export default function FieldHome() {
             <section className="admin-card mb-4 rounded-2xl p-5">
               <dl className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-4">
                 <Figure label="Owners added" value={String(data.owners.length)} hint={`${handed} with owner access`} />
-                <Figure label="Properties added" value={String(data.listings.length)} />
+                <Figure label="Properties added" value={String(data.listings.length + all.length)} hint={`${all.reduce((n, b) => n + b.rooms, 0)} rooms in ${all.length} with rooms`} />
                 <Figure label="Live now" value={String(live)} tone="ok" hint="Seekers can find these" />
                 <Figure label="Expired" value={String(expired)} hint="Repost to bring them back" />
               </dl>
             </section>
 
             <Toolbar>
-              <Segmented label="What to show" options={TABS} value={tab} onChange={setTab} counts={{ listings: listings.length, owners: owners.length }} />
+              <Segmented label="What to show" options={TABS} value={tab} onChange={setTab} counts={{ buildings: buildings.length, listings: listings.length, owners: owners.length }} />
               <span className="flex flex-wrap items-center gap-2">
                 <input
                   type="search"
@@ -92,11 +95,21 @@ export default function FieldHome() {
               </span>
             </Toolbar>
 
-            {tab === "listings" ? (
+            {tab === "buildings" ? (
               <section className="admin-card overflow-hidden rounded-2xl">
-                <CardHead title="Properties added by the team" icon={HousePlus} right={<span className="text-xs text-muted-2 tabular-nums">{listings.length}</span>} />
+                <CardHead title="PGs and buildings, with their rooms" icon={Building2} right={<span className="text-xs text-muted-2 tabular-nums">{buildings.length}</span>} />
+                {buildings.length === 0 ? (
+                  <p className="px-5 py-8 text-center text-sm text-muted-2">{q ? "Nothing matches." : "None yet. Add a property, then its floors, rooms and beds."}</p>
+                ) : (
+                  <BuildingsTable rows={pagedBuildings.rows} owner />
+                )}
+                <Pager {...pagedBuildings} />
+              </section>
+            ) : tab === "listings" ? (
+              <section className="admin-card overflow-hidden rounded-2xl">
+                <CardHead title="Single listings added by the team" icon={HousePlus} right={<span className="text-xs text-muted-2 tabular-nums">{listings.length}</span>} />
                 {listings.length === 0 ? (
-                  <p className="px-5 py-8 text-center text-sm text-muted-2">{q ? "Nothing matches." : "No properties yet. Pick an owner and add their first one."}</p>
+                  <p className="px-5 py-8 text-center text-sm text-muted-2">{q ? "Nothing matches." : "No single listings. A PG or building with rooms is under “Properties with rooms”."}</p>
                 ) : (
                   <ListingsTable rows={pagedListings.rows} owner onChanged={() => void reload()} />
                 )}

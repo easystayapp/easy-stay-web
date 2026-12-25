@@ -26,7 +26,7 @@ import {
   SHARING_LABEL,
 } from "@/lib/domain/catalog";
 import { formatPhone } from "@/lib/domain/format";
-import { AMENITIES, ELECTRICITY_BILLING, FURNISHINGS, GENDERS, PROPERTY_TYPES, type Photo } from "@/lib/domain/types";
+import { AMENITIES, ELECTRICITY_BILLING, FURNISHINGS, GENDERS, PROPERTY_TYPES, type Photo, type PropertyType } from "@/lib/domain/types";
 import { type FieldErrors, type PropertyInput, type ValidationMode, checkPropertyInput, emptyPropertyInput } from "@/lib/domain/validation";
 import type { EditableProperty } from "@/types/api";
 import { type ChecklistStep, ChecklistSteps, Chip, FormCard, SuggestInput } from "./building-form";
@@ -66,15 +66,29 @@ const OWNER_BACKEND: ListingFormBackend = {
   remove: (id) => api.deleteProperty(id),
   publishedHref: (id) => `${LISTINGS}/${id}/published`,
 };
+/**
+ * The form for a property that has rooms: only what all its rooms share (name, who it is for,
+ * place, photos, what's included). Each room's size, rent and deposit are set on the room.
+ */
+export interface SharedDetails {
+  /** The property being edited; null adds one. */
+  id: string | null;
+  /** Its details now, when editing. */
+  input?: PropertyInput;
+  /** "pg" for a PG, "flat" for a building of flats. */
+  type: PropertyType;
+  saveLabel: string;
+}
+
 const MAX_TITLE = 80;
 const MAX_DESCRIPTION = 1500;
 
 /** What a listing needs before it can go live, in the order the form asks for it. */
-function checklist(input: PropertyInput): ChecklistStep[] {
+function checklist(input: PropertyInput, shared: boolean): ChecklistStep[] {
   const e = checkPropertyInput(input, "publish").errors;
   const place = !(e.city || e.locality || e.address);
   return [
-    { id: "listing-basics", label: "Monthly rent", done: !e.rent, note: e.rent ? "Needed" : `${rupees(input.rent ?? 0)} a month` },
+    ...(shared ? [] : [{ id: "listing-basics", label: "Monthly rent", done: !e.rent, note: e.rent ? "Needed" : `${rupees(input.rent ?? 0)} a month` }]),
     { id: "listing-basics", label: "Property name", done: !e.title, note: e.title ? "Needed" : input.title.trim() },
     { id: "listing-location", label: "Location", done: place, note: place ? `${input.locality}, ${input.city}` : "City, locality, and an address or a pin" },
     { id: "listing-photos", label: "Photos", done: !e.photos, note: e.photos ? `${input.photos.length} of ${MIN_PHOTOS} needed` : `${input.photos.length} added` },
@@ -89,16 +103,21 @@ export function ListingForm({
   existing,
   contactPhone,
   backend = OWNER_BACKEND,
+  shared,
 }: {
   existing: EditableProperty | null;
   contactPhone: string;
   backend?: ListingFormBackend;
+  /** Set for a property with rooms: the form asks only for what its rooms share. */
+  shared?: SharedDetails;
 }) {
   const router = useRouter();
   const toast = useToast();
   const { city } = useCity();
   const { cities } = useCatalog();
-  const [input, setInput] = useState<PropertyInput>(() => existing?.input ?? emptyPropertyInput(city));
+  const [input, setInput] = useState<PropertyInput>(
+    () => existing?.input ?? shared?.input ?? (shared ? { ...emptyPropertyInput(city), type: shared.type, sharing: SHARING_BY_TYPE[shared.type][0] } : emptyPropertyInput(city)),
+  );
   const [checked, setChecked] = useState<ValidationMode | null>(null);
   const [busy, setBusy] = useState<"save" | "publish" | "delete" | null>(null);
   const [otherWhatsapp, setOtherWhatsapp] = useState(!!existing?.input.whatsapp);
@@ -121,21 +140,23 @@ export function ListingForm({
   const pending = draft || direct;
   const blocked = existing?.adminBlockReason ?? null;
   const set = (patch: Partial<PropertyInput>) => setInput((i) => ({ ...i, ...patch }));
-  const errors: FieldErrors = checked ? checkPropertyInput(input, checked).errors : {};
+  // A room's rent is its own: a stand-in lets the shared details be checked by the same rules.
+  const probe = shared ? { ...input, rent: 1000, deposit: null, availableFrom: null, whatsapp: "" } : input;
+  const errors: FieldErrors = checked ? checkPropertyInput(probe, checked).errors : {};
 
   const labels = cities.map((c) => c.label);
   // Keep a listing's current city selectable even if it's no longer offered.
   const cityOptions = !input.city || labels.includes(input.city) ? labels : [input.city, ...labels];
   const localities = cities.find((c) => c.label === input.city)?.localities ?? [];
-  const steps = checklist(input);
+  const steps = checklist(probe, !!shared);
   const stepsDone = steps.filter((s) => s.done).length;
   const publishable = draft && !blocked;
-  const saveLabel = direct ? "Publish property" : !draft ? "Save changes" : existing ? "Save draft" : "Save as draft";
+  const saveLabel = shared ? shared.saveLabel : direct ? "Publish property" : !draft ? "Save changes" : existing ? "Save draft" : "Save as draft";
   const errorCount = Object.keys(errors).length;
   const fixNote = errorCount === 0 ? null : errorCount === 1 ? "1 detail needs fixing first." : `${errorCount} details need fixing first.`;
 
   const valid = (mode: ValidationMode) => {
-    if (Object.keys(checkPropertyInput(input, mode).errors).length === 0) return true;
+    if (Object.keys(checkPropertyInput(probe, mode).errors).length === 0) return true;
     setChecked(mode);
     setAttempt((n) => n + 1);
     return false;
@@ -149,8 +170,11 @@ export function ListingForm({
       if (existing) {
         await backend.update(existing.id, input);
         if (publish) await backend.publish(existing.id);
+      } else if (shared?.id) {
+        id = shared.id;
+        await backend.update(shared.id, probe);
       } else {
-        id = (await backend.create(input, publish)).id;
+        id = (await backend.create(probe, publish)).id;
       }
       if (publish) return router.push(backend.publishedHref(id!));
       toast(existing && !draft ? "Changes saved" : "Saved as draft");
@@ -205,6 +229,8 @@ export function ListingForm({
         {blocked && <ErrorCallout>Blocked by EasyStay: {blocked}. You can still edit it, but it stays hidden from seekers.</ErrorCallout>}
 
         <FormCard id="listing-basics" title="The basics" icon={Megaphone} right={existing ? <ListingStatusPill status={existing.status} blocked={!!blocked} /> : undefined}>
+          {!shared && (
+          <>
           <div className="sm:col-span-2">
             <span className="mb-1 block text-xs font-bold text-ink">Property type</span>
             <Segmented
@@ -222,6 +248,8 @@ export function ListingForm({
             <RupeeField value={input.rent} onChange={(rent) => set({ rent })} placeholder="8,000" invalid={!!errors.rent} />
             <Problem>{errors.rent}</Problem>
           </Field>
+          </>
+          )}
           <Field label="Property name" hint={`What seekers see in search. ${input.title.length} of ${MAX_TITLE} characters.`} className="sm:col-span-2">
             <input className={field} maxLength={MAX_TITLE} placeholder="e.g. Sri Sai Men’s PG, Madhapur" value={input.title} onChange={(e) => set({ title: e.target.value })} aria-invalid={!!errors.title || undefined} />
             <Problem>{errors.title}</Problem>
@@ -288,6 +316,8 @@ export function ListingForm({
         </section>
 
         <FormCard id="listing-details" title="More details" icon={ListChecks} right={<span className="text-xs text-muted-2">Optional</span>}>
+          {!shared && (
+          <>
           <Field label="Security deposit">
             <RupeeField value={input.deposit} onChange={(deposit) => set({ deposit })} placeholder="Amount" invalid={!!errors.deposit} />
             <Problem>{errors.deposit}</Problem>
@@ -295,6 +325,8 @@ export function ListingForm({
           <Field label="Available from" hint="Leave empty if it is available now.">
             <DatePicker className={field} value={input.availableFrom ?? ""} onChange={(v) => set({ availableFrom: v || null })} />
           </Field>
+          </>
+          )}
           <Field label="Furnishing">
             <Select value={input.furnishing ?? ""} onChange={(v) => set({ furnishing: v || null })} options={[["", "Not set"], ...FURNISHINGS.map((f) => [f, FURNISHING_LABEL[f]] as const)]} />
           </Field>
@@ -332,6 +364,7 @@ export function ListingForm({
                 )}
               </span>
             </p>
+            {!shared && (
             <label className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold">
               <Checkbox
                 checked={otherWhatsapp}
@@ -342,7 +375,8 @@ export function ListingForm({
               />
               Use a different WhatsApp number for this listing
             </label>
-            {otherWhatsapp && (
+            )}
+            {!shared && otherWhatsapp && (
               <Field label="WhatsApp number" className="max-w-xs">
                 <input className={field} type="tel" inputMode="tel" placeholder="10-digit mobile number" value={input.whatsapp} onChange={(e) => set({ whatsapp: e.target.value })} aria-invalid={!!errors.whatsapp || undefined} />
                 <Problem>{errors.whatsapp}</Problem>
@@ -351,7 +385,7 @@ export function ListingForm({
           </div>
         </section>
 
-        {existing && (
+        {existing && !shared && (
           <section className="admin-card rounded-2xl">
             <CardHead title="Delete" icon={Trash2} />
             <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
@@ -373,7 +407,7 @@ export function ListingForm({
         <section className={`admin-card rounded-2xl ${pending ? "" : "hidden @4xl:block"}`}>
           {pending && (
             <>
-              <CardHead title={stepsDone === steps.length ? "Ready to publish" : "Before you publish"} icon={ListChecks} right={<span className="text-xs text-muted-2 tabular-nums">{stepsDone} of {steps.length}</span>} />
+              <CardHead title={shared ? (stepsDone === steps.length ? "Ready to save" : "Before you save") : stepsDone === steps.length ? "Ready to publish" : "Before you publish"} icon={ListChecks} right={<span className="text-xs text-muted-2 tabular-nums">{stepsDone} of {steps.length}</span>} />
               <div className="px-4 pt-4">
                 <div role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={stepsDone} aria-label="Listing completion" className="h-1.5 overflow-hidden rounded-full bg-ink/[0.08]">
                   <div className={`h-full rounded-full motion-safe:transition-[width] motion-safe:duration-300 ${stepsDone === steps.length ? "bg-ok" : "bg-brand"}`} style={{ width: `${(stepsDone / steps.length) * 100}%` }} />
@@ -391,13 +425,17 @@ export function ListingForm({
             </div>
           </div>
         </section>
-        <section className="admin-card rounded-2xl">
-          <CardHead title="As seekers will see it" icon={Eye} />
-          <div className="space-y-3 p-4">
-            <ListingPreviewCard input={input} />
-            {pending && <LiveWindowNote />}
-          </div>
-        </section>
+        {shared ? (
+          <p className="px-1 text-sm text-muted-2">Floors, rooms, beds and each room’s rent are added on the next screen.</p>
+        ) : (
+          <section className="admin-card rounded-2xl">
+            <CardHead title="As seekers will see it" icon={Eye} />
+            <div className="space-y-3 p-4">
+              <ListingPreviewCard input={input} />
+              {pending && <LiveWindowNote />}
+            </div>
+          </section>
+        )}
       </aside>
      </div>
 
@@ -405,7 +443,7 @@ export function ListingForm({
       <div className="sticky bottom-2 z-20 mt-4 @4xl:hidden">
         <div className="admin-float flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl p-2">
           <p className={`min-w-0 px-2 text-xs font-semibold ${fixNote ? "w-full pt-1 text-brand-dark sm:w-auto sm:flex-1 sm:pt-0" : "hidden flex-1 text-muted-2 sm:block"}`} role={fixNote ? "alert" : undefined}>
-            {fixNote ?? (pending ? (stepsDone === steps.length ? "Ready to publish." : `${stepsDone} of ${steps.length} done for publishing.`) : "")}
+            {fixNote ?? (pending ? (stepsDone === steps.length ? (shared ? "Ready to save." : "Ready to publish.") : `${stepsDone} of ${steps.length} done for publishing.`) : "")}
           </p>
           <span className="ml-auto flex items-center gap-2">
             <ButtonLink href={backend.listHref} size="sm" variant="ghost">Cancel</ButtonLink>

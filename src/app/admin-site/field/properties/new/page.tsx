@@ -1,18 +1,45 @@
 "use client";
 
-import { ArrowLeft, BadgeCheck, UserRound } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Building2, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
-import { FIELD, PhoneLink, fieldBackend, newListingHref, ownerHref } from "@/components/admin/field/parts";
+import { FIELD, PhoneLink, buildingBackend, fieldBackend, newListingHref, ownerHref } from "@/components/admin/field/parts";
 import { Select } from "@/components/admin/select";
-import { EmptyState, ErrorCallout, Field, ListSkeleton, PageHeader, Panel, useAdminGet } from "@/components/admin/ui";
+import { EmptyState, ErrorCallout, Field, ListSkeleton, PageHeader, Panel, Segmented, useAdminGet } from "@/components/admin/ui";
 import { ListingForm } from "@/components/manage/listing-form";
 import { ButtonLink } from "@/components/ui/button";
 import { formatPhone } from "@/lib/domain/format";
 import type { FieldDashboard, FieldOwnerRow } from "@/types/api";
 
+const WAYS = [["PG", "PG with rooms"], ["FLATS", "Building with flats or rooms"], ["single", "One listing only"]] as const;
+type Way = (typeof WAYS)[number][0];
+const WAY_NOTE: Record<Way, string> = {
+  PG: "A PG or hostel. Enter its details once, then add its floors, rooms and the beds free in each.",
+  FLATS: "A building with several flats or rooms to let. Enter its details once, then add each flat or room floor by floor.",
+  single: "One room, flat or hotel room with nothing else in the same place. It is published in one step.",
+};
+
+/** A property with rooms: its shared details now, its floors and rooms on the next screen. */
+function BuildingForm({ owner, kind }: { owner: FieldOwnerRow; kind: "PG" | "FLATS" }) {
+  const backend = useMemo(() => buildingBackend(owner, kind), [owner, kind]);
+  return <ListingForm existing={null} contactPhone={owner.phone} backend={backend} shared={{ id: null, type: kind === "PG" ? "pg" : "flat", saveLabel: "Save and add rooms" }} />;
+}
+
 function Form({ owner }: { owner: FieldOwnerRow }) {
+  const [way, setWay] = useState<Way>("PG");
+  return (
+    <>
+      <Panel icon={Building2} title="What are you adding?">
+        <Segmented label="What are you adding" options={WAYS} value={way} onChange={setWay} />
+        <p className="mt-2 max-w-[70ch] text-sm text-muted-2">{WAY_NOTE[way]}</p>
+      </Panel>
+      {way === "single" ? <SingleForm owner={owner} /> : <BuildingForm key={way} owner={owner} kind={way} />}
+    </>
+  );
+}
+
+function SingleForm({ owner }: { owner: FieldOwnerRow }) {
   const [verified, setVerified] = useState(true);
   const backend = useMemo(() => fieldBackend(owner, verified), [owner, verified]);
   return (

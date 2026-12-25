@@ -5,6 +5,7 @@
  * only to these functions — so the backend can change without UI changes.
  */
 import type {
+  ClaimPreview,
   CaseRequest,
   DocUploadTicket,
   EnquiryAction,
@@ -194,6 +195,10 @@ export const api = {
   requestOwner: (body: OwnerRequestInput) => request<Me>("POST", "/api/me/owner-tools", body),
   disableOwnerTools: () => request<Me>("DELETE", "/api/me/owner-tools"),
   updateOwnerSettings: (body: OwnerSettingsUpdate) => request<Me>("PATCH", "/api/me/owner-settings", body),
+
+  /* a claim link: the listings the team added for an owner, taken over by the account signed in */
+  claimPreview: (token: string) => publicGet<ClaimPreview>(`/api/claims/${enc(token)}`),
+  claim: (token: string, phone: string) => request<{ ok: true; listings: number }>("POST", `/api/claims/${enc(token)}`, { phone }),
 
   /* owner */
   myListings: () => request<OwnerListingsResponse>("GET", "/api/me/listings"),

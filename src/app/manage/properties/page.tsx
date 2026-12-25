@@ -7,6 +7,7 @@ import { EmptyState, Pill } from "@/components/admin/ui";
 import { ManagingFor } from "@/components/manage/caretaking";
 import { useManage } from "@/components/manage/manage-context";
 import { Occupancy } from "@/components/manage/parts";
+import { type PropertyLink, PropertyLinkButtons, usePropertyLink } from "@/components/manage/property-link";
 import { KIND_LABEL, RowButtons, Screen, Table, Toolbar, rupees, td } from "@/components/manage/ui";
 import { ButtonLink } from "@/components/ui/button";
 import type { Building } from "@/lib/manage/models";
@@ -52,6 +53,7 @@ export default function Properties() {
 
 function List({ d }: { d: Dashboard }) {
   const { now, isOwner, owns } = useManage();
+  const linkOf = usePropertyLink();
   if (d.buildings.length === 0) {
     return isOwner ? (
       <EmptyState title="No properties yet">
@@ -74,7 +76,7 @@ function List({ d }: { d: Dashboard }) {
         {/* Cards (with the photo) until there is room for every column without squeezing the name. */}
         <section className="admin-card hidden overflow-hidden rounded-2xl @[56rem]:block">
           <Table head={["Property", "Occupancy", "Rent unpaid", "Free", "Actions"]} min="56rem">
-            {d.buildings.map((b) => <Row key={b.building.id} b={b} s={buildingStats(b, now)} mine={owns(b.building)} />)}
+            {d.buildings.map((b) => <Row key={b.building.id} b={b} s={buildingStats(b, now)} mine={owns(b.building)} link={linkOf(b)} />)}
           </Table>
         </section>
         <ul className="grid gap-4 @xl:grid-cols-2 @[56rem]:hidden">
@@ -82,7 +84,7 @@ function List({ d }: { d: Dashboard }) {
             const s = buildingStats(b, now);
             const { building } = b;
             return (
-              <li key={building.id}>
+              <li key={building.id} className="flex flex-col gap-2">
                 <Link
                   href={`/manage/properties/${building.id}`}
                   className="admin-card group flex h-full flex-col overflow-hidden rounded-2xl text-ink no-underline hover:border-blush-line hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
@@ -115,6 +117,8 @@ function List({ d }: { d: Dashboard }) {
                     <Blockers building={building} s={s} />
                   </span>
                 </Link>
+                {/* Outside the card's link: buttons can't sit inside one. */}
+                <span className="flex flex-wrap gap-1.5 empty:hidden"><PropertyLinkButtons link={linkOf(b)} poster={owns(building)} size="sm" /></span>
               </li>
             );
           })}
@@ -124,7 +128,7 @@ function List({ d }: { d: Dashboard }) {
   );
 }
 
-function Row({ b: { building }, s, mine }: { b: BuildingView; s: Stats; mine: boolean }) {
+function Row({ b: { building }, s, mine, link }: { b: BuildingView; s: Stats; mine: boolean; link: PropertyLink | null }) {
   const href = `/manage/properties/${building.id}`;
   return (
     <tr>
@@ -152,6 +156,7 @@ function Row({ b: { building }, s, mine }: { b: BuildingView; s: Stats; mine: bo
         <RowButtons>
           <ButtonLink href={href} size="xs" variant="soft">Open</ButtonLink>
           {mine && <ButtonLink href={`${href}/edit`} size="xs" variant="neutral">Edit</ButtonLink>}
+          <PropertyLinkButtons link={link} poster={mine} />
         </RowButtons>
       </td>
     </tr>

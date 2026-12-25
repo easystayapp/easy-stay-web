@@ -11,6 +11,7 @@ import { useManage, useManageAction } from "@/components/manage/manage-context";
 import { BedChips } from "@/components/manage/parts";
 import { ManagingFor } from "@/components/manage/caretaking";
 import { CaretakersCard, ForTenantsCard } from "@/components/manage/property-extras";
+import { PropertyLinkCard, usePropertyLink } from "@/components/manage/property-link";
 import { RoomDialog } from "@/components/manage/room-dialog";
 import { AMENITY_LABEL, ELECTRICITY_LABEL, FURNISHING_LABEL, KIND_LABEL, ListingPill, Screen, Toolbar, floorLabel, rupees, sizeLabel } from "@/components/manage/ui";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -36,6 +37,7 @@ function Detail({ b }: { b: BuildingView }) {
   const router = useRouter();
   const { repo, now, owns } = useManage();
   const { busy, run } = useManageAction();
+  const linkOf = usePropertyLink();
   /** Its owner, not a caretaker: only they edit its details, its caretakers and delete it. */
   const mine = owns(b.building);
   /** The floor rooms are being added to; "any" lets the dialog choose. */
@@ -117,6 +119,8 @@ function Detail({ b }: { b: BuildingView }) {
           </p>
         )}
       </section>
+
+      <PropertyLinkCard link={linkOf(b)} poster={mine} />
 
       {floors.length > 0 && b.units.length > 0 && (
         <p className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-muted-2">

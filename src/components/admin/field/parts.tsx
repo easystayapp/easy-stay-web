@@ -6,20 +6,87 @@ import { useState } from "react";
 import { ConfirmButton, Field, Note, Pill, field, useAction } from "@/components/admin/ui";
 import { ListingStatusPill } from "@/components/manage/listing-ui";
 import type { ListingFormBackend } from "@/components/manage/listing-form";
-import { RowButtons, Table, rupees, td } from "@/components/manage/ui";
+import { KIND_LABEL, RowButtons, Table, rupees, td } from "@/components/manage/ui";
 import { CopyLinkButton } from "@/components/manage/website-link";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { PropertyImage } from "@/components/ui/property-image";
 import { AdminApiError, adminFetch, adminUploadPhoto } from "@/lib/client/admin-api";
 import { formatPhone } from "@/lib/domain/format";
 import type { ListingAction } from "@/lib/domain/listing";
-import type { FieldListingDetail, FieldListingRow, FieldOwnerRow } from "@/types/api";
+import type { FieldBuildingDetail, FieldBuildingRow, FieldListingDetail, FieldListingRow, FieldOwnerRow } from "@/types/api";
 
 export const FIELD = "/field";
 export const ownerHref = (id: string) => `${FIELD}/owners/${encodeURIComponent(id)}`;
 export const listingHref = (id: string) => `${FIELD}/properties/${encodeURIComponent(id)}`;
 export const boardHref = (id: string) => `${listingHref(id)}/board`;
 export const newListingHref = (ownerId?: string) => `${FIELD}/properties/new${ownerId ? `?owner=${encodeURIComponent(ownerId)}` : ""}`;
+export const buildingHref = (id: string) => `${FIELD}/buildings/${encodeURIComponent(id)}`;
+export const buildingApi = (id: string) => `/field/buildings/${encodeURIComponent(id)}`;
+
+/** Where the form saves a property with rooms: its shared details only; rooms are added on its page. */
+export function buildingBackend(owner: FieldOwnerRow, kind: "PG" | "FLATS"): ListingFormBackend {
+  return {
+    listHref: ownerHref(owner.id),
+    drafts: false,
+    create: async (input) => ({ id: (await adminFetch<FieldBuildingDetail>("/field/buildings", { method: "POST", body: { ownerId: owner.id, kind, input } })).building.id }),
+    update: (id, input) => adminFetch(buildingApi(id), { method: "PUT", body: { input } }),
+    publish: async () => {},
+    remove: (id) => adminFetch(buildingApi(id), { method: "DELETE" }),
+    publishedHref: (id) => buildingHref(id),
+    upload: (file) => adminUploadPhoto(owner.id, file),
+    contactNote: (
+      <>
+        {owner.name}’s number: seekers call it and WhatsApp it once they log in. Change it from{" "}
+        <Link href={ownerHref(owner.id)} className="font-bold">the owner’s page</Link>.
+      </>
+    ),
+  };
+}
+
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** Properties with rooms the team registered, as a table. `owner` adds the owner column. */
+export function BuildingsTable({ rows, owner = false }: { rows: FieldBuildingRow[]; owner?: boolean }) {
+  return (
+    <Table head={["Property", ...(owner ? ["Owner"] : []), "Rooms", "Free beds", "Online", ""]} min="44rem">
+      {rows.map((b) => (
+        <tr key={b.id}>
+          <td className={`${td("first")} min-w-[14rem]`}>
+            <div className="flex items-center gap-3">
+              <PropertyImage src={b.coverUrl} alt="" seed={b.id} className="size-11 shrink-0 rounded-xl" iconSize={18} />
+              <div className="min-w-0 max-w-[20rem]">
+                <span className="inline-flex max-w-full items-center gap-1">
+                  <Link href={buildingHref(b.id)} className="truncate font-bold text-ink hover:text-brand-dark">{b.name}</Link>
+                  {b.verified && <BadgeCheck className="size-4 shrink-0 fill-ok text-white" aria-label="Verified by EasyStay" />}
+                </span>
+                <span className="block text-muted-2">{KIND_LABEL[b.kind]} · {b.locality}, {b.city}</span>
+              </div>
+            </div>
+          </td>
+          {owner && (
+            <td className={td()}>
+              <Link href={ownerHref(b.fieldOwnerId)} className="font-semibold">{b.ownerName}</Link>
+            </td>
+          )}
+          <td className={`${td()} whitespace-nowrap tabular-nums`}>
+            {b.rooms === 0 ? <span className="font-semibold text-warn">None yet</span> : b.rooms}
+            {b.rooms > 0 && <span className="block text-xs text-muted-2">{count(b.beds, "bed")}</span>}
+          </td>
+          <td className={`${td()} tabular-nums`}>{b.freeBeds}</td>
+          <td className={`${td()} whitespace-nowrap`}>
+            {b.handedOver ? <Pill tone="blue">With the owner</Pill> : b.onlineRooms > 0 ? <Pill tone="green">{count(b.onlineRooms, "room")}</Pill> : <Pill tone="gray">Not online</Pill>}
+            {!b.handedOver && b.expiredRooms > 0 && <span className="mt-1 block text-xs font-semibold text-warn">{b.expiredRooms} expired</span>}
+          </td>
+          <td className={td("last")}>
+            <RowButtons>
+              <ButtonLink href={buildingHref(b.id)} size="xs" variant="neutral">{b.handedOver ? "Open" : b.rooms === 0 ? "Add rooms" : "Manage rooms"}</ButtonLink>
+            </RowButtons>
+          </td>
+        </tr>
+      ))}
+    </Table>
+  );
+}
 
 /** Where the listing form saves when the team adds a listing for `owner`. */
 export function fieldBackend(owner: FieldOwnerRow, verified: boolean): ListingFormBackend {
