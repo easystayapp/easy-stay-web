@@ -5,6 +5,7 @@
 import type { City } from "@/lib/domain/content";
 import { areaName, inArea, landingStats, slugify, type LandingStats } from "@/lib/domain/landing";
 import { isPubliclyVisible } from "@/lib/domain/listing";
+import { collapseRooms } from "@/lib/domain/rooms";
 import { emptyFilters, sortProperties } from "@/lib/domain/search";
 import type { Property } from "@/lib/domain/types";
 import type { PropertyCard } from "@/types/api";
@@ -58,12 +59,14 @@ export async function cityLanding(repos: Repositories, citySlug: string): Promis
   const city = await findCity(repos, citySlug);
   if (!city) return null;
   const list = await liveIn(repos, city);
+  // One card per property: its rooms share it.
+  const { items, rooms } = collapseRooms(sortProperties(list, "newest"));
   return {
     city: { id: city.id, label: city.label, state: city.state },
     area: null,
     areaSlug: null,
     stats: landingStats(list),
-    listings: await cardsWithSafety(repos, sortProperties(list, "newest").slice(0, 24)),
+    listings: await cardsWithSafety(repos, items.slice(0, 24), rooms),
     areas: areasOf(list),
   };
 }
@@ -78,12 +81,13 @@ export async function areaLanding(repos: Repositories, citySlug: string, areaSlu
   if (!known) return null;
   const name = areaName(known);
   const here = list.filter((p) => inArea(p, name));
+  const { items, rooms } = collapseRooms(rank(here));
   return {
     city: { id: city.id, label: city.label, state: city.state },
     area: name,
     areaSlug,
     stats: landingStats(here),
-    listings: await cardsWithSafety(repos, rank(here).slice(0, 24)),
+    listings: await cardsWithSafety(repos, items.slice(0, 24), rooms),
     areas: areas.filter((a) => a.slug !== areaSlug),
   };
 }

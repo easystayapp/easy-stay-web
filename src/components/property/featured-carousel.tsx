@@ -209,7 +209,7 @@ export function FeaturedCarousel({ items, city }: { items: FeaturedStay[]; city:
                       <span aria-hidden>·</span>
                       <span className="truncate">{p.locality}</span>
                     </span>
-                    <span className="text-sm font-extrabold text-brand">{formatRupees(p.rent)}/mo</span>
+                    <span className="text-sm font-extrabold text-brand">{p.rooms && p.rooms.rentTo > p.rooms.rentFrom ? "From " : ""}{formatRupees(p.rooms?.rentFrom ?? p.rent)}/mo</span>
                   </div>
                 </div>
               </div>

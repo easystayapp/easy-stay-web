@@ -4,6 +4,8 @@ import type {
   FeaturedStay,
   OwnerListingsResponse,
   PropertyDetail,
+  PropertyFloor,
+  PropertyRoom,
   PropertyStats,
   ReminderItem,
   SearchResponse,
@@ -47,6 +49,8 @@ import { cachedRead, TAGS } from "../cache";
 import { deleteMedia, verifyPhotos } from "./media";
 import { popularIn } from "./content";
 import { sendListingEvent } from "./events";
+import { collapseRooms, propertyKey, propertyName, roomOf } from "@/lib/domain/rooms";
+import { listingPath } from "@/lib/domain/slug";
 import { ensureSlug, withSlugs } from "./slugs";
 import { blockReason, factorAverages, toDetail, toEditable, toInput, toOwnerListing } from "./mappers";
 import { requireOwner } from "./users";
@@ -62,15 +66,18 @@ export async function searchProperties(repos: Repositories, filters: SearchFilte
     filters.womenFirst ? womenFirstIds(repos) : null,
   ]);
   const from = filters.userLat != null && filters.userLng != null ? { lat: filters.userLat, lng: filters.userLng } : null;
-  const matched = sortProperties(
-    candidates.filter((p) => matchesFilters(p, filters, now) && (!womenFirst || womenFirst.has(p.id))),
-    filters.sort,
-    from,
+  // One result per property: the rooms that match share a card, placed where the best of them sorts.
+  const { items: matched, rooms } = collapseRooms(
+    sortProperties(
+      candidates.filter((p) => matchesFilters(p, filters, now) && (!womenFirst || womenFirst.has(p.id))),
+      filters.sort,
+      from,
+    ),
   );
   const pageCount = Math.max(1, Math.ceil(matched.length / PAGE_SIZE));
   const page = Math.min(filters.page, pageCount);
   return {
-    items: await cardsWithSafety(repos, matched.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)),
+    items: await cardsWithSafety(repos, matched.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), rooms),
     total: matched.length,
     page,
     pageCount,
@@ -81,7 +88,9 @@ export async function searchProperties(repos: Repositories, filters: SearchFilte
 export async function featuredProperties(repos: Repositories, city: string, n = 5): Promise<FeaturedStay[]> {
   const now = new Date();
   const visible = (await repos.properties.findCandidates(emptyFilters(city), CANDIDATE_LIMIT)).filter((p) => isPubliclyVisible(p, now));
-  return cardsWithSafety(repos, pickFeatured(visible, n));
+  // A property appears once, however many of its rooms are online.
+  const { items, rooms } = collapseRooms(sortProperties(visible, "top_rated"));
+  return cardsWithSafety(repos, pickFeatured(items, n), rooms);
 }
 
 export async function searchSuggestions(repos: Repositories, q: string, city: string): Promise<Suggestion[]> {
@@ -109,13 +118,13 @@ export async function searchSuggestions(repos: Repositories, q: string, city: st
   for (const l of localities) out.push({ kind: "locality", label: l, sub: `Locality · ${city}`, query: { q: l } });
 
   // Listings whose name matches ("Sunrise PG", "SLVS hostel").
-  for (const p of visible.filter((p) => matchesQ(p.title)).slice(0, 3)) {
+  for (const p of collapseRooms(visible.filter((p) => matchesQ(propertyName(p)))).items.slice(0, 3)) {
     out.push({
       kind: "property",
-      label: p.title,
+      label: propertyName(p),
       sub: `${PROPERTY_TYPE_LABEL[p.type]} · ${p.location.locality} · ${formatRupees(p.rent)}/mo`,
-      query: { q: p.title },
-      href: `/properties/${p.id}`,
+      query: { q: propertyName(p) },
+      href: listingPath(p),
       imageUrl: p.photos[0]?.url ?? null,
     });
   }
@@ -181,6 +190,71 @@ async function cachedOwnerPart(repos: Repositories, ownerId: string) {
   );
 }
 
+/** A room as the app's Manage tab stores it (`units/{id}`): only what the public floor list needs. */
+interface UnitDoc {
+  id: string;
+  buildingId?: unknown;
+  floor?: unknown;
+  number?: unknown;
+  type?: unknown;
+  listingId?: unknown;
+  beds?: unknown;
+}
+
+const roomOrder = (a: PropertyRoom, b: PropertyRoom) => a.name.localeCompare(b.name, undefined, { numeric: true });
+
+/**
+ * Every room of the property `p` is a room of, floor by floor: the rooms open to seekers link to
+ * their own page; the others only say "Full" or "Not available" (never who lives there). Read
+ * from the owner's rooms (`units`); when those can't be found, from the property's live listings,
+ * with no floors.
+ */
+async function readFloors(repos: Repositories, p: Property): Promise<PropertyFloor[]> {
+  if (!roomOf(p)) return [];
+  const now = new Date();
+  const open = (l: Property): PropertyRoom => ({
+    name: roomOf(l)?.room ?? l.title,
+    status: "available",
+    id: l.id,
+    slug: l.slug ?? null,
+    sharing: l.sharing,
+    rent: l.rent,
+    availableBeds: l.type === "pg" && l.availableBeds != null && l.availableBeds > 0 ? l.availableBeds : null,
+  });
+  const units = repos.docs<UnitDoc>("units");
+  const unit = p.unitId ? await units.get(p.unitId) : null;
+  const all = typeof unit?.buildingId === "string" && unit.buildingId ? await units.query({ where: [["buildingId", "==", unit.buildingId]], limit: 300 }) : [];
+  if (all.length === 0) {
+    const rooms = (await repos.properties.listByOwner(p.ownerId)).filter((l) => propertyKey(l) === propertyKey(p) && isPubliclyVisible(l, now)).map(open).sort(roomOrder);
+    return rooms.length ? [{ floor: null, rooms }] : [];
+  }
+  const listingIds = all.map((u) => u.listingId).filter((x): x is string => typeof x === "string" && !!x);
+  const listings = new Map((listingIds.length ? await repos.properties.getMany(listingIds) : []).map((l) => [l.id, l]));
+  const byFloor = new Map<number, PropertyRoom[]>();
+  for (const u of all) {
+    const l = typeof u.listingId === "string" ? listings.get(u.listingId) : undefined;
+    const name = `${u.type === "FLAT" ? "Flat" : "Room"} ${typeof u.number === "string" || typeof u.number === "number" ? u.number : ""}`.trim();
+    const beds = u.beds && typeof u.beds === "object" ? Object.values(u.beds as Record<string, { tenancyId?: unknown } | null>) : [];
+    const full = beds.length > 0 && beds.every((b) => typeof b?.tenancyId === "string" && !!b.tenancyId);
+    const room: PropertyRoom =
+      l && l.unitId === u.id && isPubliclyVisible(l, now)
+        ? { ...open(l), name }
+        : { name, status: full ? "full" : "closed", id: null, slug: null, sharing: null, rent: null, availableBeds: null };
+    const floor = typeof u.floor === "number" && Number.isFinite(u.floor) ? Math.trunc(u.floor) : 0;
+    byFloor.set(floor, [...(byFloor.get(floor) ?? []), room]);
+  }
+  return [...byFloor.entries()].sort((a, b) => a[0] - b[0]).map(([floor, rooms]) => ({ floor, rooms: rooms.sort(roomOrder) }));
+}
+
+/** The floor list through the shared cache: a minute old at most, as rooms fill and empty from the app. */
+async function cachedFloors(repos: Repositories, p: Property): Promise<PropertyFloor[]> {
+  if (!roomOf(p)) return [];
+  return cachedRead({ key: ["floors", "v1", p.id], tags: [TAGS.listing(p.id), TAGS.owner(p.ownerId)], revalidate: 60 }, () => readFloors(repos, p)).catch((e) => {
+    console.error("[rooms] could not read the rooms of", p.id, e);
+    return [];
+  });
+}
+
 export async function getPropertyDetail(
   repos: Repositories,
   id: string,
@@ -206,11 +280,12 @@ export async function getPropertyDetail(
   const { owner, listings } = isOwner ? await readOwnerPart(repos, p.ownerId) : await cachedOwnerPart(repos, p.ownerId);
   const live = listings.filter((x) => isPubliclyVisible(x, now));
   const { sum, count } = ownerScore(live.length ? live : [p]);
-  return toDetail(p, owner, auth?.uid ?? null, {
+  const detail = toDetail(p, owner, auth?.uid ?? null, {
     ownerRating: count ? Math.round((sum / count) * 10) / 10 : null,
     ratingCount: count,
     listings: live.length,
   }, safetyBadge(rawSafety, now.getTime()), now);
+  return { ...detail, floors: await cachedFloors(repos, p) };
 }
 
 /** One view per person (or device) per day; owners viewing their own listing don't count. */

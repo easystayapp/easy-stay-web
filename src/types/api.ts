@@ -76,6 +76,31 @@ export interface PropertyCard {
   safety: CardSafety | null;
   /** Featured by EasyStay right now: listed first with a "Featured" chip. */
   featured: boolean;
+  /** "Room 102" when the listing is one room of a property (`title` is then the property's name); null otherwise. */
+  room: string | null;
+  /** In a list where a property's rooms share one card: how many rooms it stands for, and their rents. Null elsewhere. */
+  rooms: { count: number; rentFrom: number; rentTo: number } | null;
+}
+
+/** One room of a property, as its page lists it. */
+export interface PropertyRoom {
+  /** "Room 102" / "Flat 3". */
+  name: string;
+  /** available: open to seekers now (has a page). full: every bed taken. closed: not offered online. */
+  status: "available" | "full" | "closed";
+  /** The room's own page, when available. */
+  id: string | null;
+  slug: string | null;
+  sharing: SharingOption | null;
+  rent: number | null;
+  /** Free beds of a PG room, when known. */
+  availableBeds: number | null;
+}
+
+export interface PropertyFloor {
+  /** 0 = ground floor; null when the floor isn't known. */
+  floor: number | null;
+  rooms: PropertyRoom[];
 }
 
 /** A home-carousel stay (the card already carries every photo). */
@@ -116,6 +141,8 @@ export interface PropertyDetail extends PropertyCard {
   contactChannels: ContactChannel[];
   /** "2 beds available" on a PG room managed in the app; null otherwise. */
   availableBeds: number | null;
+  /** Every room of the property this room belongs to, floor by floor. Empty for a listing that stands alone. */
+  floors: PropertyFloor[];
   /** Belongs to a room in the app's Manage tab: its owner edits it in the app. */
   managedInApp: boolean;
   /** When the owner takes visits ("10-12"), in the app's order. Empty: the listing takes no visit requests. */

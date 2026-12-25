@@ -3,6 +3,7 @@
  * health score and listing moderation. Every admin change is audit-logged with
  * before/after values.
  */
+import type { RoomsSummary } from "@/lib/domain/rooms";
 import { DomainError } from "@/lib/domain/errors";
 import {
   VERIFICATION_KINDS,
@@ -150,10 +151,13 @@ export async function getSafetyMany(repos: Repositories, ids: string[]) {
   return Object.fromEntries(rows.map((s) => [s.id, safetyBadge(s, Date.now())]));
 }
 
-/** Result cards with their safety facts, from one batched read. */
-export async function cardsWithSafety(repos: Repositories, list: Property[]): Promise<PropertyCard[]> {
+/**
+ * Result cards with their safety facts, from one batched read. `rooms` (from `collapseRooms`)
+ * says, for a listing that stands for a whole property, how many rooms it has in the list.
+ */
+export async function cardsWithSafety(repos: Repositories, list: Property[], rooms?: Map<string, RoomsSummary>): Promise<PropertyCard[]> {
   const safety = await getSafetyMany(repos, list.map((p) => p.id));
-  return list.map((p) => toCard(p, safety[p.id] ?? null));
+  return list.map((p) => ({ ...toCard(p, safety[p.id] ?? null), rooms: rooms?.get(p.id) ?? null }));
 }
 
 /** Ids of every listing with a current Women-First verification (one range query). */

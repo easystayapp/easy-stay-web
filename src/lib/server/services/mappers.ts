@@ -1,4 +1,5 @@
 /** Domain entity → API DTO mapping. The only place DTOs are built. */
+import { propertyName, roomOf } from "@/lib/domain/rooms";
 import { offeredVisitSlots } from "@/lib/manage/models";
 import type {
   CardSafety,
@@ -43,7 +44,7 @@ export function toCard(p: Property, safety?: SafetyBadge | null): PropertyCard {
   return {
     id: p.id,
     slug: p.slug ?? null,
-    title: p.title,
+    title: propertyName(p),
     type: p.type,
     sharing: p.sharing,
     rent: p.rent,
@@ -61,6 +62,8 @@ export function toCard(p: Property, safety?: SafetyBadge | null): PropertyCard {
     rating: { average: p.ratingSummary.average, count: p.ratingSummary.count },
     safety: toCardSafety(safety),
     featured: isFeatured(p),
+    room: roomOf(p)?.room ?? null,
+    rooms: null,
   };
 }
 
@@ -90,6 +93,7 @@ export function toDetail(
     factors: factorAverages(p),
     contactChannels: contactChannelsFor(p),
     availableBeds: p.type === "pg" && p.availableBeds != null && p.availableBeds > 0 ? p.availableBeds : null,
+    floors: [],
     managedInApp: !!p.unitId,
     visitSlots: offeredVisitSlots(p.visitSlots),
     ownerId: p.ownerId,

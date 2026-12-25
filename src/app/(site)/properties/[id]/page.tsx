@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const id = slug ?? param;
 
   const type = PROPERTY_TYPE_SHORT[p.type];
-  const title = `${p.title} — ${type} in ${p.locality}, ${p.city}`;
+  const title = `${p.title}${p.room ? `, ${p.room}` : ""} — ${type} in ${p.locality}, ${p.city}`;
   const summary = `${SHARING_LABEL[p.sharing]} ${type} for ${GENDER_LABEL[p.availableFor].toLowerCase()} in ${p.locality}, ${p.city}. ${formatRupees(p.rent)}/month. Contact the owner directly on ${SITE_NAME}.`;
   const description = p.description ? `${summary} ${p.description}`.slice(0, 300) : summary;
   return {

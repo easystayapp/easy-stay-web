@@ -16,7 +16,7 @@ describe("groupListings", () => {
   });
 
   it("reads the property from the title until the rooms have loaded", () => {
-    const groups = groupListings([l("a", "Sunrise PG · Room 1"), l("b", "Sunrise PG · Room 2"), l("c", "Lakeview · Flat 4"), l("d", "No separator")], null);
+    const groups = groupListings([l("a", "Sunrise PG · Room 1"), l("b", "Sunrise PG · Room 2"), { ...l("c", "Lakeview"), room: "Flat 4" }, l("d", "No separator")], null);
     expect(groups.map((g) => [g.name, g.rows.map((r) => r.room)])).toEqual([
       ["Sunrise PG", ["Room 1", "Room 2"]],
       ["Lakeview", ["Flat 4"]],

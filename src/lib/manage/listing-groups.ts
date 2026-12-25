@@ -7,6 +7,8 @@ interface Groupable {
   title: string;
   /** Follows a room or flat in Rooms & beds. */
   managedInApp: boolean;
+  /** "Room 102" when the server has already split the name: `title` is then the property's. */
+  room?: string | null;
 }
 
 export interface ListingGroup<L> {
@@ -29,6 +31,7 @@ export function groupListings<L extends Groupable>(items: L[], d: Pick<Dashboard
     }
   }
   const fromTitle = (l: L) => {
+    if (l.room) return { key: `t:${l.title}`, name: l.title, room: l.room };
     const at = l.title.lastIndexOf(" · ");
     if (at <= 0) return null;
     const name = l.title.slice(0, at);

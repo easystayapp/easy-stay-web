@@ -49,9 +49,19 @@ export function SaveButton({ id, className }: { id: string; className?: string }
   );
 }
 
-function Rent({ rent, size = "md" }: { rent: number; size?: "md" | "lg" }) {
+/** "3 rooms available" on a card that stands for a property's rooms; "Room 102" on one room's own card. */
+export function roomsNote(p: Pick<Card, "rooms" | "room" | "type">): string | null {
+  if (!p.rooms) return p.room;
+  const noun = p.type === "flat" ? "flat" : "room";
+  return `${p.rooms.count} ${p.rooms.count === 1 ? noun : `${noun}s`} available`;
+}
+/** The lowest rent among a property's rooms, with "From" when they differ. */
+const rentOf = (p: Pick<Card, "rooms" | "rent">) => ({ rent: p.rooms?.rentFrom ?? p.rent, from: !!p.rooms && p.rooms.rentTo > p.rooms.rentFrom });
+
+function Rent({ rent, from = false, size = "md" }: { rent: number; from?: boolean; size?: "md" | "lg" }) {
   return (
     <span className={cx("font-extrabold text-brand", size === "lg" ? "text-lg" : "text-[17px]")}>
+      {from && <span className="text-xs font-semibold text-muted-foreground">From </span>}
       {formatRupees(rent)}
       <span className="text-xs font-semibold text-muted-foreground">/month</span>
     </span>
@@ -112,10 +122,11 @@ export function PropertyCard({ p, imageHeight = "h-[180px]" }: { p: Card; imageH
           <MapPin aria-hidden className="size-3.5 shrink-0" />
           <span className="truncate">{areaName(p.locality)}, {p.city}</span>
         </span>
+        {roomsNote(p) && <span className="text-[13px] font-bold text-emerald-700">{roomsNote(p)}</span>}
         <span className="text-xs font-semibold text-muted-2">{cardTags(p)}</span>
         <CardSafetyRow safety={p.safety} />
         <span className="mt-auto flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <Rent rent={p.rent} size="lg" />
+          <Rent {...rentOf(p)} size="lg" />
           <FreshnessLabel at={p.freshAt} />
         </span>
       </div>
@@ -141,8 +152,9 @@ export function PropertyRow({ p }: { p: Card }) {
         </span>
         <span className="text-[13px] text-muted-foreground">
           {p.locality}, {p.city}
+          {roomsNote(p) && <> · {roomsNote(p)}</>}
         </span>
-        <Rent rent={p.rent} />
+        <Rent {...rentOf(p)} />
       </div>
     </Link>
   );

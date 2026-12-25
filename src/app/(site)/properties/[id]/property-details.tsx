@@ -13,6 +13,7 @@ import { AboutCard, InfoTile, OfferGrid, Section, SectionHeading, SectionTabs, S
 import { Gallery } from "@/components/property/gallery";
 import { LocationMap } from "@/components/property/location-map";
 import { OwnerCard } from "@/components/property/owner-card";
+import { RoomsSection } from "@/components/property/rooms-section";
 import { RatingsSection } from "@/components/property/ratings-section";
 import { ReportDialog } from "@/components/property/report-dialog";
 import { FreshnessLabel, HealthPill, SafetySection, VerifiedPill, VerifiedTick, WomenFirstPill } from "@/components/property/safety-badges";
@@ -144,7 +145,7 @@ export function PropertyDetails({ id }: { id: string }) {
 
   /** The green tick: the EasyStay team confirmed this place. */
   const verified = !!p.safety?.verified;
-  const shareText = `${p.title} · ${formatRupees(p.rent)}/month · ${areaName(p.locality)}, ${p.city}. See photos on EasyStay:`;
+  const shareText = `${p.title}${p.room ? `, ${p.room}` : ""} · ${formatRupees(p.rent)}/month · ${areaName(p.locality)}, ${p.city}. See photos on EasyStay:`;
 
   /** Headline numbers in the highlights card. */
   const stats: [LucideIcon, string, string][] = [
@@ -252,6 +253,8 @@ export function PropertyDetails({ id }: { id: string }) {
         {p.title}
         {verified && <> <VerifiedTick /></>}
       </h1>
+      {/* One room of the property: the page's rent, beds and contact are this room's. */}
+      {p.room && <p className="-mt-1 text-base font-bold text-brand-dark">{p.room}</p>}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm text-muted-foreground">
         <span className="flex items-center gap-1">
           <MapPin aria-hidden className="size-4 text-brand" />
@@ -353,6 +356,8 @@ export function PropertyDetails({ id }: { id: string }) {
             </div>
             <ShareRow title={p.title} text={shareText} className="border-t border-line-3 pt-3" />
           </div>
+
+          <RoomsSection floors={p.floors} currentId={p.id} noun={p.type === "flat" ? "Flats" : "Rooms"} />
 
           {/* Highlights */}
           <div className="flex flex-col gap-4 rounded-[22px] border border-line bg-white p-5 shadow-[var(--shadow-card)]">
