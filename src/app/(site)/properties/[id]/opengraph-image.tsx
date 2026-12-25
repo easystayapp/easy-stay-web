@@ -2,6 +2,7 @@ import { ImageResponse } from "next/og";
 import { GENDER_LABEL, PROPERTY_TYPE_SHORT, SHARING_LABEL } from "@/lib/domain/catalog";
 import { getRepositories } from "@/lib/server/repositories";
 import { getPropertyDetail } from "@/lib/server/services/properties";
+import { resolveListing } from "@/lib/server/services/slugs";
 import { absoluteUrl } from "@/lib/seo";
 
 export const alt = "EasyStay listing";
@@ -21,7 +22,10 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ id:
   const { id } = await params;
   let p: Awaited<ReturnType<typeof getPropertyDetail>> | null = null;
   try {
-    p = await getPropertyDetail(await getRepositories(), id, null);
+    const repos = await getRepositories();
+    // `id` is the listing's link name, or its id on older links.
+    const found = await resolveListing(repos, id);
+    p = found ? await getPropertyDetail(repos, found.id, null) : null;
   } catch {
     p = null;
   }

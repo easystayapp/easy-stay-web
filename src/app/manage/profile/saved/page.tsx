@@ -9,6 +9,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { PropertyImage } from "@/components/ui/property-image";
 import { useSaved } from "@/hooks/use-saved";
 import { api } from "@/lib/client/api";
+import { listingPath } from "@/lib/domain/slug";
 
 const loadSaved = () => api.saved().then((r) => r.items);
 
@@ -39,7 +40,7 @@ export default function Saved() {
                   <PropertyImage src={p.coverUrl} alt="" seed={p.id} className="size-14 shrink-0 rounded-xl" iconSize={20} />
                   <div className="min-w-0 flex-1 text-sm">
                     {available ? (
-                      <Link href={`/properties/${p.id}`} className="block truncate font-bold text-ink">{p.title}</Link>
+                      <Link href={listingPath(p)} className="block truncate font-bold text-ink">{p.title}</Link>
                     ) : (
                       <span className="block truncate font-bold text-muted-2">{p.title}</span>
                     )}

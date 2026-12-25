@@ -5,9 +5,12 @@ import { useState } from "react";
 import { CardHead } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { absoluteUrl } from "@/lib/seo";
+import { listingPath } from "@/lib/domain/slug";
 
 /** The listing's public page: the link to share, print, or give to Google Maps as the place's website. */
-export const listingUrl = (id: string) => absoluteUrl(`/properties/${id}`);
+export const listingUrl = (l: Linked) => absoluteUrl(listingPath(l));
+/** A listing as its link needs it: by its link name, or by id until it has one. */
+type Linked = { id: string; slug?: string | null };
 
 /** Copies `text`; where the clipboard is closed to the page, shows it to copy by hand. */
 async function copyText(text: string): Promise<void> {
@@ -19,7 +22,7 @@ async function copyText(text: string): Promise<void> {
 }
 
 /** A small "Copy link" button for a listing row. */
-export function CopyLinkButton({ id, size = "sm" }: { id: string; size?: "sm" | "xs" }) {
+export function CopyLinkButton({ l, size = "sm" }: { l: Linked; size?: "sm" | "xs" }) {
   const [copied, setCopied] = useState(false);
   return (
     <Button
@@ -27,7 +30,7 @@ export function CopyLinkButton({ id, size = "sm" }: { id: string; size?: "sm" | 
       variant="neutral"
       title="Copy this listing’s website link, to share it or add it to Google Maps"
       onClick={async () => {
-        await copyText(listingUrl(id));
+        await copyText(listingUrl(l));
         setCopied(true);
         setTimeout(() => setCopied(false), 1800);
       }}
@@ -41,9 +44,9 @@ export function CopyLinkButton({ id, size = "sm" }: { id: string; size?: "sm" | 
  * The listing's website link with how to put it on the place's Google Maps profile, so people
  * who find the PG on Maps land on its EasyStay page.
  */
-export function WebsiteLinkCard({ id, className = "" }: { id: string; className?: string }) {
+export function WebsiteLinkCard({ l, className = "" }: { l: Linked; className?: string }) {
   const [copied, setCopied] = useState(false);
-  const url = listingUrl(id);
+  const url = listingUrl(l);
   return (
     <section className={`admin-card rounded-2xl text-left ${className}`}>
       <CardHead title="Website link" icon={Globe} />
@@ -77,7 +80,7 @@ export function WebsiteLinkCard({ id, className = "" }: { id: string; className?
             <li>Choose <span className="font-semibold text-ink">Edit profile</span>, then <span className="font-semibold text-ink">Contact</span>, then <span className="font-semibold text-ink">Website</span>.</li>
             <li>Paste this link and save. Google shows it after a short review.</li>
           </ol>
-          <p className="mt-2">The link stays the same when the listing is edited or reposted.</p>
+          <p className="mt-2">The link stays the same when the listing is renamed, edited or reposted.</p>
         </div>
       </div>
     </section>

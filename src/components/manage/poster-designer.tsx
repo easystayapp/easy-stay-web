@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/client/api";
 import type { ListingStatus } from "@/lib/domain/types";
 import { absoluteUrl } from "@/lib/seo";
+import { listingPath } from "@/lib/domain/slug";
 
 type Font = { family: string; measure: Measure };
 type Busy = "png" | "pdf" | null;
@@ -17,7 +18,7 @@ const CUSTOM = "custom";
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "listing";
 
 /** The listing a poster is drawn for: an owner's own, or one the team added. */
-export type PosterSubject = PosterListing & { id: string; status: ListingStatus; adminBlockReason: string | null };
+export type PosterSubject = PosterListing & { id: string; slug?: string | null; status: ListingStatus; adminBlockReason: string | null };
 
 /**
  * Chooses what the A4 poster says, previews it, and prints or downloads it. `lead` puts one
@@ -57,7 +58,7 @@ export function PosterDesigner({ l, lead }: { l: PosterSubject; lead?: string })
       rent: showRent ? l.rent : null,
       rentFrom: l.type === "pg",
       chips: posterChips(l),
-      url: absoluteUrl(`/properties/${l.id}`),
+      url: absoluteUrl(listingPath(l)),
       phone,
       tabs,
       inkSaver,

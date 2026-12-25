@@ -19,6 +19,7 @@ import { api } from "@/lib/client/api";
 import { LISTING_DAYS, MIN_RATINGS_TO_SHOW } from "@/lib/domain/catalog";
 import { groupListings } from "@/lib/manage/listing-groups";
 import type { OwnerListing } from "@/types/api";
+import { listingPath } from "@/lib/domain/slug";
 
 const FILTERS = ["all", "active", "expired", "rented", "paused", "draft"] as const;
 type Filter = (typeof FILTERS)[number];
@@ -93,7 +94,7 @@ function Body() {
       <div className="flex items-start gap-3">
         {room === null && <PropertyImage src={l.coverUrl} alt="" seed={l.id} className="size-12 shrink-0 rounded-xl" iconSize={18} />}
         <div className="min-w-0 flex-1 text-sm">
-          <Link href={`/properties/${l.id}`} className="block truncate font-bold text-ink">{room ?? l.title}</Link>
+          <Link href={listingPath(l)} className="block truncate font-bold text-ink">{room ?? l.title}</Link>
           {room === null ? <span className="block truncate text-muted-2">{l.locality}, {l.city}{bedsNote(l)}</span> : bedsNote(l) && <span className="block truncate text-muted-2">{bedsNote(l).slice(3)}</span>}
         </div>
         <ListingStatusPill status={l.status} blocked={!!l.adminBlockReason} />
@@ -117,7 +118,7 @@ function Body() {
           <div className="flex items-center gap-3">
             <PropertyImage src={l.coverUrl} alt="" seed={l.id} className="size-11 shrink-0 rounded-xl" iconSize={18} />
             <div className="min-w-0">
-              <Link href={`/properties/${l.id}`} className="line-clamp-2 max-w-[20rem] font-bold text-ink hover:text-brand-dark">{l.title}</Link>
+              <Link href={listingPath(l)} className="line-clamp-2 max-w-[20rem] font-bold text-ink hover:text-brand-dark">{l.title}</Link>
               <span className="block text-muted-2">
                 {l.locality}, {l.city}
                 {bedsNote(l)}
@@ -128,7 +129,7 @@ function Body() {
         ) : (
           // Indented past the property's photo, so the rooms read as its own.
           <div className="min-w-0 pl-14">
-            <Link href={`/properties/${l.id}`} className="font-bold text-ink hover:text-brand-dark">{room}</Link>
+            <Link href={listingPath(l)} className="font-bold text-ink hover:text-brand-dark">{room}</Link>
             {bedsNote(l) && <span className="block text-muted-2">{bedsNote(l).slice(3)}</span>}
             {l.adminBlockReason && <span className="mt-0.5 block max-w-[24rem] font-semibold text-brand-dark">{l.adminBlockReason}</span>}
           </div>
@@ -274,7 +275,7 @@ function RowActions({ l, actions, size = "sm", grouped = false }: { l: OwnerList
           </ButtonLink>
         )}
         {poster}
-        {l.status === "active" && !l.adminBlockReason && <CopyLinkButton id={l.id} size={size} />}
+        {l.status === "active" && !l.adminBlockReason && <CopyLinkButton l={l} size={size} />}
       </>
     );
   }
@@ -292,7 +293,7 @@ function RowActions({ l, actions, size = "sm", grouped = false }: { l: OwnerList
       </>
     );
   }
-  if (l.status === "active") return <>{edit}{poster}<CopyLinkButton id={l.id} size={size} />{pause}{rented}</>;
+  if (l.status === "active") return <>{edit}{poster}<CopyLinkButton l={l} size={size} />{pause}{rented}</>;
   if (l.status === "paused") {
     return (
       <>

@@ -3,26 +3,36 @@ import { cache } from "react";
 import { GENDER_LABEL, PROPERTY_TYPE_SHORT, SHARING_LABEL } from "@/lib/domain/catalog";
 import { formatRupees } from "@/lib/domain/format";
 import Link from "next/link";
+import { permanentRedirect } from "next/navigation";
 import { areaName, slugify } from "@/lib/domain/landing";
 import { getRepositories } from "@/lib/server/repositories";
 import { getCatalog } from "@/lib/server/services/content";
 import { getPropertyDetail } from "@/lib/server/services/properties";
+import { resolveListing } from "@/lib/server/services/slugs";
 import { absoluteUrl, jsonLd, SITE_NAME } from "@/lib/seo";
 import { PropertyDetails } from "./property-details";
 
-/** One fetch shared by metadata and the page. Null when missing, rented or expired. */
-const load = cache(async (id: string) => {
+/**
+ * One fetch shared by metadata and the page. `param` is the listing's link name
+ * ("sunrise-pg-kukatpally-hyderabad") or, on older links and printed codes, its id.
+ * `p` is null when the listing is missing, rented out and hidden, or expired.
+ */
+const load = cache(async (param: string) => {
   try {
-    return await getPropertyDetail(await getRepositories(), id, null);
+    const repos = await getRepositories();
+    const found = await resolveListing(repos, param);
+    if (!found) return { id: param, slug: null, p: null };
+    return { ...found, p: await getPropertyDetail(repos, found.id, null).catch(() => null) };
   } catch {
-    return null;
+    return { id: param, slug: null, p: null };
   }
 });
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const { id } = await params;
-  const p = await load(id);
+  const { id: param } = await params;
+  const { p, slug } = await load(param);
   if (!p) return { title: "Property not available", robots: { index: false, follow: true } };
+  const id = slug ?? param;
 
   const type = PROPERTY_TYPE_SHORT[p.type];
   const title = `${p.title} — ${type} in ${p.locality}, ${p.city}`;
@@ -39,8 +49,11 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 export default async function PropertyPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const p = await load(id);
+  const { id: param } = await params;
+  const { p, slug, id: listingId } = await load(param);
+  // An id link (or a printed code) moves to the listing's name, for good.
+  if (slug && slug !== param) permanentRedirect(`/properties/${slug}`);
+  const id = slug ?? param;
   const ld =
     p && {
       "@context": "https://schema.org",
@@ -79,7 +92,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
   return (
     <>
       {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbLd ? [ld, breadcrumbLd] : ld) }} />}
-      <PropertyDetails />
+      <PropertyDetails id={listingId} />
       {city && (
         <nav aria-label="More places nearby" className="container-page pb-10">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-surface px-5 py-4 text-sm">

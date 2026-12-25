@@ -5,6 +5,7 @@ import { getRepositories } from "@/lib/server/repositories";
 import { landingIndex } from "@/lib/server/services/landing";
 import { GUIDES } from "@/content/guides";
 import { absoluteUrl } from "@/lib/seo";
+import { listingPath } from "@/lib/domain/slug";
 
 export const revalidate = 3600;
 
@@ -32,7 +33,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     for (const p of live) {
       if (!isPubliclyVisible(p, now)) continue; // live, not expired, not blocked by EasyStay
       entries.push({
-        url: absoluteUrl(`/properties/${p.id}`),
+        url: absoluteUrl(listingPath(p)),
         lastModified: p.updatedAt,
         changeFrequency: "weekly",
         priority: 0.7,

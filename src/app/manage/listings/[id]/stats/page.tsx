@@ -15,6 +15,7 @@ import { api } from "@/lib/client/api";
 import { LISTING_DAYS, MIN_RATINGS_TO_SHOW } from "@/lib/domain/catalog";
 import { parseDayKey } from "@/lib/domain/time";
 import type { PropertyStats } from "@/types/api";
+import { listingPath } from "@/lib/domain/slug";
 
 const dayOf = (key: string, weekday: "short" | "long") => (parseDayKey(key) ?? new Date()).toLocaleDateString("en-IN", { weekday, timeZone: "Asia/Kolkata" });
 
@@ -54,12 +55,12 @@ function Body({ id }: { id: string }) {
       <section className="admin-card mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-2xl px-5 py-4">
         <div className="min-w-0">
           <span className="flex flex-wrap items-center gap-2">
-            <Link href={`/properties/${s.id}`} className="truncate text-base font-bold text-ink hover:text-brand-dark">{s.title}</Link>
+            <Link href={listingPath(s)} className="truncate text-base font-bold text-ink hover:text-brand-dark">{s.title}</Link>
             <ListingStatusPill status={s.status} />
           </span>
           <span className="block text-sm text-muted-2">{s.locality}</span>
         </div>
-        <ButtonLink href={`/properties/${s.id}`} size="xs" variant="neutral"><ExternalLink aria-hidden /> View as seekers see it</ButtonLink>
+        <ButtonLink href={listingPath(s)} size="xs" variant="neutral"><ExternalLink aria-hidden /> View as seekers see it</ButtonLink>
       </section>
 
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
@@ -128,7 +129,7 @@ function Body({ id }: { id: string }) {
         A view is counted when someone opens your property, once per person per day. Who viewed it stays private.
       </p>
 
-      <WebsiteLinkCard id={id} className="mt-4 max-w-2xl" />
+      <WebsiteLinkCard l={s} className="mt-4 max-w-2xl" />
     </>
   );
 }

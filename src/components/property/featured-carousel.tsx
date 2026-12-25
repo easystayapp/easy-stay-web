@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { GENDER_LABEL, PROPERTY_TYPE_SHORT, SHARING_LABEL } from "@/lib/domain/catalog";
 import { formatRupees } from "@/lib/domain/format";
 import type { FeaturedStay } from "@/types/api";
+import { listingPath } from "@/lib/domain/slug";
 
 /** How long each photo stays up; a stay is shown for all of its photos. */
 const PHOTO_MS = 2600;
@@ -188,7 +189,7 @@ export function FeaturedCarousel({ items, city }: { items: FeaturedStay[]; city:
                     </span>
                     {/* Stretched link: the whole card opens the stay; photo dots sit above it */}
                     <Link
-                      href={`/properties/${p.id}`}
+                      href={listingPath(p)}
                       draggable={false}
                       className="truncate text-sm font-bold text-ink outline-none after:absolute after:inset-0 after:rounded-[18px] after:content-[''] hover:text-ink focus-visible:after:ring-2 focus-visible:after:ring-brand focus-visible:after:ring-inset"
                     >

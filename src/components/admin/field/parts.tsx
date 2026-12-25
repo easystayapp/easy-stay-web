@@ -158,7 +158,7 @@ export function ListingsTable({ rows, owner = false, onChanged }: { rows: FieldL
       {l.status === "active" && !l.adminBlockReason && (
         <ButtonLink href={boardHref(l.id)} size={size} variant="neutral" title="Print a To-Let board with a QR code to this listing"><Printer aria-hidden /> To-Let board</ButtonLink>
       )}
-      <CopyLinkButton id={l.id} size={size} />
+      <CopyLinkButton l={l} size={size} />
       <ListingActions l={l} onDone={onChanged} size={size} />
     </>
   );

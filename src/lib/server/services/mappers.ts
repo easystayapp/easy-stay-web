@@ -42,6 +42,7 @@ export function toCardSafety(s: SafetyBadge | null | undefined): CardSafety | nu
 export function toCard(p: Property, safety?: SafetyBadge | null): PropertyCard {
   return {
     id: p.id,
+    slug: p.slug ?? null,
     title: p.title,
     type: p.type,
     sharing: p.sharing,
@@ -172,6 +173,7 @@ export function toInput(p: Property): PropertyInput {
 export function toEditable(p: Property, now = new Date()): EditableProperty {
   return {
     id: p.id,
+    slug: p.slug ?? null,
     status: effectiveStatus(p, now),
     contactPhone: p.contact.phone,
     publishedAt: iso(p.publishedAt),

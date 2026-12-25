@@ -5,6 +5,7 @@ import { GUIDES } from "@/content/guides";
 import { formatRupees } from "@/lib/domain/format";
 import type { Landing } from "@/lib/server/services/landing";
 import { absoluteUrl, jsonLd } from "@/lib/seo";
+import { listingPath } from "@/lib/domain/slug";
 
 /** "Gachibowli, Hyderabad" or "Hyderabad". */
 export const placeOf = (l: Landing) => (l.area ? `${l.area}, ${l.city.label}` : l.city.label);
@@ -67,7 +68,7 @@ export function LandingPage({ l }: { l: Landing }) {
           "@context": "https://schema.org",
           "@type": "ItemList",
           name: `PGs, hostels and rooms in ${place}`,
-          itemListElement: l.listings.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: absoluteUrl(`/properties/${p.id}`), name: p.title })),
+          itemListElement: l.listings.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: absoluteUrl(listingPath(p)), name: p.title })),
         }]
       : []),
     ...(faqs.length

@@ -53,6 +53,8 @@ export interface CardSafety {
 
 export interface PropertyCard {
   id: string;
+  /** The name in its website link (/properties/{slug}); null until it has one, then link by id. */
+  slug: string | null;
   title: string;
   type: PropertyType;
   sharing: SharingOption;
@@ -276,6 +278,8 @@ export interface OwnerListingsResponse {
 
 export interface EditableProperty {
   id: string;
+  /** The name in its website link; null for a draft. */
+  slug: string | null;
   status: ListingStatus;
   contactPhone: string;
   publishedAt: string | null;
@@ -292,6 +296,7 @@ export interface ListingActionRequest {
 
 export interface PropertyStats {
   id: string;
+  slug: string | null;
   title: string;
   locality: string;
   status: ListingStatus;
@@ -899,6 +904,8 @@ export interface FieldOwnerRow {
 /** A listing the team added for an owner. */
 export interface FieldListingRow {
   id: string;
+  /** The name in its website link; null only if it could not be given one. */
+  slug: string | null;
   /** The FieldOwnerRow it was added for. */
   fieldOwnerId: string;
   ownerName: string;

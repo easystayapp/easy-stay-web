@@ -253,6 +253,9 @@ export function createFirestoreRepositories(): Repositories {
         ]);
         return [...(await fromSnaps(live.docs)), ...(await fromSnaps(unpublished.docs))];
       },
+      async setSlug(id, slug) {
+        await props.doc(id).update({ slug });
+      },
       async transferOwner(fromOwnerId, toOwnerId) {
         const [live, unpublished] = await Promise.all([
           props.where("ownerId", "==", fromOwnerId).get(),

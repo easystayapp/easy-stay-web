@@ -26,6 +26,7 @@ import { getFileStorage } from "../../repositories";
 import { PATHS, type Repositories } from "../../repositories/types";
 import { sendListingEvent } from "../events";
 import { blockReason, toEditable } from "../mappers";
+import { ensureSlug, withSlugs } from "../slugs";
 import { checkFile, deleteMedia, ownerPrefix, verifyPhotos } from "../media";
 import { audit, getMeta, requireAdmin } from "./guard";
 import { searchUsers } from "./people";
@@ -107,6 +108,7 @@ function ownerRow(o: FieldOwner, listings: Property[], now: Date): FieldOwnerRow
 function listingRow(p: Property, o: FieldOwner, verified: boolean, now: Date): FieldListingRow {
   return {
     id: p.id,
+    slug: p.slug ?? null,
     fieldOwnerId: o.id,
     ownerName: o.name,
     title: p.title,
@@ -151,7 +153,8 @@ async function verifiedIds(repos: Repositories, ids: string[]): Promise<Set<stri
 /** The listings of each owner, from one batched read. Deleted ones drop out. */
 async function listingsOf(repos: Repositories, owners: FieldOwner[]): Promise<Map<string, Property[]>> {
   const ids = owners.flatMap((o) => o.listingIds ?? []);
-  const byId = new Map((ids.length ? await repos.properties.getMany(ids) : []).map((p) => [p.id, p]));
+  // Each with its website link name: the team copies the link and prints it on boards.
+  const byId = new Map((ids.length ? await withSlugs(repos, await repos.properties.getMany(ids)) : []).map((p) => [p.id, p]));
   return new Map(owners.map((o) => [o.id, (o.listingIds ?? []).map((id) => byId.get(id)).filter((p): p is Property => !!p)]));
 }
 
@@ -272,8 +275,9 @@ async function setVerifiedFlag(repos: Repositories, propertyId: string, verified
 
 /** The listing and the owner record it was added for (still theirs, or handed over since). */
 async function loadFieldListing(repos: Repositories, id: string): Promise<{ p: Property; o: FieldOwner }> {
-  const p = await repos.properties.get(id);
-  if (!p) throw new DomainError("not_found", "Listing not found.");
+  const found = await repos.properties.get(id);
+  if (!found) throw new DomainError("not_found", "Listing not found.");
+  const p = { ...found, slug: await ensureSlug(repos, found) };
   const direct = isFieldOwnerId(p.ownerId) ? await store(repos).get(p.ownerId) : null;
   const o = direct ?? (await store(repos).query({ where: [["listingIds", "array-contains", id]], limit: 1 }))[0];
   if (!o) throw new DomainError("not_found", "This listing wasn’t added by the team. Find it under Listings.");
@@ -302,7 +306,7 @@ export async function createFieldListing(repos: Repositories, auth: AuthUser, bo
   const input = assertPropertyInput(body.input, "publish");
   input.photos = await verifyPhotos(o.id, input.photos);
   const now = new Date();
-  const p = await repos.properties.create({
+  const created = await repos.properties.create({
     ownerId: o.id,
     ...listingFields(input, o),
     visitSlots: [],
@@ -319,6 +323,7 @@ export async function createFieldListing(repos: Repositories, auth: AuthUser, bo
     createdAt: now,
     updatedAt: now,
   });
+  const p = { ...created, slug: await ensureSlug(repos, created) };
   await store(repos).update(o.id, (cur) =>
     cur ? { next: { ...withoutFieldId(cur), listingIds: [...new Set([...(cur.listingIds ?? []), p.id])], updatedAt: now.getTime() }, result: null } : { result: null },
   );

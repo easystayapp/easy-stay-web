@@ -175,6 +175,12 @@ export interface Property {
   type: PropertyType;
   sharing: SharingOption;
   title: string;
+  /**
+   * The name in the listing's website link (/properties/{slug}), given once by the website's
+   * server and never changed, so a link on Google Maps or a printed board keeps working. Null
+   * or absent until the server has given one (drafts, listings the app just made).
+   */
+  slug?: string | null;
   /** Monthly rent in whole rupees (per bed for PG / Hostel). */
   rent: number;
   deposit: number | null;

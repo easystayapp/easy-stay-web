@@ -13,6 +13,7 @@ import { areaName } from "@/lib/domain/landing";
 import { AMENITY_LABEL, FURNISHING_LABEL, GENDER_LABEL, PROPERTY_TYPE_SHORT } from "@/lib/domain/catalog";
 import type { PropertyCard as Card } from "@/types/api";
 import { availabilityLabel, formatRupees } from "@/lib/domain/format";
+import { listingPath } from "@/lib/domain/slug";
 
 export function cardTags(p: Card): string {
   return [
@@ -64,7 +65,7 @@ export function PropertyCard({ p, imageHeight = "h-[180px]" }: { p: Card; imageH
   const [focused, setFocused] = useState(false);
   return (
     <Link
-      href={`/properties/${p.id}`}
+      href={listingPath(p)}
       draggable={false}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
@@ -126,7 +127,7 @@ export function PropertyCard({ p, imageHeight = "h-[180px]" }: { p: Card; imageH
 export function PropertyRow({ p }: { p: Card }) {
   return (
     <Link
-      href={`/properties/${p.id}`}
+      href={listingPath(p)}
       className="flex gap-4 rounded-[20px] border border-line bg-white p-3 text-ink shadow-[var(--shadow-card)] hover:text-ink"
     >
       <PropertyImage src={p.coverUrl} alt={p.title} seed={p.id} className="size-[108px] shrink-0 rounded-[14px]" iconSize={28} />

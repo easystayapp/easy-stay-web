@@ -11,6 +11,7 @@ import { dateIN, rupees } from "@/components/manage/ui";
 import { ButtonLink } from "@/components/ui/button";
 import { PropertyImage } from "@/components/ui/property-image";
 import { api } from "@/lib/client/api";
+import { listingPath } from "@/lib/domain/slug";
 
 /** Shown right after publishing: the listing is live, when it runs out, and where to go next. */
 export default function Published() {
@@ -48,14 +49,14 @@ export default function Published() {
 
             <div className="mt-6 flex flex-wrap justify-center gap-2">
               <ButtonLink href="/manage/listings" size="sm">Go to my listings</ButtonLink>
-              <ButtonLink href={`/properties/${p.id}`} size="sm" variant="neutral">View as seekers see it</ButtonLink>
+              <ButtonLink href={listingPath(p)} size="sm" variant="neutral">View as seekers see it</ButtonLink>
               <ButtonLink href={`/manage/listings/${p.id}/poster`} size="sm" variant="neutral"><Printer aria-hidden /> Print a poster</ButtonLink>
               <ButtonLink href="/manage/listings/new" size="sm" variant="ghost">Add another listing</ButtonLink>
             </div>
           </div>
         </section>
       )}
-      {p && <WebsiteLinkCard id={p.id} className="mx-auto mt-4 max-w-xl" />}
+      {p && <WebsiteLinkCard l={p} className="mx-auto mt-4 max-w-xl" />}
     </AccountScreen>
   );
 }

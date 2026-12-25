@@ -47,6 +47,7 @@ import { cachedRead, TAGS } from "../cache";
 import { deleteMedia, verifyPhotos } from "./media";
 import { popularIn } from "./content";
 import { sendListingEvent } from "./events";
+import { ensureSlug, withSlugs } from "./slugs";
 import { blockReason, factorAverages, toDetail, toEditable, toInput, toOwnerListing } from "./mappers";
 import { requireOwner } from "./users";
 
@@ -310,12 +311,12 @@ export async function createProperty(
     updatedAt: now,
   });
   if (publish) await sendListingEvent(repos, auth, p);
-  return toEditable(p, now);
+  return toEditable({ ...p, slug: await ensureSlug(repos, p) }, now);
 }
 
 export async function getEditableProperty(repos: Repositories, auth: AuthUser, id: string): Promise<EditableProperty> {
   const { p } = await loadChangeable(repos, auth, id);
-  return toEditable(p);
+  return toEditable({ ...p, slug: await ensureSlug(repos, p) });
 }
 
 export async function updateProperty(
@@ -412,7 +413,7 @@ export async function listOwnerListings(repos: Repositories, auth: AuthUser): Pr
       };
     }
   }
-  return { items: sorted.map((p) => toOwnerListing(p, now)), counts, reminder };
+  return { items: (await withSlugs(repos, sorted)).map((p) => toOwnerListing(p, now)), counts, reminder };
 }
 
 export async function listNotifications(repos: Repositories, auth: AuthUser): Promise<ReminderItem[]> {
@@ -443,6 +444,7 @@ export async function getPropertyStats(repos: Repositories, auth: AuthUser, id: 
   const counts = new Map((await repos.views.dailyCounts(p.id, keys)).map((d) => [d.date, d.count]));
   return {
     id: p.id,
+    slug: await ensureSlug(repos, p),
     title: p.title,
     locality: p.location.locality,
     status: effectiveStatus(p, now),

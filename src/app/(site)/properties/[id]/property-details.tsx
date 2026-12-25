@@ -5,7 +5,7 @@ import {
   Snowflake, Sofa, User, Users, Utensils, Wallet, Wifi, Zap, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ContactSheet } from "@/components/property/contact-sheet";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -51,8 +51,8 @@ const LOGIN_COPY = {
 };
 
 /** 06 · Property details + ratings · W3 · 07–09 contact flow */
-export function PropertyDetails() {
-  const { id } = useParams<{ id: string }>();
+/** `id` is the listing's id: the page's address carries its link name instead. */
+export function PropertyDetails({ id }: { id: string }) {
   const router = useRouter();
   const toast = useToast();
   const { requireLogin } = useAuth();

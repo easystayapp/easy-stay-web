@@ -13,6 +13,7 @@ import { PropertyGridSkeleton } from "@/components/ui/skeleton";
 import { api, errorMessage } from "@/lib/client/api";
 import type { SavedItem } from "@/types/api";
 import { formatRupees } from "@/lib/domain/format";
+import { listingPath } from "@/lib/domain/slug";
 
 function SavedList() {
   const { isSaved, toggle } = useSaved();
@@ -49,7 +50,7 @@ function SavedList() {
               {available ? "AVAILABLE" : "NO LONGER AVAILABLE"}
             </span>
             {available ? (
-              <Link href={`/properties/${p.id}`} className="truncate text-base font-bold text-ink hover:text-brand">
+              <Link href={listingPath(p)} className="truncate text-base font-bold text-ink hover:text-brand">
                 {p.title}
                 {p.safety?.verified && <> <VerifiedTick /></>}
               </Link>

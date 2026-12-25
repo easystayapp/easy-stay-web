@@ -60,6 +60,8 @@ export interface PropertyRepository {
   update(id: ID, patch: PropertyPatch): Promise<void>;
   delete(id: ID): Promise<void>;
   listByOwner(ownerId: ID): Promise<Property[]>;
+  /** Stores the listing's link name on a published listing (see services/slugs.ts). Touches nothing else. */
+  setSlug(id: ID, slug: string): Promise<void>;
   /**
    * Moves every listing of `fromOwnerId` (drafts included) to `toOwnerId` in one atomic write:
    * the listing's owner and the owner on its private contact. Returns the ids moved. Used when
@@ -207,6 +209,8 @@ export const PATHS = {
   notifications: "notifications",
   /** Owners the team added by phone, before they have an account (see services/ops/field.ts). */
   fieldOwners: "fieldOwners",
+  /** `{slug}` → the listing it opens: who owns each website link name (see services/slugs.ts). */
+  listingSlugs: "listingSlugs",
 } as const;
 
 export interface Repositories {
