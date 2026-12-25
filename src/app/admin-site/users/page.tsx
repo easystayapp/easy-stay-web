@@ -28,6 +28,7 @@ import {
 } from "@/components/admin/ui";
 import { PlanDates } from "@/components/admin/team/plan-dates";
 import { ActivatePlan } from "@/components/admin/team/activate-plan";
+import { AccountEdit } from "@/components/admin/team/account-edit";
 import { BlockListing } from "@/components/admin/team/block-listing";
 import { ACCESS_LABEL, LISTING_STATUS, accessTone, accountTags, hasOwnerTools, listingStatusTone, planName, planText } from "@/components/admin/team/labels";
 import { OwnerRequestActions } from "@/components/admin/team/owner-request-actions";
@@ -365,6 +366,7 @@ function Detail({ uid }: { uid: string }) {
       <div className="grid items-start gap-x-4 xl:grid-cols-2">
         <div className="min-w-0">
           <Access u={u} caretakerOf={d.caretakerOf} reload={reload} />
+          <AccountEdit key={`${u.id}:${u.name}:${u.phone ?? ""}`} uid={u.id} onSaved={reload} />
           {r && (
             <Panel icon={UserRoundPlus} title="Owner request">
               <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[6rem_1fr]">

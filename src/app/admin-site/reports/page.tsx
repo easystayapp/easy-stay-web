@@ -1,5 +1,6 @@
 "use client";
 
+import { SuperDelete } from "@/components/admin/team/super-delete";
 import { Flag } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -59,6 +60,7 @@ function Group({ g, onDone }: { g: AdminReportGroup; onDone: () => void }) {
         </section>
       </div>
       <p className="mt-3 text-xs text-muted-2">Listing <CopyId id={g.propertyId} /></p>
+      <SuperDelete path={`/reports/${encodeURIComponent(g.propertyId)}`} what={g.count === 1 ? "this report" : "these reports"} onDone={onDone} />
     </Panel>
   );
 }

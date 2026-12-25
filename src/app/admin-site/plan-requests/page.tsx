@@ -1,5 +1,6 @@
 "use client";
 
+import { SuperDelete } from "@/components/admin/team/super-delete";
 import { CreditCard, Phone } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -73,6 +74,7 @@ function Request({ r, wanted, onDone }: { r: AdminPlanRequest; wanted: CatalogPl
           <Button size="sm" onClick={() => setOpen("activate")}>Record payment and activate</Button>
         )}
       </div>
+      <SuperDelete path={`/plan-requests/${encodeURIComponent(r.uid)}`} what="this request" onDone={onDone} />
     </Panel>
   );
 }

@@ -156,6 +156,7 @@ export interface ContentDocs {
 export interface ContentRepository {
   listCities(): Promise<City[]>;
   upsertCity(city: City): Promise<void>;
+  deleteCity(id: string): Promise<void>;
   getDoc<K extends keyof ContentDocs>(key: K): Promise<ContentDocs[K] | null>;
   putDoc<K extends keyof ContentDocs>(key: K, value: ContentDocs[K]): Promise<void>;
   getPage(slug: string): Promise<Page | null>;

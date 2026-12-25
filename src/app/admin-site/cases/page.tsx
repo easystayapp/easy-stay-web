@@ -1,5 +1,6 @@
 "use client";
 
+import { SuperDelete } from "@/components/admin/team/super-delete";
 import { Gavel, Plus, Scale, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -80,6 +81,7 @@ function CaseRow({ c, onDone }: { c: Row; onDone: () => void }) {
         </div>
       )}
       <Note error={error} />
+      <SuperDelete path={`/cases/${encodeURIComponent(c.id)}`} what="this case" onDone={onDone} />
     </Panel>
   );
 }

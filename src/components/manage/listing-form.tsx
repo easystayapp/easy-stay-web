@@ -53,6 +53,8 @@ export interface ListingFormBackend {
   /** Where to go once a listing is live. */
   publishedHref(id: string): string;
   upload?: (file: File) => Promise<Photo>;
+  /** True: the form has no delete section (the screen around it deletes, with a reason). */
+  noDelete?: boolean;
   /** Replaces the note about the owner's own contact number. */
   contactNote?: React.ReactNode;
 }
@@ -385,7 +387,7 @@ export function ListingForm({
           </div>
         </section>
 
-        {existing && !shared && (
+        {existing && !shared && !backend.noDelete && (
           <section className="admin-card rounded-2xl">
             <CardHead title="Delete" icon={Trash2} />
             <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">

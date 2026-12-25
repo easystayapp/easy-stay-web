@@ -66,6 +66,7 @@ export function withCacheTags(r: Repositories): Repositories {
       ...content,
       // City labels are also written into every listing read.
       upsertCity: (city) => then(content.upsertCity(city), () => [TAGS.catalog, TAGS.listings]),
+      deleteCity: (id) => then(content.deleteCity(id), () => [TAGS.catalog, TAGS.listings]),
       putDoc: (key, value) => then(content.putDoc(key, value), () => [TAGS.catalog]),
     },
     users: {

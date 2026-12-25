@@ -406,10 +406,21 @@ export async function deleteFieldListing(repos: Repositories, auth: AuthUser, id
 
 /* ------------------------------------------------------------------- photos */
 
+/**
+ * Whose folder a photo goes to: an owner the team added (not yet handed over), or an account
+ * whose listing the team is editing.
+ */
+async function uploadOwner(repos: Repositories, raw: unknown): Promise<string> {
+  const id = text(raw, 128);
+  if (id.startsWith("fo_")) return (await loadOpenOwner(repos, id)).id;
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(id) || !(await repos.users.get(id))) throw new DomainError("not_found", "Owner not found.");
+  return id;
+}
+
 /** Photos go to the owner's own folder, so they stay theirs after handover. */
 export async function createFieldUploadTicket(repos: Repositories, auth: AuthUser, body: { ownerId?: unknown; contentType?: unknown; size?: unknown }): Promise<UploadTicket> {
   await requireAdmin(repos, auth);
-  const o = await loadOpenOwner(repos, text(body.ownerId, 64));
+  const o = { id: await uploadOwner(repos, body.ownerId) };
   const ext = checkFile(body.contentType, body.size);
   const path = `${ownerPrefix(o.id)}${randomUUID()}.${ext}`;
   const presigned = await getFileStorage().presignUpload(path, body.contentType as string);
@@ -418,7 +429,7 @@ export async function createFieldUploadTicket(repos: Repositories, auth: AuthUse
 
 export async function uploadFieldPhoto(repos: Repositories, auth: AuthUser, ownerId: unknown, file: File): Promise<UploadedPhoto> {
   await requireAdmin(repos, auth);
-  const o = await loadOpenOwner(repos, text(ownerId, 64));
+  const o = { id: await uploadOwner(repos, ownerId) };
   const ext = checkFile(file.type, file.size);
   return getFileStorage().upload(`${ownerPrefix(o.id)}${randomUUID()}.${ext}`, new Uint8Array(await file.arrayBuffer()), file.type);
 }

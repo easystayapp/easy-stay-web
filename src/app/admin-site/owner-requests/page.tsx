@@ -1,5 +1,6 @@
 "use client";
 
+import { SuperDelete } from "@/components/admin/team/super-delete";
 import { MapPin, Phone, UserRoundPlus } from "lucide-react";
 import Link from "next/link";
 import { EmptyState, ErrorCallout, ListSkeleton, PageHeader, Panel, useAdminGet } from "@/components/admin/ui";
@@ -41,6 +42,7 @@ function Request({ r, onDone }: { r: AdminOwnerRequest; onDone: () => void }) {
       <div className="mt-4 border-t border-ink/[0.07] pt-4">
         <OwnerRequestActions uid={r.uid} onDone={onDone} />
       </div>
+      <SuperDelete path={`/owner-requests/${encodeURIComponent(r.uid)}`} what="this request" onDone={onDone} />
     </Panel>
   );
 }

@@ -63,6 +63,9 @@ export function createMemoryRepositories(): Repositories {
       async upsertCity(city) {
         s.cities.set(city.id, clone(city));
       },
+      async deleteCity(id) {
+        s.cities.delete(id);
+      },
       async getDoc(key) {
         const v = s.docs[key];
         return v ? clone(v) : null;

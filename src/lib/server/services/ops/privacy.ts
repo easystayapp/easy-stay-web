@@ -52,7 +52,11 @@ export async function exportMyData(repos: Repositories, auth: AuthUser) {
  */
 export async function deleteMyAccount(repos: Repositories, auth: AuthUser, body: { confirm?: unknown }) {
   if (body.confirm !== "DELETE") throw new DomainError("invalid_input", 'Type "DELETE" to confirm.', { confirm: "required" });
-  const uid = auth.uid;
+  return eraseAccount(repos, auth.uid);
+}
+
+/** The deletion itself: also what the team runs when it deletes an account from the admin console. */
+export async function eraseAccount(repos: Repositories, uid: string) {
   for (const p of await repos.properties.listByOwner(uid)) await repos.properties.delete(p.id);
 
   const enq = repos.docs<Enquiry>(PATHS.enquiries);

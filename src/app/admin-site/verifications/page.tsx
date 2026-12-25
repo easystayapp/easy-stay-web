@@ -1,5 +1,6 @@
 "use client";
 
+import { SuperDelete } from "@/components/admin/team/super-delete";
 import { ExternalLink, FileText, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -69,6 +70,7 @@ function Item({ v, onDone }: { v: Verification; onDone: () => void }) {
         <Button size="sm" variant="destructive" disabled={busy || !note.trim()} onClick={() => review("reject")}>Reject</Button>
       </div>
       <Note error={error} />
+      <SuperDelete path={`/verifications/${encodeURIComponent(v.id)}`} what="this submission and its documents" onDone={onDone} />
     </Panel>
   );
 }

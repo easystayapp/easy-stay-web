@@ -113,6 +113,9 @@ export function createFirestoreContent(fs: Firestore): ContentRepository {
       const { id, ...rest } = city;
       await fs.collection(CONTENT_COLLECTIONS.cities).doc(id).set({ ...rest, updatedAt: now() });
     },
+    async deleteCity(id) {
+      await fs.collection(CONTENT_COLLECTIONS.cities).doc(id).delete();
+    },
     async getDoc(key) {
       const [col, id] = DOC_PATH[key];
       const snap = await fs.collection(col).doc(id).get();

@@ -200,6 +200,10 @@ function Detail({ l, reload }: { l: Listing; reload: () => void }) {
               <CopyId id={l.ownerId} />
             </span>
           </dd>
+          <dt className="text-muted-2">Change</dt>
+          <dd>
+            <Link href={`/listings/${encodeURIComponent(l.id)}`} className="font-bold">Edit, pause or delete this listing</Link>
+          </dd>
           <dt className="text-muted-2">NOCs</dt>
           <dd>
             <ul className="space-y-0.5">

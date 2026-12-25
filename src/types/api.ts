@@ -978,6 +978,61 @@ export interface FieldListingRow {
   adminBlockReason: string | null;
 }
 
+/** A listing as the admin console edits it. */
+export interface AdminListingEdit {
+  editable: EditableProperty;
+  /** Why it can't be changed here (a room of a property, or one the team added); null when it can. */
+  locked: string | null;
+  owner: { id: string; name: string; phone: string };
+}
+
+/** What the team may change on a person's account. */
+export interface AdminAccountEdit {
+  id: string;
+  name: string;
+  phone: string | null;
+  /** Null for someone who never had owner tools. */
+  owner: { enabled: boolean; contactPhone: string; whatsappPhone: string | null } | null;
+}
+
+export interface AdminCity {
+  id: string;
+  /** Stored on each listing in the city: fixed once the city is made. */
+  name: string;
+  label: string;
+  state: string;
+  localities: string[];
+  popular: string[];
+  order: number;
+  active: boolean;
+  listings: number;
+  isDefault: boolean;
+}
+export interface AdminCities {
+  items: AdminCity[];
+}
+
+/** The site text the team edits: the Help and About pages, and the WhatsApp opening messages. */
+export interface AdminSiteContent {
+  pages: { slug: string; title: string; intro: string | null; sections: { anchor: string | null; heading: string | null; paragraphs: string[]; items: string[] }[] }[];
+  greetings: Record<PropertyType, string>;
+}
+
+export interface AdminTeamMember {
+  uid: string;
+  name: string;
+  email: string | null;
+  /** super: set outside the console (custom claim or the superAdmin flag). added: from this screen. */
+  kind: "super" | "added";
+  self: boolean;
+  banned: boolean;
+}
+export interface AdminTeam {
+  items: AdminTeamMember[];
+  /** Whether the person asking may add and remove admins. */
+  canManage: boolean;
+}
+
 /** A room (or flat) of a property the team registered. */
 export interface FieldRoom {
   id: string;
