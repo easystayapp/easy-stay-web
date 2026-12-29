@@ -816,12 +816,14 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
 
   /**
    * A rent payment the tenant reported by UPI ("I've paid" + UTR) that waits for an answer:
-   * rentMonths/{tenancyId}_{yyyymm} with status SENT. Null when there is none.
+   * rentMonths/{tenancyId}_{yyyymm} with status SENT. Null when there is none. With `status` PAID
+   * it is the report the owner answered "Paid" instead. Asked as a query, not by its id: the rules
+   * refuse reading a document that isn't there.
    */
-  async function reportedRent(t: Tenancy, month: string): Promise<{ id: string; amount: number } | null> {
+  async function reportedRent(t: Tenancy, month: string, status: "SENT" | "PAID" = "SENT"): Promise<{ id: string; amount: number } | null> {
     const s = await network(
       // The building is named so that a caretaker may ask too (the rules need it to tell whose it is).
-      getDocs(query(col("rentMonths"), where("ownerId", "==", t.ownerId), where("buildingId", "==", t.buildingId), where("tenancyId", "==", t.id), where("status", "==", "SENT"))),
+      getDocs(query(col("rentMonths"), where("ownerId", "==", t.ownerId), where("buildingId", "==", t.buildingId), where("tenancyId", "==", t.id), where("status", "==", status))),
     );
     const hit = s.docs.find((x) => x.data().month === month);
     return hit ? { id: hit.id, amount: typeof hit.data().amount === "number" ? hit.data().amount : dueFor(t, month) } : null;
@@ -829,12 +831,29 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
 
   /**
    * Marks a month paid (the amount due) or undoes it. Either way a line is added to the rent
-   * history. Marking paid a month the tenant reported by UPI answers that report too.
+   * history. Marking paid a month the tenant reported by UPI answers that report too, and undoing
+   * such a month takes the answer back: the report becomes "Not received", so the tenant can
+   * report the month again (left at PAID, they never could).
    */
   async function setPaid(t: Tenancy, month: string, paid: boolean): Promise<void> {
     const who = me();
     const at = now();
-    const reported = paid ? await reportedRent(t, month) : null;
+    const reported = await reportedRent(t, month, paid ? "SENT" : "PAID");
+    if (reported && !paid) {
+      const batch = writeBatch(db);
+      batch.update(ref("rentMonths", reported.id), { status: "NOT_RECEIVED", markedAt: at, markedBy: who });
+      // The same change to the tenancy as an undo of a month marked by hand (below).
+      batch.update(ref("tenancies", t.id), {
+        [`payments.${month}`]: deleteField(),
+        [`paidOn.${month}`]: deleteField(),
+        [`paidBy.${month}`]: deleteField(),
+        rentLog: arrayUnion(rentChangeToFirestore({ month, paid: false, amount: null, by: who, at })),
+        ...by(),
+      });
+      // The Worker frees the UTR and tells the tenant, as for any "Not received".
+      await sent(batch.commit().then(() => event({ type: "rent_marked", id: reported.id })), RENT_WRITE);
+      return;
+    }
     if (reported) {
       const batch = writeBatch(db);
       batch.update(ref("rentMonths", reported.id), { status: "PAID", markedAt: at, markedBy: who });

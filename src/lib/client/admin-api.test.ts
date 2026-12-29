@@ -12,7 +12,7 @@ vi.mock("./firebase", () => ({
   }),
 }));
 
-import { ADMIN_OFFLINE, ADMIN_SESSION_EXPIRED, AdminApiError, adminFetch, ago, fieldProblem, until } from "./admin-api";
+import { ADMIN_OFFLINE, ADMIN_SESSION_EXPIRED, AdminApiError, adminFetch, ago, count, fieldProblem, monthName, until } from "./admin-api";
 
 const HOUR = 3_600_000;
 const NOW = Date.UTC(2026, 11, 29, 6);
@@ -144,4 +144,15 @@ test("a refused field shows its own problem; a bare code falls back to the messa
   expect(fieldProblem({ number: "duplicate" }, "number", "Room 101 is already on this floor.")).toBe("Room 101 is already on this floor.");
   expect(fieldProblem(null, "number", "Request failed.")).toBeNull();
   expect(fieldProblem({}, "number", null)).toBeNull();
+});
+
+test("count names one thing in the singular and any other number in the plural", () => {
+  expect(count(1, "payment")).toBe("1 payment");
+  expect(count(0, "payment")).toBe("0 payments");
+  expect(count(3, "property", "properties")).toBe("3 properties");
+});
+
+test("monthName reads a rent month key", () => {
+  expect(monthName("202611")).toBe("Nov 2026");
+  expect(monthName("202701")).toBe("Jan 2027");
 });

@@ -11,8 +11,8 @@ import { cx } from "@/lib/client/cx";
 import { COMPLAINT_CATEGORIES, type Complaint, type ComplaintCategory, type ComplaintMessage, type ComplaintStatus, MAX_COMPLAINT_TEXT, replyValid } from "@/lib/manage/community";
 import { DAY_MS } from "@/lib/manage/models";
 import type { StayRepo } from "@/lib/stay/repo";
-import { MAX_COMPLAINT_PHOTOS, type MyStay, REOPEN_DAYS, canReopen, stayEnded } from "@/lib/stay/stay";
-import { Panel, SectionTitle, dateLabel } from "./parts";
+import { MAX_COMPLAINT_PHOTOS, type MyStay, REOPEN_DAYS, canReopen, stayEnded, stayPending } from "@/lib/stay/stay";
+import { InfoNote, Panel, SectionTitle, dateLabel } from "./parts";
 import { Dictation } from "@/components/ui/voice-button";
 import { upperMeridiem } from "@/lib/domain/format";
 
@@ -40,6 +40,8 @@ export function StayComplaints({ stay, repo, uid, now }: { stay: MyStay; repo: S
   const [failed, setFailed] = useState(false);
   const [raising, setRaising] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  // A complaint kept on this device until the connection is back: said here once its form has closed.
+  const [pending, setPending] = useState<string | null>(null);
   const ended = stayEnded(stay);
 
   useEffect(
@@ -65,7 +67,14 @@ export function StayComplaints({ stay, repo, uid, now }: { stay: MyStay; repo: S
         id="complaints"
         action={
           !ended && (
-            <Button size="sm" variant="outline" onClick={() => setRaising(true)}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setPending(null);
+                setRaising(true);
+              }}
+            >
               <MessageSquareWarning aria-hidden /> Raise issue
             </Button>
           )
@@ -73,6 +82,8 @@ export function StayComplaints({ stay, repo, uid, now }: { stay: MyStay; repo: S
       >
         Complaints
       </SectionTitle>
+
+      {pending && <InfoNote>{pending}</InfoNote>}
 
       {failed ? (
         <ErrorNote>Couldn’t load your complaints. Check your connection and reload the page.</ErrorNote>
@@ -107,15 +118,19 @@ export function StayComplaints({ stay, repo, uid, now }: { stay: MyStay; repo: S
         </Panel>
       )}
 
-      {raising && <RaiseDialog stay={stay} repo={repo} onClose={() => setRaising(false)} />}
+      {raising && <RaiseDialog stay={stay} repo={repo} onClose={() => setRaising(false)} onPending={setPending} />}
       {open && <ThreadDialog complaint={open} repo={repo} now={now} ended={ended} onClose={() => setOpenId(null)} />}
     </section>
   );
 }
 
 /** "Raise issue": what it is about, the category, the problem in words and up to three photos. */
-function RaiseDialog({ stay, repo, onClose }: { stay: MyStay; repo: StayRepo; onClose: () => void }) {
+function RaiseDialog({ stay, repo, onClose, onPending }: { stay: MyStay; repo: StayRepo; onClose: () => void; onPending: (message: string) => void }) {
   const toast = useToast();
+  // One id for as long as this form is open: sending it twice is then one complaint, not two.
+  const [id] = useState(() => repo.newId());
+  // Set at once (state waits for a render), so two taps in a row are one send.
+  const sending = useRef(false);
   const [about, setAbout] = useState<"room" | "caretaker">("room");
   const [category, setCategory] = useState<ComplaintCategory | null>(null);
   const [text, setText] = useState("");
@@ -146,6 +161,7 @@ function RaiseDialog({ stay, repo, onClose }: { stay: MyStay; repo: StayRepo; on
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (sending.current) return;
     if (!aboutCaretaker && category === null) {
       setError("Choose what kind of problem it is.");
       return;
@@ -154,18 +170,24 @@ function RaiseDialog({ stay, repo, onClose }: { stay: MyStay; repo: StayRepo; on
       setError("Describe the problem, so your owner knows what to fix.");
       return;
     }
+    sending.current = true;
     setBusy(true);
     setError(null);
     try {
       const { uploadStayFile } = await import("@/lib/stay/client");
       const links: string[] = [];
       for (const p of photos) links.push(await uploadStayFile("complaints", p.file));
-      await repo.raiseComplaint(stay, { category: category ?? "OTHER", text: body, photos: links, aboutCaretaker });
+      await repo.raiseComplaint(stay, { category: category ?? "OTHER", text: body, photos: links, aboutCaretaker }, id);
       toast(aboutCaretaker ? "Sent to your owner." : stay.hasCaretaker ? "Sent to your owner and the caretaker." : "Sent to your owner.");
       onClose();
     } catch (err) {
-      setError(errorText(err));
+      // Still queued on this device: it is raised, so the form goes and nothing asks for it again.
+      if (stayPending(err)) {
+        onPending(err.message);
+        onClose();
+      } else setError(errorText(err));
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   };
@@ -271,9 +293,14 @@ function RaiseDialog({ stay, repo, onClose }: { stay: MyStay; repo: StayRepo; on
         </div>
 
         {error && <ErrorNote>{error}</ErrorNote>}
-        <Button type="submit" block loading={busy}>
-          {aboutCaretaker ? "Send to owner" : "Raise issue"}
-        </Button>
+        <div className="flex flex-col gap-2.5 sm:flex-row-reverse">
+          <Button type="submit" className="sm:flex-1" loading={busy}>
+            {aboutCaretaker ? "Send to owner" : "Raise issue"}
+          </Button>
+          <Button type="button" variant="neutral" className="sm:flex-1" disabled={busy} onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
       </form>
     </AppDialog>
   );
@@ -286,6 +313,12 @@ function ThreadDialog({ complaint: c, repo, now, ended, onClose }: { complaint: 
   const [text, setText] = useState("");
   const [busy, setBusy] = useState<"reply" | "reopen" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState<string | null>(null);
+  // One id per reply being written: a second send of the same text is the same message. A new one
+  // is taken once the reply has gone (or is queued), for the next reply.
+  const [replyId, setReplyId] = useState(() => repo.newId());
+  // Set at once (state waits for a render), so two taps in a row are one send.
+  const sending = useRef(false);
 
   useEffect(
     () =>
@@ -299,27 +332,40 @@ function ThreadDialog({ complaint: c, repo, now, ended, onClose }: { complaint: 
 
   const reply = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!replyValid(text)) return;
+    if (sending.current || busy || !replyValid(text)) return;
+    sending.current = true;
     setBusy("reply");
     setError(null);
-    try {
-      await repo.replyToComplaint(c, text);
+    setPending(null);
+    const sent = () => {
       setText("");
+      setReplyId(repo.newId());
+    };
+    try {
+      await repo.replyToComplaint(c, text, replyId);
+      sent();
     } catch (err) {
-      setError(errorText(err));
+      if (stayPending(err)) {
+        setPending(err.message);
+        sent();
+      } else setError(errorText(err));
     } finally {
+      sending.current = false;
       setBusy(null);
     }
   };
 
   const reopen = async () => {
+    if (busy) return;
     setBusy("reopen");
     setError(null);
+    setPending(null);
     try {
       await repo.reopenComplaint(c);
       toast("Reopened. Your owner is told.");
     } catch (err) {
-      setError(errorText(err));
+      if (stayPending(err)) setPending(err.message);
+      else setError(errorText(err));
     } finally {
       setBusy(null);
     }
@@ -363,6 +409,7 @@ function ThreadDialog({ complaint: c, repo, now, ended, onClose }: { complaint: 
         )}
 
         {error && <ErrorNote>{error}</ErrorNote>}
+        {pending && <InfoNote>{pending}</InfoNote>}
 
         {resolved ? (
           canReopen(c, now) ? (

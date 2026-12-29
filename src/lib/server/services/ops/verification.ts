@@ -25,7 +25,7 @@ import { randomUUID } from "node:crypto";
 import { PATHS, getPrivateStorage, type Repositories } from "../../repositories";
 import { assertActive, audit, notify, patchMeta, requireAdmin, requireVerifiedEmail } from "./guard";
 import { cacheEnabled, cachedRead, TAGS } from "../../cache";
-import { docId } from "./team-shared";
+import { docId, without } from "./team-shared";
 
 const MAX_DOC_BYTES = 10 * 1024 * 1024;
 const DOC_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
@@ -46,7 +46,8 @@ export async function createDocUploadTicket(repos: Repositories, auth: AuthUser,
   if (typeof body.size !== "number" || body.size <= 0 || body.size > MAX_DOC_BYTES) throw new DomainError("invalid_input", "Files must be under 10 MB.");
   const ext = type === "application/pdf" ? "pdf" : type.split("/")[1];
   const path = `${docPrefix(auth.uid)}${randomUUID()}.${ext}`;
-  const ticket = await getPrivateStorage().presignUpload(path, type);
+  // Signed for exactly the size checked above: the URL can't be used to store anything bigger.
+  const ticket = await getPrivateStorage().presignUpload(path, type, body.size);
   return ticket ? { mode: "direct" as const, ...ticket, url: undefined } : { mode: "unsupported" as const, path };
 }
 
@@ -109,7 +110,7 @@ export async function submitVerification(
 export async function myVerifications(repos: Repositories, auth: AuthUser) {
   const rows = await verStore(repos).query({ where: [["ownerId", "==", auth.uid]], orderBy: ["submittedAt", "desc"], limit: 50 });
   // Files are private storage keys: never echo them back to clients.
-  return rows.map(({ files: _f, ...rest }) => rest);
+  return rows.map((r) => without(r, "files"));
 }
 
 /** Up to this many safety documents are kept as one shared cache entry. */
@@ -215,8 +216,7 @@ export async function reviewVerification(
   // submission the owner replaced since it was read (same id, new `submittedAt`).
   const taken = await verStore(repos).update(id, (cur) => {
     if (!cur || cur.status !== "pending" || cur.submittedAt !== v.submittedAt) return { result: false };
-    const { id: _id, ...rest } = cur;
-    return { next: { ...rest, status: approve ? "approved" : "rejected", reviewerId: auth.uid, reviewNote: note, reviewedAt: now, expiresAt }, result: true };
+    return { next: { ...without(cur, "id"), status: approve ? "approved" : "rejected", reviewerId: auth.uid, reviewNote: note, reviewedAt: now, expiresAt }, result: true };
   });
   if (!taken) throw new DomainError("conflict", "Already reviewed.");
 

@@ -58,8 +58,8 @@ function inboxRow(n: InboxNotification): Row {
     at: n.at,
     title: n.title,
     body: n.body,
-    // Only link to pages that exist.
-    href: n.href.startsWith("/inbox") ? null : n.href,
+    // The inbox is retired: its notifications open the profile, the page that replaced it.
+    href: /^\/inbox(?:[/?#]|$)/.test(n.href) ? "/profile" : n.href,
     tone: "plain",
     icon: ICON[n.type] ?? Bell,
     unread: !n.read,

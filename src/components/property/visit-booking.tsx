@@ -18,7 +18,11 @@ import { VISIT_SLOT_OPTIONS, offeredVisitSlots } from "@/lib/manage/models";
 import { type SeekerMove, VisitError, moveVisit, requestVisit } from "@/lib/visits/client";
 import type { PropertyDetail } from "@/types/api";
 import { Dictation } from "@/components/ui/voice-button";
+import { InfoNote } from "@/components/stay/parts";
 import { visitDayMonth, visitDayText, visitDays, visitEndsAtIST, visitWeekday } from "./visit-days";
+
+/** Kept on this device until the connection is back: something to say, not a failure to try again. */
+const visitPending = (e: unknown): e is VisitError => e instanceof VisitError && e.kind === "pending";
 
 /*
  * The sheets of visit booking. They write to Firestore, so the listing page loads this file on
@@ -39,6 +43,7 @@ export function VisitStatus({ v, propertyId }: { v: Visit; propertyId: string })
   const toast = useToast();
   const [busy, setBusy] = useState<SeekerMove | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [pending, setPending] = useState<string | null>(null);
   const [now] = useState(() => Date.now());
   if (!visitIsOpen(v)) return null;
   const s = STATUS[v.status as keyof typeof STATUS];
@@ -46,13 +51,18 @@ export function VisitStatus({ v, propertyId }: { v: Visit; propertyId: string })
   const over = visitEndsAtIST(v) <= now;
 
   const move = async (m: SeekerMove) => {
+    if (busy) return;
     setBusy(m);
+    setPending(null);
     try {
       await moveVisit(propertyId, m);
       toast(m === "cancel" ? "Visit cancelled" : m === "accept" ? "Visit confirmed for the new time" : "Thanks. You can rate this place now");
       setCancelling(false);
     } catch (e) {
-      toast(e instanceof Error ? e.message : "Something went wrong. Try again.", "error");
+      if (visitPending(e)) {
+        setPending(e.message);
+        setCancelling(false);
+      } else toast(e instanceof Error ? e.message : "Something went wrong. Try again.", "error");
     } finally {
       setBusy(null);
     }
@@ -72,6 +82,7 @@ export function VisitStatus({ v, propertyId }: { v: Visit; propertyId: string })
           <p className="mt-0.5 text-xs text-muted-foreground">{over && v.status === "ACCEPTED" ? "Did you go? Let the owner know." : s.note}</p>
         </div>
       </div>
+      {pending && <InfoNote className="bg-white">{pending}</InfoNote>}
       {cancelling ? (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-semibold">Cancel this visit?</span>
@@ -134,6 +145,8 @@ export function BookVisitDialog({ p, onClose }: { p: PropertyDetail; onClose: ()
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The request is queued on this device: the form is done with, and this is said in its place.
+  const [pending, setPending] = useState<string | null>(null);
   const chosen = days.find((x) => x.at === day);
   const pickDay = (x: (typeof days)[number]) => {
     setDay(x.at);
@@ -144,6 +157,7 @@ export function BookVisitDialog({ p, onClose }: { p: PropertyDetail; onClose: ()
   const slotStop = radioTabStop(slots.map((s) => !!chosen?.slots.includes(s)), slots.findIndex((s) => s === slot));
 
   const send = async () => {
+    if (busy) return;
     setError(null);
     if (!chosen || !slot) return setError("Pick a day and a time.");
     if (!name.trim()) return setError("Add your name so the owner knows who’s coming.");
@@ -162,7 +176,8 @@ export function BookVisitDialog({ p, onClose }: { p: PropertyDetail; onClose: ()
       toast("Visit requested. The owner will confirm");
       onClose();
     } catch (e) {
-      setError(e instanceof VisitError ? e.message : "Couldn’t send your request. Try again.");
+      if (visitPending(e)) setPending(e.message);
+      else setError(e instanceof VisitError ? e.message : "Couldn’t send your request. Try again.");
     } finally {
       setBusy(false);
     }
@@ -171,7 +186,14 @@ export function BookVisitDialog({ p, onClose }: { p: PropertyDetail; onClose: ()
   const open = days.some((x) => x.slots.length);
   return (
     <AppDialog open onClose={onClose} title="Book a visit" description={p.title} wide>
-      {!open ? (
+      {pending ? (
+        <div className="mt-4 flex flex-col gap-4">
+          <InfoNote>{pending}</InfoNote>
+          <Button variant="neutral" block onClick={onClose}>
+            Done
+          </Button>
+        </div>
+      ) : !open ? (
         <p className="mt-4 text-sm text-muted-foreground">No visit times are free in the next two weeks. Call or WhatsApp the owner to find a time.</p>
       ) : (
         <div className="mt-4 flex flex-col gap-5">

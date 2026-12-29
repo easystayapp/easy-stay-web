@@ -213,3 +213,13 @@ test("the Help and About pages and the WhatsApp messages can be edited; legal pa
   expect(g.greetings.pg).toBe("Hi, is this {noun} free?");
   expect((await repos.content.getDoc("app"))!.defaultCityId).toBe((await repos.content.getDoc("app"))!.defaultCityId || "");
 });
+
+test("an edit by the team keeps a listing in a city EasyStay offers, or in the one it is already in", async () => {
+  const base = makeProperty({ id: "p0", ownerId: "o1" });
+  const p = await listing({ location: { ...base.location, city: "Mysuru" } });
+  await updateAdminListing(repos, admin, "p1", { input: { ...toInput(p), title: "Corrected name" } });
+  expect((await repos.properties.get("p1"))!).toMatchObject({ title: "Corrected name", location: { city: "Mysuru" } });
+  await expect(updateAdminListing(repos, admin, "p1", { input: { ...toInput(p), city: "Atlantis" } })).rejects.toMatchObject({ code: "invalid_input", details: { city: expect.any(String) } });
+  await updateAdminListing(repos, admin, "p1", { input: { ...toInput(p), city: "hyderabad" } });
+  expect((await repos.properties.get("p1"))!.location.city).toBe("Hyderabad");
+});

@@ -10,11 +10,11 @@ import type { AuthUser } from "../../auth";
 import { PATHS, dataBackend, type BatchOp, type Repositories } from "../../repositories";
 import { getAdminApp } from "../../firebase-admin";
 import { isSuperAdmin } from "./admin-team";
-import { assertActive, audit, auditOp, freshMeta, notify, patchMeta, requireAdmin } from "./guard";
+import { assertActive, audit, freshMeta, notify, patchMeta, requireAdmin } from "./guard";
 import { memoized } from "./memo";
 import { moderateListing } from "./verification";
 import { sendEvent } from "../events";
-import { chunked, docId, usersRaw, type Raw } from "./team-shared";
+import { docId, usersRaw, type Raw } from "./team-shared";
 
 const store = (r: Repositories) => r.docs<Case>(PATHS.cases);
 

@@ -352,9 +352,12 @@ export function useAdminGet<T>(path: string | null, { keepPrevious = true, fresh
   useEffect(() => {
     wireAdminCache();
     if (!path) return;
-    if (fresh) void refetch();
-    else void adminCache.revalidate(path);
-  }, [path, fresh, refetch]);
+    if (fresh) {
+      void adminCache.refetch(path).then((ok) => {
+        if (ok) setFreshPath(path);
+      });
+    } else void adminCache.revalidate(path);
+  }, [path, fresh]);
   const revalidate = useCallback(() => (path ? adminCache.revalidate(path, { force: true }) : Promise.resolve()), [path]);
   const reload = fresh ? refetch : revalidate;
 

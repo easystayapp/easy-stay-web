@@ -235,3 +235,16 @@ test("ticking or unticking a property's verification records what it was before"
   const log = (await repos.docs<Raw>("auditLog").query({ limit: 100 })).filter((a) => a.action === "field_building.verified");
   expect(log).toMatchObject([{ before: { verified: true }, after: { verified: false } }]);
 });
+
+test("a property the team registers is in a city EasyStay offers; one already elsewhere keeps its city", async () => {
+  const o = await owner();
+  await expect(createFieldBuilding(repos, admin, { ownerId: o.id, kind: "PG", input: await details(o.id, { city: "Atlantis" }) })).rejects.toMatchObject({ code: "invalid_input", details: { city: expect.any(String) } });
+  const d = await createFieldBuilding(repos, admin, { ownerId: o.id, kind: "PG", input: await details(o.id, { city: "pune" }) });
+  expect((await repos.docs<Raw>("buildings").get(d.building.id))!.city).toBe("Pune");
+
+  const pune = (await repos.content.listCities()).find((c) => c.id === "pune")!;
+  await repos.content.upsertCity({ ...pune, active: false });
+  await updateFieldBuilding(repos, admin, d.building.id, { input: await details(o.id, { city: "Pune", title: "Renamed PG" }) });
+  expect((await repos.docs<Raw>("buildings").get(d.building.id))!).toMatchObject({ name: "Renamed PG", city: "Pune" });
+  await expect(updateFieldBuilding(repos, admin, d.building.id, { input: await details(o.id, { city: "Atlantis" }) })).rejects.toMatchObject({ details: { city: expect.any(String) } });
+});

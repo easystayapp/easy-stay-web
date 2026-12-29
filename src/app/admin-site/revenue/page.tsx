@@ -9,14 +9,13 @@ import { Select } from "@/components/admin/select";
 import { PaymentFix } from "@/components/admin/revenue/payment-fix";
 import { PLAN_SERIES, RevenueChart, monthLong, monthTotal } from "@/components/admin/revenue/revenue-chart";
 import { planName, roleLabel } from "@/components/admin/team/labels";
-import { dateIN, rupees } from "@/lib/client/admin-api";
+import { count, dateIN, rupees } from "@/lib/client/admin-api";
 import { formatPhone } from "@/lib/domain/format";
 import { csvCell } from "@/lib/manage/premium";
 import type { AdminPlanHolder, AdminRevenue, AdminRevenuePayment, AdminRevenueTotal, AdminTrialHolder } from "@/types/api";
 
 const DAY_MS = 86_400_000;
 const userHref = (uid: string) => `/users?uid=${encodeURIComponent(uid)}&from=revenue`;
-const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const tierColor = (tier: string) => PLAN_SERIES.find((s) => s.key === (tier === "PREMIUM" ? "premium" : tier === "MULTI" ? "multi" : "other"))!.color;
 /** "in 3 days", "today", "5 days ago" for a date, by India-time calendar days. */
 function daysFrom(at: number, now: number) {
@@ -74,7 +73,10 @@ function MonthTable({ r }: { r: AdminRevenue }) {
         <tbody className="divide-y divide-ink/[0.07] tabular-nums">
           {[...r.months].reverse().map((m) => (
             <tr key={m.month}>
-              <th scope="row" className="py-1.5 text-left font-semibold">{monthLong(m.month)}</th>
+              <th scope="row" className="py-1.5 text-left font-semibold">
+                {monthLong(m.month)}
+                {m.month === r.months.at(-1)?.month && <span className="font-normal text-muted-2">, so far</span>}
+              </th>
               <td className="py-1.5 text-right">{rupees(m.premium)}</td>
               <td className="py-1.5 text-right">{rupees(m.multi)}</td>
               {r.months.some((x) => x.other > 0) && <td className="py-1.5 text-right">{rupees(m.other)}</td>}
@@ -99,7 +101,7 @@ function ChartCard({ r, month, setMonth }: { r: AdminRevenue; month: string | nu
       />
       <div className="p-4">
         <p className="mb-3 text-sm text-muted-2">
-          {rupees(r.twelveMonths.total)} from {count(r.twelveMonths.payments, "payment")}, counted on the day each was paid (India time). Click a month to see its payments below.
+          {rupees(r.twelveMonths.total)} from {count(r.twelveMonths.payments, "payment")}, counted on the day each was paid (India time). Click a month to jump to its payments below.
         </p>
         {table ? <MonthTable r={r} /> : <RevenueChart months={r.months} selected={month} onSelect={setMonth} />}
       </div>
@@ -222,6 +224,9 @@ function Trials({ r }: { r: AdminRevenue }) {
 /* ------------------------------------------------------------------- ledger */
 
 type Tier = "all" | "PREMIUM" | "MULTI";
+/** The section the ledger sits in, and its heading: a month picked on the chart scrolls to one and focuses the other. */
+const LEDGER = "ledger";
+const LEDGER_TITLE = "ledger-title";
 const haystack = (p: AdminRevenuePayment) => `${p.ownerName ?? ""} ${p.ownerPhone ?? ""} ${(p.ownerPhone ?? "").replace(/\D/g, "")} ${p.utr ?? ""} ${p.byName ?? ""}`.toLowerCase();
 
 const status = (p: AdminRevenuePayment) => (p.voided ? "Voided" : p.history.some((h) => h.kind === "correct") ? "Corrected" : "");
@@ -259,7 +264,9 @@ function FixButton({ p, open, onClick }: { p: AdminRevenuePayment; open: boolean
 }
 
 function Ledger({ r, month, setMonth, reload }: { r: AdminRevenue; month: string | null; setMonth: (m: string | null) => void; reload: () => Promise<void> }) {
-  const [tier, setTier] = useState<Tier>("all");
+  // The plan is in the address too (?plan=), beside the month, so a link or a reload shows the same rows.
+  const [plan, setTier] = useUrlParam<string>("plan", "all");
+  const tier: Tier = plan === "PREMIUM" || plan === "MULTI" ? plan : "all";
   // In the address (?q=), so a person's page can open the ledger already narrowed to them.
   const [filter, setFilter] = useUrlParam<string>("q", "");
   const [open, setOpen] = useState<string | null>(null);
@@ -289,10 +296,10 @@ function Ledger({ r, month, setMonth, reload }: { r: AdminRevenue; month: string
   );
 
   return (
-    <section className="admin-card mb-6 rounded-2xl" aria-labelledby="ledger-title">
+    <section id={LEDGER} className="admin-card mb-6 scroll-mt-24 rounded-2xl" aria-labelledby={LEDGER_TITLE}>
       <CardHead
         icon={ReceiptIndianRupee}
-        title={<span id="ledger-title">Payments</span>}
+        title={<span id={LEDGER_TITLE} tabIndex={-1} className="rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">Payments</span>}
         right={<Button size="xs" variant="neutral" disabled={rows.length === 0} onClick={() => downloadCsv(rows, file)}><Download aria-hidden /> Download CSV</Button>}
       />
       <div className="flex flex-wrap items-center gap-2 border-b border-ink/[0.07] px-4 py-3">
@@ -407,7 +414,21 @@ export default function Page() {
 
 function Revenue() {
   const { data, error, loading, reload } = useAdminGet<AdminRevenue>("/revenue");
-  const [month, setMonth] = useState<string | null>(null);
+  // The month is in the address (?month=2026-12), so a link, a reload or Back shows the same payments.
+  const [monthParam, setMonthParam] = useUrlParam<string>("month", "");
+  const month = data?.months.some((m) => m.month === monthParam) ? monthParam : null;
+  const setMonth = (m: string | null) => setMonthParam(m ?? "");
+  // The chart filters a ledger further down the page, often off the screen: picking a month there
+  // brings the ledger into view and puts focus on its heading, so the result is seen and read out.
+  const pickOnChart = (m: string | null) => {
+    setMonth(m);
+    if (!m) return;
+    requestAnimationFrame(() => {
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      document.getElementById(LEDGER)?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+      document.getElementById(LEDGER_TITLE)?.focus({ preventScroll: true });
+    });
+  };
   const empty = useMemo(() => data && data.payments.length === 0 && data.active.every((t) => t.owners === 0) && data.trials.length === 0 && data.ended.length === 0, [data]);
   return (
     <>
@@ -423,7 +444,7 @@ function Revenue() {
       ) : data ? (
         <>
           <Figures r={data} />
-          <ChartCard r={data} month={month} setMonth={setMonth} />
+          <ChartCard r={data} month={month} setMonth={pickOnChart} />
           <div className="mb-6 grid gap-4 xl:grid-cols-3">
             <ActivePlans r={data} />
             <Renewals r={data} />

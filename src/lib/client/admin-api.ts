@@ -134,6 +134,11 @@ export const until = (ms: number, now = Date.now()) => {
 export const dateIN = (ms: number) => new Date(ms).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 /** "Fri, 11 Dec 2026" in India time: for a day someone has to turn up on. */
 export const dayIN = (ms: number) => new Date(ms).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+/** "202611" → "Nov 2026": the key a month's rent is kept under. */
+export const monthName = (key: string) =>
+  new Date(Date.UTC(Number(key.slice(0, 4)), Number(key.slice(4)) - 1, 1)).toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
+/** "1 payment", "3 payments"; pass the plural when adding an s is not it. */
+export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const INR = new Intl.NumberFormat("en-IN");
 export const rupees = (n: number) => `₹${INR.format(n)}`;
 /** A yyyy-mm-dd date input value as 00:00 India time. */

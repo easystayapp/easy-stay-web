@@ -14,7 +14,7 @@
  */
 import { DomainError } from "@/lib/domain/errors";
 import { type Complaint, complaintFromFirestore, complaintIsOpen, complaintWaiting } from "@/lib/manage/community";
-import { buildingFromFirestore, listingFromFirestore, tenancyFromFirestore, unitFromFirestore } from "@/lib/manage/mappers";
+import { buildingFromFirestore, listingFromFirestore, tenancyOrNull, unitFromFirestore } from "@/lib/manage/mappers";
 import { type Building, type Listing, type Tenancy, type Unit, dueFor, isActive, isLinked, monthKey, unitName, unpaidMonths } from "@/lib/manage/models";
 import { type BuildingView, buildingStats, joinDashboard, monthRent } from "@/lib/manage/views";
 import type { AdminBuildingDetail, AdminBuildingRow, AdminCappedList, AdminComplaintRow, AdminRoom, AdminTenancyRow } from "@/types/api";
@@ -72,7 +72,8 @@ async function load(repos: Repositories, buildingRows: Raw[], now: number): Prom
   ]);
   const listingsRaw = [...new Map([...byId, ...byUnit].map((p) => [p.id, p])).values()];
   const listings = parse<Listing>(listingsRaw, (id, d) => listingFromFirestore(id, d, now));
-  const tenancies = tenancyRows.map((r) => tenancyFromFirestore(r.id, r));
+  // A record with neither a move-in nor a created date is left out: it would owe rent since 1970.
+  const tenancies = tenancyRows.flatMap((r) => tenancyOrNull(r.id, r) ?? []);
   const { buildings: views } = joinDashboard(buildings, units, tenancies, listings, now);
   return {
     views,

@@ -11,7 +11,7 @@ import { ListingStatusPill } from "@/components/manage/listing-ui";
 import { useManage } from "@/components/manage/manage-context";
 import { useView } from "@/components/manage/parts";
 import { Figure } from "@/components/manage/premium-ui";
-import { RowButtons, Table, Toolbar, rupees, td } from "@/components/manage/ui";
+import { RowButtons, Table, Toolbar, rupees, td, useWide } from "@/components/manage/ui";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { PropertyImage } from "@/components/ui/property-image";
 import { useListingActions } from "@/hooks/use-listing-actions";
@@ -60,6 +60,8 @@ function Body() {
   const { data: d } = useManage();
   const [filter, setFilter] = useView(FILTERS, "all");
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
+  // Only the layout in use is built (table from 44rem of room, cards below it).
+  const [box, wide] = useWide(44);
   const data = listings.data;
   if (!data) return <LoadNote loaded={listings} what="your listings" />;
 
@@ -233,45 +235,49 @@ function Body() {
           {groups.length === 0 ? (
             <p className="px-5 py-8 text-center text-sm text-muted-2">No {FILTER_LABEL[filter].toLowerCase()} listings.</p>
           ) : (
-            <div className="@container">
+            <div ref={box} className="@container">
               {/* A narrow column: one block per listing, so its actions are in reach without scrolling sideways. */}
-              <ul className="divide-y divide-ink/[0.07] @[44rem]:hidden">
-                {groups.map((g) =>
-                  g.name === null ? (
-                    <li key={g.key} className="px-5 py-4">{card(g.rows[0].l, null)}</li>
-                  ) : (
-                    <li key={g.key}>
-                      <div className="flex items-start gap-3 bg-ink/[0.025] px-5 py-3">{groupHead(g)}</div>
-                      {isOpen(g) && (
-                        <ul className="divide-y divide-ink/[0.07] border-t border-ink/[0.07]">
-                          {g.rows.map(({ l, room }) => (
-                            <li key={l.id} className="py-4 pr-5 pl-8">{card(l, room)}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </li>
-                  ),
-                )}
-              </ul>
+              {!wide && (
+                <ul className="divide-y divide-ink/[0.07]">
+                  {groups.map((g) =>
+                    g.name === null ? (
+                      <li key={g.key} className="px-5 py-4">{card(g.rows[0].l, null)}</li>
+                    ) : (
+                      <li key={g.key}>
+                        <div className="flex items-start gap-3 bg-ink/[0.025] px-5 py-3">{groupHead(g)}</div>
+                        {isOpen(g) && (
+                          <ul className="divide-y divide-ink/[0.07] border-t border-ink/[0.07]">
+                            {g.rows.map(({ l, room }) => (
+                              <li key={l.id} className="py-4 pr-5 pl-8">{card(l, room)}</li>
+                            ))}
+                          </ul>
+                        )}
+                      </li>
+                    ),
+                  )}
+                </ul>
+              )}
               {/* Five columns, so the actions stay on screen at laptop width: how long is left sits under the status, the rating under the views. */}
-              <div className="hidden @[44rem]:block">
-              <Table head={["Listing", "Status", "Rent", "Views", "Actions"]} min="44rem">
-                {groups.map((g) =>
-                  g.name === null ? (
-                    row(g.rows[0].l, null)
-                  ) : (
-                    <Fragment key={g.key}>
-                      <tr className="bg-ink/[0.025]">
-                        <td colSpan={5} className="px-5 py-3">
-                          <div className="flex items-center gap-3">{groupHead(g)}</div>
-                        </td>
-                      </tr>
-                      {isOpen(g) && g.rows.map(({ l, room }) => row(l, room))}
-                    </Fragment>
-                  ),
-                )}
-              </Table>
-              </div>
+              {wide && (
+                <div>
+                <Table head={["Listing", "Status", "Rent", "Views", "Actions"]} min="44rem">
+                  {groups.map((g) =>
+                    g.name === null ? (
+                      row(g.rows[0].l, null)
+                    ) : (
+                      <Fragment key={g.key}>
+                        <tr className="bg-ink/[0.025]">
+                          <td colSpan={5} className="px-5 py-3">
+                            <div className="flex items-center gap-3">{groupHead(g)}</div>
+                          </td>
+                        </tr>
+                        {isOpen(g) && g.rows.map(({ l, room }) => row(l, room))}
+                      </Fragment>
+                    ),
+                  )}
+                </Table>
+                </div>
+              )}
             </div>
           )}
         </section>

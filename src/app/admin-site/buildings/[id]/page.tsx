@@ -12,15 +12,12 @@ import {
   COMPLAINT_CATEGORY, COMPLAINT_STATUS, GENDER_LABEL, KIND_LABEL, Occupancy, UNIT_TYPE_LABEL, complaintTone, teamPaused,
 } from "@/components/admin/team/building-parts";
 import { LISTING_STATUS, listingStatusTone, planText, roleLabel, roleTone } from "@/components/admin/team/labels";
-import { adminFetch, dateIN, rupees } from "@/lib/client/admin-api";
+import { adminFetch, dateIN, monthName, rupees } from "@/lib/client/admin-api";
 import { formatPhone } from "@/lib/domain/format";
 import type { AdminBuildingDetail, AdminRoom, AdminTenancyRow } from "@/types/api";
 
 type Detail = AdminBuildingDetail;
 
-/** "202611" → "Nov 2026". */
-const monthName = (key: string) =>
-  new Date(Date.UTC(Number(key.slice(0, 4)), Number(key.slice(4)) - 1, 1)).toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
 const floorName = (f: number) => (f === 0 ? "Ground floor" : `Floor ${f}`);
 const tel = (phone: string) => `tel:${phone.replace(/\s/g, "")}`;
 

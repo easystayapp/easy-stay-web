@@ -31,7 +31,7 @@ import { checkFile, deleteMedia, ownerPrefix, verifyPhotos } from "../media";
 import { accountByEmail } from "./admin-team";
 import { audit, auditOp, freshMeta, requireAdmin } from "./guard";
 import { fieldBuildingRows, transferFieldBuildings } from "./field-buildings";
-import { isDocId, text, usersRaw, withoutId } from "./team-shared";
+import { isDocId, offeredCities, text, usersRaw, withoutId } from "./team-shared";
 
 /** `fieldOwners/{id}` as stored. Times are epoch ms. */
 export interface FieldOwner {
@@ -323,7 +323,7 @@ export async function getFieldListing(repos: Repositories, auth: AuthUser, id: s
 export async function createFieldListing(repos: Repositories, auth: AuthUser, body: Record<string, unknown>): Promise<FieldListingDetail> {
   await requireAdmin(repos, auth);
   const o = await loadOpenOwner(repos, text(body.ownerId, 64));
-  const input = assertPropertyInput(body.input, "publish");
+  const input = assertPropertyInput(body.input, "publish", { cities: await offeredCities(repos) });
   input.photos = await verifyPhotos(o.id, input.photos);
   const now = new Date();
   const created = await repos.properties.create({
@@ -366,7 +366,7 @@ function withoutFieldId(o: FieldOwner): Omit<FieldOwner, "id"> {
 export async function updateFieldListing(repos: Repositories, auth: AuthUser, id: string, body: Record<string, unknown>): Promise<FieldListingDetail> {
   await requireAdmin(repos, auth);
   const { p, o } = await loadOpenListing(repos, id);
-  const input = assertPropertyInput(body.input, "publish");
+  const input = assertPropertyInput(body.input, "publish", { cities: await offeredCities(repos, p.location.city) });
   input.photos = await verifyPhotos(o.id, input.photos, p.photos);
   const fields = listingFields(input, o);
   const now = new Date();
@@ -428,7 +428,8 @@ export async function createFieldUploadTicket(repos: Repositories, auth: AuthUse
   const o = { id: await uploadOwner(repos, body.ownerId) };
   const ext = checkFile(body.contentType, body.size);
   const path = `${ownerPrefix(o.id)}${randomUUID()}.${ext}`;
-  const presigned = await getFileStorage().presignUpload(path, body.contentType as string);
+  // Signed for exactly the size checked above: the URL can't be used to store anything bigger.
+  const presigned = await getFileStorage().presignUpload(path, body.contentType as string, body.size as number);
   return presigned ? { mode: "direct", ...presigned } : { mode: "server" };
 }
 

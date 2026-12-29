@@ -10,8 +10,8 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { DomainError } from "@/lib/domain/errors";
-import { addTenant, describeListing, makeToLet, planUnitEdit, relist, stopToLet, updateUnit, vacate, type EditOptions, type Editor, type UnitChange } from "@/lib/manage/edit";
-import { buildingFromFirestore, buildingToFirestore, contactToFirestore, listingFromFirestore, listingToFirestore, noticeToFirestore, ownerSettingsFromFirestore, tenancyFromFirestore, tenancyToFirestore, unitFromFirestore, unitToFirestore } from "@/lib/manage/mappers";
+import { TENANT_STILL_THERE, addTenant, describeListing, makeToLet, planUnitEdit, relist, stopToLet, tenantStillThere, updateUnit, vacate, type EditOptions, type Editor, type UnitChange } from "@/lib/manage/edit";
+import { buildingFromFirestore, buildingToFirestore, contactToFirestore, listingFromFirestore, listingToFirestore, noticeToFirestore, ownerSettingsFromFirestore, tenancyFromFirestore, tenancyOrNull, tenancyToFirestore, unitFromFirestore, unitToFirestore } from "@/lib/manage/mappers";
 import {
   AMENITY_CODES,
   ELECTRICITY_CODES,
@@ -86,7 +86,8 @@ async function unitsOf(repos: Repositories, buildingId: string): Promise<Unit[]>
 }
 
 async function tenanciesOf(repos: Repositories, buildingId: string): Promise<Tenancy[]> {
-  return (await tenancies(repos).query({ where: [["buildingId", "==", buildingId]], limit: 2000 })).map((d) => tenancyFromFirestore(d.id, d));
+  // A record with neither a move-in nor a created date is left out, as in the owner's own Manage.
+  return (await tenancies(repos).query({ where: [["buildingId", "==", buildingId]], limit: 2000 })).flatMap((d) => tenancyOrNull(d.id, d) ?? []);
 }
 
 async function listingOf(repos: Repositories, u: Unit, now: number): Promise<Listing | null> {
@@ -148,6 +149,16 @@ export async function getOwnerBuilding(repos: Repositories, auth: AuthUser, id: 
 
 /* -------------------------------------------------- one atomic room edit */
 
+/**
+ * "Mark vacant" frees a bed whose tenant record is said to be gone (`EditOptions.missingTenancyId`).
+ * A record that is there with no move-out (a page only failed to load it) still has rent and a
+ * deposit on it, so the bed stays theirs: the same refusal as the owner's own Manage.
+ */
+export async function assertTenantGone(repos: Repositories, tenancyId: string): Promise<void> {
+  const d = await tenancies(repos).get(tenancyId);
+  if (tenantStillThere(d ? withoutId(d) : null)) throw new DomainError("conflict", TENANT_STILL_THERE);
+}
+
 /** The owner as the planner knows them: their id, and the numbers a listing goes online with. */
 async function ownerEditor(repos: Repositories, ownerId: string): Promise<Editor> {
   const u = await usersRaw(repos).get(ownerId);
@@ -197,6 +208,8 @@ async function editRoom(repos: Repositories, auth: AuthUser, unitId: string, e: 
   }
   // The plan replaces the whole room, so it may only be written over the room it was made from:
   // the owner or a caretaker may have added a tenant in the app since it was read.
+  // Read as late as the store allows (it has no transaction across documents), right before the write.
+  if (e.opts.missingTenancyId) await assertTenantGone(repos, e.opts.missingTenancyId);
   const unchanged = (cur: Raw | null) => !!cur && isDeepStrictEqual(withoutId(cur), withoutId(raw!));
   const stale = () => new DomainError("conflict", "This room changed while you were editing. Reload and try again.");
   if (ops.length === 1) {
@@ -411,12 +424,17 @@ function tenantInput(body: Record<string, unknown>, current?: Tenancy): TenantIn
   return { name, phone, rent, deposit, joinedAt, dueDay: due };
 }
 
-async function loadTenancy(repos: Repositories, id: string): Promise<Tenancy> {
+/**
+ * One tenant's record. `undated` marks one with neither a move-in nor a created date: the lists
+ * leave those out (their dates would read as 1970), but it still loads here, so the team can end
+ * it or give it its joining date.
+ */
+async function loadTenancy(repos: Repositories, id: string): Promise<{ t: Tenancy; undated: boolean }> {
   const d = await tenancies(repos).get(id);
   if (!d) throw new DomainError("not_found", "Tenant not found.");
   const t = tenancyFromFirestore(id, d);
   await loadBuilding(repos, t.buildingId);
-  return t;
+  return { t, undated: tenancyOrNull(id, d) === null };
 }
 
 /** Body: { bed, name, phone, rent, deposit?, joinedAt?, dueDay? }. The bed goes offline in the same write. */
@@ -435,7 +453,11 @@ export async function addOwnerTenant(repos: Repositories, auth: AuthUser, unitId
 /** Body: any of { name, phone, rent, deposit, joinedAt, dueDay }. Rent already marked paid is left alone. */
 export async function updateOwnerTenant(repos: Repositories, auth: AuthUser, id: string, body: Record<string, unknown>): Promise<OwnerBuildingEdit> {
   await requireSuperAdmin(repos, auth);
-  const t = await loadTenancy(repos, id);
+  const { t, undated } = await loadTenancy(repos, id);
+  // Never saved with the 1970 a missing date reads as: the edit has to say when they joined.
+  if (undated && !(typeof body.joinedAt === "number" && body.joinedAt > 0)) {
+    throw new DomainError("invalid_input", "This tenant’s record has no joining date. Enter it to save the record.", { joinedAt: "required" });
+  }
   const input = tenantInput(body, t);
   await tenancies(repos).merge(id, {
     name: input.name, phone: appPhone(input.phone), rent: input.rent, deposit: input.deposit, joinedAt: input.joinedAt,
@@ -449,7 +471,7 @@ export async function updateOwnerTenant(repos: Repositories, auth: AuthUser, id:
 /** Records a move-out today. Body: { toLet, reason? }: `toLet` puts the bed online again for 15 days. */
 export async function vacateOwnerTenant(repos: Repositories, auth: AuthUser, id: string, body: Record<string, unknown>): Promise<OwnerBuildingEdit> {
   await requireSuperAdmin(repos, auth);
-  const t = await loadTenancy(repos, id);
+  const { t } = await loadTenancy(repos, id);
   if (t.leftAt !== null) throw new DomainError("conflict", "This tenant has already moved out.");
   const reason: EndReason | null = oneOf(END_REASONS, body.reason);
   await guarded(() => editRoom(repos, auth, t.unitId, vacate(t, body.toLet === true, reason)));
@@ -465,7 +487,7 @@ export async function deleteOwnerTenant(repos: Repositories, auth: AuthUser, id:
   await requireSuperAdmin(repos, auth);
   const reason = text(body.reason, 300);
   if (!reason) throw new DomainError("invalid_input", "Say why this tenant record is being deleted.", { reason: "required" });
-  const t = await loadTenancy(repos, id);
+  const { t } = await loadTenancy(repos, id);
   if (t.leftAt === null) throw new DomainError("conflict", "This tenant still lives here. Record their move-out first.");
   const months = await repos.docs<Raw>("rentMonths").query({ where: [["tenancyId", "==", id]], limit: 200 });
   await repos.batch([...months.map((m): BatchOp => ({ op: "delete", path: "rentMonths", id: m.id })), { op: "delete", path: "tenancies", id }]);

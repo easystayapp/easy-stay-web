@@ -126,6 +126,16 @@ describe("a review is checked field by field", () => {
   });
 });
 
+describe("featured time is not the owner's to write", () => {
+  test("neither how long a listing is featured nor who featured it", async () => {
+    await signInAs("owner");
+    const live = doc(db, "properties", id("live"));
+    await denied(updateDoc(live, { featuredUntil: Date.now() + 30 * DAY }));
+    await denied(updateDoc(live, { featuredBy: "team" }));
+    await allowed(updateDoc(live, { rent: 9000 }));
+  });
+});
+
 describe("a listing's contact numbers belong to a listing", () => {
   const numbers = (ownerId: string) => ({ phone: "+91 98765 43210", whatsapp: null, method: "BOTH", ownerId });
 

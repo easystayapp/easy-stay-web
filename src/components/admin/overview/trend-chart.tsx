@@ -120,13 +120,15 @@ const total = (values: Count[]) => (values.some((v) => v == null) ? null : value
 
 type Pt = [number, number];
 
+const at = (p: Pt) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
+
 /**
  * A smooth curve through the points that never overshoots them (monotone cubic,
- * Fritsch–Carlson), so a day with no activity never dips below zero.
+ * Fritsch–Carlson), so a day with no activity never dips below zero. It comes as its
+ * pieces, one for each gap between two points, so the last gap can be drawn on its own.
  */
-function smoothPath(pts: Pt[]) {
-  if (pts.length === 0) return "";
-  if (pts.length === 1) return `M${pts[0][0]},${pts[0][1]}`;
+function curves(pts: Pt[]) {
+  if (pts.length < 2) return [];
   const n = pts.length;
   const dx = pts.slice(1).map((p, i) => p[0] - pts[i][0]);
   const s = pts.slice(1).map((p, i) => (p[1] - pts[i][1]) / dx[i]);
@@ -136,12 +138,10 @@ function smoothPath(pts: Pt[]) {
     if (s[i - 1] * s[i] <= 0) return 0;
     return (3 * (dx[i - 1] + dx[i])) / ((2 * dx[i] + dx[i - 1]) / s[i - 1] + (dx[i] + 2 * dx[i - 1]) / s[i]);
   });
-  let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
-  for (let i = 0; i < n - 1; i++) {
-    const h = (dx[i] / 3) * 0.8; // a little under the usual third keeps the bends gentle
-    d += `C${(pts[i][0] + h).toFixed(1)},${(pts[i][1] + m[i] * h).toFixed(1)} ${(pts[i + 1][0] - h).toFixed(1)},${(pts[i + 1][1] - m[i + 1] * h).toFixed(1)} ${pts[i + 1][0].toFixed(1)},${pts[i + 1][1].toFixed(1)}`;
-  }
-  return d;
+  return dx.map((gap, i) => {
+    const h = (gap / 3) * 0.8; // a little under the usual third keeps the bends gentle
+    return `C${(pts[i][0] + h).toFixed(1)},${(pts[i][1] + m[i] * h).toFixed(1)} ${(pts[i + 1][0] - h).toFixed(1)},${(pts[i + 1][1] - m[i + 1] * h).toFixed(1)} ${at(pts[i + 1])}`;
+  });
 }
 
 /**
@@ -319,12 +319,27 @@ function MiniTrend({
               )}
               <rect x={PAD.left + 0.5} y={PAD.top + 0.5} width={Math.max(0, plotW - 1)} height={plotH - 1} fill="none" stroke={FRAME} strokeWidth={1} />
 
-              {runs.map((run) => {
-                const line = smoothPath(run);
+              {runs.map((run, r) => {
+                const gaps = curves(run);
+                const last = run[run.length - 1];
+                // The newest point is still counting: the stretch that reaches it is dashed over a
+                // fainter fill and ends in a hollow dot, so it does not read as a finished figure.
+                const open = r === runs.length - 1 && values[n - 1] != null;
+                const done = open ? gaps.slice(0, -1) : gaps;
+                const from = run[Math.max(0, run.length - 2)];
+                const settled = open ? from : last;
+                const line = `M${at(run[0])}${done.join("")}`;
                 return (
                   <g key={run[0][0]}>
-                    {run.length > 1 && <path d={`${line}L${run[run.length - 1][0]},${base}L${run[0][0]},${base}Z`} fill={`url(#${fade})`} />}
+                    {done.length > 0 && <path d={`${line}L${settled[0].toFixed(1)},${base}L${run[0][0].toFixed(1)},${base}Z`} fill={`url(#${fade})`} />}
                     <path d={line} fill="none" stroke={color} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
+                    {open && gaps.length > 0 && (
+                      <>
+                        <path d={`M${at(from)}${gaps[gaps.length - 1]}L${last[0].toFixed(1)},${base}L${from[0].toFixed(1)},${base}Z`} fill={`url(#${fade})`} opacity={0.4} />
+                        <path d={`M${at(from)}${gaps[gaps.length - 1]}`} fill="none" stroke={color} strokeWidth={1.5} strokeDasharray="3 3" />
+                      </>
+                    )}
+                    {open && <circle cx={last[0]} cy={last[1]} r={3} fill="white" stroke={color} strokeWidth={1.5} />}
                   </g>
                 );
               })}
@@ -354,7 +369,10 @@ function MiniTrend({
               style={{ left: tipLeft, width: TIP_W }}
             >
               <p className="text-muted-2">{tip(days[hover])}</p>
-              <p className="text-sm font-bold tabular-nums text-ink">{fmtCount(values[hover])}</p>
+              <p className="text-sm font-bold tabular-nums text-ink">
+                {fmtCount(values[hover])}
+                {hover === n - 1 && values[hover] != null && <span className="ml-1 text-xs font-normal text-muted-2">so far</span>}
+              </p>
             </div>
           )}
         </div>
@@ -366,7 +384,7 @@ function MiniTrend({
           <tbody>
             {days.map((d, i) => (
               <tr key={d}>
-                <th scope="row">{rowName(d)}</th>
+                <th scope="row">{rowName(d)}{i === n - 1 ? ", so far" : ""}</th>
                 <td>{fmtCount(values[i])}</td>
               </tr>
             ))}

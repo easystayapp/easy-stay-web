@@ -5,6 +5,7 @@ import type { Repositories } from "@/lib/server/repositories/types";
 import {
   addOwnerRooms,
   addOwnerTenant,
+  assertTenantGone,
   deleteOwnerBuilding,
   deleteOwnerRoom,
   deleteOwnerTenant,
@@ -15,6 +16,7 @@ import {
   updateOwnerTenant,
   vacateOwnerTenant,
 } from "./owner-rooms";
+import { without } from "./team-shared";
 
 type Raw = { id: string } & Record<string, unknown>;
 const boss = { ...makeAuth("a1"), admin: true };
@@ -210,4 +212,35 @@ test("putting a room online or taking it off records what it was before", async 
   const log = await repos.docs<Raw>("auditLog").query({ limit: 50 });
   expect(log.find((a) => a.action === "owner_room.offer")).toMatchObject({ before: { toLet: 0, listing: null }, after: "all" });
   expect(log.find((a) => a.action === "owner_room.withdraw")).toMatchObject({ before: { toLet: 2, listing: "ACTIVE" }, after: "A" });
+});
+
+test("a tenant record with no dates isn't shown as a tenant; giving its joining date repairs it, and it can be ended", async () => {
+  let d = await addOwnerRooms(repos, boss, "b1", { floor: 1, first: "101", count: 1, type: "PG_HOSTEL", size: "SHARING_2", rent: 7000 });
+  const room = rooms(d)[0].id;
+  d = await addOwnerTenant(repos, boss, room, { bed: "A", name: "Arjun", phone: "9123456789" });
+  d = await addOwnerTenant(repos, boss, room, { bed: "B", name: "Vikram", phone: "9123456780" });
+  const [a, b] = rooms(d)[0].beds.map((x) => x.tenancyId!);
+  for (const id of [a, b]) await repos.docs<Raw>("tenancies").set(id, without((await doc("tenancies", id))!, "id", "joinedAt", "createdAt"));
+
+  d = await getOwnerBuilding(repos, boss, "b1");
+  expect(rooms(d)[0].beds).toMatchObject([{ tenancyId: a, tenant: null }, { tenancyId: b, tenant: null }]);
+
+  // An edit never writes a joining date of 1970 over the gap: the date has to be given.
+  await expect(updateOwnerTenant(repos, boss, a, { rent: 7300 })).rejects.toMatchObject({ code: "invalid_input", details: { joinedAt: expect.any(String) } });
+  expect((await doc("tenancies", a))!.joinedAt).toBeUndefined();
+  const joined = Date.now() - 30 * 86_400_000;
+  d = await updateOwnerTenant(repos, boss, a, { joinedAt: joined });
+  expect(rooms(d)[0].beds[0].tenant).toMatchObject({ name: "Arjun", joinedAt: joined });
+
+  // The other one has left: recording the move-out frees the bed.
+  d = await vacateOwnerTenant(repos, boss, b, { toLet: false });
+  expect(rooms(d)[0].beds[1]).toMatchObject({ tenancyId: null, tenant: null });
+});
+
+test("a bed isn't freed as 'record gone' while the tenant's record is there with no move-out", async () => {
+  await repos.docs<Raw>("tenancies").set("here", { buildingId: "b1", name: "Arjun", joinedAt: 5, leftAt: null });
+  await repos.docs<Raw>("tenancies").set("left", { buildingId: "b1", name: "Vikram", joinedAt: 5, leftAt: 9 });
+  await expect(assertTenantGone(repos, "here")).rejects.toMatchObject({ code: "conflict", message: expect.stringContaining("record still exists") });
+  await expect(assertTenantGone(repos, "left")).resolves.toBeUndefined();
+  await expect(assertTenantGone(repos, "never-was")).resolves.toBeUndefined();
 });

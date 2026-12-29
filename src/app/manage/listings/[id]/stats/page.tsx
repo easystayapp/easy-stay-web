@@ -146,7 +146,7 @@ const Tile = ({ icon: Icon, label, value, hint, brand = false }: { icon: typeof 
   </section>
 );
 
-/** One measure over seven days: a column per day with its count above, today in the brand colour. */
+/** One measure over seven days: a column per day with its count above, the latest day in the brand colour. */
 function Week({ days }: { days: PropertyStats["last7"] }) {
   const max = Math.max(1, ...days.map((d) => d.count));
   return (
@@ -168,6 +168,8 @@ function Week({ days }: { days: PropertyStats["last7"] }) {
           );
         })}
       </ol>
+      {/* Views are counted per UTC day, as the app counts them: in India that day turns over at 5:30 am. */}
+      <p className="mt-3 text-xs text-muted-2">Each day runs from 5:30 am to 5:30 am.</p>
     </div>
   );
 }

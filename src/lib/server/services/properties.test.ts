@@ -4,7 +4,7 @@ import { emptySummary } from "@/lib/domain/rating";
 import { emptyFilters } from "@/lib/domain/search";
 import type { Property } from "@/lib/domain/types";
 import { createMemoryRepositories, memoryStore } from "@/lib/server/repositories/memory";
-import type { Repositories } from "@/lib/server/repositories/types";
+import { PATHS, type Repositories } from "@/lib/server/repositories/types";
 import {
   MANAGED_IN_APP,
   applyAction,
@@ -13,6 +13,7 @@ import {
   getPropertyDetail,
   getPropertyStats,
   listOwnerListings,
+  ANON_VIEWS_PER_ADDRESS,
   recordView,
   searchProperties,
   searchSuggestions,
@@ -151,6 +152,30 @@ test("counting a view never loads the listing's private contact", async () => {
   const get = vi.spyOn(repos.properties, "get");
   expect(await recordView(repos, "v2", seekerAuth, null)).toEqual({ counted: true });
   expect(get).not.toHaveBeenCalled();
+});
+
+describe("views from people who aren't signed in", () => {
+  test("one network address counts a set number of views of a listing a day, whatever device ids it sends", async () => {
+    seed({ properties: [makeProperty({ id: "v3", ownerId: "o1" }), makeProperty({ id: "v4", ownerId: "o1" })] });
+    for (let i = 0; i < ANON_VIEWS_PER_ADDRESS; i++) {
+      expect(await recordView(repos, "v3", null, `device-${1000 + i}`, "203.0.113.7")).toEqual({ counted: true });
+    }
+    // The script keeps inventing devices: nothing more is counted from there today.
+    expect(await recordView(repos, "v3", null, "device-9999", "203.0.113.7")).toEqual({ counted: false });
+    expect((await repos.properties.getPublic("v3"))?.viewCount).toBe(ANON_VIEWS_PER_ADDRESS);
+    // Another listing, another address and signed-in people are unaffected.
+    expect(await recordView(repos, "v4", null, "device-9999", "203.0.113.7")).toEqual({ counted: true });
+    expect(await recordView(repos, "v3", null, "device-9999", "198.51.100.2")).toEqual({ counted: true });
+    expect(await recordView(repos, "v3", seekerAuth, null, "203.0.113.7")).toEqual({ counted: true });
+  });
+
+  test("the address itself is never stored", async () => {
+    seed({ properties: [makeProperty({ id: "v5", ownerId: "o1" })] });
+    await recordView(repos, "v5", null, "device-1234", "203.0.113.7");
+    const counters = await repos.docs<{ id: string }>(PATHS.rateLimits).query({});
+    expect(counters.length).toBe(1);
+    expect(JSON.stringify(counters)).not.toContain("203.0.113");
+  });
 });
 
 /* ------------------------------------------------------- settling expired */

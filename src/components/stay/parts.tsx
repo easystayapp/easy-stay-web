@@ -1,3 +1,4 @@
+import { Info } from "lucide-react";
 import type { ReactNode } from "react";
 import { cx } from "@/lib/client/cx";
 import { RENT_STATE_LABEL, type TenantRent } from "@/lib/stay/stay";
@@ -6,6 +7,19 @@ import { RENT_STATE_LABEL, type TenantRent } from "@/lib/stay/stay";
 export function Panel({ children, className, tone = "plain" }: { children: ReactNode; className?: string; tone?: "plain" | "soft" | "blush" }) {
   return (
     <div className={cx("rounded-[20px] p-[18px]", tone === "plain" && "border border-line bg-white", tone === "soft" && "bg-surface-2", tone === "blush" && "bg-blush", className)}>{children}</div>
+  );
+}
+
+/**
+ * Something to know that is not a problem: "Linked", or a change kept on this device until the
+ * connection is back. Announced politely, and not in the red of an error.
+ */
+export function InfoNote({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <p role="status" className={cx("flex items-start gap-2 rounded-xl bg-info-bg px-3.5 py-3 text-[13px] font-semibold text-info", className)}>
+      <Info aria-hidden className="mt-px size-4 shrink-0" />
+      <span>{children}</span>
+    </p>
   );
 }
 

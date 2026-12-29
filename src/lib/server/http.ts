@@ -32,19 +32,36 @@ function failure(err: unknown): NextResponse {
   );
 }
 
+export interface RouteOptions {
+  /**
+   * For a write that changes nothing of the caller's and is sent on every page view (the view
+   * counter): skip the extra call to Firebase Auth that every other write makes.
+   */
+  skipRevocationCheck?: boolean;
+}
+
+/**
+ * The caller's network address as the platform reports it (Vercel sets x-forwarded-for itself and
+ * drops what the client sent), or null when the server can't tell.
+ */
+export function clientAddress(req: Request): string | null {
+  const first = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip")?.trim();
+  return first || null;
+}
+
 /**
  * Wraps a route handler: resolves repositories and the caller, serialises
  * the result as JSON and maps DomainErrors to HTTP responses. What it returns may depend
  * on who is asking, so it is marked private: no browser or CDN keeps it.
  */
-export function route<P = Record<string, never>>(handler: Handler<P>) {
+export function route<P = Record<string, never>>(handler: Handler<P>, opts: RouteOptions = {}) {
   return async (req: Request, ctx: { params: Promise<P> }) => {
     try {
       const repos = await getRepositories();
       // A write also checks that the session wasn't revoked (a banned or deleted account stops at
       // once, not when its token runs out). Reads skip that extra call to Firebase Auth.
       const read = req.method === "GET" || req.method === "HEAD";
-      const auth = await verifyBearer(req.headers.get("authorization"), { checkRevoked: !read });
+      const auth = await verifyBearer(req.headers.get("authorization"), { checkRevoked: !read && !opts.skipRevocationCheck });
       if (auth) await ensureUser(repos, auth);
       const result = await handler({ req, repos, auth }, await ctx.params);
       if (result instanceof Response) return result;

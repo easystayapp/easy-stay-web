@@ -10,7 +10,7 @@ import { getAdminApp } from "../../firebase-admin";
 import { deleteMedia } from "../media";
 import { accessFacts } from "./access";
 import { audit, deleteMeta, getMeta, patchMeta, type AuditInput } from "./guard";
-import { chunked, docId, planOf, usersRaw, type Raw } from "./team-shared";
+import { chunked, docId, planOf, usersRaw, without, type Raw } from "./team-shared";
 import { docPrefix } from "./verification";
 
 export async function getConsents(repos: Repositories, auth: AuthUser) {
@@ -47,7 +47,7 @@ export async function exportMyData(repos: Repositories, auth: AuthUser) {
   for (const t of threads) {
     messages[t.id] = (await repos.docs<Message>(PATHS.messages(t.id)).query({ where: [["senderId", "==", auth.uid]], limit: 1000 }));
   }
-  const { fcmTokens: _t, ...profile } = (user ?? {}) as Record<string, unknown>;
+  const profile = without((user ?? {}) as Record<string, unknown>, "fcmTokens");
   return { exportedAt: new Date().toISOString(), profile, consents: meta.consents, kycStatus: meta.kyc, saved, ratings, enquiries: threads, myMessages: messages, reports: cases, notifications: notes };
 }
 

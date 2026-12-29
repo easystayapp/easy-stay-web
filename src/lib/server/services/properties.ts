@@ -11,7 +11,9 @@ import type {
   SearchResponse,
   Suggestion,
 } from "@/types/api";
+import { createHash } from "node:crypto";
 import { DomainError } from "@/lib/domain/errors";
+import { DAY_MS, limit } from "../rate-limit";
 import { assertActive, requireVerifiedEmail } from "./ops/guard";
 import { assertNotHidden, cardsWithSafety, womenFirstIds } from "./ops/verification";
 import { normalizeIndianMobile } from "@/lib/domain/format";
@@ -302,12 +304,25 @@ export async function getPropertyDetail(
   return { ...detail, floors: await cachedFloors(repos, p) };
 }
 
-/** One view per person (or device) per day; owners viewing their own listing don't count. */
+/**
+ * How many views of one listing a day are counted from one network address when the viewers
+ * aren't signed in. The device id comes from the browser, so a script can send a new one each
+ * time; the address is the one thing it can't make up. Well above what a shared mobile network
+ * or an office sends to a single listing in a day.
+ */
+export const ANON_VIEWS_PER_ADDRESS = 20;
+
+/**
+ * One view per person (or device) per day; owners viewing their own listing don't count.
+ * `address` is the caller's network address, when the server knows it: it caps views counted for
+ * people who aren't signed in (see ANON_VIEWS_PER_ADDRESS), and only a hash of it is kept.
+ */
 export async function recordView(
   repos: Repositories,
   id: string,
   auth: AuthUser | null,
   deviceId: unknown,
+  address: string | null = null,
 ): Promise<{ counted: boolean }> {
   let viewer: string;
   if (auth) viewer = `u:${auth.uid}`;
@@ -318,9 +333,22 @@ export async function recordView(
   if (!p) throw new DomainError("not_found", "This property no longer exists.");
   if (!isPubliclyVisible(p) || auth?.uid === p.ownerId) return { counted: false };
   if (await isHiddenListing(repos, p.id)) return { counted: false };
+  if (!auth && address && !(await anonViewAllowed(repos, p.id, address))) return { counted: false };
   const now = new Date();
   // One view a person a day (their day, IST); the count itself goes under the UTC day, as the app's does.
   return { counted: await repos.views.recordUnique(p.id, viewer, dayKey(now), now) };
+}
+
+/** Counts one anonymous view of `propertyId` from `address` today; false once the day's cap is reached. */
+async function anonViewAllowed(repos: Repositories, propertyId: string, address: string): Promise<boolean> {
+  const from = createHash("sha256").update(address).digest("hex").slice(0, 24);
+  try {
+    return (await limit(repos, `views:${propertyId}:${from}`, ANON_VIEWS_PER_ADDRESS, DAY_MS)).ok;
+  } catch (err) {
+    // A counter problem must not stop real views being counted.
+    console.error("[views] could not check the address cap:", err);
+    return true;
+  }
 }
 
 /* --------------------------------------------------------------- owner */

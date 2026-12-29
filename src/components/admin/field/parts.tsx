@@ -10,7 +10,7 @@ import { KIND_LABEL, RowButtons, Table, rupees, td, useWide } from "@/components
 import { CopyLinkButton } from "@/components/manage/website-link";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { PropertyImage } from "@/components/ui/property-image";
-import { AdminApiError, adminFetch, adminUploadPhoto } from "@/lib/client/admin-api";
+import { AdminApiError, adminFetch, adminUploadPhoto, count } from "@/lib/client/admin-api";
 import { formatPhone } from "@/lib/domain/format";
 import type { ListingAction } from "@/lib/domain/listing";
 import type { FieldBuildingDetail, FieldBuildingRow, FieldListingDetail, FieldListingRow, FieldOwnerRow } from "@/types/api";
@@ -57,8 +57,6 @@ export function buildingBackend(owner: FieldOwnerRow, kind: "PG" | "FLATS"): Lis
     ),
   };
 }
-
-const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Properties with rooms the team registered, as a table (cards on a phone). `owner` adds the owner column. */
 export function BuildingsTable({ rows, owner = false }: { rows: FieldBuildingRow[]; owner?: boolean }) {

@@ -382,8 +382,10 @@ describe("a caretaker who stops looking after a place", () => {
     await expect(updateDoc(doc(db, "buildings", cared), { name: "Mine now" })).rejects.toMatchObject({ code: "permission-denied" });
     await repo.leaveCaretaking(cared);
     const b = await read(`buildings/${cared}`);
-    expect(b?.members).toEqual({});
-    expect(b?.memberNames).toEqual({});
+    // Only their own entry goes: the other caretaker (added in a test above) stays.
+    expect(Object.keys(b?.members ?? {})).not.toContain(ravi);
+    expect(Object.keys(b?.memberNames ?? {})).not.toContain(ravi);
+    expect(Object.values(b?.members ?? {})).toEqual(["caretaker"]);
     expect(b?.name).toBe("Lake View PG");
     expect(await first<Caretaking>((onData, onError) => repo.observeCaretaking(ravi, onData, onError), (x) => x.working.length + x.paused.length === 0)).toEqual({ working: [], paused: [] });
     // Already off it: the rules refuse, and the message says what to do.

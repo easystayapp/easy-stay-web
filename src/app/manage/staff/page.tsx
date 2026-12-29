@@ -9,7 +9,7 @@ import { useManage, useManageAction } from "@/components/manage/manage-context";
 import { useNamedAction } from "@/components/manage/parts";
 import { PremiumScreen } from "@/components/manage/plan-gate";
 import { BuildingSelect, LiveNote, ROLE_LABEL, useLiveRetry } from "@/components/manage/premium-ui";
-import { Problem, RupeeField, Table, Toolbar, buildingOptions, dateIN, fromDateInput, monthShort, phoneHref, rupees, td, toDateInput } from "@/components/manage/ui";
+import { Problem, RupeeField, Table, Toolbar, buildingOptions, dateIN, fromDateInput, monthShort, phoneHref, rupees, td, toDateInput, useWide } from "@/components/manage/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { MAX_SALARY, STAFF_ROLES, type Staff, type StaffRole, advanceDue, salaryPayment, staffInputValid, staffMonths, staffPhoneValid } from "@/lib/manage/premium";
@@ -42,6 +42,8 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
   const [advance, setAdvance] = useState<Staff | null>(null);
   // By id, so the open history follows the live data as months are marked paid.
   const [historyId, setHistoryId] = useState<string | null>(null);
+  // Only the layout in use is built (table from 60rem of room, cards below it).
+  const [box, wide] = useWide(60);
   const all = (live.data ?? []).filter((s) => !building || s.buildingId === building).sort((a, b) => Number(a.leftAt !== null) - Number(b.leftAt !== null) || a.name.localeCompare(b.name));
   const working = all.filter((s) => s.leftAt === null);
   const monthly = working.reduce((sum, s) => sum + s.salary, 0);
@@ -65,9 +67,9 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
       {live.data !== null && all.length === 0 && <EmptyState title="No staff yet">Add the people who work at your property. Each salary you mark paid also shows under Expenses.</EmptyState>}
 
       {/* A table where there is room for one; cards, two side by side where they fit, on a phone or a narrow column. */}
-      <div className="@container">
-        {all.length > 0 && (
-          <section className="admin-card hidden overflow-hidden rounded-2xl @[60rem]:block">
+      <div ref={box} className="@container">
+        {wide && all.length > 0 && (
+          <section className="admin-card overflow-hidden rounded-2xl">
             <Table head={["Name", "Property", "Salary", "Salary due", "Actions"]} min="60rem">
               {all.map((s) => (
                 <StaffRow key={s.id} s={s} locked={locked} place={placeOf(s)} onEdit={() => setEditing(s)} onAdvance={() => setAdvance(s)} onHistory={() => setHistoryId(s.id)} />
@@ -75,11 +77,13 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
             </Table>
           </section>
         )}
-        <div className="grid items-start gap-4 @[36rem]:grid-cols-2 @[60rem]:hidden">
-          {all.map((s) => (
-            <StaffCard key={s.id} s={s} locked={locked} place={placeOf(s)} onEdit={() => setEditing(s)} onAdvance={() => setAdvance(s)} onHistory={() => setHistoryId(s.id)} />
-          ))}
-        </div>
+        {!wide && (
+          <div className="grid items-start gap-4 @[36rem]:grid-cols-2">
+            {all.map((s) => (
+              <StaffCard key={s.id} s={s} locked={locked} place={placeOf(s)} onEdit={() => setEditing(s)} onAdvance={() => setAdvance(s)} onHistory={() => setHistoryId(s.id)} />
+            ))}
+          </div>
+        )}
       </div>
 
       {editing && <StaffDialog d={d} existing={editing === "new" ? null : editing} startBuilding={building} onClose={() => setEditing(null)} />}

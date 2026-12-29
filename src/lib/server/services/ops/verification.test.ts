@@ -1,9 +1,10 @@
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { makeAuth, makeProperty, makeUser, seed } from "@/test/factories";
 import { createMemoryRepositories } from "@/lib/server/repositories/memory";
 import type { Repositories } from "@/lib/server/repositories/types";
 import { verificationId, type Verification } from "@/lib/domain/ops";
-import { reviewVerification, setHealthScore } from "./verification";
+import { getPrivateStorage } from "@/lib/server/repositories";
+import { createDocUploadTicket, reviewVerification, setHealthScore } from "./verification";
 
 type Raw = { id: string } & Record<string, unknown>;
 const admin = { ...makeAuth("a1"), admin: true };
@@ -88,4 +89,11 @@ test("a health score is only saved for an id that can be a listing's", async () 
   expect(await repos.docs<Raw>("propertySafety").query({ limit: 10 })).toEqual([]);
   await setHealthScore(repos, admin, "vp1", { score: 50 });
   expect(await safety("vp1")).toMatchObject({ healthScore: 50, healthPublished: false });
+});
+
+test("a document upload is signed for the size the file was checked at", async () => {
+  const sign = vi.spyOn(getPrivateStorage(), "presignUpload");
+  await createDocUploadTicket(repos, makeAuth("vo1"), { contentType: "application/pdf", size: 204_800 });
+  expect(sign).toHaveBeenCalledWith(expect.stringContaining("owners-kyc-docs/vo1/"), "application/pdf", 204_800);
+  sign.mockRestore();
 });

@@ -44,7 +44,7 @@ import { deleteMedia, verifyPhotos } from "../media";
 import { ensureSlug } from "../slugs";
 import { type FieldOwner, fieldOwnerStore, listingFields, listingRow, listingsOf, loadOpenOwner, loadOwner, ownerRow, setVerifiedFlag, verifiedIds } from "./field";
 import { audit, requireAdmin } from "./guard";
-import { chunked, text } from "./team-shared";
+import { chunked, offeredCities, text } from "./team-shared";
 
 type Raw = { id: string } & Record<string, unknown>;
 const buildings = (repos: Repositories) => repos.docs<Raw>("buildings");
@@ -215,9 +215,9 @@ export async function getFieldBuilding(repos: Repositories, auth: AuthUser, id: 
 const KINDS: readonly BuildingKind[] = ["PG", "FLATS"];
 
 /** The shared details, checked as a listing's are (name, place, 3 photos…); a room's own fields are filled in to pass. */
-function assertDetails(raw: unknown, kind: BuildingKind): PropertyInput {
+function assertDetails(raw: unknown, kind: BuildingKind, cities: string[]): PropertyInput {
   const type: PropertyType = kind === "PG" ? "pg" : "flat";
-  return assertPropertyInput({ ...(raw as Record<string, unknown>), type, sharing: SHARING_BY_TYPE[type][0], rent: 1000, deposit: null, availableFrom: null, whatsapp: "" }, "publish");
+  return assertPropertyInput({ ...(raw as Record<string, unknown>), type, sharing: SHARING_BY_TYPE[type][0], rent: 1000, deposit: null, availableFrom: null, whatsapp: "" }, "publish", { cities });
 }
 
 async function toBuilding(repos: Repositories, input: PropertyInput, base: Pick<Building, "id" | "ownerId" | "kind" | "floors" | "createdAt"> & Partial<Building>): Promise<Building> {
@@ -260,7 +260,7 @@ export async function createFieldBuilding(repos: Repositories, auth: AuthUser, b
   const o = await loadOpenOwner(repos, text(body.ownerId, 64));
   const kind = KINDS.find((k) => k === body.kind);
   if (!kind) throw new DomainError("invalid_input", "Choose a PG or a building of flats.");
-  const input = assertDetails(body.input, kind);
+  const input = assertDetails(body.input, kind, await offeredCities(repos));
   input.photos = await verifyPhotos(o.id, input.photos);
   const now = Date.now();
   const b = await toBuilding(repos, input, { id: newId(), ownerId: o.id, kind, floors: [], createdAt: now });
@@ -276,7 +276,7 @@ export async function createFieldBuilding(repos: Repositories, auth: AuthUser, b
 export async function updateFieldBuilding(repos: Repositories, auth: AuthUser, id: string, body: Record<string, unknown>): Promise<FieldBuildingDetail> {
   await requireAdmin(repos, auth);
   const { b, o } = await loadOpen(repos, id);
-  const input = assertDetails(body.input, b.kind);
+  const input = assertDetails(body.input, b.kind, await offeredCities(repos, b.location.city));
   input.photos = await verifyPhotos(o.id, input.photos, photosOf(b));
   const next = await toBuilding(repos, input, b);
   // Merge: fields the Worker and the app keep on the property (tenants, menu) survive.

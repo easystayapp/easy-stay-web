@@ -11,8 +11,8 @@ import { useToast } from "@/hooks/use-toast";
 import { cx } from "@/lib/client/cx";
 import { formatRupees } from "@/lib/domain/format";
 import type { StayRepo } from "@/lib/stay/repo";
-import { IS_CARETAKER, type StayPreview, stayEnded } from "@/lib/stay/stay";
-import { Fact, Panel, dateLabel } from "./parts";
+import { IS_CARETAKER, type StayPreview, stayEnded, stayPending } from "@/lib/stay/stay";
+import { Fact, InfoNote, Panel, dateLabel } from "./parts";
 import { StayHome } from "./stay-home";
 import { useStay } from "./stay-provider";
 import { StayRent } from "./stay-rent";
@@ -156,6 +156,8 @@ function LinkStay({ repo, again = false }: { repo: StayRepo; again?: boolean }) 
   const [preview, setPreview] = useState<StayPreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Not an error: "Linked" when the stay has not shown up by itself, or a change kept on this device.
+  const [note, setNote] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   // The form is swapped for the preview: take the focus along to its question.
   useEffect(() => {
@@ -190,10 +192,11 @@ function LinkStay({ repo, again = false }: { repo: StayRepo; again?: boolean }) 
       // nothing changed on the account (the same stay linked again), say how to see it.
       setTimeout(() => {
         setBusy(false);
-        setError("Linked. If your stay doesn’t show yet, reload the page.");
+        setNote("Linked. If your stay doesn’t show yet, reload the page.");
       }, 8000);
     } catch (err) {
-      setError(errorText(err));
+      if (stayPending(err)) setNote(err.message);
+      else setError(errorText(err));
       setBusy(false);
     }
   };
@@ -214,6 +217,7 @@ function LinkStay({ repo, again = false }: { repo: StayRepo; again?: boolean }) 
         </div>
         <p className="text-xs leading-relaxed font-medium text-muted-foreground">Linking shows you this stay’s rent, payments and notices, and lets your owner see that you joined EasyStay. Your owner is told.</p>
         {error && <ErrorNote>{error}</ErrorNote>}
+        {note && <InfoNote>{note}</InfoNote>}
         <div className="flex flex-col gap-2.5 sm:flex-row-reverse">
           <Button className="sm:flex-1" loading={busy} onClick={accept}>
             Yes, link my account
@@ -225,6 +229,7 @@ function LinkStay({ repo, again = false }: { repo: StayRepo; again?: boolean }) 
             onClick={() => {
               setPreview(null);
               setError(null);
+              setNote(null);
             }}
           >
             Not mine
@@ -243,7 +248,8 @@ function LinkStay({ repo, again = false }: { repo: StayRepo; again?: boolean }) 
         <Input
           id="invite-code"
           inputMode="numeric"
-          autoComplete="one-time-code"
+          // Not "one-time-code": that makes iOS offer codes from text messages, and this one is the owner's.
+          autoComplete="off"
           placeholder="6 digits"
           maxLength={6}
           value={code}

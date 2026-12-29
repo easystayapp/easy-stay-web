@@ -4,6 +4,7 @@ import { Info, Star } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { RequireAuth } from "@/components/auth/guards";
+import { onRadioGroupKeyDown, radioTabStop } from "@/hooks/roving-radio";
 import { useToast } from "@/hooks/use-toast";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
@@ -19,6 +20,9 @@ import type { MyRatingResponse } from "@/types/api";
 import { ratedFactors, round1 } from "@/lib/domain/rating";
 import { RATING_RELATIONS, type RatingFactor, type RatingRelation } from "@/lib/domain/types";
 import { Dictation } from "@/components/ui/voice-button";
+
+/** Every star of a factor can be chosen. */
+const ALL_STARS = [true, true, true, true, true];
 
 function RateForm({ id }: { id: string }) {
   const router = useRouter();
@@ -114,7 +118,13 @@ function RateForm({ id }: { id: string }) {
               <span className="text-[15px] font-bold">{RATING_FACTOR_LABEL[f]}</span>
               <span className="text-xs text-muted-foreground">{RATING_FACTOR_HINT[f]}</span>
             </div>
-            <div role="radiogroup" aria-label={RATING_FACTOR_LABEL[f]} className="flex">
+            {/* One tab stop per factor; the arrow keys move between the stars and choose. */}
+            <div
+              role="radiogroup"
+              aria-label={RATING_FACTOR_LABEL[f]}
+              onKeyDown={(e) => onRadioGroupKeyDown(e, (i) => setScores((s) => ({ ...s, [f]: i + 1 })))}
+              className="flex"
+            >
               {[1, 2, 3, 4, 5].map((n) => {
                 const on = n <= (scores[f] ?? 0);
                 return (
@@ -124,6 +134,7 @@ function RateForm({ id }: { id: string }) {
                     role="radio"
                     aria-checked={scores[f] === n}
                     aria-label={`${RATING_FACTOR_LABEL[f]}: ${n} star${n > 1 ? "s" : ""}`}
+                    tabIndex={n - 1 === radioTabStop(ALL_STARS, (scores[f] ?? 0) - 1) ? 0 : -1}
                     onClick={() => setScores((s) => ({ ...s, [f]: n }))}
                     className="flex size-11 items-center justify-center"
                   >

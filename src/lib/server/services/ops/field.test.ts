@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { makeAuth, makeUser } from "@/test/factories";
 import { createMemoryRepositories, memoryStore } from "@/lib/server/repositories/memory";
 import { getFileStorage } from "@/lib/server/repositories";
@@ -9,6 +9,7 @@ import { contactOwner } from "../engagement";
 import {
   createFieldListing,
   createFieldOwner,
+  createFieldUploadTicket,
   deleteFieldListing,
   deleteFieldOwner,
   fieldDashboard,
@@ -301,4 +302,26 @@ test("a blocked account can't claim, and the link stays usable; an existing owne
   await claimListings(repos, makeAuth("own"), token, { phone: "9876543210" });
   expect(await repos.properties.get(listing.id)).toMatchObject({ ownerId: "own", contact: { phone: "+919111111111" }, visitSlots: ["10-12"] });
   expect((await repos.users.get("own"))!.owner!.contactPhone).toBe("+919111111111");
+});
+
+test("a photo upload is signed for the size the file was checked at", async () => {
+  const o = await owner();
+  const sign = vi.spyOn(getFileStorage(), "presignUpload");
+  await createFieldUploadTicket(repos, admin, { ownerId: o.id, contentType: "image/jpeg", size: 123_456 });
+  expect(sign).toHaveBeenCalledWith(expect.stringContaining(`properties/${o.id}/`), "image/jpeg", 123_456);
+  sign.mockRestore();
+});
+
+test("a listing the team adds is in a city EasyStay offers; one already elsewhere keeps its city", async () => {
+  const o = await owner();
+  await expect(createFieldListing(repos, admin, { ownerId: o.id, input: await input(o.id, { city: "Atlantis" }) })).rejects.toMatchObject({ code: "invalid_input", details: { city: expect.any(String) } });
+  const d = await createFieldListing(repos, admin, { ownerId: o.id, input: await input(o.id, { city: "pune" }) });
+  expect((await repos.properties.get(d.listing.id))!.location.city).toBe("Pune");
+
+  // Pune is taken off the list: the listing is still edited where it is, but not moved somewhere unlisted.
+  const pune = (await repos.content.listCities()).find((c) => c.id === "pune")!;
+  await repos.content.upsertCity({ ...pune, active: false });
+  await updateFieldListing(repos, admin, d.listing.id, { input: await input(o.id, { city: "Pune", title: "Renamed PG" }) });
+  expect((await repos.properties.get(d.listing.id))!).toMatchObject({ title: "Renamed PG", location: { city: "Pune" } });
+  await expect(updateFieldListing(repos, admin, d.listing.id, { input: await input(o.id, { city: "Atlantis" }) })).rejects.toMatchObject({ details: { city: expect.any(String) } });
 });

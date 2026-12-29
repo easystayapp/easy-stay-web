@@ -138,3 +138,9 @@ test("blocking a building blocks its open listings and keeps an earlier block's 
 test("a building without listings can't be blocked this way", async () => {
   await expect(blockBuildingListings(repos, admin, "bd2", { reason: "Scam" }, { now: NOW })).rejects.toThrow("This building has no listings to block.");
 });
+
+test("a tenant record with no dates isn't counted as a tenant owing rent since 1970", async () => {
+  await put("tenancies", { ghost: { ownerId: "o1", buildingId: "bd1", unitId: "u1", bed: "C", name: "No Dates", phone: "+919555555555", rent: 5000, deposit: 0, leftAt: null, payments: {} } });
+  const { items } = await listBuildings(repos, admin, { now: NOW });
+  expect(items.find((b) => b.id === "bd1")).toMatchObject({ staying: 2, unpaidTenants: 2, unpaidAmount: 13300 });
+});

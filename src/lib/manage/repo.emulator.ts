@@ -178,6 +178,38 @@ describe("an owner's property, start to finish", () => {
     expect(events).toEqual([{ type: "rent_marked", id: `${t.id}_${month}` }]);
   });
 
+  test("undoing a month confirmed from a UPI report takes the answer back, so the tenant can report again", async () => {
+    const month = monthKey(clock);
+    const t = (await load(owner)).tenancies.find((x) => x.bed === "B")!;
+    expect(await read(`rentMonths/${t.id}_${month}`)).toMatchObject({ status: "PAID" });
+    const lines = t.rentLog.length;
+    events.length = 0;
+    clock += 1_000; // a rent-history line is told apart by its time
+    await repo.setPaid(t, month, false);
+    // Both in one write: the report is "Not received" and the payment is off the tenancy.
+    expect(await read(`rentMonths/${t.id}_${month}`)).toMatchObject({ status: "NOT_RECEIVED", markedBy: owner, amount: 8000, utr: "123456789012" });
+    const after = (await load(owner)).tenancies.find((x) => x.id === t.id)!;
+    expect(after.payments).toEqual({});
+    expect(after.paidOn).toEqual({});
+    expect(after.rentLog.slice(lines).map((l) => [l.month, l.paid, l.amount])).toEqual([[month, false, null]]);
+    // The Worker hears of it: it frees the UTR and tells the tenant.
+    expect(events).toEqual([{ type: "rent_marked", id: `${t.id}_${month}` }]);
+
+    // A month marked by hand has no answered report: its undo touches the tenancy only, as before.
+    events.length = 0;
+    clock += 1_000;
+    await repo.setPaid(after, month, true);
+    expect((await read(`tenancies/${t.id}`))?.payments).toEqual({ [month]: 8000 });
+    clock += 1_000;
+    await repo.setPaid((await load(owner)).tenancies.find((x) => x.id === t.id)!, month, false);
+    expect((await read(`tenancies/${t.id}`))?.payments).toEqual({});
+    expect(await read(`rentMonths/${t.id}_${month}`)).toMatchObject({ status: "NOT_RECEIVED" });
+    expect(events).toEqual([]);
+    // As the suite left it before: paid.
+    clock += 1_000;
+    await repo.setPaid((await load(owner)).tenancies.find((x) => x.id === t.id)!, month, true);
+  });
+
   test("editing a tenant keeps payments", async () => {
     const t = (await load(owner)).tenancies.find((x) => x.bed === "B")!;
     await repo.updateTenant(t, { ...tenant, name: "Meera K", rent: 8500, dueDay: 10 });

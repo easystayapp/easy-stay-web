@@ -6,14 +6,34 @@
 import { DomainError } from "@/lib/domain/errors";
 import type { AdminListingRow, AdminOwnerRequest, AdminPlan, AdminUserRow } from "@/types/api";
 import type { Repositories } from "../../repositories/types";
+import { getCatalog } from "../content";
 
 export type Raw = { id: string } & Record<string, unknown>;
 
 export const usersRaw = (repos: Repositories) => repos.docs<Raw>("users");
 export const propertiesRaw = (repos: Repositories) => repos.docs<Raw>("properties");
 
+/**
+ * The cities a listing may be in, for `assertPropertyInput`: the catalog's active ones by label
+ * (read through the shared cache), then `keep`, the city an edited listing is already in, so it
+ * stays editable after its city is taken off the list. Empty when the catalog can't be read: the
+ * city is then not checked. The same rule as the owner's own form (services/properties.ts).
+ */
+export async function offeredCities(repos: Repositories, keep?: string | null): Promise<string[]> {
+  const catalog = await getCatalog(repos).catch(() => null);
+  const offered = catalog?.cities.map((c) => c.label) ?? [];
+  return offered.length && keep ? [...offered, keep] : offered;
+}
+
+/** A copy of a document without the named fields. */
+export function without<T extends object, K extends keyof T>(doc: T, ...keys: K[]): Omit<T, K> {
+  const rest: Partial<T> = { ...doc };
+  for (const k of keys) delete rest[k];
+  return rest as Omit<T, K>;
+}
+
 /** The document without its id, ready to write back whole inside a transaction. */
-export const withoutId = ({ id: _id, ...rest }: Raw) => rest;
+export const withoutId = (doc: Raw) => without(doc, "id");
 
 /** Epoch ms from a number or a Firestore Timestamp. */
 export function ms(v: unknown): number | null {

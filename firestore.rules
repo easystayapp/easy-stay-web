@@ -70,7 +70,8 @@ service cloud.firestore {
         && request.resource.data.get('periodViews', 0) == 0
         && !('dailyViews' in request.resource.data)
         && !('contactCount' in request.resource.data)
-        && !('featuredUntil' in request.resource.data);
+        && !('featuredUntil' in request.resource.data)
+        && !('featuredBy' in request.resource.data);
     }
 
     // A listing is shown for 15 days; one more day of margin for phones with a wrong clock.
@@ -139,7 +140,8 @@ service cloud.firestore {
       allow update: if (((ownsDoc() && isOwnerRole()) || caretakerListing(resource.data))
           && keepsOwner() && sameRating() && keepsBlock() && staysOffline() && notHidden(propertyId)
           // People who contacted it: counted by the Worker only (listing insights).
-          && !changed().hasAny(['contactCount', 'featuredUntil'])
+          // Featured time, and who gave it (the owner's purchase or the team): the Worker and the server only.
+          && !changed().hasAny(['contactCount', 'featuredUntil', 'featuredBy'])
           && viewsKept() && expiryKeptOrOk() && publishedKeptOrOk()
           && request.resource.data.get('unitId', null) == resource.data.get('unitId', null)
           && (request.resource.data.status != 'ACTIVE' || resource.data.status == 'ACTIVE' || unitOffered()))

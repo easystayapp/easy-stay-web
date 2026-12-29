@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { rupees } from "@/lib/client/admin-api";
 import type { AdminRevenueMonth } from "@/types/api";
 
@@ -21,6 +21,8 @@ const GAP = 2;
 const RADIUS = 4;
 const GRID = "rgb(30 27 31 / 0.07)";
 const FRAME = "rgb(30 27 31 / 0.14)";
+/** The legend's swatch for the month still being counted: the same stripes its column wears, in grey. */
+const STRIPES = "repeating-linear-gradient(135deg, rgb(30 27 31 / 0.6) 0 2px, rgb(30 27 31 / 0.16) 2px 4px)";
 
 const COMPACT = new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 1 });
 /** ₹950 · ₹12K · ₹1.2L, one style for the whole axis. */
@@ -46,12 +48,16 @@ function segment(x: number, y: number, w: number, h: number, round: boolean) {
 
 /**
  * Money received each month, stacked by plan. Hover or focus a month for its figures; click it
- * to show that month's payments in the ledger (`selected`, click again to clear).
+ * to show that month's payments in the ledger (`selected`, click again to clear). The last month
+ * is the one still running: its column is striped and it is called "so far" wherever it is named.
  */
 export function RevenueChart({ months, selected, onSelect }: { months: AdminRevenueMonth[]; selected: string | null; onSelect: (m: string | null) => void }) {
   const box = useRef<HTMLDivElement>(null);
+  // useId can contain characters a url(#…) reference does not accept.
+  const stripes = `stripes${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const [width, setWidth] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
+  const current = months.length - 1;
 
   useEffect(() => {
     const el = box.current;
@@ -74,7 +80,7 @@ export function RevenueChart({ months, selected, onSelect }: { months: AdminReve
   const y = (v: number) => PAD.top + plotH - (v / yMax) * plotH;
   // Value labels are kept to two: the best month and this month.
   const best = top > 0 ? totals.indexOf(top) : -1;
-  const labelled = new Set([best, months.length - 1].filter((i) => i >= 0 && totals[i] > 0));
+  const labelled = new Set([best, current].filter((i) => i >= 0 && totals[i] > 0));
   const shown = hover ?? null;
 
   return (
@@ -86,10 +92,24 @@ export function RevenueChart({ months, selected, onSelect }: { months: AdminReve
             {s.label}
           </li>
         ))}
+        {current >= 0 && (
+          <li className="flex items-center gap-1.5">
+            <span className="size-2.5 rounded-[3px]" style={{ background: STRIPES }} aria-hidden />
+            {monthShort(months[current].month)}, so far
+          </li>
+        )}
       </ul>
       <div ref={box} className="relative" style={{ height: HEIGHT }} onMouseLeave={() => setHover(null)}>
         {width > 0 && (
           <svg width={width} height={HEIGHT} className="block overflow-visible" aria-hidden>
+            <defs>
+              {series.map((s) => (
+                <pattern key={s.key} id={`${stripes}${s.key}`} width={5} height={5} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                  <rect width={5} height={5} fill={s.color} fillOpacity={0.22} />
+                  <rect width={2.5} height={5} fill={s.color} />
+                </pattern>
+              ))}
+            </defs>
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} stroke={t === 0 ? FRAME : GRID} />
@@ -113,11 +133,16 @@ export function RevenueChart({ months, selected, onSelect }: { months: AdminReve
                     base += p.v;
                     // A 2px gap of card colour between plans; the top segment carries the rounded end.
                     const h = y0 - y1 - (j > 0 ? GAP : 0);
-                    return <path key={p.s.key} d={segment(x, y1, barW, Math.max(1, h), j === parts.length - 1)} fill={p.s.color} />;
+                    return <path key={p.s.key} d={segment(x, y1, barW, Math.max(1, h), j === parts.length - 1)} fill={i === current ? `url(#${stripes}${p.s.key})` : p.s.color} />;
                   })}
                   {labelled.has(i) && (
                     <text x={cx} y={y(totals[i]) - 6} textAnchor="middle" className="fill-ink text-[11px] font-semibold tabular-nums">
                       {band >= 52 ? rupees(totals[i]) : shortRupees(totals[i])}
+                    </text>
+                  )}
+                  {i === current && labelled.has(i) && (
+                    <text x={cx} y={y(totals[i]) - 19} textAnchor="middle" className="fill-muted-2 text-[10px]">
+                      so far
                     </text>
                   )}
                   <text x={cx} y={HEIGHT - 8} textAnchor="middle" className={`text-[11px] ${selected === m.month ? "fill-ink font-bold" : "fill-muted-2"}`}>
@@ -136,7 +161,7 @@ export function RevenueChart({ months, selected, onSelect }: { months: AdminReve
               type="button"
               className="h-full flex-1 rounded-md focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-brand"
               aria-pressed={selected === m.month}
-              aria-label={`${monthLong(m.month)}: ${rupees(totals[i])} from ${m.payments} ${m.payments === 1 ? "payment" : "payments"}. Show its payments.`}
+              aria-label={`${monthLong(m.month)}${i === current ? ", so far" : ""}: ${rupees(totals[i])} from ${m.payments} ${m.payments === 1 ? "payment" : "payments"}. Show its payments.`}
               onMouseEnter={() => setHover(i)}
               onFocus={() => setHover(i)}
               onBlur={() => setHover(null)}
@@ -144,13 +169,13 @@ export function RevenueChart({ months, selected, onSelect }: { months: AdminReve
             />
           ))}
         </div>
-        {shown !== null && width > 0 && <Tooltip m={months[shown]} series={series} left={PAD.left + band * shown + band / 2} width={width} top={y(totals[shown])} />}
+        {shown !== null && width > 0 && <Tooltip m={months[shown]} soFar={shown === current} series={series} left={PAD.left + band * shown + band / 2} width={width} top={y(totals[shown])} />}
       </div>
     </div>
   );
 }
 
-function Tooltip({ m, series, left, width, top }: { m: AdminRevenueMonth; series: readonly (typeof PLAN_SERIES)[number][]; left: number; width: number; top: number }) {
+function Tooltip({ m, soFar, series, left, width, top }: { m: AdminRevenueMonth; soFar: boolean; series: readonly (typeof PLAN_SERIES)[number][]; left: number; width: number; top: number }) {
   const W = 184;
   const x = Math.min(Math.max(0, left - W / 2), width - W);
   return (
@@ -159,7 +184,10 @@ function Tooltip({ m, series, left, width, top }: { m: AdminRevenueMonth; series
       className="pointer-events-none absolute z-10 rounded-xl border border-ink/[0.08] bg-white px-3 py-2.5 text-xs shadow-[0_12px_28px_-12px_rgb(30_27_31/0.35)]"
       style={{ left: x, width: W, top: Math.max(0, top - 104) }}
     >
-      <p className="mb-1.5 font-bold text-ink">{monthLong(m.month)}</p>
+      <p className="mb-1.5 font-bold text-ink">
+        {monthLong(m.month)}
+        {soFar && <span className="font-normal text-muted-2"> · so far</span>}
+      </p>
       {series.map((s) => (
         <p key={s.key} className="flex items-center justify-between gap-2 text-muted-2">
           <span className="flex items-center gap-1.5">

@@ -75,7 +75,10 @@ export function ReportDialog({ propertyId, onClose }: { propertyId: string; onCl
             </Dictation>
           </div>
           {error && <ErrorNote>{error}</ErrorNote>}
-          <Button size="lg" block loading={busy} onClick={submit}>Send report</Button>
+          <div className="flex flex-col gap-2.5 sm:flex-row-reverse">
+            <Button size="lg" className="sm:flex-1" loading={busy} onClick={submit}>Send report</Button>
+            <Button size="lg" variant="neutral" className="sm:flex-1" disabled={busy} onClick={onClose}>Cancel</Button>
+          </div>
         </div>
       )}
     </AppDialog>
