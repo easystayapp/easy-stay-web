@@ -205,7 +205,8 @@ export function propertyIn(id: string, d: Doc, contact: Doc | null, cities: City
     type,
     sharing: SIZE.in(d.size) ?? (type === "flat" ? "1bhk" : type === "room" ? "single_room" : "1_sharing"),
     title: str(d.name),
-    slug: typeof d.slug === "string" && d.slug ? d.slug : null,
+    // A room goes by its property's name; one given to it before ("…-room-103-…") is no longer used.
+    slug: typeof d.slug === "string" && d.slug && !d.unitId ? d.slug : null,
     rent: num(d.rent) ?? 0,
     deposit: num(d.deposit),
     location: {

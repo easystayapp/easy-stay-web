@@ -10,11 +10,11 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ContactSheet } from "@/components/property/contact-sheet";
 import { InfoTip } from "@/components/ui/info-tip";
+import { RoomAvailability } from "@/components/property/room-availability";
 import { AboutCard, InfoTile, OfferGrid, Section, SectionHeading, SectionTabs, ShareButton, ShareRow, SimilarStays, type Offer, type Tab } from "@/components/property/detail-sections";
 import { Gallery } from "@/components/property/gallery";
 import { LocationMap } from "@/components/property/location-map";
 import { OwnerCard } from "@/components/property/owner-card";
-import { RoomsSection } from "@/components/property/rooms-section";
 import { RatingsSection } from "@/components/property/ratings-section";
 import { ReportDialog } from "@/components/property/report-dialog";
 import { FreshnessLabel, HealthPill, SafetySection, VerifiedPill, VerifiedTick, WomenFirstPill } from "@/components/property/safety-badges";
@@ -40,7 +40,7 @@ import {
   PROPERTY_TYPE_SHORT,
   SHARING_LABEL,
 } from "@/lib/domain/catalog";
-import type { ContactInfo, PropertyDetail, RatingsResponse } from "@/types/api";
+import type { ContactInfo, PropertyDetail, RatingsResponse, RoomOption } from "@/types/api";
 import { availabilityLabel, formatDate, formatRupees } from "@/lib/domain/format";
 import type { Amenity, ContactChannel } from "@/lib/domain/types";
 import { BlockedNotice } from "@/components/property/blocked-notice";
@@ -76,7 +76,7 @@ type LoadError = { kind: "missing" | "failed"; message: string };
  * public can't see) the browser asks as before. `backHref` is where the back arrow goes when
  * there is no page of ours behind this one.
  */
-export function PropertyDetails({ id, whole = false, initial = null, backHref = "/properties" }: { id: string; /** Opened by the property's own link: shared as the property, not as this room. */ whole?: boolean; initial?: PropertyDetail | null; backHref?: string }) {
+export function PropertyDetails({ id, rooms = [], path = null, initial = null, backHref = "/properties" }: { id: string; /** What the property has free, and its page. */ rooms?: RoomOption[]; path?: string | null; initial?: PropertyDetail | null; backHref?: string }) {
   const router = useRouter();
   const toast = useToast();
   const { user, requireLogin } = useAuth();
@@ -230,7 +230,7 @@ export function PropertyDetails({ id, whole = false, initial = null, backHref = 
 
   /** The green tick: the EasyStay team confirmed this place. */
   const verified = !!p.safety?.verified;
-  const shareText = `${p.title}${p.room && !whole ? `, ${p.room}` : ""} · ${formatRupees(p.rent)}/month · ${areaName(p.locality)}, ${p.city}. See photos on EasyStay:`;
+  const shareText = `${p.title} · ${formatRupees(p.rent)}/month · ${areaName(p.locality)}, ${p.city}. See photos on EasyStay:`;
 
   /** Headline numbers in the highlights card. */
   const stats: [LucideIcon, string, string][] = [
@@ -338,8 +338,6 @@ export function PropertyDetails({ id, whole = false, initial = null, backHref = 
         {p.title}
         {verified && <> <VerifiedTick /></>}
       </h1>
-      {/* One room of the property: the page's rent, beds and contact are this room's. */}
-      {p.room && <p className="-mt-1 text-base font-bold text-brand-dark">{p.room}</p>}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm text-muted-foreground">
         <span className="flex items-center gap-1">
           <MapPin aria-hidden className="size-4 text-brand" />
@@ -443,7 +441,7 @@ export function PropertyDetails({ id, whole = false, initial = null, backHref = 
             <ShareRow title={p.title} text={shareText} className="border-t border-line-3 pt-3" />
           </div>
 
-          <RoomsSection floors={p.floors} currentId={p.id} noun={p.type === "flat" ? "Flats" : "Rooms"} />
+          <RoomAvailability rooms={rooms} path={path} current={p.sharing} />
 
           {/* Highlights */}
           <div className="flex flex-col gap-4 rounded-[22px] border border-line bg-white p-5 shadow-[var(--shadow-card)]">

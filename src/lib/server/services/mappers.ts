@@ -93,7 +93,6 @@ export function toDetail(
     factors: factorAverages(p),
     contactChannels: contactChannelsFor(p),
     availableBeds: p.type === "pg" && p.availableBeds != null && p.availableBeds > 0 ? p.availableBeds : null,
-    floors: [],
     managedInApp: !!p.unitId,
     visitSlots: offeredVisitSlots(p.visitSlots),
     ownerId: p.ownerId,

@@ -4,6 +4,7 @@ import { collapseRooms, propertyName } from "@/lib/domain/rooms";
 import { emptyFilters } from "@/lib/domain/search";
 import type { Property } from "@/lib/domain/types";
 import { getRepositories } from "../repositories";
+import { readWhole } from "./property-page";
 import { getPropertyDetail, searchProperties } from "./properties";
 
 async function listing(title: string, over: Partial<Property> = {}) {
@@ -57,7 +58,7 @@ describe("collapseRooms", () => {
 });
 
 describe("rooms of a property on the website", () => {
-  it("shows one card for the property, and its rooms floor by floor on the page", async () => {
+  it("shows one card for the property, and the room that was opened on its page", async () => {
     const repos = await getRepositories();
     const units = repos.docs<{ id: string } & Record<string, unknown>>("units");
     const r101 = await listing("Mens PG · Room 101", { unitId: "u101", rent: 6500, availableBeds: 2 });
@@ -76,20 +77,16 @@ describe("rooms of a property on the website", () => {
 
     const page = await getPropertyDetail(repos, r102.id, null);
     expect(page).toMatchObject({ title: "Mens PG", room: "Room 102", rent: 6000 });
-    expect(page.floors.map((f) => [f.floor, f.rooms.map((r) => [r.name, r.status, r.id, r.availableBeds])])).toEqual([
-      [1, [["Room 101", "available", r101.id, 2], ["Room 102", "available", r102.id, 1]]],
-      [2, [["Room 201", "full", null, null], ["Room 202", "closed", null, null]]],
-    ]);
-  });
 
-  it("lists the live rooms without floors when the owner's rooms can't be read", async () => {
-    const a = await listing("Lake PG · Room 2", { unitId: "gone-2" });
-    const b = await listing("Lake PG · Room 10", { unitId: "gone-10" });
-    await listing("Lake PG · Room 3", { unitId: "gone-3", status: "paused" });
-    const page = await getPropertyDetail(await getRepositories(), a.id, null);
-    expect(page.floors).toEqual([{ floor: null, rooms: [expect.objectContaining({ name: "Room 2", id: a.id }), expect.objectContaining({ name: "Room 10", id: b.id })] }]);
-    // A listing that stands alone has no room list.
-    const solo = await listing("Independent 1BHK");
-    expect((await getPropertyDetail(await getRepositories(), solo.id, null)).floors).toEqual([]);
+    // What is free, by sharing: no room numbers, and a rent only for what can be taken.
+    await repos.docs("buildings").set("b-mens", { ownerId: "owner-rooms", kind: "PG", name: "Mens PG", city: "Hyderabad", state: "Telangana", locality: "Madhapur" });
+    await units.set("u301", { ...unit(3, "301", null, true), size: "SINGLE_SHARING" });
+    const whole = (await readWhole(repos, "b-mens"))!;
+    expect(whole.open?.id).toBe(r102.id);
+    expect(whole.rooms).toContainEqual({ sharing: "2_sharing", status: "available", rentFrom: 6000, rentTo: 6500, free: 3, unit: "bed", listingId: r102.id });
+    expect(JSON.stringify(whole.rooms)).not.toMatch(/10[12]|201|301|t1/);
+    await repos.properties.update(r101.id, { status: "paused" });
+    await repos.properties.update(r102.id, { status: "paused" });
+    expect((await readWhole(repos, "b-mens"))!.rooms).toContainEqual(expect.objectContaining({ sharing: "2_sharing", status: "closed", rentFrom: null }));
   });
 });

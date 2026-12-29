@@ -1,7 +1,7 @@
 /**
  * Rooms of one property. Each room or flat an owner puts online from Rooms & beds is its own
- * listing, named "{property} · Room 102". Seekers see the property once: one card, and on its
- * page the rooms floor by floor.
+ * listing, named "{property} · Room 102". Seekers see the property once: one card, and one
+ * page, which shows one of its rooms without naming it.
  */
 import type { Property } from "./types";
 

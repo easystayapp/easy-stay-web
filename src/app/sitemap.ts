@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { isPubliclyVisible } from "@/lib/domain/listing";
 import { emptyFilters } from "@/lib/domain/search";
 import { getRepositories } from "@/lib/server/repositories";
+import { roomSlugs } from "@/lib/server/services/slugs";
 import { landingIndex } from "@/lib/server/services/landing";
 import { GUIDES } from "@/content/guides";
 import { absoluteUrl } from "@/lib/seo";
@@ -30,10 +31,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }
     }
     const live = await repos.properties.findCandidates(emptyFilters(""), 5000);
-    for (const p of live) {
-      if (!isPubliclyVisible(p, now)) continue; // live, not expired, not blocked by EasyStay
+    const visible = live.filter((p) => isPubliclyVisible(p, now)); // live, not expired, not blocked by EasyStay
+    // The rooms of a property share one page: it is listed once.
+    const names = await roomSlugs(repos, visible);
+    const listed = new Set<string>();
+    for (const p of visible) {
+      const path = listingPath({ id: p.id, slug: names.get(p.id) ?? p.slug });
+      if (listed.has(path)) continue;
+      listed.add(path);
       entries.push({
-        url: absoluteUrl(listingPath(p)),
+        url: absoluteUrl(path),
         lastModified: p.updatedAt,
         changeFrequency: "weekly",
         priority: 0.7,

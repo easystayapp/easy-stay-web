@@ -9,15 +9,17 @@
  *
  * A property with rooms (`buildings/{id}`) has a name of its own, without a room in it
  * ("sunrise-pg-kukatpally-hyderabad", not "…-room-103-…"): the registry entry holds `buildingId`,
- * and the name opens whichever of its rooms is online. It is the link on the property's boards,
- * QR codes and Google Maps profile. Each room keeps its own name too.
+ * and the name opens whichever of its rooms is online. It is the only name its page is shown under:
+ * a room has none of its own and is linked to by id, which moves to the property's name (with
+ * `?option={listing id}` when it isn't the room that name opens by itself). Names rooms were given
+ * before ("…-room-103-…") stay in the registry and move there too.
  */
 import { SLUG_RE, slugBase } from "@/lib/domain/slug";
 import type { Property } from "@/lib/domain/types";
 import type { Building } from "@/lib/manage/models";
 import { PATHS, type Repositories } from "../repositories/types";
 import { getCatalog } from "./content";
-import { pickOpen, roomListings } from "./property-page";
+import { type WholeProperty, buildingsOf, readWhole } from "./property-page";
 
 /** Opens one listing or a whole building: exactly one of the two ids is set. */
 interface SlugDoc {
@@ -44,10 +46,11 @@ async function claim(repos: Repositories, of: { propertyId: string } | { buildin
 }
 
 /**
- * The listing's link name, giving it one if it has none. Null for a draft (nobody can open it)
+ * The listing's link name, giving it one if it has none. Null for a room (see above), a draft (nobody can open it)
  * and, should the name not be saved, on failure: the caller then links by id, which still works.
  */
 export async function ensureSlug(repos: Repositories, p: Property): Promise<string | null> {
+  if (p.unitId) return null;
   if (p.slug) return p.slug;
   if (p.status === "draft") return null;
   try {
@@ -65,7 +68,7 @@ export async function ensureSlug(repos: Repositories, p: Property): Promise<stri
 
 /** The listings with their link names filled in (given now where missing). */
 export async function withSlugs<T extends Property>(repos: Repositories, items: T[]): Promise<T[]> {
-  return Promise.all(items.map(async (p) => (p.slug || p.status === "draft" ? p : { ...p, slug: await ensureSlug(repos, p) })));
+  return Promise.all(items.map(async (p) => ({ ...p, slug: await ensureSlug(repos, p) ?? (p.unitId ? null : p.slug) })));
 }
 
 type Named = Pick<Building, "id" | "name" | "location">;
@@ -100,34 +103,61 @@ export async function buildingSlugs(repos: Repositories, buildings: Named[]): Pr
 
 export const ensureBuildingSlug = async (repos: Repositories, b: Named): Promise<string | null> => (await buildingSlugs(repos, [b])).get(b.id) ?? null;
 
+/** The name of the property each listing is a room of, by listing id; listings that stand alone are left out. */
+export async function roomSlugs(repos: Repositories, listings: Pick<Property, "id" | "ownerId" | "unitId">[]): Promise<Map<string, string>> {
+  const of = await buildingsOf(repos, listings);
+  const slugs = await buildingSlugs(repos, [...new Map([...of.values()].map((b) => [b.id, b])).values()]);
+  return new Map([...of].flatMap(([id, b]) => (slugs.has(b.id) ? [[id, slugs.get(b.id)!] as const] : [])));
+}
+
 export interface Resolved {
-  /** The listing whose page to show. */
-  id: string;
+  /** The listing whose page to show. Null: the property has no room with a page now, so it is shown itself. */
+  id: string | null;
   /** The name the page is shown under (null: leave the link as it is). */
   slug: string | null;
-  /** The link is the whole property's, and the listing is just the room that stands for it now. */
-  whole: boolean;
+  /** The property the name is for, when the listing is one of its rooms. */
+  whole: WholeProperty | null;
+  /** Set when `slug` alone would open another room now: the page's address then says which, by listing id. */
+  option: string | null;
 }
 
 /**
  * What /properties/{param} opens: `param` is a link name or, on older links and printed codes, a
- * listing id. With no room online, a property's name opens a room's page as it is ("not available").
+ * listing id; `option` is the room asked for by a property's name. A room that isn't open to seekers
+ * any more (paused, rented, taken off) leads to its property, with whatever is available there.
  */
-export async function resolveListing(repos: Repositories, param: string): Promise<Resolved | null> {
+export async function resolveListing(repos: Repositories, param: string, option: string | null = null): Promise<Resolved | null> {
   if (!param || param.length > 120) return null;
   if (SLUG_RE.test(param)) {
     const named = await store(repos).get(param);
-    if (named?.buildingId) {
-      const listings = (await roomListings(repos, named.buildingId)).filter((x) => x.status !== "draft");
-      const listing = (await pickOpen(repos, listings)).open ?? listings.sort((x, y) => x.id.localeCompare(y.id))[0];
-      return listing ? { id: listing.id, slug: param, whole: true } : null;
+    if (named?.buildingId) return openRoom(repos, named.buildingId, param, option);
+    if (named?.propertyId) {
+      // A room's name from before properties had their own: on to the property's.
+      const p = await repos.properties.getPublic(named.propertyId);
+      return (p && (await asRoom(repos, p))) ?? { id: named.propertyId, slug: param, whole: null, option: null };
     }
-    if (named?.propertyId) return { id: named.propertyId, slug: param, whole: false };
   }
   // Only the listing's id, name and place are needed: no read of its private contact.
   const p = await repos.properties.getPublic(param);
   if (!p) return null;
+  if (p.unitId) return (await asRoom(repos, p)) ?? { id: p.id, slug: null, whole: null, option: null };
   // Its own name, as the registry has it: the copy on the listing is not proof.
   const own = p.slug ? await store(repos).get(p.slug) : null;
-  return { id: p.id, slug: own?.propertyId === p.id ? own.id : await ensureSlug(repos, { ...p, slug: null }), whole: false };
+  return { id: p.id, slug: own?.propertyId === p.id ? own.id : await ensureSlug(repos, { ...p, slug: null }), whole: null, option: null };
+}
+
+/** What a building's name opens: the room asked for while it is open, or the one that stands for it now. */
+async function openRoom(repos: Repositories, buildingId: string, slug: string, wanted: string | null): Promise<Resolved | null> {
+  const whole = await readWhole(repos, buildingId);
+  if (!whole) return null;
+  const main = whole.open?.id ?? null;
+  const option = wanted && wanted !== main && whole.live.has(wanted) ? wanted : null;
+  return { id: option ?? main, slug, whole, option };
+}
+
+/** A room's listing under its property's name; null when it isn't a building's room, or that couldn't be named. */
+async function asRoom(repos: Repositories, p: Property): Promise<Resolved | null> {
+  const b = (await buildingsOf(repos, [p])).get(p.id);
+  const slug = b && (await ensureBuildingSlug(repos, b));
+  return slug ? openRoom(repos, b.id, slug, p.id) : null;
 }

@@ -413,7 +413,7 @@ export default function FieldBuilding() {
               ) : (
                 <Panel icon={BedDouble} title="Next: add its rooms">
                   <p className="max-w-[60ch] text-sm text-muted-2">
-                    Choose a floor, the first room number and how many rooms are alike. Say how many beds are free in each: rooms with a free bed go online, and seekers see them floor by floor on the property’s page.
+                    Choose a floor, the first room number and how many rooms are alike. Say how many beds are free in each: rooms with a free bed go online under the property’s name.
                   </p>
                 </Panel>
               )}

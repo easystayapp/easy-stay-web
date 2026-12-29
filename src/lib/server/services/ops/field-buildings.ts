@@ -4,7 +4,7 @@
  * They are stored exactly as an owner's own are in Manage and in the app: one `buildings/{id}`
  * (the property and what all its rooms share), one `units/{id}` per room or flat (floor, number,
  * size, rent, beds), and one listing per room that has a free bed, named "{property} · Room 101".
- * So seekers see one card and the rooms floor by floor, and after the handover the owner finds
+ * So seekers see one card and one page, and after the handover the owner finds
  * the property under Manage › Properties with every room in place, ready for tenants.
  *
  * There are no tenants here: a bed is either free (offered online) or not offered. A room with a
@@ -41,7 +41,7 @@ import { PATHS, type BatchOp, type Repositories } from "../../repositories/types
 import { getCatalog } from "../content";
 import { sendListingEvent } from "../events";
 import { deleteMedia, verifyPhotos } from "../media";
-import { ensureBuildingSlug, ensureSlug } from "../slugs";
+import { ensureBuildingSlug } from "../slugs";
 import { type FieldOwner, fieldOwnerStore, listingFields, listingRow, listingsOf, loadOpenOwner, loadOwner, ownerRow, setVerifiedFlag, verifiedIds } from "./field";
 import { audit, requireAdmin } from "./guard";
 import { chunked, offeredCities, text, tickNote } from "./team-shared";
@@ -193,8 +193,6 @@ export async function getFieldBuilding(repos: Repositories, auth: AuthUser, id: 
   const now = new Date();
   const rooms = await unitsOf(repos, id);
   const listings = await listingsFor(repos, rooms);
-  // Each live room with its own link name.
-  for (const p of listings.values()) if (!p.slug && p.status !== "draft") p.slug = await ensureSlug(repos, p);
   const rows = rooms.map((u) => roomRow(u, u.listingId ? listings.get(u.listingId) : undefined, now));
   const verified = (await verifiedIds(repos, [...listings.keys()])).size > 0;
   const liveRows = rows.filter((r) => r.listing?.status === "active" && !r.listing.adminBlockReason);
@@ -202,7 +200,7 @@ export async function getFieldBuilding(repos: Repositories, auth: AuthUser, id: 
   const floorNumbers = [...new Set([...b.floors.map((f) => f.floor), ...rows.map((r) => r.floor)])].sort((x, y) => x - y);
   const input = await inputOf(repos, b);
   // The property's link is its own, without a room in it.
-  const slug = liveListing ? ((await ensureBuildingSlug(repos, b)) ?? liveListing.slug ?? null) : null;
+  const slug = liveListing ? await ensureBuildingSlug(repos, b) : null;
   return {
     building: buildingRow(b, o, rows, verified, input.city),
     owner: ownerRow(o, (await listingsOf(repos, [o])).get(o.id) ?? [], now),
@@ -367,7 +365,6 @@ async function syncRoom(repos: Repositories, auth: AuthUser, o: FieldOwner, b: B
       updatedAt: now,
     });
     await repos.properties.linkUnit(created.id, u.id, free);
-    await ensureSlug(repos, created);
     if (opts.verified) await setVerifiedFlag(repos, created.id, true, now.getTime());
     await fieldOwnerStore(repos).update(o.id, (cur) =>
       cur ? { next: { ...withoutId(cur as unknown as Raw), listingIds: [...new Set([...(cur.listingIds ?? []), created.id])] } as unknown as Omit<FieldOwner, "id">, result: null } : { result: null },

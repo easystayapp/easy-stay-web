@@ -75,7 +75,6 @@ test("a property is saved as the app stores it, and rooms with free beds go onli
   const found = await searchProperties(repos, emptyFilters("Hyderabad"));
   expect(found.items.filter((c) => c.title === "Sri Sai Mens PG")).toHaveLength(1);
   const page = await getPropertyDetail(repos, listing.id, null);
-  expect(page.floors.map((f) => f.rooms.length)).toEqual([3, 1]);
   expect(page.safety?.verified).toBe(true);
 
   // The team's lists count it once, with its rooms, and not as loose listings.

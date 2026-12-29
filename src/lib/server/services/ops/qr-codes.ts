@@ -12,26 +12,23 @@
  *
  * A code opens a building (PG or flats) or a single listing. For a building it opens whichever
  * room is online at the time of the scan: that page shows the whole property. With none online the
- * scan shows the property itself (`QrPlace`), so a printed board never leads nowhere.
+ * scan shows the property itself (`PropertyPlace`), so a printed board never leads nowhere.
  */
 import { randomInt, randomUUID } from "node:crypto";
 import { DomainError } from "@/lib/domain/errors";
-import { AMENITY_LABEL } from "@/lib/domain/catalog";
 import { QR_ALPHABET, QR_BATCH_MAX, QR_CODE_LENGTH, parseQrCode, qrPath } from "@/lib/domain/qr";
 import { listingPath } from "@/lib/domain/slug";
-import type { Amenity, Gender, Property } from "@/lib/domain/types";
+import type { Property } from "@/lib/domain/types";
 import { buildingFromFirestore, unitFromFirestore } from "@/lib/manage/mappers";
-import type { Building } from "@/lib/manage/models";
 import { absoluteUrl } from "@/lib/seo";
-import type { QrBatch, QrDetail, QrLink, QrList, QrProperty, QrPropertyList, QrRow, QrTarget } from "@/types/api";
+import type { QrBatch, QrDetail, QrLink, QrList, QrProperty, PropertyPlace, QrPropertyList, QrRow, QrTarget } from "@/types/api";
 import type { AuthUser } from "../../auth";
 import { PATHS, type Repositories } from "../../repositories/types";
-import { getCatalog } from "../content";
-import { pickOpen, roomListings } from "../property-page";
+import { pickOpen, readWhole, restingBuilding, restingListing } from "../property-page";
 import { ensureBuildingSlug, ensureSlug, resolveListing } from "../slugs";
 import { requireSuperAdmin } from "./admin-team";
 import { type FieldOwner, isFieldOwnerId } from "./field";
-import { assertActive, audit, getMeta, requireAdmin } from "./guard";
+import { assertActive, audit, requireAdmin } from "./guard";
 import { type Raw, propertiesRaw, str, text, usersRaw } from "./team-shared";
 
 /** `qrCodes/{code}`. Times are epoch ms. */
@@ -136,8 +133,8 @@ export async function qrProperties(repos: Repositories, auth: AuthUser, find: st
     const param = decodeSafe(/\/properties\/([^/?#]+)/.exec(wanted)?.[1] ?? wanted);
     if (!ID_RE.test(param)) return { items: [], capped: false };
     const found = await resolveListing(repos, param);
-    const p = found ? await repos.properties.get(found.id) : null;
-    const target: QrTarget | null = p ? (p.status === "draft" ? null : await targetOf(repos, p)) : { kind: "building", id: param };
+    const p = found?.id && !found.whole ? await repos.properties.get(found.id) : null;
+    const target: QrTarget | null = p ? (p.status === "draft" ? null : await targetOf(repos, p)) : { kind: "building", id: found?.whole?.building.id ?? param };
     return { items: target ? [...(await describe(repos, [target])).values()] : [], capped: false };
   }
   const [b, l] = await Promise.all([
@@ -293,74 +290,33 @@ export async function teamPropertyQr(repos: Repositories, auth: AuthUser, body: 
 
 /* -------------------------------------------------------------- a scan */
 
-/** What a scan shows of a property with nothing online: what it is and where, never a number, rent or street address. */
-export interface QrPlace {
-  id: string;
-  name: string;
-  /** "Madhapur, Hyderabad". */
-  place: string;
-  /** The city as search knows it. */
-  city: string;
-  photos: string[];
-  /** "Women only", "Food included", "Wi-Fi", … */
-  facts: string[];
-}
-
 interface Found {
   /** The page it opens now: null when it is deleted or has no public page at the moment. */
   path: string | null;
   /** With no page to open: the property itself. Null when it is deleted, or EasyStay has blocked it. */
-  about: QrPlace | null;
+  about: PropertyPlace | null;
 }
 const NOTHING: Found = { path: null, about: null };
 
-const PHOTOS_MAX = 10;
-const WHO: Record<Gender, string> = { male: "Men only", female: "Women only", anyone: "Open to all" };
-const factsOf = (gender: Gender, food: boolean, amenities: Amenity[]) => [WHO[gender], ...(food ? ["Food included"] : []), ...amenities.map((a) => AMENITY_LABEL[a])];
-
-/** Whether EasyStay has suspended this owner or blocked their owner tools. */
-async function ownerStopped(repos: Repositories, uid: string): Promise<boolean> {
-  if (!uid || isFieldOwnerId(uid)) return false;
-  const [meta, user] = await Promise.all([getMeta(repos, uid), usersRaw(repos).get(uid)]);
-  return meta.banned || meta.ownerBlocked || user?.role === "blocked";
-}
-
 async function findPage(repos: Repositories, t: QrTarget): Promise<Found> {
-  let listings: Property[];
-  let building: Building | null = null;
-  if (t.kind === "listing") {
-    const p = await repos.properties.get(t.id);
-    listings = p && p.status !== "draft" ? [p] : [];
-    if (!listings.length) return NOTHING;
-  } else {
-    const [d, rooms] = await Promise.all([buildings(repos).get(t.id), roomListings(repos, t.id)]);
-    building = d ? buildingFromFirestore(t.id, d) : null;
-    listings = rooms;
+  if (t.kind === "building") {
+    const whole = await readWhole(repos, t.id);
+    if (!whole) return NOTHING;
+    // Under the property's own name; by the room's id only if it couldn't be given one.
+    if (whole.open) return { path: listingPath({ id: whole.open.id, slug: await ensureBuildingSlug(repos, whole.building) }), about: null };
+    return { path: null, about: await restingBuilding(repos, whole) };
   }
-  const { open, stopped } = await pickOpen(repos, listings);
-  // A building opens under its own name, without the room; a room's name only if it couldn't be given one.
-  if (open) return { path: listingPath({ id: open.id, slug: (building && (await ensureBuildingSlug(repos, building))) ?? (await ensureSlug(repos, open)) }), about: null };
-
-  // Nothing to open. A property any of whose listings EasyStay took down isn't shown another way.
-  const of = building ?? (t.kind === "listing" ? listings[0] : null);
-  if (!of || stopped || (await ownerStopped(repos, of.ownerId))) return NOTHING;
-  if (building) {
-    const { location: l } = building;
-    const cities = (await getCatalog(repos).catch(() => null))?.cities ?? [];
-    const city = cities.find((c) => c.name === l.city)?.label ?? l.city;
-    const gender = building.gender.toLowerCase() as Gender;
-    const amenities = building.amenities.map((x) => x.toLowerCase() as Amenity);
-    return { path: null, about: { id: building.id, name: building.name, place: place(l.locality, city), city, photos: building.photoUrls.slice(0, PHOTOS_MAX), facts: factsOf(gender, building.food, amenities) } };
-  }
-  const p = listings[0];
-  const { locality, city } = p.location;
-  return { path: null, about: { id: p.id, name: p.title, place: place(locality, city), city, photos: p.photos.slice(0, PHOTOS_MAX).map((x) => x.url), facts: factsOf(p.availableFor, p.food, p.amenities) } };
+  const p = await repos.properties.get(t.id);
+  if (!p || p.status === "draft") return NOTHING;
+  const { open, stopped } = await pickOpen(repos, [p]);
+  if (open) return { path: listingPath({ id: open.id, slug: await ensureSlug(repos, open) }), about: null };
+  return { path: null, about: await restingListing(repos, p, stopped) };
 }
 
 export type QrScan =
   | { status: "open"; path: string }
   /** The property is there, with no room online. */
-  | { status: "resting"; property: QrPlace }
+  | { status: "resting"; property: PropertyPlace }
   | { status: "blank"; code: string }
   | { status: "closed" }
   | { status: "unknown" };

@@ -4,8 +4,6 @@ import type {
   FeaturedStay,
   OwnerListingsResponse,
   PropertyDetail,
-  PropertyFloor,
-  PropertyRoom,
   PropertyStats,
   ReminderItem,
   SearchResponse,
@@ -51,10 +49,10 @@ import { cachedRead, TAGS } from "../cache";
 import { deleteMedia, verifyPhotos } from "./media";
 import { getCatalog, popularIn, spellingsOf } from "./content";
 import { sendListingEvent } from "./events";
-import { collapseRooms, propertyKey, propertyName, roomOf } from "@/lib/domain/rooms";
+import { collapseRooms, propertyName } from "@/lib/domain/rooms";
 import { listingPath } from "@/lib/domain/slug";
 import { ensureBuildingSlug, ensureSlug, withSlugs } from "./slugs";
-import { buildingFromFirestore } from "@/lib/manage/mappers";
+import { buildingsOf } from "./property-page";
 import { blockReason, factorAverages, toDetail, toEditable, toInput, toOwnerListing } from "./mappers";
 import { requireOwner } from "./users";
 
@@ -207,71 +205,6 @@ async function cachedOwnerPart(repos: Repositories, ownerId: string) {
   );
 }
 
-/** A room as the app's Manage tab stores it (`units/{id}`): only what the public floor list needs. */
-interface UnitDoc {
-  id: string;
-  buildingId?: unknown;
-  floor?: unknown;
-  number?: unknown;
-  type?: unknown;
-  listingId?: unknown;
-  beds?: unknown;
-}
-
-const roomOrder = (a: PropertyRoom, b: PropertyRoom) => a.name.localeCompare(b.name, undefined, { numeric: true });
-
-/**
- * Every room of the property `p` is a room of, floor by floor: the rooms open to seekers link to
- * their own page; the others only say "Full" or "Not available" (never who lives there). Read
- * from the owner's rooms (`units`); when those can't be found, from the property's live listings,
- * with no floors.
- */
-async function readFloors(repos: Repositories, p: Property): Promise<PropertyFloor[]> {
-  if (!roomOf(p)) return [];
-  const now = new Date();
-  const open = (l: Property): PropertyRoom => ({
-    name: roomOf(l)?.room ?? l.title,
-    status: "available",
-    id: l.id,
-    slug: l.slug ?? null,
-    sharing: l.sharing,
-    rent: l.rent,
-    availableBeds: l.type === "pg" && l.availableBeds != null && l.availableBeds > 0 ? l.availableBeds : null,
-  });
-  const units = repos.docs<UnitDoc>("units");
-  const unit = p.unitId ? await units.get(p.unitId) : null;
-  const all = typeof unit?.buildingId === "string" && unit.buildingId ? await units.query({ where: [["buildingId", "==", unit.buildingId]], limit: 300 }) : [];
-  if (all.length === 0) {
-    const rooms = (await repos.properties.listByOwner(p.ownerId)).filter((l) => propertyKey(l) === propertyKey(p) && isPubliclyVisible(l, now)).map(open).sort(roomOrder);
-    return rooms.length ? [{ floor: null, rooms }] : [];
-  }
-  const listingIds = all.map((u) => u.listingId).filter((x): x is string => typeof x === "string" && !!x);
-  const listings = new Map((listingIds.length ? await repos.properties.getMany(listingIds) : []).map((l) => [l.id, l]));
-  const byFloor = new Map<number, PropertyRoom[]>();
-  for (const u of all) {
-    const l = typeof u.listingId === "string" ? listings.get(u.listingId) : undefined;
-    const name = `${u.type === "FLAT" ? "Flat" : "Room"} ${typeof u.number === "string" || typeof u.number === "number" ? u.number : ""}`.trim();
-    const beds = u.beds && typeof u.beds === "object" ? Object.values(u.beds as Record<string, { tenancyId?: unknown } | null>) : [];
-    const full = beds.length > 0 && beds.every((b) => typeof b?.tenancyId === "string" && !!b.tenancyId);
-    const room: PropertyRoom =
-      l && l.unitId === u.id && isPubliclyVisible(l, now)
-        ? { ...open(l), name }
-        : { name, status: full ? "full" : "closed", id: null, slug: null, sharing: null, rent: null, availableBeds: null };
-    const floor = typeof u.floor === "number" && Number.isFinite(u.floor) ? Math.trunc(u.floor) : 0;
-    byFloor.set(floor, [...(byFloor.get(floor) ?? []), room]);
-  }
-  return [...byFloor.entries()].sort((a, b) => a[0] - b[0]).map(([floor, rooms]) => ({ floor, rooms: rooms.sort(roomOrder) }));
-}
-
-/** The floor list through the shared cache: a minute old at most, as rooms fill and empty from the app. */
-async function cachedFloors(repos: Repositories, p: Property): Promise<PropertyFloor[]> {
-  if (!roomOf(p)) return [];
-  return cachedRead({ key: ["floors", "v1", p.id], tags: [TAGS.listing(p.id), TAGS.owner(p.ownerId)], revalidate: 60 }, () => readFloors(repos, p)).catch((e) => {
-    console.error("[rooms] could not read the rooms of", p.id, e);
-    return [];
-  });
-}
-
 export async function getPropertyDetail(
   repos: Repositories,
   id: string,
@@ -298,12 +231,11 @@ export async function getPropertyDetail(
   const { owner, listings } = isOwner ? await readOwnerPart(repos, p.ownerId) : await cachedOwnerPart(repos, p.ownerId);
   const live = listings.filter((x) => isPubliclyVisible(x, now));
   const { sum, count } = ownerScore(live.length ? live : [p]);
-  const detail = toDetail(p, owner, auth?.uid ?? null, {
+  return toDetail(p, owner, auth?.uid ?? null, {
     ownerRating: count ? Math.round((sum / count) * 10) / 10 : null,
     ratingCount: count,
     listings: live.length,
   }, safetyBadge(rawSafety, now.getTime()), now);
-  return { ...detail, floors: await cachedFloors(repos, p) };
 }
 
 /**
@@ -577,15 +509,6 @@ export async function listNotifications(repos: Repositories, auth: AuthUser): Pr
     .sort((a, b) => b.at.localeCompare(a.at));
 }
 
-/** The building a listing is a room of; null for one that stands alone. */
-async function buildingOf(repos: Repositories, p: Property) {
-  const unit = p.unitId ? await repos.docs<UnitDoc>("units").get(p.unitId) : null;
-  if (typeof unit?.buildingId !== "string" || !unit.buildingId) return null;
-  const d = await repos.docs<{ id: string } & Record<string, unknown>>("buildings").get(unit.buildingId);
-  const b = d ? buildingFromFirestore(d.id, d) : null;
-  return b?.ownerId === p.ownerId ? b : null;
-}
-
 export async function getPropertyStats(repos: Repositories, auth: AuthUser, id: string): Promise<PropertyStats> {
   const { p } = await loadOwned(repos, auth, id);
   const now = new Date();
@@ -595,7 +518,7 @@ export async function getPropertyStats(repos: Repositories, auth: AuthUser, id: 
   const last30Keys = lastDayKeys(30, now, utcDayKey);
   const keys = [...new Set([...last7Keys, ...last30Keys])];
   const counts = new Map((await repos.views.dailyCounts(p.id, keys)).map((d) => [d.date, d.count]));
-  const [slug, building] = await Promise.all([ensureSlug(repos, p), buildingOf(repos, p)]);
+  const [slug, building] = await Promise.all([ensureSlug(repos, p), buildingsOf(repos, [p]).then((m) => m.get(p.id) ?? null)]);
   return {
     id: p.id,
     slug,

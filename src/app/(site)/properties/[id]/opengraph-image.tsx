@@ -25,7 +25,7 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ id:
     const repos = await getRepositories();
     // `id` is the listing's link name, or its id on older links.
     const found = await resolveListing(repos, id);
-    p = found ? await getPropertyDetail(repos, found.id, null) : null;
+    p = found?.id ? await getPropertyDetail(repos, found.id, null) : null;
   } catch {
     p = null;
   }

@@ -106,7 +106,7 @@ test("a building's code follows whichever room is online", async () => {
   const resting = await scanQrCode(repos, code);
   expect(resting).toEqual({
     status: "resting",
-    property: { id: b.building.id, name: "Sri Sai PG", place: "Madhapur, Hyderabad", city: "Hyderabad", photos: expect.any(Array), facts: ["Men only", "Food included", "Wi-Fi"] },
+    property: { id: b.building.id, name: "Sri Sai PG", place: "Madhapur, Hyderabad", city: "Hyderabad", photos: expect.any(Array), facts: ["Men only", "Food included", "Wi-Fi"], rooms: [] },
   });
   expect(resting.status === "resting" && resting.property.photos).toHaveLength(3);
   expect(JSON.stringify(resting)).not.toMatch(/98765|7500|Plot 12/);
@@ -117,7 +117,7 @@ test("a building's code follows whichever room is online", async () => {
   const opens = async () => {
     expect(await scanQrCode(repos, code)).toEqual({ status: "open", path: `/properties/${slug}` });
     const found = await resolveListing(repos, slug);
-    expect(found).toMatchObject({ slug, whole: true });
+    expect(found).toMatchObject({ slug, whole: { building: { id: b.building.id } } });
     return found!.id;
   };
   const first = await opens();
@@ -128,13 +128,21 @@ test("a building's code follows whichever room is online", async () => {
   await opens();
   await repos.properties.update(rooms[0].listing!.id, { status: "active" });
   expect(await opens()).toBe(rooms[0].listing!.id);
-  // A room's own link still opens that room, under its own name.
-  const roomSlug = rooms[1].listing!.slug!;
-  expect(roomSlug).toBe("sri-sai-pg-room-102-madhapur-hyderabad");
-  expect(await resolveListing(repos, roomSlug)).toEqual({ id: rooms[1].listing!.id, slug: roomSlug, whole: false });
+  // A room's own link opens that room, under the property's name.
+  expect(rooms[1].listing!.slug).toBeNull();
+  await repos.properties.update(rooms[1].listing!.id, { status: "active" });
+  const other = rooms.map((r) => r.listing!.id).find((id) => id !== first)!;
+  expect(await resolveListing(repos, other)).toMatchObject({ id: other, slug, option: other });
+  expect(await resolveListing(repos, slug, other)).toMatchObject({ id: other, slug, option: other });
+  // Rented or paused since: its link leads to the property, not to "not available".
+  for (const status of ["rented", "paused"] as const) {
+    await repos.properties.update(other, { status });
+    expect(await resolveListing(repos, other)).toMatchObject({ id: first, slug, option: null });
+  }
   // Paused or expired: no room to open, but still the property.
   for (const r of rooms) await repos.properties.update(r.listing!.id, { status: "paused" });
-  expect((await scanQrCode(repos, code)).status).toBe("resting");
+  expect(await scanQrCode(repos, code)).toMatchObject({ status: "resting", property: { rooms: [{ sharing: "2_sharing", status: "closed", rentFrom: null, listingId: null }] } });
+  expect(await resolveListing(repos, other)).toMatchObject({ id: null, slug, option: null });
   for (const r of rooms) await repos.properties.update(r.listing!.id, { status: "active", expiresAt: new Date(Date.now() - 1000) });
   expect((await scanQrCode(repos, code)).status).toBe("resting");
   expect((await getQrCode(repos, root, code)).opens).toBeNull();

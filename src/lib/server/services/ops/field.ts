@@ -26,7 +26,7 @@ import { getFileStorage } from "../../repositories";
 import { PATHS, type Repositories } from "../../repositories/types";
 import { sendListingEvent } from "../events";
 import { blockReason, toEditable } from "../mappers";
-import { ensureSlug, withSlugs } from "../slugs";
+import { ensureSlug, roomSlugs, withSlugs } from "../slugs";
 import { checkFile, deleteMedia, ownerPrefix, verifyPhotos } from "../media";
 import { accountByEmail } from "./admin-team";
 import { audit, auditOp, freshMeta, requireAdmin } from "./guard";
@@ -295,7 +295,7 @@ export async function setVerifiedFlag(repos: Repositories, propertyId: string, v
 async function loadFieldListing(repos: Repositories, id: string): Promise<{ p: Property; o: FieldOwner }> {
   const found = await repos.properties.get(id);
   if (!found) throw new DomainError("not_found", "Listing not found.");
-  const p = { ...found, slug: await ensureSlug(repos, found) };
+  const p = { ...found, slug: (await roomSlugs(repos, [found])).get(found.id) ?? (await ensureSlug(repos, found)) };
   const direct = isFieldOwnerId(p.ownerId) ? await store(repos).get(p.ownerId) : null;
   const o = direct ?? (await store(repos).query({ where: [["listingIds", "array-contains", id]], limit: 1 }))[0];
   if (!o) throw new DomainError("not_found", "This listing wasn’t added by the team. Find it under Listings.");

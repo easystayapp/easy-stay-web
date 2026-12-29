@@ -65,8 +65,8 @@ describe("listing link names", () => {
 
     await repos.properties.update(p.id, { title: "Moonlight PG" });
     expect(await ensureSlug(repos, (await repos.properties.get(p.id))!)).toBe(slug);
-    expect(await resolveListing(repos, slug!)).toEqual({ id: p.id, slug, whole: false });
-    expect(await resolveListing(repos, p.id)).toEqual({ id: p.id, slug, whole: false });
+    expect(await resolveListing(repos, slug!)).toEqual({ id: p.id, slug, whole: null, option: null });
+    expect(await resolveListing(repos, p.id)).toEqual({ id: p.id, slug, whole: null, option: null });
   });
 
   it("numbers a second listing with the same name", async () => {
@@ -74,7 +74,7 @@ describe("listing link names", () => {
     const b = await listing("Sunrise PG");
     expect(await ensureSlug(a.repos, a.p)).toBe("sunrise-pg-kukatpally-hyderabad");
     expect(await ensureSlug(b.repos, b.p)).toBe("sunrise-pg-kukatpally-hyderabad-2");
-    expect(await resolveListing(b.repos, "sunrise-pg-kukatpally-hyderabad-2")).toEqual({ id: b.p.id, slug: "sunrise-pg-kukatpally-hyderabad-2", whole: false });
+    expect(await resolveListing(b.repos, "sunrise-pg-kukatpally-hyderabad-2")).toEqual({ id: b.p.id, slug: "sunrise-pg-kukatpally-hyderabad-2", whole: null, option: null });
   });
 
   it("finds the name again when the copy on the listing is lost, and ignores a copied name", async () => {
@@ -85,8 +85,8 @@ describe("listing link names", () => {
     expect(await ensureSlug(a.repos, { ...a.p, slug: null })).toBe(slug);
     // An owner writes another listing's name on their own: its id link still opens their own listing.
     await b.repos.properties.setSlug(b.p.id, slug!);
-    expect(await resolveListing(b.repos, b.p.id)).toEqual({ id: b.p.id, slug: "lakeview-pg-kukatpally-hyderabad", whole: false });
-    expect(await resolveListing(a.repos, slug!)).toEqual({ id: a.p.id, slug, whole: false });
+    expect(await resolveListing(b.repos, b.p.id)).toEqual({ id: b.p.id, slug: "lakeview-pg-kukatpally-hyderabad", whole: null, option: null });
+    expect(await resolveListing(a.repos, slug!)).toEqual({ id: a.p.id, slug, whole: null, option: null });
   });
 
   it("leaves drafts and unknown links alone", async () => {
@@ -104,7 +104,7 @@ describe("a property's link name", () => {
   async function property(id: string, name?: string) {
     const { repos, p } = await listing(`${name ?? "Shanti Residency PG"} · Room 103`);
     await repos.docs("buildings").set(id, building(id, "owner-1", name));
-    await repos.docs("units").set(`${id}-103`, { ownerId: "owner-1", buildingId: id, type: "PG", number: "103", listingId: p.id });
+    await repos.docs("units").set(`${id}-103`, { ownerId: "owner-1", buildingId: id, type: "PG_HOSTEL", number: "103", listingId: p.id });
     await repos.properties.linkUnit(p.id, `${id}-103`, 1);
     return { repos, p };
   }
@@ -115,9 +115,16 @@ describe("a property's link name", () => {
     expect(slug).toMatch(/^shanti-residency-pg-koramangala-(bengaluru|bangalore)$/);
     expect(await propertyLinks(repos, makeAuth("c1"))).toMatchObject({ slugs: { b1: slug } });
     expect((await propertyLinks(repos, makeAuth("x1"))).slugs).toEqual({});
-    expect(await resolveListing(repos, slug)).toEqual({ id: p.id, slug, whole: true });
+    expect(await resolveListing(repos, slug)).toMatchObject({ id: p.id, slug, option: null });
     memoryStore().users.set("owner-1", makeUser("owner-1", true));
     expect((await getPropertyStats(repos, makeAuth("owner-1"), p.id)).property).toEqual({ name: "Shanti Residency PG", slug });
+
+    // The room's id, and the name rooms used to be given, lead to the property's name.
+    await repos.docs("listingSlugs").set("shanti-residency-pg-room-103-koramangala-bengaluru", { propertyId: p.id, createdAt: 1 });
+    for (const link of [p.id, "shanti-residency-pg-room-103-koramangala-bengaluru"]) expect(await resolveListing(repos, link)).toMatchObject({ id: p.id, slug, option: null });
+    // A listing that isn't one of its rooms can't be opened under its name.
+    const { p: solo } = await listing("Solo PG");
+    expect(await resolveListing(repos, slug, solo.id)).toMatchObject({ id: p.id, option: null });
 
     await repos.docs("buildings").merge("b1", { name: "New Name PG" });
     expect((await propertyLinks(repos, makeAuth("owner-1"))).slugs.b1).toBe(slug);
@@ -129,15 +136,15 @@ describe("a property's link name", () => {
     const first = (await propertyLinks(repos, makeAuth("owner-1"))).slugs.b2;
     const second = (await buildingSlugs(repos, [twin])).get("b3");
     expect(second).toBe(`${first}-2`);
-    // Nothing put online yet: there is no page.
+    // The building is gone: there is no page.
     expect(await resolveListing(repos, second!)).toBeNull();
     const { p } = await listing("Mine PG");
-    await repos.docs("units").set("theirs", { ownerId: "owner-2", buildingId: "b3", type: "PG", number: "1", listingId: p.id });
+    await repos.docs("units").set("theirs", { ownerId: "owner-2", buildingId: "b3", type: "PG_HOSTEL", number: "1", listingId: p.id });
     expect(await resolveListing(repos, second!)).toBeNull();
     // Nor a room its own owner hung on somebody else's building; only when all three agree.
     await repos.docs("buildings").set("b3", building("b3", "owner-2", "Twin PG"));
     await repos.docs("units").merge("theirs", { ownerId: "owner-1" });
-    expect(await resolveListing(repos, second!)).toBeNull();
+    expect(await resolveListing(repos, second!)).toMatchObject({ id: null, whole: { rooms: [] } });
     await repos.docs("buildings").merge("b3", { ownerId: "owner-1" });
     expect(await resolveListing(repos, second!)).toMatchObject({ id: p.id });
   });
