@@ -23,7 +23,7 @@ export function stickerPages(codes: { code: string; url: string }[], fontFamily:
         `<rect x="${x}" y="${y}" width="${CELL_W}" height="${CELL_H}" fill="none" stroke="${MUTED}" stroke-width="0.2" stroke-dasharray="1.6 1.2"/>`,
         mark(mid - nameW / 2, y + 3.5, 5),
         text(mid - nameW / 2 + markWidth(5) + 1.4, y + 7.6, "EasyStay", 4.2, 800, INK),
-        qr(url, mid - QR_SIZE / 2, y + 11.5, QR_SIZE, "Q", true),
+        qr(url, mid - QR_SIZE / 2, y + 11.5, QR_SIZE, "Q"),
         text(mid, y + 58.8, "Scan to see rooms & rent", 3.9, 800, BRAND_DARK, center),
         text(mid, y + 64.4, code, 3.6, 600, MUTED, `${center} letter-spacing="0.4"`),
       ].join("");

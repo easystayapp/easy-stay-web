@@ -215,8 +215,14 @@ export interface Query {
   where?: Where[];
   orderBy?: [field: string, dir: "asc" | "desc"];
   limit?: number;
-  /** Cursor: the `orderBy` field value of the last row of the previous page. */
+  /** Cursor: the `orderBy` field value of the last row of the previous page. Rows sharing that value are skipped. */
   after?: unknown;
+  /**
+   * Walk every match in document id order, instead of `orderBy`/`after`: null for the first page,
+   * then the last row's id. Ids are unique, so no row is skipped or read twice, and with only
+   * `==` filters it needs no composite index.
+   */
+  afterId?: string | null;
 }
 
 /** Atomic numeric increment, usable as a value in `merge`/batch ops. */

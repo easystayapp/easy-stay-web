@@ -181,38 +181,26 @@ export const text = (x: number, y: number, s: string, size: number, weight: numb
   `<text x="${n(x)}" y="${n(y)}" font-size="${n(size)}" font-weight="${weight}" fill="${fill}"${extra}>${esc(s)}</text>`;
 
 /** A QR code `size` mm square, as one path of row runs (so no seams between modules). */
-export function qr(data: string, x: number, y: number, size: number, level: "M" | "Q", hole: boolean) {
+export function qr(data: string, x: number, y: number, size: number, level: "M" | "Q") {
   const q = qrcode(0, level);
   q.addData(data);
   q.make();
   const count = q.getModuleCount();
   const cell = size / count;
-  // The middle modules under the mark: level Q survives a quarter of them missing.
-  const holeSize = hole ? Math.ceil(count * 0.2) | 1 : 0;
-  const h0 = (count - holeSize) / 2;
-  const inHole = (r: number, c: number) => hole && r >= h0 && r < h0 + holeSize && c >= h0 && c < h0 + holeSize;
   let d = "";
   for (let r = 0; r < count; r++) {
     let c = 0;
     while (c < count) {
-      if (!q.isDark(r, c) || inHole(r, c)) {
+      if (!q.isDark(r, c)) {
         c++;
         continue;
       }
       const start = c;
-      while (c < count && q.isDark(r, c) && !inHole(r, c)) c++;
+      while (c < count && q.isDark(r, c)) c++;
       d += `M${start} ${r}h${c - start}v1h${start - c}z`;
     }
   }
-  let out = `<path transform="translate(${n(x)} ${n(y)}) scale(${n(cell)})" d="${d}" fill="${INK}" shape-rendering="crispEdges"/>`;
-  if (hole) {
-    const hs = holeSize * cell;
-    const hx = x + h0 * cell;
-    const hy = y + h0 * cell;
-    const mh = hs * 0.72;
-    out += mark(hx + (hs - markWidth(mh)) / 2, hy + (hs - mh) / 2, mh);
-  }
-  return out;
+  return `<path transform="translate(${n(x)} ${n(y)}) scale(${n(cell)})" d="${d}" fill="${INK}" shape-rendering="crispEdges"/>`;
 }
 
 /** The poster as a standalone SVG document. `fontCss` (optional @font-face rules) travels inside it. */
@@ -305,7 +293,7 @@ export function posterSvg(p: PosterSpec, m: Measure, fontFamily: string, fontCss
   const blockH = qSize + 2 * qPad;
   const blockY = Math.max(top, bottom - blockH);
   parts.push(`<rect x="${n(M + 0.3)}" y="${n(blockY)}" width="${n(W - 0.6)}" height="${n(blockH)}" rx="5" fill="#ffffff" stroke="${INK}" stroke-width="0.6"/>`);
-  parts.push(qr(p.url, M + qPad, blockY + qPad, qSize, "Q", true));
+  parts.push(qr(p.url, M + qPad, blockY + qPad, qSize, "Q"));
   const tx = M + qPad + qSize + 8;
   const tw = M + W - qPad - tx;
   // Broken after the comma when both halves fit, rather than wherever the width runs out.
@@ -351,7 +339,7 @@ export function posterSvg(p: PosterSpec, m: Measure, fontFamily: string, fontCss
       const x0 = M + i * tw0;
       if (i > 0) parts.push(`<line x1="${n(x0)}" y1="${n(ty0)}" x2="${n(x0)}" y2="${PAGE_H - M}" ${dash}/>`);
       const qs = Math.min(tw0 - 6, 19);
-      parts.push(qr(p.url, x0 + (tw0 - qs) / 2, ty0 + 3.5, qs, "M", false));
+      parts.push(qr(p.url, x0 + (tw0 - qs) / 2, ty0 + 3.5, qs, "M"));
       const mid = ` text-anchor="middle"`;
       parts.push(text(x0 + tw0 / 2, ty0 + 3.5 + qs + 4.6, slipName, 2.6, 700, INK, mid));
       parts.push(text(x0 + tw0 / 2, ty0 + 3.5 + qs + 8.4, slipLine, 2.6, 600, MUTED, mid));
@@ -367,3 +355,96 @@ ${parts.join("\n")}
 }
 
 export const POSTER_SIZE_MM = { width: PAGE_W, height: PAGE_H };
+
+/* ------------------------------------------------------------------- banner */
+
+export interface BannerSpec {
+  headline: string;
+  title: string;
+  /** "Koramangala, Bengaluru". */
+  place: string;
+  chips: PosterChip[];
+  /** What the QR code holds, also printed under it: the property's QR link. */
+  url: string;
+  /** Printed as typed; empty prints none. */
+  phone: string;
+}
+
+/** Drawn at 600 × 300 units: twice as wide as it is tall, the shape print shops call 6 × 3 ft. */
+const BW = 600;
+const BH = 300;
+export const BANNER_SIZE_MM = { width: BW, height: BH };
+/** The size it is printed at: 6 × 3 ft. */
+export const BANNER_PRINT_MM = { width: 1828.8, height: 914.4 };
+
+/** The property's banner as a standalone SVG: what's on offer on the left, a large QR code on the right. */
+export function bannerSvg(p: BannerSpec, m: Measure, fontFamily: string, fontCss = ""): string {
+  const parts: string[] = [];
+  const pad = 26;
+  const split = 372;
+  const inner = split - 2 * pad;
+
+  parts.push(`<clipPath id="es-banner"><rect width="${split}" height="${BH}"/></clipPath>`);
+  parts.push(`<rect width="${split}" height="${BH}" fill="${BRAND}"/>`);
+  parts.push(`<g clip-path="url(#es-banner)" opacity="0.1">${mark(split - 215, 82, 250, "#ffffff")}</g>`);
+  parts.push(mark(pad, 24, 20, "#ffffff"));
+  parts.push(text(pad + markWidth(20) + 5, 39.6, "EasyStay", 15.5, 800, "#ffffff"));
+
+  // The phone number sits on the bottom edge; the words above it take the room that is left.
+  const phone = p.phone.trim();
+  const bottom = phone ? 234 : BH - pad;
+  const head = fit(m, p.headline || "Rooms available", 800, phone ? 40 : 54, 28, inner, 2);
+  let y = 66 + head.size * 0.76;
+  for (const line of head.lines) {
+    parts.push(text(pad, y, line, head.size, 800, "#ffffff", ' letter-spacing="-0.8"'));
+    y += head.size * 1.04;
+  }
+  y += -head.size * 1.04 + 18;
+  const title = fit(m, p.title, 800, 25, 16, inner, head.lines.length > 1 ? 1 : 2);
+  y += title.size * 0.76;
+  for (const line of title.lines) {
+    parts.push(text(pad, y, line, title.size, 800, "#ffffff"));
+    y += title.size * 1.14;
+  }
+  y -= title.size * 1.14;
+  if (p.place) {
+    y += 19;
+    parts.push(text(pad, y, clip(m, p.place, 600, 14, inner), 14, 600, "#ffffff"));
+  }
+  const chipH = 22;
+  let cx = pad;
+  let cy = y + 13;
+  for (const c of p.chips) {
+    const cw = 8 + 12 + 5 + m(c.label, 700, 10.5) + 9;
+    if (cx > pad && cx + cw > pad + inner) {
+      cx = pad;
+      cy += chipH + 6;
+    }
+    if (cy + chipH > bottom) break;
+    parts.push(`<rect x="${n(cx)}" y="${n(cy)}" width="${n(cw)}" height="${chipH}" rx="${chipH / 2}" fill="#ffffff"/>`);
+    parts.push(icon(c.icon, cx + 8, cy + 5, 12, BRAND_DARK, 2.2));
+    parts.push(text(cx + 25, cy + 14.8, c.label, 10.5, 700, BRAND_DARK));
+    cx += cw + 6;
+  }
+  if (phone) {
+    const ps = Math.min(34, (inner - 36) / Math.max(1, m(phone, 800, 1)));
+    parts.push(icon("phone", pad, 243, 27, "#ffffff", 2.2));
+    parts.push(text(pad + 36, 256.5 + ps * 0.36, phone, ps, 800, "#ffffff"));
+  }
+
+  // The QR code, large on plain white so it scans from a few steps away.
+  const mid = (split + BW) / 2;
+  const size = 184;
+  const center = ' text-anchor="middle"';
+  parts.push(qr(p.url, mid - size / 2, 24, size, "Q"));
+  parts.push(text(mid, 236, "Scan to see rooms & rent", 14.6, 800, BRAND_DARK, center));
+  const link = fit(m, p.url.replace(/^https?:\/\//, ""), 600, 9.5, 6, BW - split - 24, 1);
+  parts.push(text(mid, 254, link.lines[0] ?? "", link.size, 600, INK, center));
+  parts.push(text(mid, 275, "Straight from the owner. No brokerage.", 9.5, 600, MUTED, center));
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="es-poster" width="${BW}mm" height="${BH}mm" viewBox="0 0 ${BW} ${BH}" role="img" aria-label="${esc(`Banner: ${p.headline}, ${p.title}`)}">
+<defs><style>${fontCss}.es-poster text{font-family:${fontFamily}}</style></defs>
+<rect width="${BW}" height="${BH}" fill="#ffffff"/>
+${parts.join("\n")}
+</svg>`;
+}

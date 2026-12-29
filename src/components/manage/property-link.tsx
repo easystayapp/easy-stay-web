@@ -5,9 +5,11 @@ import { useCallback } from "react";
 import { CardHead } from "@/components/admin/ui";
 import { useLoaded } from "@/components/manage/account";
 import { AssignedQr } from "@/components/manage/assigned-qr";
+import { buildingBanner } from "@/components/manage/banner-dialog";
 import { useManage } from "@/components/manage/manage-context";
 import { CopyLinkButton, WebsiteLinkCard } from "@/components/manage/website-link";
 import { api } from "@/lib/client/api";
+import type { Building } from "@/lib/manage/models";
 import type { BuildingView } from "@/lib/manage/views";
 
 /** The listing a property's link opens: its page shows the property with every room. */
@@ -41,8 +43,8 @@ export function PropertyLinkButtons({ link, size = "xs" }: { link: PropertyLink 
 }
 
 /** The property's assigned QR code, large, then its website link and how to put that on Google Maps. */
-export function PropertyLinkCard({ buildingId, link }: { buildingId: string; link: PropertyLink | null }) {
-  const qr = <AssignedQr kind="building" id={buildingId} />;
+export function PropertyLinkCard({ building, link }: { building: Building; link: PropertyLink | null }) {
+  const qr = <AssignedQr kind="building" id={building.id} banner={buildingBanner(building, link !== null)} />;
   if (link) return <WebsiteLinkCard l={link} title="QR code & website link" className="mb-4">{qr}</WebsiteLinkCard>;
   return (
     <section className="admin-card mb-4 rounded-2xl">

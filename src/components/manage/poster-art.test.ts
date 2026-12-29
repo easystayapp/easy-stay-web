@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type PosterListing, type PosterSpec, posterChips, posterHeadlines, posterSvg } from "./poster-art";
+import { type PosterListing, type PosterSpec, posterChips, bannerSvg, posterHeadlines, posterSvg } from "./poster-art";
 import { imagePdf } from "./poster-export";
 
 /** A rough stand-in for the font: every character 0.55 em wide. */
@@ -75,6 +75,26 @@ describe("posterSvg", () => {
     const count = (s: string) => (s.match(/shape-rendering="crispEdges"/g) ?? []).length;
     expect(count(posterSvg(spec(), measure, "Arial"))).toBe(1);
     expect(count(posterSvg(spec({ tabs: true }), measure, "Arial"))).toBe(8);
+  });
+});
+
+describe("bannerSvg", () => {
+  const banner = (over = {}) => bannerSvg({ headline: "Rooms available", title: pg.title, place: "Koramangala, Bengaluru", chips: posterChips(pg), url: "https://easystay.in/qr/abcdefghjk", phone: "", ...over }, measure, "Arial");
+
+  it("is a 2:1 SVG with one QR code, its link to type, and the property's text", () => {
+    const svg = banner();
+    expect(svg).toContain('viewBox="0 0 600 300"');
+    expect(svg.match(/shape-rendering="crispEdges"/g)).toHaveLength(1);
+    for (const s of ["easystay.in/qr/abcdefghjk", "Rooms available", pg.title, "Koramangala, Bengaluru", "Women only"]) expect(svg).toContain(s);
+  });
+
+  it("prints a phone number only when given, and escapes what was typed", () => {
+    expect(banner()).not.toContain("M13.832 16.568");
+    const svg = banner({ phone: "98765 <b>", headline: "<script>" });
+    // The number leaves room for what the property offers.
+    expect(banner({ phone: "98765 43210" })).toContain("Women only");
+    expect(svg).toContain("98765 &lt;b&gt;");
+    expect(svg).not.toContain("<script>");
   });
 });
 

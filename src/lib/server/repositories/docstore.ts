@@ -2,7 +2,7 @@
  * Generic DocStore adapters (in-memory and Firestore) for the transactional
  * layer. Kept in one small file so a new database only needs this port.
  */
-import { FieldValue, type Firestore } from "firebase-admin/firestore";
+import { FieldPath, FieldValue, type Firestore } from "firebase-admin/firestore";
 import type { BatchOp, DocStore, Increment, Query, Where } from "./types";
 
 const isInc = (v: unknown): v is Increment => typeof v === "object" && v !== null && "__inc" in v;
@@ -42,7 +42,7 @@ function matches(doc: Record<string, unknown>, [f, op, v]: Where): boolean {
 
 export function memoryDocStore<T extends { id: string }>(path: string): DocStore<T> {
   const t = table(path);
-  const out = (id: string) => (t.has(id) ? ({ id, ...clone(t.get(id)!) } as unknown as T) : null);
+  const out = (id: string) => (t.has(id) ? ({ ...clone(t.get(id)!), id } as unknown as T) : null);
   return {
     async get(id) { return out(id); },
     async getMany(ids) { return ids.map(out).filter((x): x is T => !!x); },
@@ -59,9 +59,13 @@ export function memoryDocStore<T extends { id: string }>(path: string): DocStore
     },
     async delete(id) { t.delete(id); },
     async query(q: Query) {
-      let rows = [...t.entries()].map(([id, d]) => ({ id, ...d }) as Record<string, unknown>);
+      let rows = [...t.entries()].map(([id, d]) => ({ ...d, id }) as Record<string, unknown>);
       for (const w of q.where ?? []) rows = rows.filter((r) => matches(r, w));
-      if (q.orderBy) {
+      if (q.afterId !== undefined) {
+        const last = q.afterId;
+        if (last !== null) rows = rows.filter((r) => String(r.id) > last);
+        rows.sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1));
+      } else if (q.orderBy) {
         const [f, dir] = q.orderBy;
         const sign = dir === "asc" ? 1 : -1;
         const key = (r: Record<string, unknown>) => at(r, f) as number;
@@ -101,7 +105,8 @@ const fsPatch = (p: Record<string, unknown>) => Object.fromEntries(Object.entrie
 
 export function firestoreDocStore<T extends { id: string }>(fs: Firestore, path: string): DocStore<T> {
   const col = fs.collection(path);
-  const row = (s: FirebaseFirestore.DocumentSnapshot) => ({ id: s.id, ...s.data() }) as unknown as T;
+  // The document's own id last: a stored field called `id` must not stand in for it.
+  const row = (s: FirebaseFirestore.DocumentSnapshot) => ({ ...s.data(), id: s.id }) as unknown as T;
   return {
     async get(id) {
       const s = await col.doc(id).get();
@@ -126,7 +131,10 @@ export function firestoreDocStore<T extends { id: string }>(fs: Firestore, path:
     async query(q) {
       let ref: FirebaseFirestore.Query = col;
       for (const [f, op, v] of q.where ?? []) ref = ref.where(f, op === "in" ? "in" : op, v);
-      if (q.orderBy) {
+      if (q.afterId !== undefined) {
+        ref = ref.orderBy(FieldPath.documentId());
+        if (q.afterId !== null) ref = ref.startAfter(q.afterId);
+      } else if (q.orderBy) {
         ref = ref.orderBy(q.orderBy[0], q.orderBy[1]);
         if (q.after !== undefined) ref = ref.startAfter(q.after);
       }

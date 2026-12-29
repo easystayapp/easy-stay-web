@@ -95,3 +95,29 @@ test("only your own, well-formed notification ids are marked read", async () => 
   expect(await repos.docs<Raw>("notifications").get("n1_1_abc")).toMatchObject({ read: true });
   expect(await repos.docs<Raw>("notifications").get("n2_1_abc")).toMatchObject({ read: false });
 });
+
+test("deleting an account clears the name from every review and visit, however many there are", async () => {
+  seed({ users: [makeUser("e4")] });
+  for (let i = 0; i < 1250; i++) {
+    await put("reviews", `r_x${i}_e4`, { propertyId: `x${i}`, userId: "e4", reviewerName: "Asha Rao" });
+    await put("visits", `x${i}_e4`, { propertyId: `x${i}`, ownerId: "o9", seekerUid: "e4", seekerName: "Asha Rao", seekerPhone: "9876543210" });
+  }
+  await deleteMyAccount(repos, makeAuth("e4"), { confirm: "DELETE" });
+  expect(await count("reviews", "reviewerName", "Deleted user")).toBe(1250);
+  expect(await count("visits", "seekerName", "Deleted user")).toBe(1250);
+  expect(await count("visits", "seekerPhone", "")).toBe(1250);
+});
+
+test("deleting an account clears the name from every thread, also when more than a page share one time or have none", async () => {
+  seed({ users: [makeUser("e5", true)] });
+  for (let i = 0; i < 950; i++) {
+    await put("enquiries", `a${i}_e5`, { seekerId: "e5", ownerId: "o9", seekerName: "Asha", ownerName: "Owner", status: "open", lastMessageAt: 7000 });
+    await put("enquiries", `b${i}_s`, { seekerId: "s1", ownerId: "e5", seekerName: "Seeker", ownerName: "Asha", status: "open", lastMessageAt: 7000 });
+  }
+  await put("enquiries", "older_e5", { seekerId: "e5", ownerId: "o9", seekerName: "Asha", ownerName: "Owner", status: "open", lastMessageAt: 1 });
+  await put("enquiries", "untimed_e5", { seekerId: "e5", ownerId: "o9", seekerName: "Asha", ownerName: "Owner", status: "open" });
+  await deleteMyAccount(repos, makeAuth("e5"), { confirm: "DELETE" });
+  expect(await count("enquiries", "seekerName", "Deleted user")).toBe(952);
+  expect(await count("enquiries", "ownerName", "Deleted user")).toBe(950);
+  expect(await count("enquiries", "status", "open")).toBe(0);
+});

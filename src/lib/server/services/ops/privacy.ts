@@ -10,7 +10,7 @@ import { getAdminApp } from "../../firebase-admin";
 import { deleteMedia } from "../media";
 import { accessFacts } from "./access";
 import { audit, deleteMeta, getMeta, patchMeta, type AuditInput } from "./guard";
-import { chunked, docId, planOf, usersRaw, without, type Raw } from "./team-shared";
+import { docId, planOf, usersRaw, without, type Raw } from "./team-shared";
 import { docPrefix } from "./verification";
 
 export async function getConsents(repos: Repositories, auth: AuthUser) {
@@ -105,14 +105,21 @@ export async function signInLeft(uid: string): Promise<boolean> {
   );
 }
 
-/** Every document of `path` matching `where`, read and handed over a batch at a time until none is left to read. */
-async function eachBatch(repos: Repositories, path: string, where: Where[], work: (rows: Raw[]) => BatchOp[], { removes }: { removes: boolean }) {
-  // Rows that stay after the write (a rename) are read once: 500 is far past what one person has.
-  // Rows that are deleted leave the query, so it is simply asked again until it comes back empty.
+/** The most documents one page reads, and one batch writes (Firestore takes 500 writes at most). */
+const PAGE = 400;
+
+/**
+ * One write for every document of `path` matching `where`, a page at a time until none is left.
+ * Paged by document id, so it doesn't matter whether the write takes a row out of the query
+ * (a delete) or leaves it in (a rename), or how many rows share a time.
+ */
+async function eachDoc(repos: Repositories, path: string, where: Where[], write: (id: string) => BatchOp) {
+  let afterId: string | null = null;
   for (;;) {
-    const rows = await repos.docs<Raw>(path).query({ where, limit: removes ? 400 : 500 });
-    for (const part of chunked(work(rows))) await repos.batch(part);
-    if (!removes || rows.length < 400) return;
+    const rows: Raw[] = await repos.docs<Raw>(path).query({ where, afterId, limit: PAGE });
+    if (rows.length) await repos.batch(rows.map((r) => write(r.id)));
+    if (rows.length < PAGE) return;
+    afterId = rows[rows.length - 1].id;
   }
 }
 
@@ -128,25 +135,14 @@ export async function eraseAccount(repos: Repositories, uid: string, entry: Audi
     await deleteMedia(p.photos.map((x) => x.path));
   }
 
-  // Chats: the other side keeps theirs, without this person's name. Paged by the inbox's own
-  // order (the index it already has), since renamed threads stay in the query.
-  const enq = repos.docs<Enquiry>(PATHS.enquiries);
-  for (const [side, name] of [["seekerId", "seekerName"], ["ownerId", "ownerName"]] as const) {
-    let after: number | undefined;
-    for (;;) {
-      const page = await enq.query({ where: [[side, "==", uid]], orderBy: ["lastMessageAt", "desc"], limit: 400, after });
-      if (!page.length) break;
-      await repos.batch(page.map((t) => ({ op: "merge" as const, path: PATHS.enquiries, id: t.id, data: { status: "closed", [name]: GONE } })));
-      if (page.length < 400) break;
-      const [first, last] = [page[0].lastMessageAt, page[page.length - 1].lastMessageAt];
-      // Threads sharing the last one's time would be skipped by starting after it, so the next page starts on it again.
-      after = first === last ? last : last + 1;
-    }
-  }
-  await eachBatch(repos, PATHS.notifications, [["userId", "==", uid]], (rows) => rows.map((n) => ({ op: "delete", path: PATHS.notifications, id: n.id })), { removes: true });
+  const rename = (path: string, data: Record<string, unknown>) => (id: string): BatchOp => ({ op: "merge", path, id, data });
+  // Chats: the other side keeps theirs, without this person's name.
+  await eachDoc(repos, PATHS.enquiries, [["seekerId", "==", uid]], rename(PATHS.enquiries, { status: "closed", seekerName: GONE }));
+  await eachDoc(repos, PATHS.enquiries, [["ownerId", "==", uid]], rename(PATHS.enquiries, { status: "closed", ownerName: GONE }));
+  await eachDoc(repos, PATHS.notifications, [["userId", "==", uid]], (id) => ({ op: "delete", path: PATHS.notifications, id }));
   // What they wrote for others to read stays, under no name: reviews, and visits they asked for (with their number).
-  await eachBatch(repos, COLLECTIONS.reviews, [["userId", "==", uid]], (rows) => rows.map((r) => ({ op: "merge", path: COLLECTIONS.reviews, id: r.id, data: { reviewerName: GONE } })), { removes: false });
-  await eachBatch(repos, "visits", [["seekerUid", "==", uid]], (rows) => rows.map((v) => ({ op: "merge", path: "visits", id: v.id, data: { seekerName: GONE, seekerPhone: "" } })), { removes: false });
+  await eachDoc(repos, COLLECTIONS.reviews, [["userId", "==", uid]], rename(COLLECTIONS.reviews, { reviewerName: GONE }));
+  await eachDoc(repos, "visits", [["seekerUid", "==", uid]], rename("visits", { seekerName: GONE, seekerPhone: "" }));
   await repos.docs("planRequests").delete(uid);
 
   // Remove the owner's KYC / NOC files and review records.

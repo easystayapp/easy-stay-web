@@ -177,13 +177,13 @@ export async function downloadPng(svg: string, size: { width: number; height: nu
 }
 
 /**
- * A one-page A4 PDF holding the poster as a 240 dpi JPEG: written by hand (a PDF that only shows
+ * A one-page PDF (`page` sized, or as drawn) holding the poster as a 240 dpi JPEG: written by hand (a PDF that only shows
  * one image is a few objects), so no PDF library ships to the browser for it.
  */
-export async function downloadPdf(svg: string, size: { width: number; height: number }, filename: string) {
+export async function downloadPdf(svg: string, size: { width: number; height: number }, filename: string, page = size) {
   const canvas = await rasterize(svg, 240 / 25.4, size.width, size.height);
   const jpeg = new Uint8Array(await (await toBlob(canvas, "image/jpeg", 0.92)).arrayBuffer());
-  save(imagePdf(jpeg, canvas.width, canvas.height, (size.width * 72) / 25.4, (size.height * 72) / 25.4), filename);
+  save(imagePdf(jpeg, canvas.width, canvas.height, (page.width * 72) / 25.4, (page.height * 72) / 25.4), filename);
 }
 
 /** A PDF of one page `wPt` × `hPt` points, filled by one JPEG of `wPx` × `hPx` pixels. */
