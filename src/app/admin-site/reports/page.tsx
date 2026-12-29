@@ -70,7 +70,7 @@ export default function Reports() {
   return (
     <>
       <PageHeader title="Reported listings" description="Listings people reported. Owners never see who reported them." />
-      {error && <ErrorCallout>Couldn’t load reports: {error}</ErrorCallout>}
+      {error && <ErrorCallout onRetry={() => void reload()}>Couldn’t load reports: {error}</ErrorCallout>}
       {loading && !data ? (
         <ListSkeleton />
       ) : data?.items.length === 0 ? (

@@ -7,7 +7,7 @@ import { CornerDownLeft, LogOut, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { firebaseAuth } from "@/lib/client/firebase";
-import { SECTIONS, lookupActions } from "./nav";
+import { SECTIONS, lookupActions, lookupValue, paletteScore } from "./nav";
 import { useQueueBadges } from "./queue-counts";
 
 const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -68,7 +68,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             loop
             label="Search the admin"
             // Look-ups are built from what was typed, so they always match; pages use cmdk's fuzzy score.
-            filter={(value, search, keywords) => (value.startsWith("lookup ") ? 1 : defaultFilter(value, search, keywords))}
+            filter={(value, search, keywords) => paletteScore(value, () => defaultFilter(value, search, keywords))}
           >
             <div className="flex items-center gap-3 border-b border-ink/[0.07] px-4">
               <Search className="size-4 shrink-0 text-muted-2" aria-hidden />
@@ -96,11 +96,18 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                       )}
                     </CommandPrimitive.Item>
                   ))}
-              {/* After the pages: typing “faq” or “payments” should open that page on Enter, not a user search. */}
+                </CommandPrimitive.Group>
+              ))}
+              {/*
+                After the pages: typing “faq” or “payments” should open that page on Enter, not a user search.
+                A group of its own, beside the sections and not inside one: cmdk hides a group when none of
+                its own rows match, and an email or an id matches no page. No forceMount: cmdk stops counting
+                a force-mounted row, so “Nothing matches” would show above it.
+              */}
               {lookups.length > 0 && (
                 <CommandPrimitive.Group heading="Look up" className={groupClass}>
                   {lookups.map((l) => (
-                    <CommandPrimitive.Item key={l.href} value={`lookup ${l.href}`} onSelect={() => go(l.href)} className={itemClass}>
+                    <CommandPrimitive.Item key={l.href} value={lookupValue(l.href)} onSelect={() => go(l.href)} className={itemClass}>
                       <Search className="size-4 shrink-0 text-muted-2" aria-hidden />
                       <span className="min-w-0 flex-1 truncate">{l.label}</span>
                       <CornerDownLeft className="size-3.5 shrink-0 text-muted-2" aria-hidden />
@@ -108,8 +115,6 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                   ))}
                 </CommandPrimitive.Group>
               )}
-                </CommandPrimitive.Group>
-              ))}
               <CommandPrimitive.Group heading="Account" className={groupClass}>
                 <CommandPrimitive.Item value="Sign out" onSelect={() => { onOpenChange(false); void signOut(firebaseAuth()); }} className={itemClass}>
                   <LogOut className="size-4 shrink-0 text-muted-2" aria-hidden />

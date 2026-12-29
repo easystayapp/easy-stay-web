@@ -400,7 +400,7 @@ function ReadingDialog({ stay, repo, month, onClose }: { stay: MyStay; repo: Sta
             {r.photo && (
               <a href={r.photo} target="_blank" rel="noreferrer" className="mt-1 block overflow-hidden rounded-[14px] border border-line">
                 {/* eslint-disable-next-line @next/next/no-img-element -- a remote photo from the owner's upload folder */}
-                <img src={r.photo} alt="Photo of the meter" className="max-h-64 w-full object-cover" />
+                <img src={r.photo} alt="Photo of the meter" loading="lazy" decoding="async" className="max-h-64 w-full object-cover" />
               </a>
             )}
           </>

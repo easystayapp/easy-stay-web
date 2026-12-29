@@ -19,7 +19,6 @@ import {
   type TenantInput,
   isActive,
   lastTenDigits,
-  mobileDigits,
   moveOutDay,
   spaceTitle,
   tenantInputValid,
@@ -29,7 +28,7 @@ import type { UnitView } from "@/lib/manage/views";
 import { DialogActions, useFormCheck } from "./dialog-form";
 import { useManage, useManageAction } from "./manage-context";
 import { InviteBody } from "./tenant-extras";
-import { END_REASON_LABEL, Problem, RupeeField, dateIN, fromDateInput, ordinal, rupees, toDateInput } from "./ui";
+import { END_REASON_LABEL, PhoneField, Problem, RupeeField, dateIN, fromDateInput, ordinal, rupees, toDateInput } from "./ui";
 import { DatePicker } from "@/components/ui/date-picker";
 
 const EARLIEST_MOVE_IN = "1990-01-01";
@@ -124,10 +123,8 @@ export function TenantDialog({ view, bedKey, tenancy, onClose }: { view: UnitVie
             <Problem>{errors.name}</Problem>
           </Field>
           <Field label="Mobile number">
-            <span className="relative block">
-              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm font-semibold text-muted-2" aria-hidden>+91</span>
-              <input className={`${field} pl-11 tabular-nums`} type="tel" inputMode="numeric" autoComplete="off" placeholder="10 digits" value={f.phone} onChange={(e) => set({ phone: mobileDigits(e.target.value) })} aria-invalid={!!errors.phone || undefined} />
-            </span>
+            {/* The tenant's number, not the owner's: the browser shouldn't offer the one it knows. */}
+            <PhoneField value={f.phone} onChange={(phone) => set({ phone })} invalid={!!errors.phone} autoComplete="off" />
             <Problem>{errors.phone}</Problem>
           </Field>
         </div>

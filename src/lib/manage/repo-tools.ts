@@ -5,7 +5,7 @@
  * use cases in front of them. Like repo.ts it takes the Firestore instance, so the same code runs
  * in the browser and against the emulator with the real rules.
  */
-import { type Unsubscribe, collection, deleteDoc, deleteField, doc, getDoc, onSnapshot, query, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
+import { type Unsubscribe, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, onSnapshot, query, runTransaction, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
 import {
   type AwayPeriod,
   type BoardNotice,
@@ -29,7 +29,7 @@ import {
   visitIsOpen,
   waitlistFromFirestore,
 } from "./community";
-import { COLLECTIONS, type Doc } from "./mappers";
+import { COLLECTIONS, type Doc, str } from "./mappers";
 import { type Building, ManageError, type Tenancy } from "./models";
 import { entitlementFromUser } from "./plans";
 import {
@@ -55,6 +55,7 @@ import {
   meterProblem,
   meterReadingFromFirestore,
   meterReadingToFirestore,
+  nextServiceAt,
   parseRate,
   salaryExpenseId,
   salaryPayment,
@@ -67,13 +68,12 @@ import {
   tenantDocToFirestore,
   tenantsDuring,
 } from "./premium";
-import { type ManageRepoDeps, type Scope, WorkerError, mergeLive, network } from "./repo";
+import { type ManageRepoDeps, RENT_WRITE, type Scope, WorkerError, mergeLive, network, sent } from "./repo";
 
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** "Dec 2026" for "202612". */
 const monthName = (m: string) => `${MONTH_NAMES[parseInt(m.slice(4), 10) - 1]} ${m.slice(0, 4)}`;
 const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-const refused = (e: unknown) => typeof e === "object" && e !== null && (e as { code?: unknown }).code === "permission-denied";
 
 export type ToolsRepo = ReturnType<typeof createToolsRepo>;
 
@@ -136,46 +136,55 @@ export function createToolsRepo({ db, uid, now, event, call }: ManageRepoDeps) {
     );
   }
 
-  /** Every write names who made it and what it was, so the Worker knows whom to tell. */
-  async function replyToComplaint(c: Complaint, text: string): Promise<void> {
+  /**
+   * Every write names who made it and what it was, so the Worker knows whom to tell. `id` (from
+   * `newId()`, kept by the form for as long as it shows this reply) makes sending the same reply
+   * again the same message, not a second one.
+   */
+  async function replyToComplaint(c: Complaint, text: string, id?: string): Promise<void> {
     const who = me();
     const body = text.trim();
     if (!replyValid(body)) throw new ManageError("invalid", "Write a reply of up to 1,000 characters.");
     const at = now();
+    const messages = collection(db, COLLECTIONS.complaints, c.id, "messages");
     const batch = writeBatch(db);
-    batch.set(doc(collection(db, COLLECTIONS.complaints, c.id, "messages")), { by: who, fromOwner: true, text: body, at });
+    batch.set(id ? doc(messages, id) : doc(messages), { by: who, fromOwner: true, text: body, at });
     batch.update(ref("complaints", c.id), { updatedAt: at, lastBy: "OWNER", lastEvent: "REPLY" });
-    await network(batch.commit());
-    event({ type: "complaint", id: c.id });
+    await sent(batch.commit().then(() => event({ type: "complaint", id: c.id })));
   }
 
   async function setComplaintStatus(c: Complaint, status: ComplaintStatus): Promise<void> {
     me();
     if (status === c.status) return;
     const at = now();
-    await network(updateDoc(ref("complaints", c.id), { status, updatedAt: at, resolvedAt: status === "RESOLVED" ? at : null, lastBy: "OWNER", lastEvent: "STATUS" }));
-    event({ type: "complaint", id: c.id });
+    await sent(
+      updateDoc(ref("complaints", c.id), { status, updatedAt: at, resolvedAt: status === "RESOLVED" ? at : null, lastBy: "OWNER", lastEvent: "STATUS" }).then(() => event({ type: "complaint", id: c.id })),
+    );
   }
 
   // ───────────── Notice board ─────────────
 
   const observeBoard = (scope: Scope, onData: (all: BoardNotice[]) => void, onError: (e: Error) => void) => watchScope("notices", scope, boardNoticeFromFirestore, onData, onError);
 
-  /** Shown to the building's tenants until the end of `until` (from today up to 60 days ahead). */
-  async function postNotice(b: Pick<Building, "id" | "ownerId">, text: string, pinned: boolean, until: Date): Promise<BoardNotice> {
+  /**
+   * Shown to the building's tenants until the end of `until` (from today up to 60 days ahead).
+   * `id` (from `newId()`, kept by the form while it shows this notice) makes posting it again the
+   * same notice, not a second one.
+   */
+  async function postNotice(b: Pick<Building, "id" | "ownerId">, text: string, pinned: boolean, until: Date, id?: string): Promise<BoardNotice> {
     me();
     const body = text.trim();
     const at = now();
     const expiresAt = boardExpiry(until, at);
     if (body === "" || body.length > MAX_BOARD_TEXT || expiresAt === null) throw new ManageError("invalid", "Write the notice (up to 500 characters) and pick a day within the next 60 days.");
-    const notice: BoardNotice = { id: doc(col("notices")).id, ownerId: b.ownerId, buildingId: b.id, text: body, pinned, createdAt: at, expiresAt };
-    await network(setDoc(ref("notices", notice.id), boardNoticeToFirestore(notice)));
-    event({ type: "notice", id: notice.id }); // tells the tenants
+    const notice: BoardNotice = { id: id ?? doc(col("notices")).id, ownerId: b.ownerId, buildingId: b.id, text: body, pinned, createdAt: at, expiresAt };
+    // The tenants are told once it has reached the server.
+    await sent(setDoc(ref("notices", notice.id), boardNoticeToFirestore(notice)).then(() => event({ type: "notice", id: notice.id })));
     return notice;
   }
 
-  const setNoticePinned = (n: BoardNotice, pinned: boolean) => network(updateDoc(ref("notices", n.id), { pinned }));
-  const deleteNotice = (n: BoardNotice) => network(deleteDoc(ref("notices", n.id)));
+  const setNoticePinned = (n: BoardNotice, pinned: boolean) => sent(updateDoc(ref("notices", n.id), { pinned }));
+  const deleteNotice = (n: BoardNotice) => sent(deleteDoc(ref("notices", n.id)));
 
   // ───────────── Visits ─────────────
 
@@ -183,14 +192,10 @@ export function createToolsRepo({ db, uid, now, event, call }: ManageRepoDeps) {
 
   async function answerVisit(v: Visit, change: { status: Visit["status"]; date?: number; slot?: string }): Promise<void> {
     me();
-    try {
-      await network(updateDoc(ref("visits", v.id), { ...change, updatedAt: now(), lastBy: "OWNER" }));
-    } catch (e) {
-      // e.g. the listing went offline or the slot was removed meanwhile.
-      if (refused(e)) throw new ManageError("invalid", "This visit can’t be changed any more.");
-      throw e;
-    }
-    event({ type: "visit", id: v.id }); // tells the seeker
+    // Refused: e.g. the listing went offline or the slot was removed meanwhile. The seeker is told once it is saved.
+    await sent(updateDoc(ref("visits", v.id), { ...change, updatedAt: now(), lastBy: "OWNER" }).then(() => event({ type: "visit", id: v.id })), {
+      denied: "This visit can’t be changed any more.",
+    });
   }
 
   /** Confirms the time the seeker asked for. */
@@ -225,13 +230,16 @@ export function createToolsRepo({ db, uid, now, event, call }: ManageRepoDeps) {
 
   const observeExpenses = (scope: Scope, onData: (all: Expense[]) => void, onError: (e: Error) => void) => watchScope("expenses", scope, expenseFromFirestore, onData, onError);
 
-  /** Adds an expense of `b`, or changes `existing`. */
-  async function saveExpense(b: Building, x: ExpenseInput, existing?: Expense): Promise<Expense> {
+  /**
+   * Adds an expense of `b`, or changes `existing`. `id` (from `newId()`, kept by the form while it
+   * shows this expense) makes saving a new one again the same expense, not a second one.
+   */
+  async function saveExpense(b: Building, x: ExpenseInput, existing?: Expense, id?: string): Promise<Expense> {
     const who = await premium(b);
     const at = now();
     if (!expenseInputValid(x, at) || (existing && existing.buildingId !== b.id)) throw new ManageError("invalid", "Enter an amount and a day that isn’t in the future.");
     const e: Expense = {
-      id: existing?.id ?? newId(),
+      id: existing?.id ?? id ?? newId(),
       ownerId: b.ownerId,
       buildingId: b.id,
       unitId: x.unitId,
@@ -243,12 +251,12 @@ export function createToolsRepo({ db, uid, now, event, call }: ManageRepoDeps) {
       createdAt: existing?.createdAt ?? at,
       updatedBy: who,
     };
-    await network(setDoc(ref("expenses", e.id), expenseToFirestore(e)));
+    await sent(setDoc(ref("expenses", e.id), expenseToFirestore(e)));
     return e;
   }
 
   /** The owner may always delete their own records, also when premium is off. */
-  const deleteExpense = (id: string) => network(deleteDoc(ref("expenses", id)));
+  const deleteExpense = (id: string) => sent(deleteDoc(ref("expenses", id)));
 
   // ───────────── Electricity ─────────────
 
@@ -260,7 +268,7 @@ export function createToolsRepo({ db, uid, now, event, call }: ManageRepoDeps) {
     await premium(b);
     const paise = parseRate(rupees);
     if (paise === null) throw new ManageError("invalid", "Enter the price of one unit, up to ₹100.");
-    await network(updateDoc(ref("buildings", b.id), { electricityRate: paise }));
+    await sent(updateDoc(ref("buildings", b.id), { electricityRate: paise }));
   }
 
   /**
@@ -301,97 +309,125 @@ export function createToolsRepo({ db, uid, now, event, call }: ManageRepoDeps) {
     for (const [id, share] of Object.entries(r.shares)) batch.update(ref("tenancies", id), { [`electricity.${month}`]: share, updatedBy: who });
     // Tenants who had a share before the correction and no longer do.
     for (const id of Object.keys(existing?.shares ?? {})) if (!tenants.includes(id)) batch.update(ref("tenancies", id), { [`electricity.${month}`]: deleteField(), updatedBy: who });
-    await network(batch.commit());
+    // A new reading carries this device's time, which the rules compare with the server's.
+    await sent(batch.commit(), RENT_WRITE);
     return r;
   }
 
   // ───────────── Staff ─────────────
 
   const observeStaff = (scope: Scope, onData: (all: Staff[]) => void, onError: (e: Error) => void) => watchScope("staff", scope, staffFromFirestore, onData, onError);
-  const writeStaff = (s: Staff, who: string) => network(setDoc(ref("staff", s.id), staffToFirestore(s, who)));
-  const writeExpense = (e: Expense) => network(setDoc(ref("expenses", e.id), expenseToFirestore(e)));
+  /** A Salaries expense that goes with a staff change. */
+  const salaryExpense = (s: Pick<Staff, "ownerId" | "buildingId">, id: string, amount: number, note: string, who: string, at: number, createdBy = who): Expense => ({
+    id,
+    ownerId: s.ownerId,
+    buildingId: s.buildingId,
+    unitId: null,
+    category: "SALARIES",
+    amount,
+    date: at,
+    note,
+    createdBy,
+    createdAt: at,
+    updatedBy: who,
+  });
 
+  /**
+   * Staff are changed field by field (their details, one month's payment, one more advance), never
+   * rewritten whole from the copy on this page: a payment or an advance made on another device
+   * meanwhile stays. What is stored is the same document the app writes.
+   */
   async function saveStaff(b: Building, x: StaffInput, existing?: Staff): Promise<Staff> {
     const who = await premium(b);
     if (!staffInputValid(x)) throw new ManageError("invalid", "Enter a name and a monthly salary.");
     const fields = { name: x.name.trim(), role: x.role, phone: x.phone.trim(), salary: x.salary, joinedAt: midnight(x.joinedAt) };
-    const s: Staff = existing
-      ? { ...existing, ...fields }
-      : { id: doc(col("staff")).id, ownerId: b.ownerId, buildingId: b.id, ...fields, leftAt: null, advances: [], paid: {}, createdBy: who, createdAt: now() };
-    await writeStaff(s, who);
+    if (existing) {
+      await sent(updateDoc(ref("staff", existing.id), { ...fields, updatedBy: who }));
+      return { ...existing, ...fields };
+    }
+    const s: Staff = { id: doc(col("staff")).id, ownerId: b.ownerId, buildingId: b.id, ...fields, leftAt: null, advances: [], paid: {}, createdBy: who, createdAt: now() };
+    await sent(setDoc(ref("staff", s.id), staffToFirestore(s, who)));
     return s;
   }
 
-  /** Pays `month`: the salary less what is still owed of advances. Also an expense (Salaries), so profit stays right. */
+  /**
+   * Pays `month`: the salary less what is still owed of advances. Also an expense (Salaries), so
+   * profit stays right. One transaction on what is saved now: an advance given on another device is
+   * recovered too, a month already paid there is left alone, and the payment and its expense are
+   * saved together or not at all.
+   */
   async function paySalary(s: Staff, month: string): Promise<void> {
     const who = await premium(s);
     if (s.paid[month]) return;
     const at = now();
-    const payment = salaryPayment(s, at);
-    await writeStaff({ ...s, paid: { ...s.paid, [month]: payment } }, who);
-    if (payment.amount > 0) {
-      await writeExpense({
-        id: salaryExpenseId(s.id, month),
-        ownerId: s.ownerId,
-        buildingId: s.buildingId,
-        unitId: null,
-        category: "SALARIES",
-        amount: payment.amount,
-        date: at,
-        note: `${s.name} · ${monthName(month)}`,
-        createdBy: who,
-        createdAt: at,
-        updatedBy: who,
-      });
-    }
+    const expense = ref("expenses", salaryExpenseId(s.id, month));
+    await network(
+      runTransaction(db, async (tx) => {
+        const snap = await tx.get(ref("staff", s.id));
+        const fresh = snap.exists() ? staffFromFirestore(s.id, snap.data()) : null;
+        if (!fresh) throw new ManageError("notFound");
+        if (fresh.paid[month]) return;
+        // One left over from a payment that was taken back: it keeps who first made it (the rules ask).
+        const old = await tx.get(expense);
+        const payment = salaryPayment(fresh, at);
+        tx.update(ref("staff", s.id), { [`paid.${month}`]: { amount: payment.amount, recovered: payment.recovered, at: payment.at }, updatedBy: who });
+        if (payment.amount > 0) {
+          const createdBy = old.exists() ? str(old.data().createdBy) || who : who;
+          tx.set(expense, expenseToFirestore(salaryExpense(fresh, expense.id, payment.amount, `${fresh.name} · ${monthName(month)}`, who, at, createdBy)));
+        } else if (old.exists()) {
+          tx.delete(expense);
+        }
+      }),
+    );
   }
 
-  /** Takes back the payment of `month` (and its expense). */
+  /** Takes back the payment of `month` and its expense, together. */
   async function unpaySalary(s: Staff, month: string): Promise<void> {
     const who = await premium(s);
     if (!s.paid[month]) return;
-    const paid = { ...s.paid };
-    delete paid[month];
-    await writeStaff({ ...s, paid }, who);
-    // Nothing was added to expenses when the whole salary went to recovering advances.
-    if (s.paid[month].amount > 0) await network(deleteDoc(ref("expenses", salaryExpenseId(s.id, month))));
+    const expense = ref("expenses", salaryExpenseId(s.id, month));
+    await network(
+      runTransaction(db, async (tx) => {
+        const snap = await tx.get(ref("staff", s.id));
+        if (!snap.exists()) throw new ManageError("notFound");
+        // There is none when the whole salary went to recovering advances, or when the owner
+        // deleted it under Expenses; the rules refuse deleting a document that isn't there.
+        const old = await tx.get(expense);
+        tx.update(ref("staff", s.id), { [`paid.${month}`]: deleteField(), updatedBy: who });
+        if (old.exists()) tx.delete(expense);
+      }),
+    );
   }
 
-  /** An advance on salary, recovered from the next payments; an expense now. */
-  async function addAdvance(s: Staff, amount: number, note = ""): Promise<void> {
+  /**
+   * An advance on salary, recovered from the next payments; an expense now. The advance is added to
+   * the ones saved (not to this page's copy) in the same batch as its expense. `at` is its time and
+   * its identity: the form keeps one for as long as it shows this advance, so saving it again is the
+   * same advance and the same expense, not a second one.
+   */
+  async function addAdvance(s: Staff, amount: number, note = "", at = now()): Promise<void> {
     const who = await premium(s);
     if (!Number.isInteger(amount) || amount <= 0 || amount > MAX_SALARY || note.trim().length > 100) throw new ManageError("invalid", "Enter the amount of the advance.");
-    const at = now();
-    await writeStaff({ ...s, advances: [...s.advances, { amount, at, note: note.trim() }] }, who);
-    await writeExpense({
-      id: `staff_${s.id}_adv_${at}`,
-      ownerId: s.ownerId,
-      buildingId: s.buildingId,
-      unitId: null,
-      category: "SALARIES",
-      amount,
-      date: at,
-      note: `${s.name} · advance`,
-      createdBy: who,
-      createdAt: at,
-      updatedBy: who,
-    });
+    const batch = writeBatch(db);
+    batch.update(ref("staff", s.id), { advances: arrayUnion({ amount, at, note: note.trim() }), updatedBy: who });
+    batch.set(ref("expenses", `staff_${s.id}_adv_${at}`), expenseToFirestore(salaryExpense(s, `staff_${s.id}_adv_${at}`, amount, `${s.name} · advance`, who, at)));
+    await sent(batch.commit());
   }
 
   /** They stopped working on `day` (null: they're back). */
   async function setStaffLeft(s: Staff, day: Date | null): Promise<void> {
     const who = await premium(s);
-    await writeStaff({ ...s, leftAt: day === null ? null : midnight(day) }, who);
+    await sent(updateDoc(ref("staff", s.id), { leftAt: day === null ? null : midnight(day), updatedBy: who }));
   }
 
   /** The owner may always delete; their expenses stay. */
-  const deleteStaff = (id: string) => network(deleteDoc(ref("staff", id)));
+  const deleteStaff = (id: string) => sent(deleteDoc(ref("staff", id)));
 
   // ───────────── Inventory ─────────────
 
   const observeInventory = (scope: Scope, onData: (all: InventoryItem[]) => void, onError: (e: Error) => void) => watchScope("inventory", scope, inventoryFromFirestore, onData, onError);
   /** Merged, so the Worker's remindedFor stays. */
-  const writeItem = (i: InventoryItem, who: string) => network(setDoc(ref("inventory", i.id), inventoryToFirestore(i, who), { merge: true }));
+  const writeItem = (i: InventoryItem, who: string) => sent(setDoc(ref("inventory", i.id), inventoryToFirestore(i, who), { merge: true }));
 
   async function saveItem(b: Building, x: ItemInput, existing?: InventoryItem): Promise<InventoryItem> {
     const who = await premium(b);
@@ -403,14 +439,19 @@ export function createToolsRepo({ db, uid, now, event, call }: ManageRepoDeps) {
     return i;
   }
 
-  /** Serviced today; `cost` (optional) becomes a Maintenance expense. */
-  async function markServiced(i: InventoryItem, cost = 0, label = ""): Promise<void> {
+  /**
+   * Serviced today; `cost` (optional) becomes a Maintenance expense, saved in the same batch. Only
+   * the service day (and the next one, kept for the Worker) is written, not the item's other
+   * details from this page's copy. `at` is the time of the service and names its expense: the form
+   * keeps one while it shows this service, so saving it again doesn't add a second expense.
+   */
+  async function markServiced(i: InventoryItem, cost = 0, label = "", at = now()): Promise<void> {
     const who = await premium(i);
     if (!Number.isInteger(cost) || cost < 0 || cost > MAX_EXPENSE_AMOUNT) throw new ManageError("invalid", "Enter the cost of the service, or leave it empty.");
-    const at = now();
-    await writeItem({ ...i, lastServiceAt: at }, who);
+    const batch = writeBatch(db);
+    batch.update(ref("inventory", i.id), { lastServiceAt: at, nextServiceAt: nextServiceAt({ ...i, lastServiceAt: at }), updatedBy: who });
     if (cost > 0) {
-      await writeExpense({
+      const e: Expense = {
         id: `inv_${i.id}_${at}`,
         ownerId: i.ownerId,
         buildingId: i.buildingId,
@@ -422,11 +463,13 @@ export function createToolsRepo({ db, uid, now, event, call }: ManageRepoDeps) {
         createdBy: who,
         createdAt: at,
         updatedBy: who,
-      });
+      };
+      batch.set(ref("expenses", e.id), expenseToFirestore(e));
     }
+    await sent(batch.commit());
   }
 
-  const deleteItem = (id: string) => network(deleteDoc(ref("inventory", id)));
+  const deleteItem = (id: string) => sent(deleteDoc(ref("inventory", id)));
 
   // ───────────── Tenant documents ─────────────
 
@@ -456,7 +499,7 @@ export function createToolsRepo({ db, uid, now, event, call }: ManageRepoDeps) {
       addedBy: who,
       createdAt: now(),
     };
-    await network(setDoc(ref("tenantDocs", d.id), tenantDocToFirestore(d)));
+    await sent(setDoc(ref("tenantDocs", d.id), tenantDocToFirestore(d)));
     return d;
   }
 
@@ -466,7 +509,7 @@ export function createToolsRepo({ db, uid, now, event, call }: ManageRepoDeps) {
    */
   async function deleteTenantDoc(d: TenantDoc): Promise<void> {
     const who = me();
-    if (d.fileKey === null && d.ownerId === who) return network(deleteDoc(ref("tenantDocs", d.id)));
+    if (d.fileKey === null && d.ownerId === who) return sent(deleteDoc(ref("tenantDocs", d.id)));
     try {
       await call("doc_delete", { id: d.id });
     } catch (e) {
@@ -507,6 +550,8 @@ export function createToolsRepo({ db, uid, now, event, call }: ManageRepoDeps) {
   }
 
   return {
+    /** A fresh document id, for a form to keep and pass to the save it makes (see saveExpense, postNotice, replyToComplaint). */
+    newId,
     observeComplaints,
     observeMessages,
     replyToComplaint,

@@ -350,6 +350,24 @@ body:has(.admin-ui) {
   --text-4xl: 1.875rem; /* 30px */
 }
 
+/* Touch screens: iOS zooms the whole page in when a focused field's text is under 16px, so there the
+   fields read at 16px whatever small text size they carry (text-xs, text-sm, text-base, or none).
+   Larger sizes and desktop are untouched. Pop-ups portalled out of the shell are covered too. */
+@media (pointer: coarse) {
+  body:has(.admin-ui) :is(input, select, textarea) {
+    --text-xs: 1rem;
+    --text-sm: 1rem;
+    --text-base: 1rem;
+  }
+}
+@layer base {
+  @media (pointer: coarse) {
+    body:has(.admin-ui) :is(input, select, textarea) {
+      font-size: 1rem;
+    }
+  }
+}
+
 /* The warm canvas the glass frosts: blush base with soft coral and peach light. */
 @utility admin-canvas {
   background-color: #fbf4f5;

@@ -104,7 +104,9 @@ test("deleting an account needs a reason and is refused for an admin, a running 
 
   expect(await deleteAccount(repos, admin, "o1", { reason: "Asked by phone" })).toMatchObject({ ok: true, listings: 1 });
   expect(await repos.properties.get("p1")).toBeNull();
-  expect((await repos.users.get("o1"))!).toMatchObject({ displayName: "Deleted user", email: null, phone: null, owner: null });
+  // The whole profile goes, not just four fields of it.
+  expect(await repos.users.get("o1")).toBeNull();
+  expect(await getFileStorage().stat("properties/o1/l1.jpg")).toBeNull();
   expect(await audits()).toContain("user.delete");
 });
 

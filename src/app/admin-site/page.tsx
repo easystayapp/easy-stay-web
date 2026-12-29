@@ -58,7 +58,7 @@ function useRange(): [OverviewRange, (r: OverviewRange) => void] {
 function OverviewBody() {
   const [range, setRange] = useRange();
   const superAdmin = useSuperAdmin();
-  const { data, error, loading } = useAdminGet<AdminOverview>(`/overview?days=${range}`);
+  const { data, error, loading, reload } = useAdminGet<AdminOverview>(`/overview?days=${range}`);
   // Another range's counts stay on screen, dimmed, while this one is counted.
   const switching = !!data && data.days !== range && loading;
 
@@ -80,7 +80,7 @@ function OverviewBody() {
         </p>
       </div>
 
-      {error && <ErrorCallout>Couldn’t load the overview: {error}</ErrorCallout>}
+      {error && <ErrorCallout onRetry={() => void reload()}>Couldn’t load the overview: {error}</ErrorCallout>}
 
       {!data ? (
         !error && <OverviewSkeleton />

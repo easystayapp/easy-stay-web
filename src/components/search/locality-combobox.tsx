@@ -301,7 +301,7 @@ export function LocalityCombobox({
                 >
                   {o.kind === "listing" && o.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element -- listing photo from user uploads
-                    <img src={o.imageUrl} alt="" className="size-8 shrink-0 rounded-lg object-cover" />
+                    <img src={o.imageUrl} alt="" width={32} height={32} loading="lazy" decoding="async" className="size-8 shrink-0 rounded-lg object-cover" />
                   ) : (
                     <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", i === active ? "bg-white text-brand" : "bg-surface text-muted-foreground")}>
                       <Icon aria-hidden className="size-4" />

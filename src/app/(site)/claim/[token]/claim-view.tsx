@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import { EmptyState, ErrorNote } from "@/components/ui/primitives";
 import { PropertyImage } from "@/components/ui/property-image";
+import { SIGN_IN_WITH } from "@/components/auth/login-panel";
 import { useAuth } from "@/hooks/use-auth";
 import { api, errorMessage } from "@/lib/client/api";
 import { formatDate } from "@/lib/domain/format";
@@ -19,7 +20,7 @@ const CLOSED: Record<Exclude<ClaimPreview["status"], "open">, { title: string; b
   expired: { title: "This link has expired", body: "Ask the EasyStay team to send you a new link. It takes them a moment." },
 };
 
-const LOGIN_COPY = { title: "Log in to take over your listings", subtitle: "Use Google or your mobile number. This becomes your owner account." };
+const LOGIN_COPY = { title: "Log in to take over your listings", subtitle: `${SIGN_IN_WITH} This becomes your owner account.` };
 
 /**
  * The owner's side of a claim link: what it hands over, then, once signed in, the mobile number

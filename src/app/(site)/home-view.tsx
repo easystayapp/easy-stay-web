@@ -4,7 +4,7 @@ import { ArrowRight, BadgeCheck, BedDouble, Building2, CalendarClock, ChartColum
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { FeaturedCarousel } from "@/components/property/featured-carousel";
 import { PropertyCard } from "@/components/property/property-card";
 import { LocalityCombobox } from "@/components/search/locality-combobox";
@@ -20,6 +20,7 @@ import { api } from "@/lib/client/api";
 import { cx } from "@/lib/client/cx";
 import { welcomeSeen } from "@/lib/client/prefs";
 import { useCatalog } from "@/hooks/use-catalog";
+import { MIN_RATINGS_TO_SHOW } from "@/lib/domain/catalog";
 import { popularLocalities, type CategoryIcon, type HighlightIcon } from "@/lib/domain/content";
 import type { FeaturedStay, PropertyCard as Card, TopOwner } from "@/types/api";
 import { emptyFilters, serializeFilters, type SearchFilters } from "@/lib/domain/search";
@@ -66,10 +67,20 @@ const CATEGORY_ICON: Record<CategoryIcon, typeof House> = {
   food: Utensils,
 };
 
+/** The width from which the hero shows the featured stays (Tailwind's `md`). */
+const WIDE = "(min-width: 768px)";
+const onWide = (changed: () => void) => {
+  const mq = window.matchMedia(WIDE);
+  mq.addEventListener("change", changed);
+  return () => mq.removeEventListener("change", changed);
+};
+
 export function HomeView() {
   const router = useRouter();
   const { cities, home } = useCatalog();
-  const { city, setCity } = useCity();
+  const { city, setCity, ready: cityReady } = useCity();
+  // Known only in the browser: the server and the first render say "narrow", so the markup matches.
+  const wide = useSyncExternalStore(onWide, () => window.matchMedia(WIDE).matches, () => false);
   const { me } = useAuth();
   const { living, loading: stayLoading } = useStay();
   // Someone living in a place as a tenant isn't asked to list a property (and not while we don't know yet), as in the header.
@@ -87,6 +98,9 @@ export function HomeView() {
   }, [router]);
 
   useEffect(() => {
+    // Until the city remembered on this device is applied, `city` is the default one: asking now
+    // would mean asking twice (once per city).
+    if (!cityReady) return;
     let cancelled = false;
     api
       .search({ ...emptyFilters(city) })
@@ -94,13 +108,22 @@ export function HomeView() {
       .catch(() => !cancelled && setItems([]));
     api
       .search({ ...emptyFilters(city), sort: "top_rated" })
-      // Only listings that actually have ratings; best first.
-      .then((r) => !cancelled && setTopRated(r.items.filter((p) => p.rating.count > 0 && (p.rating.average ?? 0) >= 4).slice(0, 4)))
+      // Only listings whose stars show on their cards (enough ratings); best first.
+      .then((r) => !cancelled && setTopRated(r.items.filter((p) => p.rating.count >= MIN_RATINGS_TO_SHOW && (p.rating.average ?? 0) >= 4).slice(0, 4)))
       .catch(() => !cancelled && setTopRated([]));
     api
       .topOwners(city)
       .then((r) => !cancelled && setOwners(r.items))
       .catch(() => !cancelled && setOwners([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [city, cityReady]);
+
+  // The featured stays are shown from `md` up only: a phone neither asks for them nor downloads their photos.
+  useEffect(() => {
+    if (!cityReady || !wide) return;
+    let cancelled = false;
     api
       .featured(city)
       .then((r) => !cancelled && setFeatured(r.items))
@@ -108,7 +131,7 @@ export function HomeView() {
     return () => {
       cancelled = true;
     };
-  }, [city]);
+  }, [city, cityReady, wide]);
 
   const href = (f: Partial<SearchFilters>) => `/properties?${serializeFilters({ ...emptyFilters(city), ...f })}`;
 
@@ -245,8 +268,9 @@ export function HomeView() {
               </Link>
             </div>
           </div>
+          {/* Above the fold on desktop: the same fixed-height box holds its place until the stays arrive. On phones nothing is mounted. */}
           <div className="hidden min-w-0 flex-[1_1_360px] md:block">
-            {featured === null ? (
+            {!wide || featured === null ? (
               <div className="h-[420px] animate-pulse rounded-[32px] bg-blush-2" />
             ) : featured.length ? (
               <FeaturedCarousel items={featured} city={city} />

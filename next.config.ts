@@ -18,8 +18,26 @@ const nextConfig: NextConfig = {
     ];
   },
   async headers() {
+    // On every response. No Content-Security-Policy yet: it needs its own pass over every script,
+    // style, image and connection the pages make (Firebase, R2, maps) before it can be switched on.
+    const security = [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      // Nothing frames the site: no clickjacking.
+      { key: "X-Frame-Options", value: "DENY" },
+      { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+      // Camera and location are used by the site's own pages only (photos, "near me"), never by an embed.
+      { key: "Permissions-Policy", value: "camera=(self), geolocation=(self), microphone=(self)" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+    ];
     const noindex = [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
-    return ["/manage/:path*", "/my-listings/:path*", "/profile/:path*", "/saved", "/notifications", "/owner/:path*", "/login", "/welcome", "/search"].map((source) => ({ source, headers: noindex }));
+    return [
+      { source: "/:path*", headers: security },
+      // The admin console says nothing about where a link was followed from. src/proxy.ts sets the
+      // same header there; a later rule replaces an earlier one, so it holds whichever is applied
+      // last, and on the paths the proxy skips (static files).
+      { source: "/:path*", has: [{ type: "host" as const, value: "admin\\..*" }], headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      ...["/manage/:path*", "/my-listings/:path*", "/profile/:path*", "/saved", "/notifications", "/owner/:path*", "/login", "/welcome", "/search"].map((source) => ({ source, headers: noindex })),
+    ];
   },
 };
 

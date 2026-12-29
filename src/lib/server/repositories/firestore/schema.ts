@@ -219,7 +219,8 @@ export function propertyIn(id: string, d: Doc, contact: Doc | null, cities: City
     electricity: ELECTRICITY.in(d.electricity),
     availableFrom: date(d.availableFrom),
     description: str(d.description),
-    status: STATUS.in(d.status) ?? "active",
+    // A status the web doesn't know (a newer app's, or none) must never read as live.
+    status: STATUS.in(d.status) ?? "paused",
     publishedAt: date(d.publishedAt),
     expiresAt: date(d.expiresAt),
     availabilityConfirmedAt: date(d.availabilityConfirmedAt),
@@ -234,6 +235,15 @@ export function propertyIn(id: string, d: Doc, contact: Doc | null, cities: City
     createdAt: created,
     updatedAt: date(d.updatedAt) ?? created,
   };
+}
+
+/**
+ * The `amenities` to store when the web rewrites them: its own codes, then every stored code it
+ * doesn't know (a newer app's), which it can neither show nor untick and so must not drop.
+ */
+export function amenitiesOut(amenities: Amenity[], stored: unknown): string[] {
+  const unknown = strings(stored).filter((a) => !AMENITY.in(a));
+  return [...new Set([...amenities.map((a) => AMENITY.out(a)), ...unknown])];
 }
 
 /**
@@ -450,6 +460,22 @@ export const ownerRequestOut = (r: OwnerRequest, mapLink: string | null): Doc =>
 
 /** Owner settings the app expects that the web has no setting for (written once, with the request). */
 export const APP_OWNER_DEFAULTS = { enquiryAlerts: true, rentReminders: true } as const;
+
+const isMap = (v: unknown): v is Doc => !!v && typeof v === "object" && !Array.isArray(v);
+
+/**
+ * The whole owner-settings map to store for `o`, given the user document as it is now. Android
+ * treats any `ownerSettings` as "owner tools on", so turned-off settings are parked in
+ * `ownerSettingsOff`; either way the map is kept whole. Whatever is stored (live settings first,
+ * then parked ones) stays, the app's own fields included, with the web's values on top: turning
+ * tools off and on again loses nothing. `appDefaults` adds the app's defaults when no live
+ * settings are stored, never over a stored choice.
+ */
+export function ownerSettingsStored(user: Doc | undefined, o: OwnerSettings, appDefaults = false): Doc {
+  const live = isMap(user?.ownerSettings) ? user.ownerSettings : null;
+  const parked = isMap(user?.ownerSettingsOff) ? user.ownerSettingsOff : null;
+  return { ...(appDefaults && !live ? APP_OWNER_DEFAULTS : {}), ...parked, ...live, ...ownerOut(o) };
+}
 
 export function userIn(id: string, d: Doc): User {
   const created = date(d.createdAt) ?? date(d.lastSignInAt) ?? new Date(0);

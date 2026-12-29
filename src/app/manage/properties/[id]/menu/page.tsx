@@ -4,11 +4,12 @@ import { ArrowLeft, Copy, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { CardHead, EmptyState, field } from "@/components/admin/ui";
+import { CardHead, ConfirmButton, EmptyState, field } from "@/components/admin/ui";
 import { FoodPhotosCard } from "@/components/manage/food-photos";
 import { useManage, useManageAction } from "@/components/manage/manage-context";
 import { MealTimeField } from "@/components/manage/time-field";
 import { Screen, Toolbar } from "@/components/manage/ui";
+import { useUnsavedGuard } from "@/components/manage/use-unsaved-guard";
 import { Button } from "@/components/ui/button";
 import { MAX_MENU_ITEMS, MEALS, MENU_DAYS, copyDayToAll, menuDayOf, setMeal } from "@/lib/manage/extras";
 import type { Building, FoodMenuDoc } from "@/lib/manage/models";
@@ -16,6 +17,8 @@ import { findBuilding } from "@/lib/manage/views";
 
 const DAY_LABEL: Record<string, string> = { MON: "Monday", TUE: "Tuesday", WED: "Wednesday", THU: "Thursday", FRI: "Friday", SAT: "Saturday", SUN: "Sunday" };
 const MEAL_LABEL: Record<string, string> = { BREAKFAST: "Breakfast", LUNCH: "Lunch", SNACKS: "Snacks", DINNER: "Dinner" };
+/** The week as text, in a fixed order, to tell an edited menu from the saved one. */
+const signature = (m: FoodMenuDoc) => JSON.stringify(MENU_DAYS.map((d) => MEALS.map((meal) => (m[d]?.[meal] ? [m[d][meal].items, m[d][meal].time] : null))));
 
 export default function FoodMenu() {
   const { id } = useParams<{ id: string }>();
@@ -42,12 +45,22 @@ function Editor({ building }: { building: Building }) {
     if (row && on && row.scrollWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
   }, [day]);
   const back = `/manage/properties/${building.id}`;
+  // Edited and not saved: the browser asks before the tab closes, and the back link asks before it leaves.
+  const [saved, setSaved] = useState(false);
+  const { confirmLeave } = useUnsavedGuard(!saved && signature(menu) !== signature(building.foodMenu), "Leave without saving the menu? Your changes will be lost.");
+  const filledToday = Object.keys(menu[day] ?? {}).length;
+  /** Days other than the one shown that already have a meal: "Copy to every day" would replace them. */
+  const otherDays = MENU_DAYS.filter((d) => d !== day && Object.keys(menu[d] ?? {}).length > 0).length;
+  const copy = () => setMenu((m) => copyDayToAll(m, day));
 
   const save = async () => {
     // Trimmed and capped; a meal left blank comes off its day.
     let clean: FoodMenuDoc = {};
     for (const d of MENU_DAYS) for (const meal of MEALS) if (menu[d]?.[meal]) clean = setMeal(clean, d, meal, menu[d][meal].items, menu[d][meal].time);
-    if (await run(() => repo.saveFoodMenu(building, clean), "Menu saved.")) router.push(back);
+    if (await run(() => repo.saveFoodMenu(building, clean), "Menu saved.")) {
+      setSaved(true);
+      router.push(back);
+    }
   };
 
   if (!building.food) {
@@ -57,7 +70,7 @@ function Editor({ building }: { building: Building }) {
   return (
     <>
       <Toolbar>
-        <Link href={back} className="flex items-center gap-1.5 text-sm font-bold"><ArrowLeft className="size-4" aria-hidden /> {building.name}</Link>
+        <Link href={back} onClick={confirmLeave} className="flex items-center gap-1.5 text-sm font-bold"><ArrowLeft className="size-4" aria-hidden /> {building.name}</Link>
         <Button size="sm" loading={busy} onClick={() => void save()}>Save menu</Button>
       </Toolbar>
 
@@ -85,9 +98,16 @@ function Editor({ building }: { building: Building }) {
           title={DAY_LABEL[day]}
           icon={UtensilsCrossed}
           right={
-            <Button size="xs" variant="ghost" disabled={Object.keys(menu[day] ?? {}).length === 0} onClick={() => setMenu((m) => copyDayToAll(m, day))}>
-              <Copy aria-hidden /> Copy to every day
-            </Button>
+            // With other days already filled in, the copy replaces them: that takes a second tap.
+            otherDays > 0 ? (
+              <ConfirmButton size="xs" confirmText={`Yes, replace ${otherDays === 1 ? "the other day" : `${otherDays} other days`}`} disabled={filledToday === 0} onConfirm={copy}>
+                <Copy aria-hidden /> Copy to every day
+              </ConfirmButton>
+            ) : (
+              <Button size="xs" variant="ghost" disabled={filledToday === 0} onClick={copy}>
+                <Copy aria-hidden /> Copy to every day
+              </Button>
+            )
           }
         />
         <ul className="divide-y divide-ink/[0.07]">

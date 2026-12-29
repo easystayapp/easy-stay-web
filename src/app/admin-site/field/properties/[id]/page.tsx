@@ -48,7 +48,9 @@ function VerifiedToggle({ d, onDone }: { d: FieldListingDetail; onDone: () => vo
 function Body() {
   const { id } = useParams<{ id: string }>();
   const added = useSearchParams().get("added") === "1";
-  const { data, error, loading, reload } = useAdminGet<FieldListingDetail>(`/field/properties/${encodeURIComponent(id)}`);
+  // `fresh`: the form copies the listing into its own state once, so it starts only from an answer
+  // asked for after this page opened, never from one kept from before the last save.
+  const { data, error, loading, reload } = useAdminGet<FieldListingDetail>(`/field/properties/${encodeURIComponent(id)}`, { fresh: true });
   const owner = data?.owner;
   // The tick has its own switch here, so the form's save leaves it alone.
   const backend = useMemo(() => (owner ? fieldBackend(owner, false) : null), [owner]);
@@ -61,7 +63,7 @@ function Body() {
         <ArrowLeft className="size-4" aria-hidden />
         {owner ? owner.name : "Add properties"}
       </Link>
-      {error && <ErrorCallout>Couldn’t open this property: {error}</ErrorCallout>}
+      {error && <ErrorCallout onRetry={() => void reload()}>Couldn’t open this property: {error}</ErrorCallout>}
       {loading && !data ? (
         <ListSkeleton rows={2} />
       ) : (

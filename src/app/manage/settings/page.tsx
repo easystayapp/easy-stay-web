@@ -7,6 +7,7 @@ import { CardHead, ConfirmButton, Field, Segmented, field } from "@/components/a
 import { AccountScreen } from "@/components/manage/account";
 import { OwnerOnly } from "@/components/manage/caretaking";
 import { useManage, useManageAction } from "@/components/manage/manage-context";
+import { PhoneField, Problem } from "@/components/manage/ui";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/hooks/use-auth";
@@ -14,9 +15,8 @@ import { useCatalog } from "@/hooks/use-catalog";
 import { api } from "@/lib/client/api";
 import { CONTACT_METHOD_LABEL } from "@/lib/domain/catalog";
 import { greetingFor } from "@/lib/domain/content";
-import { formatPhone } from "@/lib/domain/format";
 import { slotLabel } from "@/lib/manage/community";
-import { VISIT_SLOT_OPTIONS } from "@/lib/manage/models";
+import { VISIT_SLOT_OPTIONS, mobileDigits } from "@/lib/manage/models";
 import { cx } from "@/lib/client/cx";
 import { CONTACT_METHODS, type ContactMethod } from "@/lib/domain/types";
 import type { OwnerSettingsDTO } from "@/types/api";
@@ -47,8 +47,11 @@ function Form({ owner }: { owner: OwnerSettingsDTO }) {
   const { refreshMe } = useAuth();
   const { greetings } = useCatalog();
   const { busy, run } = useManageAction();
-  const [contact, setContact] = useState(formatPhone(owner.contactPhone));
-  const [whatsapp, setWhatsapp] = useState(owner.whatsappPhone ? formatPhone(owner.whatsappPhone) : "");
+  // Each number as the ten digits after +91 (the field shows the +91 itself).
+  const [contact, setContact] = useState(mobileDigits(owner.contactPhone));
+  const [whatsapp, setWhatsapp] = useState(owner.whatsappPhone ? mobileDigits(owner.whatsappPhone) : "");
+  /** They tried to save: say which number is wrong. */
+  const [checked, setChecked] = useState(false);
   const [method, setMethod] = useState<ContactMethod>(owner.contactMethod);
   const [greeting, setGreeting] = useState(owner.greeting ?? greetingFor(greetings, "pg").replace(/\n/g, " "));
   const [notify, setNotify] = useState(owner.notify);
@@ -66,11 +69,20 @@ function Form({ owner }: { owner: OwnerSettingsDTO }) {
   const dirty =
     digits(contact) !== saved.contact || digits(whatsapp) !== saved.whatsapp || method !== owner.contactMethod || greetingChanged || NOTIFY.some(([key]) => notify[key] !== owner.notify[key]) || slots.join() !== savedSlots.join();
 
-  const save = () =>
-    run(async () => {
+  const tenDigits = (v: string, what: string) => (v.length === 10 ? undefined : `${what} has 10 digits; this has ${v.length}.`);
+  const problems = {
+    contact: contact === "" ? "Enter the number seekers should call." : tenDigits(contact, "A mobile number"),
+    whatsapp: whatsapp === "" ? undefined : tenDigits(whatsapp, "A WhatsApp number"),
+  };
+
+  const save = () => {
+    setChecked(true);
+    if (problems.contact || problems.whatsapp) return;
+    return run(async () => {
       await api.updateOwnerSettings({ contactPhone: contact, whatsappPhone: whatsapp || null, contactMethod: method, greeting, notify, visitSlots: slots });
       await refreshMe();
     }, "Settings saved.");
+  };
 
   const turnOff = async () => {
     const ok = await run(async () => {
@@ -84,6 +96,7 @@ function Form({ owner }: { owner: OwnerSettingsDTO }) {
   return (
     <div className="max-w-3xl">
       <form
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
           void save();
@@ -93,10 +106,12 @@ function Form({ owner }: { owner: OwnerSettingsDTO }) {
           <CardHead title="How seekers contact you" icon={PhoneCall} />
           <div className="grid gap-4 p-5 sm:grid-cols-2">
             <Field label="Listing contact number" hint="Seekers call this number. Hidden until they log in.">
-              <input className={field} type="tel" inputMode="tel" autoComplete="tel" required value={contact} onChange={(e) => setContact(e.target.value)} />
+              <PhoneField value={contact} onChange={setContact} required invalid={checked && !!problems.contact} />
+              <Problem>{checked ? problems.contact : undefined}</Problem>
             </Field>
             <Field label="WhatsApp number" hint="Leave empty to use the contact number.">
-              <input className={field} type="tel" inputMode="tel" placeholder="Same as contact number" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} />
+              <PhoneField value={whatsapp} onChange={setWhatsapp} placeholder="Same as contact" invalid={checked && !!problems.whatsapp} />
+              <Problem>{checked ? problems.whatsapp : undefined}</Problem>
             </Field>
             <div className="sm:col-span-2">
               <span className="mb-1 block text-xs font-bold text-ink">Show these buttons on my listings</span>
@@ -158,7 +173,7 @@ function Form({ owner }: { owner: OwnerSettingsDTO }) {
           <span className={`text-sm ${dirty ? "font-semibold text-ink" : "text-muted-2"}`} aria-live="polite">
             {dirty ? "You have unsaved changes." : "Everything is saved."}
           </span>
-          <Button type="submit" size="sm" loading={busy} disabled={!contact.trim()}>Save settings</Button>
+          <Button type="submit" size="sm" loading={busy}>Save settings</Button>
         </div>
       </form>
 

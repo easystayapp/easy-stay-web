@@ -23,7 +23,7 @@ import {
   replyValid,
 } from "@/lib/manage/community";
 import { EMPTY_HOUSE, type HouseInfo, type RentMonth, houseInfoFromFirestore, rentMonthFromFirestore } from "@/lib/manage/extras";
-import { COLLECTIONS, type Doc, buildingFromFirestore, int, map, str, tenancyFromFirestore, unitFromFirestore } from "@/lib/manage/mappers";
+import { COLLECTIONS, type Doc, buildingFromFirestore, int, map, str, tenancyOrNull, unitFromFirestore } from "@/lib/manage/mappers";
 import { type Building, type Tenancy, type Unit, spaceTitle } from "@/lib/manage/models";
 import { type MeterReading, meterId, meterReadingFromFirestore } from "@/lib/manage/premium";
 import { WorkerError } from "@/lib/manage/repo";
@@ -45,14 +45,18 @@ export const INBOX_LIMIT = 50;
 
 const NETWORK_CODES = new Set(["unavailable", "network-request-failed", "deadline-exceeded"]);
 
-/** Firestore's refusals and timeouts as something to tell the tenant. */
-async function network<T>(work: Promise<T>): Promise<T> {
+/**
+ * Firestore's refusals and timeouts as something to tell the tenant. A read that gets no answer in
+ * time failed. A `write` that gets none is pending: Firestore keeps it queued in this tab and sends
+ * it when the connection is back, so sending it again would make a second complaint or reply.
+ */
+export async function network<T>(work: Promise<T>, write = false): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
       work,
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new StayError("network")), 20_000);
+        timer = setTimeout(() => reject(new StayError(write ? "pending" : "network")), 20_000);
       }),
     ]);
   } catch (e) {
@@ -69,6 +73,7 @@ export type StayRepo = ReturnType<typeof createStayRepo>;
 
 export function createStayRepo({ db, uid, now, call, event }: StayRepoDeps) {
   const ref = (name: keyof typeof COLLECTIONS, id: string) => doc(db, COLLECTIONS[name], id);
+  const newId = () => doc(collection(db, COLLECTIONS.complaints)).id;
 
   function me(): string {
     const id = uid();
@@ -224,12 +229,14 @@ export function createStayRepo({ db, uid, now, call, event }: StayRepoDeps) {
       ref("tenancies", id),
       (s) => {
         const d = s.data();
-        if (!d) {
+        // Deleted by the owner, or a record with no dates at all (it can't say which months are due).
+        const read = d ? tenancyOrNull(s.id, d) : null;
+        if (!read) {
           tenancy = null;
-          if (!closed) onData(null); // deleted by the owner
+          if (!closed) onData(null);
           return;
         }
-        tenancy = tenancyFromFirestore(s.id, d);
+        tenancy = read;
         const place = `${tenancy.buildingId}|${tenancy.unitId}`;
         if (place !== placeKey) {
           placeKey = place;
@@ -348,9 +355,11 @@ export function createStayRepo({ db, uid, now, call, event }: StayRepoDeps) {
   /**
    * Raises a complaint about the stay. `aboutCaretaker`: about the place's caretaker, seen and
    * answered by the owner only (its category is Other); offered only where the place has one.
-   * `photos` are links already uploaded to the tenant's own complaints folder.
+   * `photos` are links already uploaded to the tenant's own complaints folder. `id` (from `newId()`,
+   * kept by the form while it shows this complaint) makes raising it again the same complaint, not
+   * a second one.
    */
-  async function raiseComplaint(stay: MyStay, input: { category: ComplaintCategory; text: string; photos: string[]; aboutCaretaker?: boolean }): Promise<string> {
+  async function raiseComplaint(stay: MyStay, input: { category: ComplaintCategory; text: string; photos: string[]; aboutCaretaker?: boolean }, id: string = newId()): Promise<string> {
     const who = me();
     const body = input.text.trim();
     const aboutCaretaker = input.aboutCaretaker === true;
@@ -361,7 +370,6 @@ export function createStayRepo({ db, uid, now, call, event }: StayRepoDeps) {
     if (aboutCaretaker && !stay.hasCaretaker) throw new StayError("invalid", "This place has no caretaker on EasyStay.");
     const t = stay.tenancy;
     const at = now();
-    const id = doc(collection(db, COLLECTIONS.complaints)).id;
     const data: Doc = {
       ownerId: t.ownerId,
       buildingId: t.buildingId,
@@ -379,22 +387,22 @@ export function createStayRepo({ db, uid, now, call, event }: StayRepoDeps) {
       lastBy: "TENANT",
       lastEvent: "CREATED",
     };
-    await network(setDoc(ref("complaints", id), data));
-    event({ type: "complaint", id });
+    // The owner is told once it has reached the server, also when that takes a while.
+    await network(setDoc(ref("complaints", id), data).then(() => event({ type: "complaint", id })), true);
     return id;
   }
 
-  /** The tenant's reply on a complaint they raised. */
-  async function replyToComplaint(c: Complaint, text: string): Promise<void> {
+  /** The tenant's reply on a complaint they raised. `id`: as for raiseComplaint, the same reply sent again stays one message. */
+  async function replyToComplaint(c: Complaint, text: string, id?: string): Promise<void> {
     const who = me();
     const body = text.trim();
     if (!replyValid(body)) throw new StayError("invalid", "Write a reply of up to 1,000 characters.");
     const at = now();
+    const messages = collection(db, COLLECTIONS.complaints, c.id, "messages");
     const batch = writeBatch(db);
-    batch.set(doc(collection(db, COLLECTIONS.complaints, c.id, "messages")), { by: who, fromOwner: false, text: body, at });
+    batch.set(id ? doc(messages, id) : doc(messages), { by: who, fromOwner: false, text: body, at });
     batch.update(ref("complaints", c.id), { updatedAt: at, lastBy: "TENANT", lastEvent: "REPLY" });
-    await network(batch.commit());
-    event({ type: "complaint", id: c.id });
+    await network(batch.commit().then(() => event({ type: "complaint", id: c.id })), true);
   }
 
   /** Not fixed after all: back to Open, within 7 days of "Resolved". */
@@ -403,8 +411,7 @@ export function createStayRepo({ db, uid, now, call, event }: StayRepoDeps) {
     if (c.raisedBy !== who) throw new StayError("notFound");
     const at = now();
     if (!canReopen(c, at)) throw new StayError("invalid", "A complaint can be reopened for 7 days after it was resolved. Raise a new one instead.");
-    await network(updateDoc(ref("complaints", c.id), { status: "OPEN", updatedAt: at, resolvedAt: null, lastBy: "TENANT", lastEvent: "REOPENED" }));
-    event({ type: "complaint", id: c.id });
+    await network(updateDoc(ref("complaints", c.id), { status: "OPEN", updatedAt: at, resolvedAt: null, lastBy: "TENANT", lastEvent: "REOPENED" }).then(() => event({ type: "complaint", id: c.id })), true);
   }
 
   // ───────────── Notice board ─────────────
@@ -442,11 +449,13 @@ export function createStayRepo({ db, uid, now, call, event }: StayRepoDeps) {
     for (let i = 0; i < ids.length; i += 400) {
       const batch = writeBatch(db);
       for (const id of ids.slice(i, i + 400)) batch.update(doc(db, COLLECTIONS.users, userId, "inbox", id), { read: true });
-      await network(batch.commit());
+      await network(batch.commit(), true);
     }
   }
 
   return {
+    /** A fresh document id, for a form to keep and pass to raiseComplaint or replyToComplaint. */
+    newId,
     observeStay,
     checkInvite,
     acceptInvite,

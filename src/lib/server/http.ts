@@ -41,7 +41,10 @@ export function route<P = Record<string, never>>(handler: Handler<P>) {
   return async (req: Request, ctx: { params: Promise<P> }) => {
     try {
       const repos = await getRepositories();
-      const auth = await verifyBearer(req.headers.get("authorization"));
+      // A write also checks that the session wasn't revoked (a banned or deleted account stops at
+      // once, not when its token runs out). Reads skip that extra call to Firebase Auth.
+      const read = req.method === "GET" || req.method === "HEAD";
+      const auth = await verifyBearer(req.headers.get("authorization"), { checkRevoked: !read });
       if (auth) await ensureUser(repos, auth);
       const result = await handler({ req, repos, auth }, await ctx.params);
       if (result instanceof Response) return result;

@@ -5,10 +5,10 @@ import { Fragment, useState } from "react";
 import { Select } from "@/components/admin/select";
 import { CardHead, ConfirmButton, EmptyState, Field, Segmented, field } from "@/components/admin/ui";
 import { DialogActions, useFormCheck } from "@/components/manage/dialog-form";
-import { useLive, useManage, useManageAction } from "@/components/manage/manage-context";
+import { useManage, useManageAction } from "@/components/manage/manage-context";
 import { PremiumScreen } from "@/components/manage/plan-gate";
-import { BuildingSelect, EXPENSE_LABEL, Figure, LiveNote } from "@/components/manage/premium-ui";
-import { Problem, RupeeField, Table, Toolbar, buildingOptions, dateIN, fromDateInput, rupees, td, toDateInput } from "@/components/manage/ui";
+import { BuildingSelect, EXPENSE_LABEL, Figure, LiveNote, useLiveRetry } from "@/components/manage/premium-ui";
+import { Problem, RupeeField, Table, Toolbar, buildingOptions, dateIN, fromDateInput, rupees, td, toDateInput, TableOrCards } from "@/components/manage/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { monthKey, monthLabel, previousMonth, unitName } from "@/lib/manage/models";
@@ -39,7 +39,7 @@ export default function Expenses() {
 function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
   const { tools, scope, scopeKey, now } = useManage();
   const { busy, run } = useManageAction();
-  const live = useLive<Expense[]>((onData, onError) => tools.observeExpenses(scope, onData, onError), `expenses:${scopeKey}`);
+  const live = useLiveRetry<Expense[]>((onData, onError) => tools.observeExpenses(scope, onData, onError), `expenses:${scopeKey}`);
   const [period, setPeriod] = useState<Period>("month");
   const [building, setBuilding] = useState("");
   const [editing, setEditing] = useState<Expense | "new" | null>(null);
@@ -129,59 +129,66 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
           <p className="px-5 py-8 text-center text-sm text-muted-2">{live.data === null ? "Loading…" : "Nothing recorded for this period. Salaries you pay under Staff and services under Inventory are added here for you."}</p>
         ) : (
           <div className="@container">
-            <div className="hidden @[40rem]:block">
-              <Table head={["Day", "What", "Where", "Amount", "Actions"]} min="40rem">
-                {groups.map((g) => (
-                  <Fragment key={g.month}>
-                  {grouped && (
-                    <tr className="bg-ink/[0.025]">
-                      <th colSpan={5} scope="colgroup" className="px-5 py-2 text-left text-xs font-semibold text-muted-2">{groupLabel(g)}</th>
-                    </tr>
-                  )}
-                  {g.items.map((e) => (
-                  <tr key={e.id}>
-                    <td className={`${td("first")} whitespace-nowrap`}>{dateIN(e.date)}</td>
-                    <td className={td()}>
-                      <span className="block font-semibold">{EXPENSE_LABEL[e.category]}</span>
-                      {e.note && <span className="block text-xs text-muted-2">{e.note}</span>}
-                    </td>
-                    <td className={`${td()} text-muted-2`}>{where(e)}</td>
-                    <td className={`${td()} font-semibold whitespace-nowrap tabular-nums`}>{rupees(e.amount)}</td>
-                    <td className={td("last")}>
-                      <span className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+            <TableOrCards
+              min={40}
+              table={() => (
+                <div>
+                  <Table head={["Day", "What", "Where", "Amount", "Actions"]} min="40rem">
+                    {groups.map((g) => (
+                      <Fragment key={g.month}>
+                      {grouped && (
+                        <tr className="bg-ink/[0.025]">
+                          <th colSpan={5} scope="colgroup" className="px-5 py-2 text-left text-xs font-semibold text-muted-2">{groupLabel(g)}</th>
+                        </tr>
+                      )}
+                      {g.items.map((e) => (
+                      <tr key={e.id}>
+                        <td className={`${td("first")} whitespace-nowrap`}>{dateIN(e.date)}</td>
+                        <td className={td()}>
+                          <span className="block font-semibold">{EXPENSE_LABEL[e.category]}</span>
+                          {e.note && <span className="block text-xs text-muted-2">{e.note}</span>}
+                        </td>
+                        <td className={`${td()} text-muted-2`}>{where(e)}</td>
+                        <td className={`${td()} font-semibold whitespace-nowrap tabular-nums`}>{rupees(e.amount)}</td>
+                        <td className={td("last")}>
+                          <span className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                            <Button size="xs" variant="neutral" disabled={locked} onClick={() => setEditing(e)}>Edit</Button>
+                            <ConfirmButton size="xs" confirmText="Yes, delete" disabled={busy} onConfirm={() => void run(() => tools.deleteExpense(e.id), "Expense deleted.")}>Delete</ConfirmButton>
+                          </span>
+                        </td>
+                      </tr>
+                      ))}
+                      </Fragment>
+                    ))}
+                  </Table>
+                </div>
+              )}
+              cards={() => (
+                <ul className="divide-y divide-ink/[0.07]">
+                  {groups.map((g) => (
+                    <Fragment key={g.month}>
+                    {grouped && <li className="bg-ink/[0.025] px-4 py-2 text-xs font-semibold text-muted-2">{groupLabel(g)}</li>}
+                    {g.items.map((e) => (
+                    <li key={e.id} className="px-4 py-3 text-sm">
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="min-w-0">
+                          <span className="block font-semibold">{EXPENSE_LABEL[e.category]}</span>
+                          {e.note && <span className="block">{e.note}</span>}
+                          <span className="block text-xs text-muted-2">{dateIN(e.date)} · {where(e)}</span>
+                        </span>
+                        <span className="font-semibold whitespace-nowrap tabular-nums">{rupees(e.amount)}</span>
+                      </div>
+                      <div className="mt-2.5 flex gap-1.5">
                         <Button size="xs" variant="neutral" disabled={locked} onClick={() => setEditing(e)}>Edit</Button>
                         <ConfirmButton size="xs" confirmText="Yes, delete" disabled={busy} onConfirm={() => void run(() => tools.deleteExpense(e.id), "Expense deleted.")}>Delete</ConfirmButton>
-                      </span>
-                    </td>
-                  </tr>
+                      </div>
+                    </li>
+                    ))}
+                    </Fragment>
                   ))}
-                  </Fragment>
-                ))}
-              </Table>
-            </div>
-            <ul className="divide-y divide-ink/[0.07] @[40rem]:hidden">
-              {groups.map((g) => (
-                <Fragment key={g.month}>
-                {grouped && <li className="bg-ink/[0.025] px-4 py-2 text-xs font-semibold text-muted-2">{groupLabel(g)}</li>}
-                {g.items.map((e) => (
-                <li key={e.id} className="px-4 py-3 text-sm">
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="min-w-0">
-                      <span className="block font-semibold">{EXPENSE_LABEL[e.category]}</span>
-                      {e.note && <span className="block">{e.note}</span>}
-                      <span className="block text-xs text-muted-2">{dateIN(e.date)} · {where(e)}</span>
-                    </span>
-                    <span className="font-semibold whitespace-nowrap tabular-nums">{rupees(e.amount)}</span>
-                  </div>
-                  <div className="mt-2.5 flex gap-1.5">
-                    <Button size="xs" variant="neutral" disabled={locked} onClick={() => setEditing(e)}>Edit</Button>
-                    <ConfirmButton size="xs" confirmText="Yes, delete" disabled={busy} onConfirm={() => void run(() => tools.deleteExpense(e.id), "Expense deleted.")}>Delete</ConfirmButton>
-                  </div>
-                </li>
-                ))}
-                </Fragment>
-              ))}
-            </ul>
+                </ul>
+              )}
+            />
           </div>
         )}
       </section>

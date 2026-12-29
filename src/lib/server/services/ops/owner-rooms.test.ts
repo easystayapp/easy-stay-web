@@ -140,3 +140,74 @@ test("a room nobody lives in and then the whole property can be deleted; a room 
   await repos.docs<Raw>("buildings").set("b3", { ownerId: "fo_abc", name: "Team's", kind: "PG", city: "Hyderabad", locality: "Madhapur", gender: "MALE", photoUrls: [], floors: [], createdAt: 1 });
   await expect(getOwnerBuilding(repos, boss, "b3")).rejects.toThrow("Add properties");
 });
+
+test("a room whose listing EasyStay hid can't be put back online from here", async () => {
+  const d = await addOwnerRooms(repos, boss, "b1", { floor: 0, first: "G1", count: 1, type: "PG_HOSTEL", size: "SHARING_2", rent: 9000 });
+  const room = rooms(d)[0];
+  const listing = rooms(await setOwnerRoomOnline(repos, boss, room.id, { action: "offer", bed: "A" }))[0].listing!;
+  // Hidden by the team: taken offline, with the reason on its safety record.
+  await repos.docs<Raw>("properties").merge(listing.id, { status: "PAUSED" });
+  await repos.docs<Raw>("propertySafety").set(listing.id, { hidden: true, hiddenReason: "Fake photos" });
+
+  await expect(setOwnerRoomOnline(repos, boss, room.id, { action: "repost" })).rejects.toThrow("hidden on the website");
+  await expect(setOwnerRoomOnline(repos, boss, room.id, { action: "offer", bed: "B" })).rejects.toThrow("hidden on the website");
+  expect((await doc("properties", listing.id))!.status).toBe("PAUSED");
+  // Taking a bed off, or a tenant moving in, is still allowed: neither shows the listing again.
+  await setOwnerRoomOnline(repos, boss, room.id, { action: "withdraw" });
+  expect((await doc("properties", listing.id))!.status).not.toBe("ACTIVE");
+
+  await repos.docs<Raw>("propertySafety").merge(listing.id, { hidden: false, hiddenReason: null });
+  await setOwnerRoomOnline(repos, boss, room.id, { action: "offer" });
+  expect((await doc("properties", listing.id))!.status).toBe("ACTIVE");
+});
+
+/** The store, with `change` written to a room right after the edit's own read of it (the second read of the room). */
+function racing(change: Record<string, unknown>): Repositories {
+  const real = repos.docs.bind(repos);
+  let reads = 0;
+  return {
+    ...repos,
+    docs: <T extends { id: string }>(path: string) => {
+      const store = real<T>(path);
+      if (path !== "units") return store;
+      return {
+        ...store,
+        get: async (id: string) => {
+          const seen = await store.get(id);
+          if (++reads === 2) await real<Raw>("units").merge(id, change);
+          return seen;
+        },
+      };
+    },
+  };
+}
+
+test("an edit planned from a room that changed meanwhile is refused, not written over the change", async () => {
+  const d = await addOwnerRooms(repos, boss, "b1", { floor: 1, first: "101", count: 1, type: "PG_HOSTEL", size: "SHARING_2", rent: 7000 });
+  const room = rooms(d)[0];
+  // The owner adds a tenant in the app just after this edit read the room.
+  const tenantAdded = { beds: { A: { toLet: false, tenancyId: "t-app" }, B: { toLet: false, tenancyId: null } } };
+  await expect(updateOwnerRoom(racing(tenantAdded), boss, room.id, { rent: 7500 })).rejects.toThrow("changed while you were editing");
+  expect((await doc("units", room.id))!).toMatchObject({ rent: 7000, beds: { A: { tenancyId: "t-app" } } });
+  expect(await audits()).not.toContain("owner_room.edit");
+
+  // With nothing changing underneath, the same edit goes through and keeps the tenant.
+  await updateOwnerRoom(repos, boss, room.id, { rent: 7500 });
+  expect((await doc("units", room.id))!).toMatchObject({ rent: 7500, beds: { A: { tenancyId: "t-app" } } });
+
+  // The same when the edit also writes the room's listing: neither is written.
+  const listing = rooms(await setOwnerRoomOnline(repos, boss, room.id, { action: "offer", bed: "B" }))[0].listing!;
+  await expect(updateOwnerRoom(racing({ rent: 8100 }), boss, room.id, { rent: 7900 })).rejects.toThrow("changed while you were editing");
+  expect((await doc("units", room.id))!.rent).toBe(8100);
+  expect((await doc("properties", listing.id))!.rent).toBe(7500);
+});
+
+test("putting a room online or taking it off records what it was before", async () => {
+  const d = await addOwnerRooms(repos, boss, "b1", { floor: 0, first: "G1", count: 1, type: "PG_HOSTEL", size: "SHARING_2", rent: 9000 });
+  const room = rooms(d)[0];
+  await setOwnerRoomOnline(repos, boss, room.id, { action: "offer" });
+  await setOwnerRoomOnline(repos, boss, room.id, { action: "withdraw", bed: "A" });
+  const log = await repos.docs<Raw>("auditLog").query({ limit: 50 });
+  expect(log.find((a) => a.action === "owner_room.offer")).toMatchObject({ before: { toLet: 0, listing: null }, after: "all" });
+  expect(log.find((a) => a.action === "owner_room.withdraw")).toMatchObject({ before: { toLet: 2, listing: "ACTIVE" }, after: "A" });
+});

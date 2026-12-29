@@ -8,6 +8,7 @@
  * Who really did it is in the audit log.
  */
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { DomainError } from "@/lib/domain/errors";
 import { addTenant, describeListing, makeToLet, planUnitEdit, relist, stopToLet, updateUnit, vacate, type EditOptions, type Editor, type UnitChange } from "@/lib/manage/edit";
 import { buildingFromFirestore, buildingToFirestore, contactToFirestore, listingFromFirestore, listingToFirestore, noticeToFirestore, ownerSettingsFromFirestore, tenancyFromFirestore, tenancyToFirestore, unitFromFirestore, unitToFirestore } from "@/lib/manage/mappers";
@@ -46,11 +47,11 @@ import {
 } from "@/lib/manage/models";
 import type { OwnerBuildingEdit, OwnerRoomEdit } from "@/types/api";
 import type { AuthUser } from "../../auth";
-import type { BatchOp, Repositories } from "../../repositories/types";
+import { PATHS, type BatchOp, type Repositories } from "../../repositories/types";
 import { sendEvent } from "../events";
 import { isSuperAdmin, requireSuperAdmin } from "./admin-team";
 import { audit, requireAdmin } from "./guard";
-import { str, text, usersRaw, type Raw } from "./team-shared";
+import { str, text, usersRaw, withoutId, type Raw } from "./team-shared";
 
 const buildings = (r: Repositories) => r.docs<Raw>("buildings");
 const units = (r: Repositories) => r.docs<Raw>("units");
@@ -159,7 +160,7 @@ async function ownerEditor(repos: Repositories, ownerId: string): Promise<Editor
  * Applies `change` to a room and writes everything that follows from it: the room, its listing
  * (and the contact numbers of a listing that goes online), and the tenant who starts or ends.
  */
-async function editRoom(repos: Repositories, auth: AuthUser, unitId: string, e: { change: UnitChange; opts: EditOptions }): Promise<Unit> {
+async function editRoom(repos: Repositories, auth: AuthUser, unitId: string, e: { change: UnitChange; opts: EditOptions }): Promise<{ unit: Unit; listingWas: Listing["status"] | null }> {
   const now = Date.now();
   const raw = await units(repos).get(unitId);
   const unit = raw ? unitFromFirestore(unitId, raw) : null;
@@ -168,6 +169,10 @@ async function editRoom(repos: Repositories, auth: AuthUser, unitId: string, e: 
   const listing = await listingOf(repos, unit, now);
   if (e.opts.publish) {
     if (listing?.adminBlocked) throw new DomainError("conflict", "This room’s listing is blocked. Unblock it under Listings before putting it online.");
+    // Hidden by the team (propertySafety.hidden): only showing it again brings it back, never an edit here.
+    if (listing && (await repos.docs<{ id: string; hidden?: unknown }>(PATHS.safety).get(listing.id))?.hidden === true) {
+      throw new DomainError("conflict", "This room’s listing is hidden on the website. Show it again under Listings before putting it online.");
+    }
     if (building.photoUrls.length < 3) throw new DomainError("conflict", "The property needs at least 3 photos before a room can go online. The owner adds them in Manage.");
   }
   const who = await ownerEditor(repos, building.ownerId);
@@ -190,9 +195,23 @@ async function editRoom(repos: Repositories, auth: AuthUser, unitId: string, e: 
     }
     if (plan.contact) ops.push({ op: "set", path: contactPath(plan.listing.id), id: "contact", data: contactToFirestore(plan.contact, plan.listing.ownerId) });
   }
-  await repos.batch(ops);
+  // The plan replaces the whole room, so it may only be written over the room it was made from:
+  // the owner or a caretaker may have added a tenant in the app since it was read.
+  const unchanged = (cur: Raw | null) => !!cur && isDeepStrictEqual(withoutId(cur), withoutId(raw!));
+  const stale = () => new DomainError("conflict", "This room changed while you were editing. Reload and try again.");
+  if (ops.length === 1) {
+    // Only the room changes: compared and saved in one transaction, so nothing can slip in between.
+    const saved = await units(repos).update<boolean>(unitId, (cur) => (unchanged(cur) ? { next: unitToFirestore(plan.unit), result: true } : { result: false }));
+    if (!saved) throw stale();
+  } else {
+    // A listing or a tenant goes with the room, all in one batch. The store has no transaction
+    // across documents, so the room is read once more right before: a change in the instant
+    // between that read and the write can still be missed.
+    if (!unchanged(await units(repos).get(unitId))) throw stale();
+    await repos.batch(ops);
+  }
   if (plan.listing) sendEvent(auth, { type: "listing", id: plan.listing.id, city: plan.listing.location.city });
-  return plan.unit;
+  return { unit: plan.unit, listingWas: listing?.status ?? null };
 }
 
 /* ------------------------------------------------------------ the property */
@@ -367,8 +386,8 @@ export async function setOwnerRoomOnline(repos: Repositories, auth: AuthUser, un
   const bedKey = typeof body.bed === "string" && body.bed in u.beds ? body.bed : undefined;
   const e = body.action === "offer" ? makeToLet(bedKey) : body.action === "withdraw" ? stopToLet(bedKey) : body.action === "repost" ? relist() : null;
   if (!e) throw new DomainError("invalid_input", "Unknown action.");
-  await guarded(() => editRoom(repos, auth, unitId, e));
-  await audit(repos, { actorId: auth.uid, action: `owner_room.${String(body.action)}`, targetType: "unit", targetId: unitId, before: null, after: bedKey ?? "all" });
+  const done = await guarded(() => editRoom(repos, auth, unitId, e));
+  await audit(repos, { actorId: auth.uid, action: `owner_room.${String(body.action)}`, targetType: "unit", targetId: unitId, before: { toLet: toLetCount(u), listing: done.listingWas }, after: bedKey ?? "all" });
   return getOwnerBuilding(repos, auth, u.buildingId);
 }
 

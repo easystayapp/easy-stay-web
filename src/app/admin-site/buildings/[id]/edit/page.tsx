@@ -9,7 +9,7 @@ import { CardHead, ConfirmButton, ErrorCallout, Field, ListSkeleton, Note, PageH
 import { Chip } from "@/components/manage/building-form";
 import { AMENITY_LABEL, ELECTRICITY_LABEL, END_REASON_LABEL, FURNISHING_LABEL, GENDER_LABEL, KIND_LABEL, RupeeField, TYPE_LABEL, floorLabel, rupees, sizeLabel } from "@/components/manage/ui";
 import { Button } from "@/components/ui/button";
-import { AdminApiError, adminFetch, dateIN, istDayStart, toDateInput } from "@/lib/client/admin-api";
+import { AdminApiError, adminFetch, dateIN, fieldProblem, istDayStart, toDateInput } from "@/lib/client/admin-api";
 import { AMENITY_CODES, ELECTRICITY_CODES, END_REASONS, FURNISHING_CODES, GENDER_CODES, KIND_UNIT_TYPES, UNIT_SIZES, type EndReason, type PropertyTypeCode } from "@/lib/manage/models";
 import type { OwnerBuildingEdit, OwnerRoomEdit } from "@/types/api";
 
@@ -29,12 +29,18 @@ const details = (e: unknown) => (e instanceof AdminApiError ? e.details : null) 
 
 /* ----------------------------------------------------------------- property */
 
+/** The fields of each form that show their own error; anything else the server refuses is said under the form. */
+const DETAIL_FIELDS = ["name", "locality", "pinCode", "gender"];
+const TENANT_FIELDS = ["name", "phone", "rent", "joinedAt", "dueDay"];
+
 function Details({ d, onDone }: { d: D; onDone: Done }) {
   const [v, setV] = useState(d.building);
   const [problems, setProblems] = useState<Record<string, string>>({});
   const act = useAction();
   const set = (patch: Partial<D["building"]>) => setV((cur) => ({ ...cur, ...patch }));
   const bad = (k: string) => (problems[k] ? true : undefined);
+  /** Each refused field says its own problem under itself. */
+  const why = (k: string) => fieldProblem(problems, k, act.error);
   const save = () =>
     act.run(async () => {
       setProblems({});
@@ -54,13 +60,13 @@ function Details({ d, onDone }: { d: D; onDone: Done }) {
       }}
     >
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Field label="Property name" className="sm:col-span-2">
+        <Field label="Property name" error={why("name")} className="sm:col-span-2">
           <input className={field} maxLength={80} value={v.name} onChange={(e) => set({ name: e.target.value })} aria-invalid={bad("name")} />
         </Field>
-        <Field label="Locality" hint={`In ${v.city}. The city and map pin stay as the owner set them.`}>
+        <Field label="Locality" hint={`In ${v.city}. The city and map pin stay as the owner set them.`} error={why("locality")}>
           <input className={field} maxLength={60} value={v.locality} onChange={(e) => set({ locality: e.target.value })} aria-invalid={bad("locality")} />
         </Field>
-        <Field label="PIN code" optional>
+        <Field label="PIN code" optional error={why("pinCode")}>
           <input className={field} inputMode="numeric" maxLength={6} value={v.pinCode} onChange={(e) => set({ pinCode: e.target.value })} aria-invalid={bad("pinCode")} />
         </Field>
         <Field label="Address" optional className="sm:col-span-2">
@@ -69,7 +75,7 @@ function Details({ d, onDone }: { d: D; onDone: Done }) {
         <Field label="Landmark" optional className="sm:col-span-2">
           <input className={field} maxLength={120} value={v.landmark} onChange={(e) => set({ landmark: e.target.value })} />
         </Field>
-        <Field label="Available for">
+        <Field label="Available for" error={why("gender")}>
           <Select value={v.gender} onChange={(gender) => set({ gender })} options={GENDER_CODES.map((g) => [g, GENDER_LABEL[g]] as const)} aria-invalid={bad("gender")} />
         </Field>
         <Field label="Furnishing">
@@ -100,7 +106,7 @@ function Details({ d, onDone }: { d: D; onDone: Done }) {
       </div>
       <p className="mt-3 text-xs text-muted-2">{v.photos} {v.photos === 1 ? "photo" : "photos"}. Photos, the food menu and caretakers are changed by the owner in Manage.</p>
       <Button className="mt-3" type="submit" size="sm" loading={act.busy}>Save details</Button>
-      <Note error={act.error} done={act.done} />
+      <Note error={DETAIL_FIELDS.some((k) => problems[k]) ? null : act.error} done={act.done} />
     </form>
   );
 }
@@ -148,7 +154,7 @@ function AddRooms({ d, onDone }: { d: D; onDone: Done }) {
   const [deposit, setDeposit] = useState<number | null>(null);
   const act = useAction();
   const [problems, setProblems] = useState<Record<string, string>>({});
-  const why = (k: string) => (problems[k] ? act.error : null);
+  const why = (k: string) => fieldProblem(problems, k, act.error);
   const n = Math.max(1, Math.min(50, parseInt(count, 10) || 1));
   return (
     <form
@@ -199,10 +205,12 @@ function TenantForm({ room, bed, tenant, onDone, onCancel }: { room: OwnerRoomEd
   const [problems, setProblems] = useState<Record<string, string>>({});
   const act = useAction();
   const bad = (k: string) => (problems[k] ? true : undefined);
+  const why = (k: string) => fieldProblem(problems, k, act.error);
   const save = () =>
     act.run(async () => {
       setProblems({});
-      const body = { bed, name, phone, rent: rent ?? 0, deposit: deposit ?? 0, ...(joined ? { joinedAt: istDayStart(joined) } : {}), dueDay: dueDay === "" ? (tenant ? undefined : null) : Number(dueDay) };
+      // An emptied due day is sent as null ("the day they joined"), not left out: left out means "keep what it was".
+      const body = { bed, name, phone, rent: rent ?? 0, deposit: deposit ?? 0, ...(joined ? { joinedAt: istDayStart(joined) } : {}), dueDay: dueDay === "" ? null : Number(dueDay) };
       try {
         onDone(await adminFetch<D>(tenant ? `/owner-tenants/${enc(tenant.id)}` : `/owner-rooms/${enc(room.id)}/tenants`, { method: tenant ? "PUT" : "POST", body }));
         onCancel();
@@ -214,22 +222,22 @@ function TenantForm({ room, bed, tenant, onDone, onCancel }: { room: OwnerRoomEd
   return (
     <div className="mt-2 rounded-xl admin-well p-3">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <Field label="Tenant’s name">
+        <Field label="Tenant’s name" error={why("name")}>
           <input className={field} maxLength={60} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={bad("name")} />
         </Field>
-        <Field label="Mobile number">
+        <Field label="Mobile number" error={why("phone")}>
           <input className={field} type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} aria-invalid={bad("phone")} />
         </Field>
-        <Field label="Monthly rent">
+        <Field label="Monthly rent" error={why("rent")}>
           <RupeeField value={rent} onChange={setRent} invalid={!!problems.rent} />
         </Field>
         <Field label="Deposit" optional>
           <RupeeField value={deposit} onChange={setDeposit} />
         </Field>
-        <Field label="Joined on" optional={!tenant} hint={tenant ? undefined : "Empty means today."}>
+        <Field label="Joined on" optional={!tenant} hint={tenant ? undefined : "Empty means today."} error={why("joinedAt")}>
           <input className={field} type="date" value={joined} onChange={(e) => setJoined(e.target.value)} aria-invalid={bad("joinedAt")} />
         </Field>
-        <Field label="Rent due day" optional hint="1 to 28. Empty: the day they joined.">
+        <Field label="Rent due day" optional hint="1 to 28. Empty: the day they joined." error={why("dueDay")}>
           <input className={field} type="number" inputMode="numeric" min={1} max={28} value={dueDay} onChange={(e) => setDueDay(e.target.value)} aria-invalid={bad("dueDay")} />
         </Field>
       </div>
@@ -237,7 +245,7 @@ function TenantForm({ room, bed, tenant, onDone, onCancel }: { room: OwnerRoomEd
         <Button size="xs" loading={act.busy} onClick={() => void save()}>{tenant ? "Save tenant" : "Add tenant"}</Button>
         <Button size="xs" variant="ghost" disabled={act.busy} onClick={onCancel}>Cancel</Button>
       </div>
-      <Note error={act.error} />
+      <Note error={TENANT_FIELDS.some((k) => problems[k]) ? null : act.error} />
     </div>
   );
 }
@@ -320,7 +328,7 @@ function Room({ d, r, onDone }: { d: D; r: OwnerRoomEdit; onDone: Done }) {
   const act = useAction();
   const [problems, setProblems] = useState<Record<string, string>>({});
   // Only while the room's own form is open: the same action state also serves the online buttons.
-  const why = (k: string) => (open === "room" && problems[k] ? act.error : null);
+  const why = (k: string) => (open === "room" ? fieldProblem(problems, k, act.error) : null);
   const can = d.canEdit;
   const online = (action: "offer" | "withdraw" | "repost", bed: string | undefined, ok: string) =>
     act.run(async () => {
@@ -434,7 +442,9 @@ function Room({ d, r, onDone }: { d: D; r: OwnerRoomEdit; onDone: Done }) {
 export default function EditOwnerBuilding() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { data: loaded, error, loading } = useAdminGet<D>(`/owner-buildings/${enc(id)}`);
+  // `fresh`: these forms write back what they were opened with, so they open only on an answer asked
+  // for after the page did, never on one kept from before the last save.
+  const { data: loaded, error, loading, reload } = useAdminGet<D>(`/owner-buildings/${enc(id)}`, { fresh: true });
   const [changed, setChangedData] = useState<D | null>(null);
   // Said once at the top: the form that made a change is often redrawn or closed by it, taking its own note along.
   const [savedAt, setSavedAt] = useState<number | null>(null);
@@ -450,7 +460,7 @@ export default function EditOwnerBuilding() {
         <ArrowLeft className="size-4" aria-hidden /> Back to the property
       </Link>
       {error && (
-        <ErrorCallout>
+        <ErrorCallout onRetry={() => void reload()}>
           Couldn’t open this property: {error}{" "}
           {/team added/i.test(error) && <Link href={`/field/buildings/${enc(id)}`} className="font-bold">Open it under Add properties</Link>}
         </ErrorCallout>

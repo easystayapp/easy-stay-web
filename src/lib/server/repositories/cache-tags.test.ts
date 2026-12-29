@@ -61,3 +61,12 @@ it("does not expire anything when the write fails", async () => {
   await expect(repos.properties.update("missing", { title: "x" })).rejects.toThrow();
   expect(expired).toEqual([]);
 });
+
+it("expires nothing when a listing past its date is marked expired: no visitor sees a change", async () => {
+  const repos = withCacheTags(createMemoryRepositories());
+  const p = await repos.properties.create(makeProperty({ ownerId: "u1", expiresAt: new Date(Date.now() - 1000) }));
+  expired.length = 0;
+  expect(await repos.properties.expireIfDue(p.id, new Date())).toBe(true);
+  expect((await repos.properties.getPublic(p.id))?.status).toBe("expired");
+  expect(expired).toEqual([]);
+});

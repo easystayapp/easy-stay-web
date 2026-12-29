@@ -489,4 +489,28 @@ describe("rent agreement", () => {
     expect(clauses[2]).toContain("Rs. 8000 per month, paid by the 3rd of each month");
     expect(clauses.at(-1)).toBe("No pets.");
   });
+
+  test("a start on the 29th, 30th or 31st ends on the last day of a shorter month, never in the next one", () => {
+    const end = (y: number, m: number, d: number, months: number) => agreementEnd({ startDate: at(y, m, d), months });
+    // 11 months from the end of March 2026 run to the end of February 2027 (28 days).
+    expect(end(2026, 3, 31, 11)).toBe(at(2027, 2, 28));
+    expect(end(2026, 3, 30, 11)).toBe(at(2027, 2, 28));
+    expect(end(2026, 3, 29, 11)).toBe(at(2027, 2, 28));
+    expect(end(2026, 3, 28, 11)).toBe(at(2027, 2, 27)); // the day before, as for any other start
+    expect(end(2026, 1, 31, 1)).toBe(at(2026, 2, 28));
+    expect(end(2026, 5, 31, 1)).toBe(at(2026, 6, 30));
+    expect(end(2026, 10, 31, 12)).toBe(at(2027, 10, 30));
+  });
+  test("a leap year's February has its 29th", () => {
+    const end = (y: number, m: number, d: number, months: number) => agreementEnd({ startDate: at(y, m, d), months });
+    expect(end(2028, 1, 31, 1)).toBe(at(2028, 2, 29));
+    expect(end(2028, 1, 30, 1)).toBe(at(2028, 2, 29));
+    expect(end(2028, 1, 29, 1)).toBe(at(2028, 2, 28));
+    expect(end(2027, 3, 31, 11)).toBe(at(2028, 2, 29));
+    expect(end(2028, 2, 29, 12)).toBe(at(2029, 2, 28));
+  });
+  test("a start on the 1st ends on the last day of the month before", () => {
+    expect(agreementEnd({ startDate: at(2026, 3, 1), months: 11 })).toBe(at(2027, 1, 31));
+    expect(agreementEnd({ startDate: at(2026, 12, 15), months: 11 })).toBe(at(2027, 11, 14));
+  });
 });

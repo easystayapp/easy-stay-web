@@ -34,8 +34,11 @@ export function PhotoSlider({
   className,
   iconSize,
   playing = false,
+  priority = false,
 }: {
   playing?: boolean;
+  /** Above the fold: load the first photo at once. Otherwise every photo waits until its card is near the screen. */
+  priority?: boolean;
   photos: string[];
   alt: string;
   seed: string;
@@ -64,7 +67,7 @@ export function PhotoSlider({
     return () => clearTimeout(t);
   }, [active, index, total]);
 
-  if (total <= 1) return <PropertyImage src={photos[0] ?? null} alt={alt} seed={seed} className={className} iconSize={iconSize} />;
+  if (total <= 1) return <PropertyImage src={photos[0] ?? null} alt={alt} seed={seed} className={className} iconSize={iconSize} priority={priority} />;
 
   return (
     <div className={cn("relative overflow-hidden", className)}>
@@ -85,7 +88,8 @@ export function PhotoSlider({
             src={src}
             alt={k === 0 ? alt : `${alt}, photo ${k + 1}`}
             draggable={false}
-            loading={k === 0 || playing ? "eager" : "lazy"}
+            // The box has a fixed size (the card's photo area), so nothing moves when a photo arrives.
+            loading={(k === 0 && priority) || playing ? "eager" : "lazy"}
             decoding="async"
             className="size-full shrink-0 snap-start snap-always object-cover"
           />

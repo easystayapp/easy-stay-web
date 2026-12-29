@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { makeProperty } from "@/test/factories";
-import { emptyFilters, matchesFilters, sortProperties } from "./search";
+import { emptyFilters, inCity, matchesFilters, sortProperties } from "./search";
 
 test("featured come first, chosen sort kept inside each group", () => {
   const now = new Date();
@@ -19,4 +19,22 @@ test("expired featured listing never matches filters", () => {
 
 test("blocked listing never matches filters", () => {
   expect(matchesFilters(makeProperty({ adminBlocked: true }), emptyFilters("Hyderabad"))).toBe(false);
+});
+
+test("a search made only of characters no listing can match finds nothing, not everything", () => {
+  const p = makeProperty({ title: "Sunrise PG" });
+  const q = (text: string) => matchesFilters(p, { ...emptyFilters("Hyderabad"), q: text });
+  expect(q("sunrise")).toBe(true);
+  expect(q("")).toBe(true);
+  // Telugu, Devanagari, an emoji, punctuation: all normalise to no words at all.
+  for (const text of ["హైదరాబాద్", "पीजी", "🏠", "---", "?!"]) expect(q(text)).toBe(false);
+  // A mix still matches on the part that can.
+  expect(q("sunrise పీజీ")).toBe(true);
+});
+
+test("the city is matched whatever its letter case or outer spaces", () => {
+  const p = makeProperty();
+  for (const city of ["Hyderabad", "hyderabad", " HYDERABAD ", ""]) expect(inCity(p, city)).toBe(true);
+  expect(inCity(p, "Bengaluru")).toBe(false);
+  expect(matchesFilters(p, emptyFilters("hyderabad"))).toBe(true);
 });

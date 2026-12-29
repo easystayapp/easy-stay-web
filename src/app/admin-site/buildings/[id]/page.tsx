@@ -2,8 +2,9 @@
 
 import { ArrowLeft, Ban, BedDouble, Building2, MessageSquareWarning, UserRound } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
+import { listReturn } from "@/components/admin/list-return";
 import { Button } from "@/components/ui/button";
 import { CardHead, ConfirmButton, CopyId, EmptyState, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, Pill, field, useAction, useAdminGet, useNow } from "@/components/admin/ui";
 import { BlockListing } from "@/components/admin/team/block-listing";
@@ -343,21 +344,35 @@ function Listings({ d, reload }: { d: Detail; reload: () => void }) {
 export default function Page() {
   const { id } = useParams<{ id: string }>();
   const now = useNow();
-  const { data: d, error, loading, reload } = useAdminGet<Detail>(`/buildings/${encodeURIComponent(id)}`);
+  const router = useRouter();
+  const { data: d, error, loading, reload } = useAdminGet<Detail>(`/buildings/${encodeURIComponent(id)}`, { keepPrevious: false });
+  // Back to the list as it was filtered. When the list is the page just before this one, step Back to
+  // it (the browser brings it back as it was left); otherwise this is a link to the list with its filters.
+  const [list] = useState(() => listReturn("/buildings"));
   const back = (
-    <Link href="/buildings" className="mb-4 inline-flex items-center gap-1.5 text-sm font-bold">
+    <Link
+      href={list.href}
+      onClick={(e) => {
+        // A plain click only: a new tab or window still gets the link.
+        if (!list.isPrevious || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        router.back();
+      }}
+      className="mb-4 inline-flex items-center gap-1.5 text-sm font-bold"
+    >
       <ArrowLeft className="size-4" aria-hidden /> PGs & buildings
     </Link>
   );
+  const failed = error && <ErrorCallout onRetry={() => void reload()}>Couldn’t {d ? "refresh" : "load"} this property: {error}</ErrorCallout>;
 
-  if (error) return <>{back}<ErrorCallout>Couldn’t load this property: {error}</ErrorCallout></>;
-  if (loading && !d) return <>{back}<ListSkeleton rows={4} /></>;
-  if (!d) return <>{back}<EmptyState title="Property not found" /></>;
+  // A failed refresh keeps the property on screen, with the error above it: only a first load that fails has nothing to show.
+  if (!d) return <>{back}{failed || (loading ? <ListSkeleton rows={4} /> : <EmptyState title="Property not found" />)}</>;
   const b = d.building;
 
   return (
     <>
       {back}
+      {failed}
       <PageHeader
         title={b.name || "No name"}
         description={

@@ -4,10 +4,10 @@ import { Camera, Zap } from "lucide-react";
 import { useRef, useState } from "react";
 import { CardHead, EmptyState, Field, Pill, field } from "@/components/admin/ui";
 import { DialogActions, useFormCheck } from "@/components/manage/dialog-form";
-import { uploadWorkerFile, useLive, useManage, useManageAction } from "@/components/manage/manage-context";
+import { uploadWorkerFile, useManage, useManageAction } from "@/components/manage/manage-context";
 import { PremiumScreen } from "@/components/manage/plan-gate";
-import { BuildingSelect, LiveNote, MonthStepper } from "@/components/manage/premium-ui";
-import { Problem, Table, Toolbar, rupees, td } from "@/components/manage/ui";
+import { BuildingSelect, LiveNote, MonthStepper, useLiveRetry } from "@/components/manage/premium-ui";
+import { Problem, Table, Toolbar, rupees, td, TableOrCards } from "@/components/manage/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { type Building, monthKey, monthLabel, nextMonth, previousMonth, unitName } from "@/lib/manage/models";
@@ -33,7 +33,7 @@ export default function Electricity() {
 
 function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
   const { tools, scope, scopeKey, now } = useManage();
-  const live = useLive<MeterReading[]>((onData, onError) => tools.observeMeterReadings(scope, onData, onError), `meters:${scopeKey}`);
+  const live = useLiveRetry<MeterReading[]>((onData, onError) => tools.observeMeterReadings(scope, onData, onError), `meters:${scopeKey}`);
   const thisMonth = monthKey(now);
   const [buildingId, setBuildingId] = useState(d.buildings[0].building.id);
   const [month, setMonth] = useState(thisMonth);
@@ -82,39 +82,46 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
           <p className="px-5 py-8 text-center text-sm text-muted-2">This property has no rooms yet.</p>
         ) : (
           <div className="@container">
-            <div className="hidden @[40rem]:block">
-              <Table head={["Room", "Meter", "Bill", "Split between", "Actions"]} min="40rem">
-                {rows.map(({ u, r, tenants }) => (
-                  <tr key={u.unit.id}>
-                    <td className={`${td("first")} font-semibold whitespace-nowrap`}>{unitName(u.unit)}</td>
-                    <td className={`${td()} whitespace-nowrap`}><Meter r={r} last={at(u.unit.id, previousMonth(month))} /></td>
-                    <td className={`${td()} font-semibold whitespace-nowrap tabular-nums`}>{r ? rupees(meterCost(r)) : <span className="font-normal text-muted-2">–</span>}</td>
-                    <td className={td()}><Split r={r} tenants={tenants} /></td>
-                    <td className={`${td("last")} text-right`}><Action r={r} locked={locked} after={at(u.unit.id, nextMonth(month)) !== null} onClick={() => setEntering(u.unit.id)} /></td>
-                  </tr>
-                ))}
-              </Table>
-            </div>
-            <ul className="divide-y divide-ink/[0.07] @[40rem]:hidden">
-              {rows.map(({ u, r, tenants }) => (
-                <li key={u.unit.id} className="px-4 py-3 text-sm">
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="min-w-0">
-                      <span className="block font-semibold">{unitName(u.unit)}</span>
-                      <Split r={r} tenants={tenants} />
-                    </span>
-                    <span className="shrink-0 text-right">
-                      {r ? <span className="block font-semibold tabular-nums">{rupees(meterCost(r))}</span> : <span className="block text-xs font-semibold text-muted-2">Not read yet</span>}
-                    </span>
-                  </div>
-                  {/* The meter and what to do with it share the last line. */}
-                  <div className="mt-1.5 flex items-center justify-between gap-3">
-                    <span className="min-w-0 text-xs"><Meter r={r} last={at(u.unit.id, previousMonth(month))} inline /></span>
-                    <span className="shrink-0"><Action r={r} locked={locked} after={at(u.unit.id, nextMonth(month)) !== null} onClick={() => setEntering(u.unit.id)} /></span>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <TableOrCards
+              min={40}
+              table={() => (
+                <div>
+                  <Table head={["Room", "Meter", "Bill", "Split between", "Actions"]} min="40rem">
+                    {rows.map(({ u, r, tenants }) => (
+                      <tr key={u.unit.id}>
+                        <td className={`${td("first")} font-semibold whitespace-nowrap`}>{unitName(u.unit)}</td>
+                        <td className={`${td()} whitespace-nowrap`}><Meter r={r} last={at(u.unit.id, previousMonth(month))} /></td>
+                        <td className={`${td()} font-semibold whitespace-nowrap tabular-nums`}>{r ? rupees(meterCost(r)) : <span className="font-normal text-muted-2">–</span>}</td>
+                        <td className={td()}><Split r={r} tenants={tenants} /></td>
+                        <td className={`${td("last")} text-right`}><Action r={r} locked={locked} after={at(u.unit.id, nextMonth(month)) !== null} onClick={() => setEntering(u.unit.id)} /></td>
+                      </tr>
+                    ))}
+                  </Table>
+                </div>
+              )}
+              cards={() => (
+                <ul className="divide-y divide-ink/[0.07]">
+                  {rows.map(({ u, r, tenants }) => (
+                    <li key={u.unit.id} className="px-4 py-3 text-sm">
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="min-w-0">
+                          <span className="block font-semibold">{unitName(u.unit)}</span>
+                          <Split r={r} tenants={tenants} />
+                        </span>
+                        <span className="shrink-0 text-right">
+                          {r ? <span className="block font-semibold tabular-nums">{rupees(meterCost(r))}</span> : <span className="block text-xs font-semibold text-muted-2">Not read yet</span>}
+                        </span>
+                      </div>
+                      {/* The meter and what to do with it share the last line. */}
+                      <div className="mt-1.5 flex items-center justify-between gap-3">
+                        <span className="min-w-0 text-xs"><Meter r={r} last={at(u.unit.id, previousMonth(month))} inline /></span>
+                        <span className="shrink-0"><Action r={r} locked={locked} after={at(u.unit.id, nextMonth(month)) !== null} onClick={() => setEntering(u.unit.id)} /></span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            />
           </div>
         )}
       </section>

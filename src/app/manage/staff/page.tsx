@@ -5,9 +5,10 @@ import { useState } from "react";
 import { Select } from "@/components/admin/select";
 import { ConfirmButton, EmptyState, Field, Pill, field } from "@/components/admin/ui";
 import { DialogActions, useFormCheck } from "@/components/manage/dialog-form";
-import { useLive, useManage, useManageAction } from "@/components/manage/manage-context";
+import { useManage, useManageAction } from "@/components/manage/manage-context";
+import { useNamedAction } from "@/components/manage/parts";
 import { PremiumScreen } from "@/components/manage/plan-gate";
-import { BuildingSelect, LiveNote, ROLE_LABEL } from "@/components/manage/premium-ui";
+import { BuildingSelect, LiveNote, ROLE_LABEL, useLiveRetry } from "@/components/manage/premium-ui";
 import { Problem, RupeeField, Table, Toolbar, buildingOptions, dateIN, fromDateInput, monthShort, phoneHref, rupees, td, toDateInput } from "@/components/manage/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -35,7 +36,7 @@ export default function StaffPage() {
 
 function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
   const { tools, scope, scopeKey, now } = useManage();
-  const live = useLive<Staff[]>((onData, onError) => tools.observeStaff(scope, onData, onError), `staff:${scopeKey}`);
+  const live = useLiveRetry<Staff[]>((onData, onError) => tools.observeStaff(scope, onData, onError), `staff:${scopeKey}`);
   const [building, setBuilding] = useState("");
   const [editing, setEditing] = useState<Staff | "new" | null>(null);
   const [advance, setAdvance] = useState<Staff | null>(null);
@@ -160,7 +161,8 @@ function StaffActions({ s, locked, onEdit, onAdvance, onHistory, card = false }:
 /** The last six months of one person's salary, each to mark paid or take back. */
 function HistoryDialog({ s, locked, onClose }: { s: Staff; locked: boolean; onClose: () => void }) {
   const { tools, now } = useManage();
-  const { busy, run } = useManageAction();
+  // Which month is being changed: only its button spins.
+  const { busy, doing, run } = useNamedAction();
   return (
     <AppDialog open onClose={onClose} title={`${s.name}’s salary`} description={`${rupees(s.salary)} a month`} wide>
       <div className="mt-4 overflow-hidden rounded-xl border border-ink/[0.08]">
@@ -182,9 +184,9 @@ function HistoryDialog({ s, locked, onClose }: { s: Staff; locked: boolean; onCl
                 </td>
                 <td className={`${td("last")} text-right`}>
                   {p ? (
-                    <Button size="xs" variant="neutral" disabled={locked || busy} onClick={() => void run(() => tools.unpaySalary(s, m), "Payment taken back.")}>Undo</Button>
+                    <Button size="xs" variant="neutral" disabled={locked || busy} loading={doing === m} onClick={() => void run(m, () => tools.unpaySalary(s, m), "Payment taken back.")}>Undo</Button>
                   ) : (
-                    <Button size="xs" variant="soft" disabled={locked} loading={busy} onClick={() => void run(() => tools.paySalary(s, m), `${monthShort(m)} salary marked paid.`)}>Mark paid</Button>
+                    <Button size="xs" variant="soft" disabled={locked || busy} loading={doing === m} onClick={() => void run(m, () => tools.paySalary(s, m), `${monthShort(m)} salary marked paid.`)}>Mark paid</Button>
                   )}
                 </td>
               </tr>
@@ -199,7 +201,8 @@ function HistoryDialog({ s, locked, onClose }: { s: Staff; locked: boolean; onCl
 /** One person on a phone or a narrow column: who, the salary, only the months still unpaid, then the actions. */
 function StaffCard({ s, place, locked, onEdit, onAdvance, onHistory }: { s: Staff; place: string; locked: boolean; onEdit: () => void; onAdvance: () => void; onHistory: () => void }) {
   const { tools, now } = useManage();
-  const { busy, run } = useManageAction();
+  // Which month is being marked paid: only its button spins.
+  const { busy, doing, run } = useNamedAction();
   const months = staffMonths(s, now, 6);
   const unpaid = months.filter((m) => !s.paid[m]).reverse();
   const last = months.find((m) => s.paid[m]);
@@ -248,7 +251,7 @@ function StaffCard({ s, place, locked, onEdit, onAdvance, onHistory }: { s: Staf
                   <span className="font-semibold">{monthShort(m)}</span>
                   <Pill tone="amber">Not paid</Pill>
                 </span>
-                <Button size="xs" variant="soft" className="shrink-0" disabled={locked} loading={busy} onClick={() => void run(() => tools.paySalary(s, m), `${monthShort(m)} salary marked paid.`)}>Mark paid</Button>
+                <Button size="xs" variant="soft" className="shrink-0" disabled={locked || busy} loading={doing === m} onClick={() => void run(m, () => tools.paySalary(s, m), `${monthShort(m)} salary marked paid.`)}>Mark paid</Button>
               </li>
             ))}
           </ul>

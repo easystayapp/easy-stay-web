@@ -37,14 +37,14 @@ import {
 import type { FieldBuildingDetail, FieldBuildingRow, FieldRoom } from "@/types/api";
 import type { AuthUser } from "../../auth";
 import { AMENITY, ELECTRICITY, FURNISHING, GENDER, SIZE, TYPE, cityIn, cityIndex, cityOut, photoPath } from "../../repositories/firestore/schema";
-import type { Repositories } from "../../repositories/types";
+import { PATHS, type BatchOp, type Repositories } from "../../repositories/types";
 import { getCatalog } from "../content";
 import { sendListingEvent } from "../events";
 import { deleteMedia, verifyPhotos } from "../media";
 import { ensureSlug } from "../slugs";
 import { type FieldOwner, fieldOwnerStore, listingFields, listingRow, listingsOf, loadOpenOwner, loadOwner, ownerRow, setVerifiedFlag, verifiedIds } from "./field";
 import { audit, requireAdmin } from "./guard";
-import { text } from "./team-shared";
+import { chunked, text } from "./team-shared";
 
 type Raw = { id: string } & Record<string, unknown>;
 const buildings = (repos: Repositories) => repos.docs<Raw>("buildings");
@@ -377,7 +377,8 @@ async function syncRoom(repos: Repositories, auth: AuthUser, o: FieldOwner, b: B
   const status = effectiveStatus(current, now);
   if (free === 0) {
     if (current.status === "active") patch.status = "paused";
-  } else if (!current.adminBlocked && (status !== "active" || opts.renew)) {
+  } else if (!current.adminBlocked && (status !== "active" || opts.renew) && !(await hiddenIds(repos, [current.id])).size) {
+    // Blocked or hidden by the team stays off: only unblocking or showing it again (under Listings) brings it back.
     Object.assign(patch, { status: "active", ...newListingWindow(now) });
   }
   await repos.properties.update(current.id, patch);
@@ -400,6 +401,12 @@ async function removeRoom(repos: Repositories, auth: AuthUser, o: FieldOwner, u:
     );
   }
   await units(repos).delete(u.id);
+}
+
+/** Which of these listings the team has hidden on the website (propertySafety.hidden). */
+async function hiddenIds(repos: Repositories, listingIds: string[]): Promise<Set<string>> {
+  const rows = listingIds.length ? await repos.docs<{ id: string; hidden?: unknown }>(PATHS.safety).getMany(listingIds) : [];
+  return new Set(rows.filter((r) => r.hidden === true).map((r) => r.id));
 }
 
 /** Keeps the property's floor plan in step with the rooms that exist. */
@@ -501,8 +508,13 @@ export async function deleteFieldFloor(repos: Repositories, auth: AuthUser, id: 
 export async function repostFieldRooms(repos: Repositories, auth: AuthUser, id: string): Promise<FieldBuildingDetail> {
   await requireAdmin(repos, auth);
   const { b, o } = await loadOpen(repos, id);
-  for (const u of await unitsOf(repos, id)) {
-    if (toLetCount(u) === 0) continue;
+  const offered = (await unitsOf(repos, id)).filter((u) => toLetCount(u) > 0);
+  // Hidden rooms are skipped (as blocked ones are); with nothing else to repost, say why nothing happened.
+  const hidden = await hiddenIds(repos, offered.flatMap((u) => u.listingId ?? []));
+  if (offered.length && offered.every((u) => u.listingId && hidden.has(u.listingId))) {
+    throw new DomainError("conflict", "Every room with a free bed is hidden on the website. Show them again under Listings first.");
+  }
+  for (const u of offered) {
     const synced = await syncRoom(repos, auth, o, b, u, { renew: true });
     if (synced.listingId !== u.listingId) await units(repos).merge(u.id, { listingId: synced.listingId });
   }
@@ -517,8 +529,11 @@ export async function verifyFieldBuilding(repos: Repositories, auth: AuthUser, i
   await ownerOf(repos, b);
   const verified = body.verified === true;
   const now = Date.now();
-  for (const u of await unitsOf(repos, id)) if (u.listingId) await setVerifiedFlag(repos, u.listingId, verified, now);
-  await audit(repos, { actorId: auth.uid, action: "field_building.verified", targetType: "building", targetId: id, before: null, after: { verified } });
+  const listingIds = (await unitsOf(repos, id)).flatMap((u) => u.listingId ?? []);
+  // A property reads as verified when any of its rooms is (see getFieldBuilding).
+  const was = (await verifiedIds(repos, listingIds)).size > 0;
+  for (const listingId of listingIds) await setVerifiedFlag(repos, listingId, verified, now);
+  await audit(repos, { actorId: auth.uid, action: "field_building.verified", targetType: "building", targetId: id, before: { verified: was }, after: { verified } });
   return getFieldBuilding(repos, auth, id);
 }
 
@@ -532,11 +547,14 @@ export async function transferFieldBuildings(repos: Repositories, o: FieldOwner,
   const ids = o.buildingIds ?? [];
   for (const id of ids) {
     const d = await buildings(repos).get(id);
-    if (!d || d.ownerId !== o.id) continue;
-    await buildings(repos).merge(id, { ownerId: uid });
-    for (const u of await units(repos).query({ where: [["buildingId", "==", id]], limit: MAX_ROOMS + 50 })) {
-      if (u.ownerId === o.id) await units(repos).merge(u.id, { ownerId: uid });
-    }
+    // Still the team's, or already the owner's from a try that stopped half-way: either way its
+    // rooms are looked at again, so none is left behind under the team's record.
+    if (!d || (d.ownerId !== o.id && d.ownerId !== uid)) continue;
+    const rooms = (await units(repos).query({ where: [["buildingId", "==", id]], limit: MAX_ROOMS + 50 })).filter((u) => u.ownerId === o.id);
+    const ops: BatchOp[] = rooms.map((u) => ({ op: "merge", path: "units", id: u.id, data: { ownerId: uid } }));
+    if (d.ownerId === o.id) ops.unshift({ op: "merge", path: "buildings", id, data: { ownerId: uid } });
+    // One write for a property and its rooms (a property holds fewer rooms than a write does), so they move together.
+    for (const part of chunked(ops)) await repos.batch(part);
   }
   return ids.length;
 }

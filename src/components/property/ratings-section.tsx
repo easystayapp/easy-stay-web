@@ -1,8 +1,12 @@
-import { BadgeCheck } from "lucide-react";
+"use client";
+
+import { BadgeCheck, ChevronDown } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { InfoTip } from "@/components/ui/info-tip";
 import { FactorBar, StarIcon, StarRow } from "@/components/ui/primitives";
-import { RATING_FACTOR_LABEL, RATING_RELATION_LABEL } from "@/lib/domain/catalog";
+import { MIN_RATINGS_TO_SHOW, RATING_FACTOR_LABEL, RATING_RELATION_LABEL } from "@/lib/domain/catalog";
+import { formatDate } from "@/lib/domain/format";
 import type { RatingItem, RatingsResponse } from "@/types/api";
 import { RATING_FACTORS } from "@/lib/domain/types";
 
@@ -23,6 +27,16 @@ export function VerifiedTenantBadge() {
   );
 }
 
+/** Reviews shown at first, and how many more each "Show more" adds. */
+const REVIEWS_STEP = 10;
+
+/** When the review was written, or last changed (a rating can be edited any time). */
+function reviewedOn(r: RatingItem): { iso: string; text: string } | null {
+  const iso = r.updatedAt || r.createdAt;
+  const d = iso ? new Date(iso) : null;
+  return d && !Number.isNaN(d.getTime()) ? { iso, text: formatDate(d) } : null;
+}
+
 /** Combined rating, factor bars and reviews (06 / W3). */
 export function RatingsSection({
   ratings,
@@ -33,7 +47,9 @@ export function RatingsSection({
   foodServed: boolean;
   onRate: () => void;
 }) {
-  const hasScore = ratings.count >= 3 && ratings.average != null;
+  const hasScore = ratings.count >= MIN_RATINGS_TO_SHOW && ratings.average != null;
+  const [shown, setShown] = useState(REVIEWS_STEP);
+  const more = ratings.items.length - shown;
   return (
     <section id="ratings" className="flex scroll-mt-24 flex-col gap-5">
       <div className="flex items-center justify-between gap-3">
@@ -63,7 +79,7 @@ export function RatingsSection({
             <>
               <span className="rounded-lg bg-ok-bg px-2.5 py-1 text-sm font-extrabold text-ok">New</span>
               <span className="text-xs font-semibold text-muted-foreground">
-                {ratings.count === 0 ? "No ratings yet." : `${ratings.count} of 3 ratings needed to show a score.`}
+                {ratings.count === 0 ? "No ratings yet." : `${ratings.count} of ${MIN_RATINGS_TO_SHOW} ratings needed to show a score.`}
               </span>
             </>
           )}
@@ -77,7 +93,9 @@ export function RatingsSection({
 
       {ratings.items.length > 0 && (
         <ul className="flex flex-col divide-y divide-line">
-          {ratings.items.slice(0, 10).map((r) => (
+          {ratings.items.slice(0, shown).map((r) => {
+            const on = reviewedOn(r);
+            return (
             <li key={r.id} className="flex flex-col gap-1.5 py-4">
               <div className="flex items-center justify-between gap-3">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-bold">
@@ -91,11 +109,29 @@ export function RatingsSection({
                   {r.combined.toFixed(1)}
                 </span>
               </div>
-              <span className="text-xs font-semibold text-muted-foreground">{breakdown(r)}</span>
+              <span className="text-xs font-semibold text-muted-foreground">
+                {on && (
+                  <>
+                    <time dateTime={on.iso}>{on.text}</time> ·{" "}
+                  </>
+                )}
+                {breakdown(r)}
+              </span>
               {r.review && <p className="text-sm leading-relaxed text-muted-2">{r.review}</p>}
             </li>
-          ))}
+            );
+          })}
         </ul>
+      )}
+      {more > 0 && (
+        <button
+          type="button"
+          onClick={() => setShown((n) => n + REVIEWS_STEP)}
+          className="inline-flex h-11 items-center gap-1.5 self-start rounded-xl border-[1.5px] border-line px-4 text-sm font-bold hover:border-input"
+        >
+          Show {Math.min(more, REVIEWS_STEP)} more {Math.min(more, REVIEWS_STEP) === 1 ? "review" : "reviews"}
+          <ChevronDown aria-hidden className="size-4" />
+        </button>
       )}
     </section>
   );

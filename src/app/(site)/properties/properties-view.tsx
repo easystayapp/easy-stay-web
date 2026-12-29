@@ -3,13 +3,15 @@
 import { ChevronLeft, SearchX, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { PropertyCard } from "@/components/property/property-card";
 import { useCatalog } from "@/hooks/use-catalog";
+import { useBack } from "@/hooks/use-back";
 import { useCity } from "@/hooks/use-city";
+import { AppDialog } from "@/components/ui/app-dialog";
 import { activeChips, FiltersPanel, resetFilters } from "@/components/search/filters-panel";
 import { ListingSearch } from "@/components/search/listing-search";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyState, ErrorNote } from "@/components/ui/primitives";
@@ -28,6 +30,7 @@ import {
   type SearchFilters,
   type SearchSort,
 } from "@/lib/domain/search";
+import { pageWindow } from "./pager";
 
 /** First page of results rendered on the server, keyed by the search it answers. */
 export interface InitialResults {
@@ -36,10 +39,18 @@ export interface InitialResults {
 }
 
 /** 04 Filters · 05 Search results · W2 Web results + filters */
-function ResultsView({ initial }: { initial: InitialResults | null }) {
+/**
+ * `serverCity` is the city the server answered for when the link names none: the visitor's
+ * chosen city (from its cookie) or the default one. It is used until this device's own memory
+ * of the city has been read, so the first render matches the HTML and asks for nothing again.
+ */
+function ResultsView({ initial, serverCity }: { initial: InitialResults | null; serverCity: string | null }) {
   const params = useSearchParams();
   const router = useRouter();
-  const { city } = useCity();
+  const { city: savedCity, ready: cityReady } = useCity();
+  const city = cityReady ? savedCity : (serverCity ?? savedCity);
+  const back = useBack("/");
+  const heading = useRef<HTMLDivElement>(null);
   const { cities } = useCatalog();
   const filters = parseFilters(params, city);
   const cityInfo = cities.find((c) => c.label === filters.city);
@@ -49,21 +60,16 @@ function ResultsView({ initial }: { initial: InitialResults | null }) {
   // Results are stored with the search they belong to; a different search shows the loader.
   const [result, setResult] = useState<InitialResults | null>(initial);
   const [failed, setFailed] = useState<{ key: string; message: string } | null>(null);
-  const [sheet, setSheet] = useState<SearchFilters | null>(null);
-  // The filters sheet slides away before it unmounts.
-  const [sheetClosing, setSheetClosing] = useState(false);
-  const closeSheet = () => {
-    setSheetClosing(true);
-    setTimeout(() => {
-      setSheet(null);
-      setSheetClosing(false);
-    }, 200);
-  };
+  // The phone's filters sheet edits a copy; "Show properties" applies it.
+  const [sheet, setSheet] = useState<SearchFilters>(filters);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const data = result?.key === key ? result.data : null;
   const error = failed?.key === key ? failed.message : null;
 
   useEffect(() => {
     if (result?.key === key) return; // already have it (e.g. rendered on the server)
+    // The server gave no city to go on: wait for this device's, so the results are asked for once.
+    if (!cityReady && serverCity == null) return;
     let cancelled = false;
     api
       .search(parseFilters(new URLSearchParams(key), city))
@@ -72,11 +78,15 @@ function ResultsView({ initial }: { initial: InitialResults | null }) {
     return () => {
       cancelled = true;
     };
-  }, [key, city, result?.key]);
+  }, [key, city, result?.key, cityReady, serverCity]);
 
   const toast = useToast();
   const [locating, setLocating] = useState(false);
+  // A changed filter replaces the entry (Back leaves the results); a page of results is a link, so Back steps through pages.
   const apply = (f: SearchFilters) => router.replace(`/properties?${serializeFilters(f)}`, { scroll: false });
+  const pageHref = (n: number) => `/properties?${serializeFilters({ ...filters, page: n })}`;
+  /** A new page of results starts at its heading, not at the footer the pager sits above. */
+  const toHeading = () => heading.current?.scrollIntoView({ block: "start" });
 
   /** "Nearest first" needs the seeker's position; ask once, then sort on the server. */
   const sortBy = (sort: SearchSort) => {
@@ -120,9 +130,11 @@ function ResultsView({ initial }: { initial: InitialResults | null }) {
         </div>
 
         <div className="flex items-center gap-3 md:hidden">
+          {/* Back when the page before is ours; from a shared link or a search engine, home. */}
           <Link
-            href="/search"
-            aria-label="Back to search"
+            href={back.href}
+            onClick={back.onClick}
+            aria-label="Back"
             className="flex size-11 shrink-0 items-center justify-center rounded-[14px] border-[1.5px] border-line text-ink"
           >
             <ChevronLeft aria-hidden className="size-5" />
@@ -138,7 +150,10 @@ function ResultsView({ initial }: { initial: InitialResults | null }) {
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
           <button
             type="button"
-            onClick={() => setSheet(filters)}
+            onClick={() => {
+              setSheet(filters);
+              setSheetOpen(true);
+            }}
             className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-brand px-3.5 text-xs font-bold text-white lg:hidden"
           >
             <SlidersHorizontal aria-hidden className="size-3.5" />
@@ -169,7 +184,7 @@ function ResultsView({ initial }: { initial: InitialResults | null }) {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-1">
+          <div ref={heading} className="flex min-w-0 scroll-mt-24 flex-col gap-1">
             <h1 className="text-[22px] leading-tight font-extrabold tracking-tight md:text-[28px]">{searchHeading(filters, areas)}</h1>
             <p aria-live="polite" className="min-h-5 text-sm font-semibold text-muted-foreground">
               {data ? `${data.total} ${data.total === 1 ? "place" : "places"} found` : ""}
@@ -217,30 +232,39 @@ function ResultsView({ initial }: { initial: InitialResults | null }) {
                   className="animate-in fade-in-0 slide-in-from-bottom-3 fill-mode-backwards duration-500 ease-emphasized motion-reduce:slide-in-from-bottom-0"
                   style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}
                 >
-                  <PropertyCard p={p} />
+                  <PropertyCard p={p} priority={i < 2} />
                 </div>
               ))}
             </div>
             {data.pageCount > 1 && (
+              // Real links: a crawler can follow them, and each page is its own history entry.
               <nav aria-label="Pages" className="flex flex-wrap items-center justify-center gap-2 pt-4">
-                {Array.from({ length: data.pageCount }, (_, i) => i + 1).map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    aria-current={n === data.page ? "page" : undefined}
-                    onClick={() => apply({ ...filters, page: n })}
-                    className={cx(
-                      "size-11 rounded-xl text-sm font-bold",
-                      n === data.page ? "bg-brand text-white" : "border-[1.5px] border-line text-ink hover:border-line-2",
-                    )}
-                  >
-                    {n}
-                  </button>
-                ))}
+                {pageWindow(data.page, data.pageCount).map((n, i) =>
+                  n === "gap" ? (
+                    <span key={`gap-${i}`} aria-hidden className="flex h-11 w-6 items-end justify-center pb-2 text-sm font-bold text-muted-foreground">
+                      …
+                    </span>
+                  ) : (
+                    <Link
+                      key={n}
+                      href={pageHref(n)}
+                      scroll={false}
+                      onClick={toHeading}
+                      aria-label={`Page ${n}`}
+                      aria-current={n === data.page ? "page" : undefined}
+                      className={cx(
+                        "flex size-11 items-center justify-center rounded-xl text-sm font-bold",
+                        n === data.page ? "bg-brand text-white hover:text-white" : "border-[1.5px] border-line text-ink hover:border-line-2 hover:text-ink",
+                      )}
+                    >
+                      {n}
+                    </Link>
+                  ),
+                )}
                 {data.page < data.pageCount && (
-                  <Button variant="neutral" size="sm" className="h-11" onClick={() => apply({ ...filters, page: data.page + 1 })}>
+                  <ButtonLink href={pageHref(data.page + 1)} scroll={false} onClick={toHeading} rel="next" variant="neutral" size="sm" className="h-11">
                     Next
-                  </Button>
+                  </ButtonLink>
                 )}
               </nav>
             )}
@@ -248,51 +272,36 @@ function ResultsView({ initial }: { initial: InitialResults | null }) {
         )}
       </section>
 
-      {/* 04 · Mobile filters sheet */}
-      {sheet && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="filters-title"
-          data-closing={sheetClosing || undefined}
-          className="fixed inset-0 z-[60] flex flex-col bg-white animate-in fade-in-0 slide-in-from-bottom-6 duration-[380ms] ease-emphasized data-closing:animate-out data-closing:fade-out-0 data-closing:slide-out-to-bottom-4 data-closing:duration-200 data-closing:ease-exit data-closing:fill-mode-forwards motion-reduce:slide-in-from-bottom-0 motion-reduce:data-closing:slide-out-to-bottom-0 lg:hidden"
-        >
-          <div className="flex items-center justify-between border-b border-line px-5 py-4">
-            <button type="button" aria-label="Close filters" onClick={closeSheet} className="press flex size-11 items-center justify-center rounded-[14px] border-[1.5px] border-line">
-              <X aria-hidden className="size-5" />
-            </button>
-            <span id="filters-title" className="text-lg font-extrabold">
-              Filters
-            </span>
-            <button type="button" className="h-11 px-2 text-sm font-bold text-brand" onClick={() => setSheet(resetFilters(sheet))}>
-              Reset
-            </button>
-          </div>
-          <div className="flex-1 overflow-y-auto px-5 py-6">
-            <FiltersPanel filters={sheet} onChange={setSheet} variant="chips" />
-          </div>
-          <div className="border-t border-line px-5 pt-3.5 pb-6">
-            <Button
-              size="lg"
-              block
-              onClick={() => {
-                apply(sheet);
-                closeSheet();
-              }}
-            >
-              Show properties
-            </Button>
-          </div>
+      {/* 04 · Mobile filters sheet: the shared dialog, so focus moves in and stays, and Esc closes it */}
+      <AppDialog open={sheetOpen} onClose={() => setSheetOpen(false)} title="Filters">
+        <div className="pt-5 pb-6">
+          <FiltersPanel filters={sheet} onChange={setSheet} variant="chips" />
         </div>
-      )}
+        {/* Stays in view while the filters scroll. The negative margins undo the sheet's own padding so the bar reaches its edges. */}
+        <div className="sticky bottom-0 -mx-[22px] -mb-[max(1.75rem,env(safe-area-inset-bottom))] flex gap-3 border-t border-line bg-white px-[22px] pt-3.5 pb-[max(1.75rem,env(safe-area-inset-bottom))] md:-mx-8 md:-mb-8 md:px-8 md:pb-8">
+          <Button variant="neutral" size="lg" className="shrink-0" onClick={() => setSheet(resetFilters(sheet))}>
+            Reset
+          </Button>
+          <Button
+            size="lg"
+            className="min-w-0 flex-1"
+            onClick={() => {
+              apply(sheet);
+              setSheetOpen(false);
+            }}
+          >
+            Show properties
+          </Button>
+        </div>
+      </AppDialog>
     </div>
   );
 }
 
-export function PropertiesView({ initial }: { initial: InitialResults | null }) {
+export function PropertiesView({ initial, city }: { initial: InitialResults | null; city: string | null }) {
   return (
     <Suspense fallback={<ResultsPageSkeleton />}>
-      <ResultsView initial={initial} />
+      <ResultsView initial={initial} serverCity={city} />
     </Suspense>
   );
 }

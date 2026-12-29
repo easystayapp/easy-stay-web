@@ -25,6 +25,7 @@ import { randomUUID } from "node:crypto";
 import { PATHS, getPrivateStorage, type Repositories } from "../../repositories";
 import { assertActive, audit, notify, patchMeta, requireAdmin, requireVerifiedEmail } from "./guard";
 import { cacheEnabled, cachedRead, TAGS } from "../../cache";
+import { docId } from "./team-shared";
 
 const MAX_DOC_BYTES = 10 * 1024 * 1024;
 const DOC_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
@@ -205,9 +206,19 @@ export async function reviewVerification(
   const v = await verStore(repos).get(id);
   if (!v) throw new DomainError("not_found", "Submission not found.");
   if (v.status !== "pending") throw new DomainError("conflict", "Already reviewed.");
-  const expiresAt = body.expiresAt !== undefined ? Number(body.expiresAt) : v.expiresAt;
+  // Only an approved NOC takes a date from the reviewer: it is what the listing's badge runs to.
+  const isNoc = v.kind.startsWith("noc_");
+  const expiresAt = approve && isNoc ? nocExpiry(body.expiresAt ?? v.expiresAt, now) : v.expiresAt;
 
-  await verStore(repos).merge(id, { status: approve ? "approved" : "rejected", reviewerId: auth.uid, reviewNote: note, reviewedAt: now, expiresAt });
+  // Decided once: the check and the write are one transaction, so a second admin deciding at the
+  // same moment is refused instead of overwriting the first decision. So is a decision on a
+  // submission the owner replaced since it was read (same id, new `submittedAt`).
+  const taken = await verStore(repos).update(id, (cur) => {
+    if (!cur || cur.status !== "pending" || cur.submittedAt !== v.submittedAt) return { result: false };
+    const { id: _id, ...rest } = cur;
+    return { next: { ...rest, status: approve ? "approved" : "rejected", reviewerId: auth.uid, reviewNote: note, reviewedAt: now, expiresAt }, result: true };
+  });
+  if (!taken) throw new DomainError("conflict", "Already reviewed.");
 
   if (approve) {
     if (v.kind === "kyc") {
@@ -224,6 +235,10 @@ export async function reviewVerification(
     }
   } else if (v.kind === "kyc") {
     await patchMeta(repos, v.ownerId, { kyc: "rejected" });
+    // An earlier approval copied "owner verified" onto their listings: it goes with the refusal.
+    const ids = (await repos.properties.listByOwner(v.ownerId)).map((p) => p.id);
+    const marked = (await safetyStore(repos).getMany(ids)).filter((s) => s.ownerKycVerified === true);
+    for (const s of marked) await safetyStore(repos).merge(s.id, { ...base(s.id, now), ownerKycVerified: false });
   }
   await audit(repos, { actorId: auth.uid, action: `verification.${approve ? "approve" : "reject"}`, targetType: v.kind, targetId: v.subjectId, before: v.status, after: approve ? "approved" : "rejected", note });
   await notify(repos, { userId: v.ownerId, type: "verification", title: `${v.kind.toUpperCase()} ${approve ? "approved" : "rejected"}`, body: note ?? "Your document was verified.", href: "/manage/verification" });
@@ -231,6 +246,14 @@ export async function reviewVerification(
 }
 
 const base = (_propertyId: string, now: number) => ({ updatedAt: now });
+const NOC_MAX_AHEAD_MS = 10 * 365 * 86_400_000;
+/** An NOC's expiry as a time: a number, still ahead, and within ten years. Anything else is refused. */
+function nocExpiry(v: unknown, now: number): number {
+  if (typeof v !== "number" || !Number.isFinite(v) || v <= now || v > now + NOC_MAX_AHEAD_MS) {
+    throw new DomainError("invalid_input", "Enter the NOC's expiry: a date ahead of today, within the next 10 years.", { expiresAt: "invalid" });
+  }
+  return v;
+}
 async function currentNoc(repos: Repositories, propertyId: string, now: number) {
   return { ...emptySafety(propertyId, now).noc, ...(await safetyStore(repos).get(propertyId))?.noc };
 }
@@ -243,6 +266,7 @@ export async function setHealthScore(
   body: { score?: unknown; publish?: unknown; note?: unknown },
 ) {
   await requireAdmin(repos, auth);
+  docId(propertyId, "Listing not found.");
   const score = Number(body.score);
   if (!Number.isInteger(score) || score < 0 || score > 100) throw new DomainError("invalid_input", "Score must be a whole number from 0 to 100.", { score: "invalid" });
   const now = Date.now();

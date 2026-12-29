@@ -1,5 +1,7 @@
 # Architecture Summary
 
+> **Status: proposed, not built.** This file, `model.yaml`, `views/` and `diagram.html` describe the target (three apps in a monorepo). Today the repo is one Next.js app serving all three surfaces: see `current-state.html` and the README's project structure.
+
 ## System Purpose
 EasyStay is a PG/rental marketplace plus a property-management toolkit. The target web platform brings every feature of the Flutter app (`~/easystay_flutter`) to the web, across three sites:
 - `easystay.in`: public pages, seekers and the tenants' My Stay.

@@ -5,9 +5,9 @@ import { Fragment, useState } from "react";
 import { Select } from "@/components/admin/select";
 import { CardHead, ConfirmButton, EmptyState, Field, Pill, field } from "@/components/admin/ui";
 import { DialogActions, Stepper, useFormCheck } from "@/components/manage/dialog-form";
-import { useLive, useManage, useManageAction } from "@/components/manage/manage-context";
+import { useManage, useManageAction } from "@/components/manage/manage-context";
 import { PremiumScreen } from "@/components/manage/plan-gate";
-import { BuildingSelect, ITEM_LABEL, LiveNote } from "@/components/manage/premium-ui";
+import { BuildingSelect, ITEM_LABEL, LiveNote, useLiveRetry } from "@/components/manage/premium-ui";
 import { Problem, RupeeField, Table, Toolbar, buildingOptions, dateIN, fromDateInput, rupees, td, toDateInput } from "@/components/manage/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -73,7 +73,7 @@ export default function Inventory() {
 
 function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
   const { tools, scope, scopeKey, now } = useManage();
-  const live = useLive<InventoryItem[]>((onData, onError) => tools.observeInventory(scope, onData, onError), `inventory:${scopeKey}`);
+  const live = useLiveRetry<InventoryItem[]>((onData, onError) => tools.observeInventory(scope, onData, onError), `inventory:${scopeKey}`);
   const [building, setBuilding] = useState("");
   const [editing, setEditing] = useState<InventoryItem | "new" | null>(null);
   const [servicing, setServicing] = useState<InventoryItem | null>(null);

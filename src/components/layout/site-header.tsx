@@ -3,9 +3,11 @@
 import { Heart, Plus } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef } from "react";
 import { useStay } from "@/components/stay/stay-provider";
 import { useAuth } from "@/hooks/use-auth";
+import { markMovedInApp } from "@/hooks/use-back";
 import { ButtonLink } from "@/components/ui/button";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { Avatar, Pill } from "@/components/ui/primitives";
@@ -17,6 +19,22 @@ export function Logo({ compact }: { compact?: boolean }) {
       <Image src="/brand/logo-mark.png" alt="" width={34} height={30} className="h-auto w-[34px]" priority />
       <span className={cx("text-[22px] font-extrabold tracking-tight", compact && "max-sm:sr-only")}>EasyStay</span>
     </Link>
+  );
+}
+
+const LOGIN_CLASS = "h-11 rounded-xl px-5";
+
+/**
+ * "Log in", returning to this very page: its filters and search words (the query string) included.
+ * Reading the query string needs the Suspense boundary below, or every static page that shows the
+ * header would be rendered in the browser only; until it resolves the link returns to the path.
+ */
+function LoginLink({ pathname }: { pathname: string }) {
+  const query = useSearchParams().toString();
+  return (
+    <ButtonLink href={`/login?next=${encodeURIComponent(query ? `${pathname}?${query}` : pathname)}`} variant="outline" size="sm" className={LOGIN_CLASS}>
+      Log in
+    </ButtonLink>
   );
 }
 
@@ -32,6 +50,12 @@ export function SiteHeader() {
   const caretakerOnly = !ownerOn && caretaking !== "none";
   // Someone living in a place as a tenant isn't asked to list a property (and not while we don't know yet).
   const offerListing = !ownerOn && !living && !(user && stayLoading);
+
+  // For the pages' back arrows (hooks/use-back): the visitor has moved between pages in this tab.
+  const landedOn = useRef(pathname);
+  useEffect(() => {
+    if (pathname !== landedOn.current) markMovedInApp();
+  }, [pathname]);
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur" style={{ viewTransitionName: "site-header" }}>
@@ -104,9 +128,15 @@ export function SiteHeader() {
               {caretakerOnly && <span className="sr-only">Caretaker</span>}
             </Link>
           ) : (
-            <ButtonLink href={`/login?next=${encodeURIComponent(pathname)}`} variant="outline" size="sm" className="h-11 rounded-xl px-5">
-              Log in
-            </ButtonLink>
+            <Suspense
+              fallback={
+                <ButtonLink href={`/login?next=${encodeURIComponent(pathname)}`} variant="outline" size="sm" className={LOGIN_CLASS}>
+                  Log in
+                </ButtonLink>
+              }
+            >
+              <LoginLink pathname={pathname} />
+            </Suspense>
           )}
           {/* Primary call to action: owners already have "My listings" and their own Add property button */}
           {offerListing && (

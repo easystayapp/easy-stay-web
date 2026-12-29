@@ -250,6 +250,6 @@ export async function blockBuildingListings(repos: Repositories, auth: AuthUser,
   const open = l.listingsRaw.filter((p) => p.adminBlocked !== true);
   if (l.listingsRaw.length === 0) throw new DomainError("invalid_input", "This building has no listings to block. Block the owner to stop them listing.");
   for (const p of open) await setListingBlock(repos, auth, p.id, { blocked: true, reason });
-  await audit(repos, { actorId: auth.uid, action: "building.block", targetType: "building", targetId: id, before: null, after: { listings: open.length }, note: reason });
+  await audit(repos, { actorId: auth.uid, action: "building.block", targetType: "building", targetId: id, before: { listings: l.listingsRaw.length, blocked: l.listingsRaw.length - open.length }, after: { listings: open.length }, note: reason });
   return { blocked: open.length, already: l.listingsRaw.length - open.length };
 }

@@ -9,7 +9,7 @@ import { CardHead, ConfirmButton, CopyId, ErrorCallout, Field, ListSkeleton, Not
 import { Button, ButtonLink } from "@/components/ui/button";
 import { adminFetch, dateIN } from "@/lib/client/admin-api";
 import { formatPhone } from "@/lib/domain/format";
-import type { FieldClaimLink, FieldOwnerDetail, FieldOwnerRow } from "@/types/api";
+import type { AdminUserWithAccess, FieldClaimLink, FieldOwnerDetail, FieldOwnerRow } from "@/types/api";
 
 /** How long a claim link works (the server's CLAIM_DAYS). */
 const CLAIM_LINK_DAYS = 7;
@@ -26,9 +26,43 @@ function GiveAccess({ o, listings, hasBuildings, onDone }: { o: FieldOwnerRow; l
   const [account, setAccount] = useState(o.email ?? "");
   const [given, setGiven] = useState<Handover | null>(null);
   const act = useAction();
+  // Moving the listings can't be undone here, and an email is one typo from someone else's: the
+  // account is looked up and shown by name, email and mobile number before it can be confirmed.
+  const [found, setFound] = useState<{ asked: string; user: AdminUserWithAccess } | null>(null);
+  const [finding, setFinding] = useState(false);
+  const [findError, setFindError] = useState<string | null>(null);
+  const typed = account.trim();
+  const match = found?.asked === typed ? found.user : null;
+  const find = async () => {
+    if (!typed || finding) return;
+    const asked = typed;
+    setFinding(true);
+    setFindError(null);
+    try {
+      // A read: plain adminFetch, so nothing is told that the console's data changed.
+      const { items } = await adminFetch<{ items: AdminUserWithAccess[] }>(`/users?q=${encodeURIComponent(asked)}`);
+      // The hand-over itself takes a sign-in email or a user id, nothing else (a name or a number on a profile is anyone's to type).
+      const usable = asked.includes("@") ? items : items.filter((u) => u.id === asked);
+      if (usable.length === 1) return setFound({ asked, user: usable[0] });
+      setFound(null);
+      setFindError(
+        usable.length > 1
+          ? "More than one account matches this email. Open the right one under All users and enter its user id here."
+          : asked.includes("@")
+            ? "No EasyStay account matches. Ask the owner to sign in at easystay.in once, then try again with that email."
+            : "No account has this user id. Enter the email they sign in with, or copy the id from All users.",
+      );
+    } catch (e) {
+      setFound(null);
+      setFindError(`Couldn’t look the account up: ${(e as Error).message}`);
+    } finally {
+      setFinding(false);
+    }
+  };
   const give = () =>
     void act.run(async () => {
-      setGiven(await adminFetch<Handover>(`/field/owners/${encodeURIComponent(o.id)}/handover`, { method: "POST", body: { account } }));
+      // What was typed goes to the server, which matches it against the sign-in itself; the look-up above is only what the team is shown.
+      setGiven(await adminFetch<Handover>(`/field/owners/${encodeURIComponent(o.id)}/handover`, { method: "POST", body: { account: typed } }));
       onDone();
     }, "Access given.");
   if (o.linkedUid) {
@@ -52,17 +86,52 @@ function GiveAccess({ o, listings, hasBuildings, onDone }: { o: FieldOwnerRow; l
         <p className="mt-2 max-w-[70ch] text-sm text-muted-2">
           For an owner who has already signed in at easystay.in: enter the email they used. Their account becomes an owner and the listings move to it.
         </p>
-        <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(e) => e.preventDefault()}>
-          <Field label="Owner’s sign-in email" hint="Or their user id, from All users." className="min-w-0 flex-1 basis-64">
-            <input className={field} autoComplete="off" spellCheck={false} placeholder="owner@gmail.com" value={account} onChange={(e) => setAccount(e.target.value)} />
+        <form
+          className="mt-3 flex flex-wrap items-start gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!match) void find();
+          }}
+        >
+          <Field label="Owner’s sign-in email" hint="Or their user id, from All users." error={findError} className="min-w-0 flex-1 basis-64">
+            <input
+              className={field}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="owner@gmail.com"
+              value={account}
+              onChange={(e) => {
+                setAccount(e.target.value);
+                setFindError(null);
+              }}
+            />
           </Field>
-          {/* The hint sits under the field; the button lines up with the input, not the hint. */}
-          <span className="pb-5">
-            <ConfirmButton confirmText="Yes, move the listings" disabled={act.busy || !account.trim()} onConfirm={give}>
-              Give access
-            </ConfirmButton>
-          </span>
+          {/* Lines up with the input: the label above it is one line of small text. */}
+          <Button type="submit" size="sm" variant="neutral" className="mt-5" loading={finding} disabled={!typed || !!match}>
+            Find the account
+          </Button>
         </form>
+        {match && (
+          <div className="mt-3 max-w-xl rounded-xl admin-well px-4 py-3 text-sm">
+            <p className="text-muted-2">{listings === 1 ? "The 1 listing here moves" : `The ${listings} listings here move`} to this account, which becomes an owner:</p>
+            <dl className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-[5rem_1fr]">
+              <dt className="text-muted-2">Name</dt>
+              <dd className="font-bold">{match.name || "No name"}</dd>
+              <dt className="text-muted-2">Email</dt>
+              <dd className="min-w-0 break-all">{match.email ?? <span className="text-muted-2">None on the account</span>}</dd>
+              <dt className="text-muted-2">Mobile</dt>
+              <dd>{match.phone ? formatPhone(match.phone) : <span className="text-muted-2">None on the account</span>}</dd>
+            </dl>
+            {match.phone && match.phone.replace(/\D/g, "").slice(-10) !== o.phone.replace(/\D/g, "").slice(-10) && (
+              <p className="mt-2 font-semibold text-warn">This is not the mobile number the team has for {o.name} ({formatPhone(o.phone)}). Check with them before going on.</p>
+            )}
+            <div className="mt-3">
+              <ConfirmButton confirmText="Yes, move the listings" disabled={act.busy} onConfirm={give}>
+                Give access to {match.name || "this account"}
+              </ConfirmButton>
+            </div>
+          </div>
+        )}
         <Note error={act.error} done={act.done} />
       </details>
       <p className="mt-4 text-xs text-muted-2">Once the owner has access the listings are theirs to change, and the team can no longer edit them here.</p>
@@ -160,7 +229,7 @@ function ClaimLink({ o, listings, hasBuildings, onChanged }: { o: FieldOwnerRow;
 export default function FieldOwnerPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { data, error, loading, reload } = useAdminGet<FieldOwnerDetail>(`/field/owners/${encodeURIComponent(id)}`);
+  const { data, error, loading, reload } = useAdminGet<FieldOwnerDetail>(`/field/owners/${encodeURIComponent(id)}`, { keepPrevious: false });
   const [editing, setEditing] = useState(false);
   const del = useAction();
   const o = data?.owner;
@@ -171,7 +240,7 @@ export default function FieldOwnerPage() {
         <ArrowLeft className="size-4" aria-hidden />
         Add properties
       </Link>
-      {error && <ErrorCallout>Couldn’t open this owner: {error}</ErrorCallout>}
+      {error && <ErrorCallout onRetry={() => void reload()}>Couldn’t open this owner: {error}</ErrorCallout>}
       {loading && !data ? (
         <ListSkeleton rows={2} />
       ) : (

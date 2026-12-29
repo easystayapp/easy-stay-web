@@ -5,7 +5,8 @@ import { useState } from "react";
 import { Select } from "@/components/admin/select";
 import { CardHead, ConfirmButton, EmptyState, Field, Pill, field } from "@/components/admin/ui";
 import { DialogActions, useFormCheck } from "@/components/manage/dialog-form";
-import { useLive, useManage, useManageAction } from "@/components/manage/manage-context";
+import { useManage, useManageAction } from "@/components/manage/manage-context";
+import { LiveNote, useLiveRetry } from "@/components/manage/premium-ui";
 import { Problem, Screen, Toolbar, buildingOptions, dateIN, fromDateInput, toDateInput } from "@/components/manage/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -32,7 +33,7 @@ export default function Notices() {
 function Board({ d }: { d: Dashboard }) {
   const { tools, scope, scopeKey, now } = useManage();
   const { busy, run } = useManageAction();
-  const board = useLive<BoardNotice[]>((onData, onError) => tools.observeBoard(scope, onData, onError), `board:${scopeKey}`);
+  const board = useLiveRetry<BoardNotice[]>((onData, onError) => tools.observeBoard(scope, onData, onError), `board:${scopeKey}`);
   const [posting, setPosting] = useState(false);
 
   if (d.buildings.length === 0) {
@@ -54,7 +55,8 @@ function Board({ d }: { d: Dashboard }) {
         </p>
         <Button size="sm" onClick={() => setPosting(true)}><Plus aria-hidden /> Post a notice</Button>
       </Toolbar>
-      {board.error && <p role="alert" className="mb-4 text-sm font-semibold text-brand-dark">Couldn’t load the notice board: {board.error}</p>}
+      {/* The error (with Try again), or that the board is loading: without it the page looks empty until the notices arrive. */}
+      <LiveNote live={board} what="the notice board" />
       {board.data !== null && live.length === 0 && <EmptyState title="Nothing on the board">Post a notice and it shows to the property’s tenants until the day you pick.</EmptyState>}
 
       {/* Each property's board, its notices as cards: pinned first, then the newest. */}

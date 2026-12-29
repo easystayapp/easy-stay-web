@@ -4,6 +4,7 @@ import { DomainError } from "@/lib/domain/errors";
 import type { Photo } from "@/lib/domain/types";
 import type { UploadTicket, UploadedPhoto } from "@/types/api";
 import type { AuthUser } from "../auth";
+import { enforceUserLimit } from "../rate-limit";
 import { getFileStorage, type Repositories } from "../repositories";
 import { requireOwner } from "./users";
 
@@ -29,8 +30,10 @@ export async function createUploadTicket(
 ): Promise<UploadTicket> {
   await requireOwner(repos, auth);
   const ext = checkFile(body.contentType, body.size);
+  await enforceUserLimit(repos, auth.uid, "uploads");
   const path = `${ownerPrefix(auth.uid)}${randomUUID()}.${ext}`;
-  const presigned = await getFileStorage().presignUpload(path, body.contentType as string);
+  // Signed for exactly the size checked above: the URL can't be used to store anything bigger.
+  const presigned = await getFileStorage().presignUpload(path, body.contentType as string, body.size as number);
   return presigned ? { mode: "direct", ...presigned } : { mode: "server" };
 }
 
@@ -38,6 +41,7 @@ export async function createUploadTicket(
 export async function uploadThroughServer(repos: Repositories, auth: AuthUser, file: File): Promise<UploadedPhoto> {
   await requireOwner(repos, auth);
   const ext = checkFile(file.type, file.size);
+  await enforceUserLimit(repos, auth.uid, "uploads");
   const path = `${ownerPrefix(auth.uid)}${randomUUID()}.${ext}`;
   return getFileStorage().upload(path, new Uint8Array(await file.arrayBuffer()), file.type);
 }

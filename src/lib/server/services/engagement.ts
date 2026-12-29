@@ -14,19 +14,38 @@ import { combinedScore, summarize, validateScores } from "@/lib/domain/rating";
 import { CONTACT_CHANNELS, RATING_RELATIONS, type ContactChannel, type Property } from "@/lib/domain/types";
 import type { AuthUser } from "../auth";
 import type { Repositories } from "../repositories";
+import { DAY_MS, enforceLimit } from "../rate-limit";
 import { greeting } from "./content";
 import { sendEvent } from "./events";
 import { contactChannelsFor, factorAverages, toCard, toRatingItem } from "./mappers";
+import { assertActive } from "./ops/guard";
+import { isHiddenListing } from "./properties";
 import { getUser } from "./users";
 import { cachedRead, TAGS } from "../cache";
 
+const GONE = "This property is no longer available.";
+
+/** The live listing with its private contact (the number is what the caller is after). */
 async function loadVisible(repos: Repositories, id: string): Promise<Property> {
   const p = await repos.properties.get(id);
-  if (!p || !isPubliclyVisible(p)) {
-    throw new DomainError("not_found", "This property is no longer available.");
-  }
+  if (!p || !isPubliclyVisible(p)) throw new DomainError("not_found", GONE);
   return p;
 }
+
+/** A listing where the number isn't needed: no read of its private contact. */
+async function loadPublic(repos: Repositories, id: string): Promise<Property> {
+  const p = await repos.properties.getPublic(id);
+  if (!p) throw new DomainError("not_found", "This property no longer exists.");
+  return p;
+}
+
+/**
+ * How many owners one person may newly contact in a day (IST). Each first contact reveals a
+ * number and sends the owner a notification, so this is what stops numbers being harvested and
+ * owners being spammed. Opening a number already revealed doesn't count.
+ */
+export const CONTACTS_PER_DAY = 40;
+const TOO_MANY_CONTACTS = "You've contacted a lot of owners today. Try again tomorrow.";
 
 /* ------------------------------------------------------------- contact */
 
@@ -43,16 +62,27 @@ export async function contactOwner(
   if (!CONTACT_CHANNELS.includes(channel as ContactChannel)) {
     throw new DomainError("invalid_input", "Choose call or WhatsApp.");
   }
+  await assertActive(repos, auth);
   const p = await loadVisible(repos, propertyId);
-  const owner = await repos.users.get(p.ownerId);
+  const mine = auth.uid === p.ownerId;
+  const [owner, hidden, before] = await Promise.all([
+    repos.users.get(p.ownerId),
+    isHiddenListing(repos, p.id),
+    mine ? null : repos.contacts.get(p.id, auth.uid),
+  ]);
+  // A listing EasyStay hid gives its number to nobody but its owner.
+  if (hidden && !mine) throw new DomainError("not_found", GONE);
   if (!contactChannelsFor(p).includes(channel as ContactChannel)) {
     throw new DomainError("forbidden", "The owner prefers a different contact method.");
   }
-  const phone = owner?.owner?.contactPhone ?? p.contact.phone;
-  const whatsapp = p.contact.whatsapp ?? owner?.owner?.whatsappPhone ?? phone;
-  const message = owner?.owner?.greeting ?? (await greeting(repos, p.type));
+  // `||`, not `??`: an empty number in the owner's settings must not hide the listing's own.
+  const phone = owner?.owner?.contactPhone || p.contact.phone;
+  const whatsapp = p.contact.whatsapp || owner?.owner?.whatsappPhone || phone;
+  const message = owner?.owner?.greeting || (await greeting(repos, p.type));
 
-  if (auth.uid !== p.ownerId) {
+  if (!mine) {
+    // A number this person hasn't had before: counted against the day's cap before it is given.
+    if (!before) await enforceLimit(repos, `contact:${auth.uid}`, CONTACTS_PER_DAY, DAY_MS, TOO_MANY_CONTACTS);
     await repos.contacts.record({
       propertyId: p.id,
       ownerId: p.ownerId,
@@ -60,8 +90,8 @@ export async function contactOwner(
       channel: channel as ContactChannel,
       at: new Date(),
     });
-    // Tells the owner about the enquiry.
-    sendEvent(auth, { type: "contact", id: p.id });
+    // Tells the owner about the enquiry, once: opening the number again is not a new one.
+    if (!before) sendEvent(auth, { type: "contact", id: p.id });
   }
   return {
     channel: channel as ContactChannel,
@@ -84,8 +114,8 @@ export function listRatings(repos: Repositories, propertyId: string): Promise<Ra
 }
 
 async function readRatings(repos: Repositories, propertyId: string): Promise<RatingsResponse> {
-  const p = await repos.properties.get(propertyId);
-  if (!p) throw new DomainError("not_found", "This property no longer exists.");
+  const p = await loadPublic(repos, propertyId);
+  // The latest ones, newest first (the adapter sorts before it cuts the list off).
   const ratings = await repos.ratings.listByProperty(propertyId);
   ratings.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
   // The Worker writes `properties.rating` after each "rating" event. Until it has (or if the event
@@ -124,8 +154,7 @@ async function eligibility(
 }
 
 export async function getMyRating(repos: Repositories, auth: AuthUser, propertyId: string): Promise<MyRatingResponse> {
-  const p = await repos.properties.get(propertyId);
-  if (!p) throw new DomainError("not_found", "This property no longer exists.");
+  const p = await loadPublic(repos, propertyId);
   const [{ reason, basis }, rating] = await Promise.all([eligibility(repos, auth, p), repos.ratings.get(p.id, auth.uid)]);
   return {
     eligible: !reason,
@@ -144,8 +173,7 @@ export async function upsertRating(
   body: RatingInput,
 ): Promise<MyRatingResponse> {
   // Ratings stay with a property across reposts, so rented/expired listings can still be rated.
-  const p = await repos.properties.get(propertyId);
-  if (!p) throw new DomainError("not_found", "This property no longer exists.");
+  const p = await loadPublic(repos, propertyId);
   const { reason } = await eligibility(repos, auth, p);
   if (reason) throw new DomainError("not_eligible", reason);
   if (!RATING_RELATIONS.includes(body?.relation)) {
@@ -208,8 +236,7 @@ export async function listSavedIds(repos: Repositories, auth: AuthUser): Promise
 }
 
 export async function saveProperty(repos: Repositories, auth: AuthUser, propertyId: string): Promise<void> {
-  const p = await repos.properties.get(propertyId);
-  if (!p) throw new DomainError("not_found", "This property no longer exists.");
+  await loadPublic(repos, propertyId);
   await repos.saved.save(auth.uid, propertyId, new Date());
 }
 

@@ -47,7 +47,9 @@ No Firebase at all? `DATA_BACKEND=memory` serves seeded demo data from memory (b
 | Script | |
 |---|---|
 | `npm run dev` / `build` / `start` | Next.js |
-| `npm run lint` / `typecheck` | ESLint 9 (flat config) / `tsc --noEmit` |
+| `npm run lint` / `typecheck` | ESLint 9 (flat config) / `next typegen && tsc --noEmit` (route types are generated first, so no build is needed) |
+| `npm test` | Unit tests (Vitest) on the in-memory backend: no Firebase needed |
+| `npm run test:rules` | `firestore.rules` and the owner dashboard's writes against the Auth + Firestore emulators (`src/**/*.emulator.ts`; needs Java) |
 | `npm run seed` | Demo listings through the repository layer (emulators only unless `--live`; `--force` to add again) |
 | `npm run seed:content` | Cities, home/welcome content, greetings and pages (creates missing; `--dry-run`, `--overwrite`) |
 | `npm run emulators` | Firebase Auth + Firestore emulators |
@@ -63,7 +65,7 @@ No Firebase at all? `DATA_BACKEND=memory` serves seeded demo data from memory (b
 1. Create a Firebase project. **Authentication → Sign-in method**: enable **Google**. Add your domains under *Authorized domains*.
 2. Create a Firestore database (Native mode).
 3. **Project settings → Service accounts → Generate new private key**. Save the JSON as `service-account.json` in the project folder (git-ignored) and set `GOOGLE_APPLICATION_CREDENTIALS=./service-account.json` — or put `FIREBASE_CLIENT_EMAIL` and `FIREBASE_PRIVATE_KEY` (keep the `\n` escapes) in the env. Put the web app config in the `NEXT_PUBLIC_FIREBASE_*` vars.
-4. `npm run deploy:firestore` deploys the rules and the composite indexes search needs (indexes take a few minutes to build). The rules deny all direct client access — every read and write goes through the API.
+4. `npm run deploy:firestore` deploys the rules and the composite indexes search needs (indexes take a few minutes to build). The rules are the ones the Android app uses: the owner dashboard (`/manage`) and the tenants' My Stay read and write Firestore from the browser under them, while the public site and the admin console go through the API (Admin SDK). Server-only collections (`userMeta`, `propertySafety`, `cases`, `auditLog`, …) are denied to every client.
 5. `npm run check:firebase` should print “Firebase is configured correctly.”
 
 The `.env.local` template walks through every value. To go back to the emulators: `cp .env.emulators.local .env.local`.
@@ -107,23 +109,35 @@ Before real users: give R2 a custom domain (r2.dev is rate-limited), use an R2 t
 ```
 src/
   app/
-    (site)/            pages with the shared header, footer and phone bottom nav
+    (site)/            public site: seekers, and the tenants' My Stay
+    manage/            owner and caretaker dashboard (browser writes under firestore.rules)
+    admin-site/        team console, served only on admin.* hosts (see src/proxy.ts)
     api/               route handlers — thin wrappers over services
+      admin/           console API: every route passes requireAdmin (services/ops/guard.ts)
     login/ welcome/    full-screen pages
   components/
     ui/                shadcn/ui components (themed) + app primitives
-    auth/ layout/ owner/ property/ search/ providers/ content/
+    manage/ admin/     dashboard and console components
+    auth/ layout/ owner/ property/ search/ stay/ providers/ content/
   hooks/               useAuth, useCity, useSaved, useToast, useListingActions
   lib/
     domain/            entities, catalogs and business rules — no I/O
+    manage/ stay/ visits/   browser data layer for the dashboard and My Stay: a port of the
+                       Flutter repositories, so both apps write the same documents
     server/
       repositories/    storage ports (types.ts) + adapters: firestore/, memory/, r2/
       services/        use cases: properties, engagement, users, media
+        ops/           admin console use cases (moderation, plans, field work, privacy)
       auth.ts http.ts  bearer-token verification, route wrapper
-    client/            browser: Firebase Auth init, typed API client, prefs
+    client/            browser: Firebase init, typed API clients, prefs
+  proxy.ts             host routing: admin.* → /admin-site (Next 16's replacement for middleware)
   types/api.ts         JSON contract between API and UI
-scripts/               seed, check-r2
+functions/             Cloud Function that tells the site's cache when Firestore changes
+scripts/               seed, checks, deploys
+.github/workflows/     CI: lint, types, unit tests, rules suite on the emulators
 ```
+
+`architecture/current-state.html` is the diagram of this layout. `architecture/summary.md` and `architecture/diagram.html` describe the *target* (three apps in a monorepo), which is not built.
 
 ### Screens → routes
 
@@ -164,7 +178,7 @@ The database is **shared with the EasyStay Android app** (`easystayapp/easy-stay
 | `listingDrafts` | auto | web-only: unpublished listings (Android has no drafts and would show them) |
 | `propertyViews` | `{propertyId}_{viewer}_{day}` | web-only: one counted view per person per day |
 
-- **Rules** (`firestore.rules`) are the Android app's; keep both copies identical. The web server uses the Admin SDK, which the rules don't restrict. `npm run deploy:firestore -- --rules` deploys only the rules.
+- **Rules** (`firestore.rules`) are the Android app's; keep both copies identical (`~/easystay_flutter/backend/firestore.rules`), and deploy from one place. They govern every browser write from `/manage` and My Stay; the web server uses the Admin SDK, which the rules don't restrict. `npm run test:rules` must pass before a deploy. `npm run deploy:firestore -- --rules` deploys only the rules.
 - **Listings** are live 15 days. The Android Worker's daily cron marks expired ones `EXPIRED` and sends reminders; the web also derives `expired` from `expiresAt`.
 - **Ratings**: aggregates are computed from `reviews` on read, since both apps write them. Only users whose `contacted[]` includes the listing can rate.
 - **Contact numbers** live in `private/contact` and are only returned to a logged-in seeker, which adds the listing to their `contacted[]`.

@@ -8,7 +8,7 @@ import { CardHead, EmptyState, Pill, field } from "@/components/admin/ui";
 import { useManage } from "@/components/manage/manage-context";
 import { PaidButton, TenantCell } from "@/components/manage/parts";
 import { RemindAllButton, RentToConfirmCard } from "@/components/manage/rent-extras";
-import { RoomLink, Screen, Table, Toolbar, buildingOptions, dateIN, monthShort, ordinal, rupees, td } from "@/components/manage/ui";
+import { RoomLink, Screen, Table, Toolbar, buildingOptions, dateIN, monthShort, ordinal, rupees, td, useWide } from "@/components/manage/ui";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { type Tenancy, WHOLE_UNIT, daysOverdue, dueFor, isActive, isPaid, monthKey, monthLabel, nextMonth, payState, previousMonth, rentDueDay, tenancyMonths, unitName, unpaidMonths } from "@/lib/manage/models";
 import { type Dashboard, findUnit, monthRent } from "@/lib/manage/views";
@@ -35,6 +35,8 @@ function Month({ d }: { d: Dashboard }) {
   const [showPaid, setShowPaid] = useState<boolean | null>(null);
   // Narrows both lists to one tenant or room. The month's totals stay those of everyone.
   const [query, setQuery] = useState("");
+  // Tables from 56rem of room, cards below it: only the one in use is rendered.
+  const [box, wide] = useWide(56);
 
   if (d.tenancies.length === 0) {
     return (
@@ -148,7 +150,7 @@ function Month({ d }: { d: Dashboard }) {
       <RentToConfirmCard d={d} />
 
       {/* How much room these cards have depends on the sidebar as well as the screen, so they go by their own width: three figures from 32rem, cards two across from 36rem, tables from 56rem. */}
-      <div className="@container">
+      <div ref={box} className="@container">
       <section className="admin-card mb-4 rounded-2xl p-4 sm:p-5">
         <dl className="grid grid-cols-2 gap-4 @lg:grid-cols-3">
           <div>
@@ -208,9 +210,7 @@ function Month({ d }: { d: Dashboard }) {
           </div>
         ) : pending.length === 0 ? (
           <p className="px-5 py-8 text-center text-sm text-muted-2">Nobody who still owes matches “{query.trim()}”.</p>
-        ) : (
-          <>
-            <div className="hidden @[56rem]:block">
+        ) : wide ? (
               <Table head={["Tenant", "Where", "Amount", "Due", "Actions"]} min="42rem">
                 {pending.map((t) => (
                   <tr key={t.id}>
@@ -222,8 +222,8 @@ function Month({ d }: { d: Dashboard }) {
                   </tr>
                 ))}
               </Table>
-            </div>
-            <ul className="-mb-px grid @[36rem]:grid-cols-2 @[56rem]:hidden">
+        ) : (
+            <ul className="-mb-px grid @[36rem]:grid-cols-2">
               {pending.map((t) => (
                 <li key={t.id} className="flex flex-col gap-1.5 border-b border-ink/[0.07] px-4 py-3 text-sm @[36rem]:odd:border-r">
                   <div className="flex items-start justify-between gap-3">
@@ -235,7 +235,6 @@ function Month({ d }: { d: Dashboard }) {
                 </li>
               ))}
             </ul>
-          </>
         )}
       </section>
 
@@ -248,21 +247,23 @@ function Month({ d }: { d: Dashboard }) {
             right={
               <span className="flex items-center gap-2">
                 <span className="text-xs text-muted-2">{count(paid.length, m.paid.length)}</span>
-                <button
-                  type="button"
-                  aria-expanded={paidOpen}
-                  aria-controls="rent-paid-list"
-                  onClick={() => setShowPaid(!paidOpen)}
-                  className="flex h-9 items-center gap-1 rounded-full pr-1.5 pl-3 text-sm font-bold text-ink hover:bg-white/70 focus-visible:outline-2 focus-visible:outline-brand @[56rem]:hidden"
-                >
-                  {paidOpen ? "Hide" : "Show"}
-                  <ChevronDown className={`size-4 motion-safe:transition-transform ${paidOpen ? "rotate-180" : ""}`} aria-hidden />
-                </button>
+                {!wide && (
+                  <button
+                    type="button"
+                    aria-expanded={paidOpen}
+                    aria-controls="rent-paid-list"
+                    onClick={() => setShowPaid(!paidOpen)}
+                    className="flex h-9 items-center gap-1 rounded-full pr-1.5 pl-3 text-sm font-bold text-ink hover:bg-white/70 focus-visible:outline-2 focus-visible:outline-brand"
+                  >
+                    {paidOpen ? "Hide" : "Show"}
+                    <ChevronDown className={`size-4 motion-safe:transition-transform ${paidOpen ? "rotate-180" : ""}`} aria-hidden />
+                  </button>
+                )}
               </span>
             }
           />
-          {paid.length === 0 && <p className="hidden px-5 py-8 text-center text-sm text-muted-2 @[56rem]:block">Nobody who has paid matches “{query.trim()}”.</p>}
-          <div className={paid.length === 0 ? "hidden" : "hidden @[56rem]:block"}>
+          {wide && paid.length === 0 && <p className="px-5 py-8 text-center text-sm text-muted-2">Nobody who has paid matches “{query.trim()}”.</p>}
+          {wide && paid.length > 0 && (
             <Table head={["Tenant", "Where", "Amount", "Paid", "Actions"]} min="42rem">
               {paid.map((t) => (
                 <tr key={t.id}>
@@ -277,8 +278,9 @@ function Month({ d }: { d: Dashboard }) {
                 </tr>
               ))}
             </Table>
-          </div>
-          <div id="rent-paid-list" className="@[56rem]:hidden">
+          )}
+          {!wide && (
+          <div id="rent-paid-list">
             {paid.length === 0 ? (
               <p className="px-4 py-3 text-sm text-muted-2">Nobody who has paid matches “{query.trim()}”.</p>
             ) : paidOpen ? (
@@ -298,6 +300,7 @@ function Month({ d }: { d: Dashboard }) {
               <p className="px-4 py-3 text-sm text-muted-2">{rupees(m.collected)} from {m.paid.length} {m.paid.length === 1 ? "tenant" : "tenants"}.</p>
             )}
           </div>
+          )}
         </section>
       )}
       </div>

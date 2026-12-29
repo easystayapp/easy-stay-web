@@ -6,6 +6,13 @@ import { Slot } from "radix-ui"
 import { Spinner } from "@/components/ui/spinner"
 
 /**
+ * The sizes under 40px keep their look and take a taller touch area on touch screens: an invisible
+ * ::after that reaches 40px high, and 4px out on each side (half the usual 8px gap, so two buttons
+ * side by side never cover each other). `relative` gives way to a position passed in className.
+ */
+const touchArea = "relative pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1 pointer-coarse:after:content-['']"
+
+/**
  * shadcn/ui Button extended with the EasyStay variants from the UI kit:
  * Coral Deep primary, outline, WhatsApp green, blush "soft", ink "dark",
  * coral CTA and plain text links. Sizes follow the design's 40/50/54px.
@@ -34,10 +41,10 @@ const buttonVariants = cva(
         md: "h-[50px] gap-2 rounded-[14px] px-5 text-[15px] font-bold active:scale-[0.98]",
         lg: "h-[54px] gap-2 rounded-[14px] px-6 text-[15px] font-extrabold active:scale-[0.98]",
         sm: "h-10 gap-1.5 rounded-[10px] px-3.5 text-[13px] font-bold active:scale-[0.97]",
-        xs: "h-7 gap-1 rounded-lg px-2 text-xs font-semibold active:scale-[0.96]",
+        xs: `h-7 gap-1 rounded-lg px-2 text-xs font-semibold active:scale-[0.96] ${touchArea} pointer-coarse:after:-inset-y-1.5`,
         icon: "size-11 rounded-[14px] active:scale-[0.94]",
-        "icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3 active:scale-[0.92]",
-        "icon-sm": "size-8 rounded-lg active:scale-[0.94]",
+        "icon-xs": `size-6 rounded-md [&_svg:not([class*='size-'])]:size-3 active:scale-[0.92] ${touchArea} pointer-coarse:after:-inset-y-2`,
+        "icon-sm": `size-8 rounded-lg active:scale-[0.94] ${touchArea} pointer-coarse:after:-inset-y-1`,
         "icon-lg": "size-12 rounded-[14px] active:scale-[0.94]",
       },
       block: { true: "w-full", false: "" },

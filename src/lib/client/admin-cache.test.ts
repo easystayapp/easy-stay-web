@@ -91,3 +91,43 @@ test("clear forgets unwatched paths and loads watched ones again", async () => {
   await new Promise((r) => setTimeout(r, 0));
   expect(cache.snapshot("/kept")).toMatchObject({ data: 3, loading: false });
 });
+
+test("refetch always asks again, and says whether the answer it holds was asked for after the call", async () => {
+  const { calls, fetcher } = manual();
+  const cache = createAdminCache(fetcher, () => 0);
+  const first = cache.revalidate("/listing/1/edit");
+  calls[0].resolve("before the save");
+  await first;
+
+  // Fresh by the clock, but an edit form must not start from it.
+  const fresh = cache.refetch("/listing/1/edit");
+  expect(calls).toHaveLength(2);
+  expect(cache.snapshot("/listing/1/edit")).toMatchObject({ data: "before the save", loading: true });
+  calls[1].resolve("after the save");
+  await expect(fresh).resolves.toBe(true);
+  expect(cache.snapshot("/listing/1/edit")).toMatchObject({ data: "after the save", loading: false });
+});
+
+test("refetch that fails is not an answer: the old data is kept but not vouched for", async () => {
+  const { calls, fetcher } = manual();
+  const cache = createAdminCache(fetcher);
+  const first = cache.revalidate("/x");
+  calls[0].resolve("old");
+  await first;
+  const failed = cache.refetch("/x");
+  calls[1].reject(new Error("Couldn’t reach EasyStay."));
+  await expect(failed).resolves.toBe(false);
+  expect(cache.snapshot("/x")).toEqual({ data: "old", error: "Couldn’t reach EasyStay.", loading: false });
+});
+
+test("refetch overtaken by a newer answer still counts: what is held is newer than the call", async () => {
+  const { calls, fetcher } = manual();
+  const cache = createAdminCache(fetcher);
+  const mine = cache.refetch("/x");
+  const later = cache.revalidate("/x", { force: true });
+  calls[1].resolve("newest");
+  await later;
+  calls[0].resolve("mine, late");
+  await expect(mine).resolves.toBe(true);
+  expect(cache.snapshot("/x").data).toBe("newest");
+});

@@ -37,7 +37,8 @@ export function ActivatePlan({ uid, current, defaultTier = "PREMIUM", more = fal
   const [paidOn, setPaidOn] = useState(() => toDateInput(now));
   const { busy, error, done, run } = useAction();
   // Read when the form opens, not taken from the list behind it: someone else may have activated since.
-  const owner = useAdminGet<AdminPlanContext>(`/users/${encodeURIComponent(uid)}/plan`);
+  // `fresh`: nothing kept from an earlier look at this person either.
+  const owner = useAdminGet<AdminPlanContext>(`/users/${encodeURIComponent(uid)}/plan`, { fresh: true });
   const plans = useAdminGet<AdminPlanCatalog>("/plans");
   const catalog = plans.data?.catalog ?? null;
   const paid = catalog ? byPrice(catalog.plans.filter((p) => p.access !== "FREE")) : [];
@@ -101,7 +102,8 @@ export function ActivatePlan({ uid, current, defaultTier = "PREMIUM", more = fal
           <input className={`${field} font-mono`} value={utr} onChange={(e) => setUtr(e.target.value)} maxLength={40} spellCheck={false} />
         </Field>
         <Field label="Paid on">
-          <DatePicker className={field} value={paidOn} required onChange={setPaidOn} />
+          {/* A payment can't have been made on a day still to come. */}
+          <DatePicker className={field} value={paidOn} max={toDateInput(now)} required onChange={setPaidOn} />
         </Field>
       </div>
 

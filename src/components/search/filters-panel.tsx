@@ -9,6 +9,7 @@ import { MultiSelect } from "@/components/ui/multi-select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Slider } from "@/components/ui/slider";
 import { cx } from "@/lib/client/cx";
+import { RENT_MAX, RENT_STEP, rentFilter, sliderMax } from "./rent-range";
 import {
   AMENITY_LABEL,
   FURNISHING_LABEL,
@@ -118,9 +119,6 @@ function groupsFor(f: SearchFilters, set: (patch: Partial<SearchFilters>) => voi
   ];
 }
 
-/** Slider range: the top of the track means "no maximum". */
-const RENT_MAX = 50_000;
-const RENT_STEP = 500;
 
 function RentInputs({ f, set, compact }: { f: SearchFilters; set: (p: Partial<SearchFilters>) => void; compact?: boolean }) {
   // Remount when filters change from outside (Reset, chips, URL) so slider and boxes follow.
@@ -137,12 +135,14 @@ function RentRange({ f, set, compact }: { f: SearchFilters; set: (p: Partial<Sea
     const n = Number(v.replace(/\D/g, ""));
     return v.trim() && Number.isFinite(n) ? n : null;
   };
-  const label = `${range[0] > 0 ? formatRupees(range[0]) : "₹0"} – ${range[1] >= RENT_MAX ? `${formatRupees(RENT_MAX)}+` : formatRupees(range[1])}`;
+  // A maximum typed above the slider's top: the thumb rests at the top, the number is still the limit.
+  const typedMax = parse(text.maxRent);
+  const above = range[1] >= RENT_MAX ? sliderMax(range[1], typedMax) : null;
+  const label = `${range[0] > 0 ? formatRupees(range[0]) : "₹0"} – ${range[1] >= RENT_MAX ? (above != null ? formatRupees(above) : `${formatRupees(RENT_MAX)}+`) : formatRupees(range[1])}`;
 
-  /** Applies a min/max pair; a reversed pair is swapped, and 0 / top-of-track mean "no limit". */
+  /** Applies a min/max pair; a reversed pair is swapped, and 0 or no maximum mean "no limit". */
   const commit = (min: number | null, max: number | null) => {
-    if (min != null && max != null && min > max) [min, max] = [max, min];
-    const next = { minRent: min && min > 0 ? min : null, maxRent: max != null && max < RENT_MAX ? max : null };
+    const next = rentFilter(min, max);
     if (next.minRent !== f.minRent || next.maxRent !== f.maxRent) set(next);
   };
 
@@ -162,9 +162,11 @@ function RentRange({ f, set, compact }: { f: SearchFilters; set: (p: Partial<Sea
           thumbLabels={["Minimum rent", "Maximum rent"]}
           onValueChange={(v) => {
             setRange([v[0], v[1]]);
-            setText({ minRent: v[0] > 0 ? String(v[0]) : "", maxRent: v[1] < RENT_MAX ? String(v[1]) : "" });
+            // At the top of the track the box is empty ("Any"), unless a higher maximum was typed there.
+            setText((t) => ({ minRent: v[0] > 0 ? String(v[0]) : "", maxRent: v[1] < RENT_MAX ? String(v[1]) : sliderMax(v[1], parse(t.maxRent)) != null ? t.maxRent : "" }));
           }}
-          onValueCommit={(v) => commit(v[0], v[1])}
+          // Only the slider's top position means "no limit"; a typed number is always kept.
+          onValueCommit={(v) => commit(v[0], sliderMax(v[1], typedMax))}
         />
         <div className="mt-1.5 flex justify-between text-[11px] font-semibold text-muted-foreground">
           <span>₹0</span>

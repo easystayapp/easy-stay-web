@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { StarIcon } from "@/components/ui/primitives";
 import { PropertyImage } from "@/components/ui/property-image";
 import { cn } from "@/lib/utils";
-import { GENDER_LABEL, PROPERTY_TYPE_SHORT, SHARING_LABEL } from "@/lib/domain/catalog";
+import { GENDER_LABEL, MIN_RATINGS_TO_SHOW, PROPERTY_TYPE_SHORT, SHARING_LABEL } from "@/lib/domain/catalog";
 import { formatRupees } from "@/lib/domain/format";
 import type { FeaturedStay } from "@/types/api";
 import { listingPath } from "@/lib/domain/slug";
@@ -44,6 +44,10 @@ export function FeaturedCarousel({ items, city }: { items: FeaturedStay[]; city:
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [loaded, setLoaded] = useState<Set<number>>(() => new Set([0, 1]));
+  // How far into its photos each stay has been shown. Only those photos, and the next one of the
+  // stay on show (so the crossfade has it ready), are in the page: a stay's first photo loads
+  // with the carousel, the rest as they come up, instead of every photo at once.
+  const [reach, setReach] = useState<Record<number, number>>({});
   const reducedMotion = usePrefersReducedMotion();
   const pointerStart = useRef<number | null>(null);
   const swiped = useRef(false);
@@ -58,6 +62,14 @@ export function FeaturedCarousel({ items, city }: { items: FeaturedStay[]; city:
     },
     [n],
   );
+  const showPhoto = useCallback(
+    (k: number) => {
+      setPhoto(k);
+      setReach((r) => ((r[index] ?? 0) >= k ? r : { ...r, [index]: k }));
+    },
+    [index],
+  );
+  const upTo = (i: number) => (reach[i] ?? 0) + (i === index ? 1 : 0);
   const paused = hovered || focused || hidden || reducedMotion || n === 0;
 
   useEffect(() => {
@@ -65,6 +77,7 @@ export function FeaturedCarousel({ items, city }: { items: FeaturedStay[]; city:
     setIndex(0);
     setPhoto(0);
     setLoaded(new Set([0, 1]));
+    setReach({});
   }, [items]);
 
   useEffect(() => {
@@ -79,14 +92,14 @@ export function FeaturedCarousel({ items, city }: { items: FeaturedStay[]; city:
     const count = items[index].photos.length;
     const t = setTimeout(
       () => {
-        if (photo < count - 1) setPhoto(photo + 1);
+        if (photo < count - 1) showPhoto(photo + 1);
         else if (n > 1) go(index + 1);
         else setPhoto(0);
       },
       count > 1 ? PHOTO_MS : MIN_STAY_MS,
     );
     return () => clearTimeout(t);
-  }, [index, photo, paused, go, items, n]);
+  }, [index, photo, paused, go, showPhoto, items, n]);
 
   if (!n) return null;
   const fade = reducedMotion ? "" : `transition-[opacity,transform] duration-[900ms] ${EASE}`;
@@ -132,7 +145,7 @@ export function FeaturedCarousel({ items, city }: { items: FeaturedStay[]; city:
       {items.map((p, i) =>
         p.photos.length ? (
           loaded.has(i) &&
-          p.photos.map((src, k) => (
+          p.photos.slice(0, upTo(i) + 1).map((src, k) => (
             <img
               key={`${p.id}-${k}`}
               src={src}
@@ -180,8 +193,9 @@ export function FeaturedCarousel({ items, city }: { items: FeaturedStay[]; city:
                     photos={p.photos}
                     current={active ? photo : 0}
                     show={loaded.has(i)}
+                    upTo={upTo(i)}
                     reducedMotion={reducedMotion}
-                    onPick={setPhoto}
+                    onPick={showPhoto}
                   />
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="text-[11px] font-bold tracking-wide text-brand-dark uppercase">
@@ -197,7 +211,7 @@ export function FeaturedCarousel({ items, city }: { items: FeaturedStay[]; city:
                       {p.safety?.verified && <> <VerifiedTick /></>}
                     </Link>
                     <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                      {p.rating.count >= 3 && p.rating.average != null ? (
+                      {p.rating.count >= MIN_RATINGS_TO_SHOW && p.rating.average != null ? (
                         <>
                           <StarIcon className="size-3" />
                           <b className="font-bold text-ink">{p.rating.average.toFixed(1)}</b>
@@ -258,6 +272,7 @@ function PhotoCarousel({
   photos,
   current,
   show,
+  upTo,
   reducedMotion,
   onPick,
 }: {
@@ -266,6 +281,8 @@ function PhotoCarousel({
   photos: string[];
   current: number;
   show: boolean;
+  /** The last photo (by position) to put in the page yet; later ones wait until they come up. */
+  upTo: number;
   reducedMotion: boolean;
   onPick: (k: number) => void;
 }) {
@@ -281,7 +298,7 @@ function PhotoCarousel({
       >
         {photos.map((src, k) => (
           <div key={k} className="h-full w-full shrink-0">
-            {show && <img src={src} alt="" draggable={false} className="size-full object-cover" />}
+            {show && k <= upTo && <img src={src} alt="" draggable={false} decoding="async" className="size-full object-cover" />}
           </div>
         ))}
       </div>

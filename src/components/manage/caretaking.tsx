@@ -3,7 +3,7 @@
 import { Building2, KeyRound, Mail, PauseCircle } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { CardHead, EmptyState, ErrorCallout, Pill } from "@/components/admin/ui";
+import { CardHead, ConfirmButton, EmptyState, ErrorCallout, Pill } from "@/components/admin/ui";
 import { Button, ButtonLink } from "@/components/ui/button";
 import type { Building } from "@/lib/manage/models";
 import { type CaretakerInvite, TENANT_CANT_CARETAKE } from "@/lib/manage/repo";
@@ -23,17 +23,23 @@ export const OwnerOnly = ({ title = "Only the owner can do this", children }: { 
 
 const TONE = { invite: "bg-blush text-brand", working: "bg-ok-bg text-ok", paused: "bg-pause-bg text-pause" } as const;
 
-/** One place: its icon in the colour of where it stands, its name and area, and what can be done. */
-const Place = ({ tone, name, line, right }: { tone: keyof typeof TONE; name: React.ReactNode; line: string; right: React.ReactNode }) => (
-  <li className="flex items-center gap-3 px-5 py-3.5">
-    <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${TONE[tone]}`} aria-hidden>
-      {tone === "invite" ? <Mail className="size-4" /> : tone === "paused" ? <PauseCircle className="size-4" /> : <Building2 className="size-4" />}
-    </span>
-    <span className="min-w-0 flex-1 text-sm">
-      <span className="block truncate font-bold">{name}</span>
-      <span className="block text-muted-2">{line}</span>
-    </span>
-    <span className="flex shrink-0 items-center gap-2">{right}</span>
+/**
+ * One place: its icon in the colour of where it stands, its name and area, and what can be done.
+ * `below` is a rarer action on a line of its own, so a long label never squeezes the name on a phone.
+ */
+const Place = ({ tone, name, line, right, below }: { tone: keyof typeof TONE; name: React.ReactNode; line: string; right: React.ReactNode; below?: React.ReactNode }) => (
+  <li className="px-5 py-3.5">
+    <div className="flex items-center gap-3">
+      <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${TONE[tone]}`} aria-hidden>
+        {tone === "invite" ? <Mail className="size-4" /> : tone === "paused" ? <PauseCircle className="size-4" /> : <Building2 className="size-4" />}
+      </span>
+      <span className="min-w-0 flex-1 text-sm">
+        <span className="block truncate font-bold">{name}</span>
+        <span className="block text-muted-2">{line}</span>
+      </span>
+      <span className="flex shrink-0 items-center gap-2">{right}</span>
+    </div>
+    {below && <div className="mt-2 flex justify-end">{below}</div>}
   </li>
 );
 
@@ -78,6 +84,18 @@ export function CaretakingPanel({ links = true }: { links?: boolean }) {
   const working = caring?.working ?? [];
   const paused = caring?.paused ?? [];
   const blocked = blockedByWorker || livingAsTenant === true;
+
+  /** The caretaker takes themselves off a place: two clicks, and the row goes by itself once it is saved. */
+  const leave = (b: Building) => (
+    <ConfirmButton
+      size="xs"
+      confirmText="Yes, stop"
+      disabled={busy}
+      onConfirm={() => void run(() => repo.leaveCaretaking(b.id), `You no longer look after ${b.name || "this place"}. Its owner can invite you again.`)}
+    >
+      Stop looking after this place
+    </ConfirmButton>
+  );
 
   return (
     <>
@@ -142,6 +160,7 @@ export function CaretakingPanel({ links = true }: { links?: boolean }) {
                     {links && <ButtonLink href={`/manage/properties/${b.id}`} size="xs" variant="neutral" className="hidden sm:inline-flex">Open</ButtonLink>}
                   </>
                 }
+                below={leave(b)}
               />
             ))}
           </ul>
@@ -156,7 +175,7 @@ export function CaretakingPanel({ links = true }: { links?: boolean }) {
           </div>
           <ul className="divide-y divide-ink/[0.07]">
             {paused.map((b) => (
-              <Place key={b.id} tone="paused" name={b.name} line={[b.location.locality, forOwner(b.ownerName)].filter(Boolean).join(" · ")} right={<Pill>Paused</Pill>} />
+              <Place key={b.id} tone="paused" name={b.name} line={[b.location.locality, forOwner(b.ownerName)].filter(Boolean).join(" · ")} right={<Pill>Paused</Pill>} below={leave(b)} />
             ))}
           </ul>
         </section>

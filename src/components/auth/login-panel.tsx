@@ -9,7 +9,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ErrorNote } from "@/components/ui/primitives";
 import { api, errorMessage } from "@/lib/client/api";
-import { APPLE_SIGN_IN_ENABLED } from "@/lib/client/firebase";
+import { APPLE_SIGN_IN_ENABLED } from "@/lib/client/firebase-auth";
 import type { LoginCopy } from "./login-dialog";
 
 export function GoogleMark() {
@@ -31,6 +31,9 @@ function AppleMark() {
     </svg>
   );
 }
+
+/** The ways to sign in that exist, in words, for "log in to continue" prompts. */
+export const SIGN_IN_WITH = APPLE_SIGN_IN_ENABLED ? "Sign in with Google or Apple." : "Sign in with Google.";
 
 /** Google or Apple sign-in, then a name prompt if the account has no name yet. */
 export function LoginPanel({

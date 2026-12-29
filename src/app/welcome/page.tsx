@@ -28,7 +28,8 @@ export default function WelcomePage() {
       </div>
       <div className="flex flex-col gap-3">
         {welcome.roles.map((r) => {
-          const { href, icon: Icon } = DESTINATION[r.audience];
+          // A card for an audience this build doesn't know (added in the database first) opens the seeker's home.
+          const { href, icon: Icon } = DESTINATION[r.audience] ?? DESTINATION.seeker;
           return (
             <Link
               key={r.audience}

@@ -124,7 +124,11 @@ export interface Catalog {
 
 /* --------------------------------------------------------------- helpers */
 
-export const cityByLabel = (cities: City[], label: string) => cities.find((c) => c.label === label) ?? null;
+/** The city with this label, whatever its letter case or outer spaces (as listings are matched to a city). */
+export const cityByLabel = (cities: City[], label: string) => {
+  const want = label.trim().toLowerCase();
+  return cities.find((c) => c.label.trim().toLowerCase() === want) ?? null;
+};
 
 export const popularLocalities = (cities: City[], label: string) => cityByLabel(cities, label)?.popular ?? [];
 

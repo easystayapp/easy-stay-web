@@ -6,7 +6,7 @@ import type { City } from "@/lib/domain/content";
 import { areaName, inArea, landingStats, slugify, type LandingStats } from "@/lib/domain/landing";
 import { isPubliclyVisible } from "@/lib/domain/listing";
 import { collapseRooms } from "@/lib/domain/rooms";
-import { emptyFilters, sortProperties } from "@/lib/domain/search";
+import { emptyFilters, inCity, sortProperties } from "@/lib/domain/search";
 import type { Property } from "@/lib/domain/types";
 import type { PropertyCard } from "@/types/api";
 import type { Repositories } from "../repositories";
@@ -32,7 +32,7 @@ export interface Landing {
 async function liveIn(repos: Repositories, city: City): Promise<Property[]> {
   const now = new Date();
   const all = await repos.properties.findCandidates(emptyFilters(city.label), 1000);
-  return all.filter((p) => isPubliclyVisible(p, now) && p.location.city.toLowerCase() === city.label.toLowerCase());
+  return all.filter((p) => isPubliclyVisible(p, now) && inCity(p, city.label));
 }
 
 function areasOf(list: Property[]): AreaLink[] {

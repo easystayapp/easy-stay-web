@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { AdminAttention } from "@/types/api";
-import { SECTIONS, isActive, lookupActions, queueBadges, safeNext } from "./nav";
+import { SECTIONS, isActive, lookupActions, lookupValue, paletteScore, queueBadges, safeNext } from "./nav";
 
 const attention = (o: Partial<AdminAttention> = {}): AdminAttention => ({
   ownerRequests: 0, planRequests: 0, openReports: 0, pendingVerifications: 0, openCases: 0, overdueCases: 0, takedownsOpen: 0, ...o,
@@ -65,4 +65,14 @@ test("a nested page lights up only its own item, not its parent", () => {
 test("signing in returns to a page of the console and nowhere else", () => {
   expect(safeNext("/qr/abcdefghjk")).toBe("/qr/abcdefghjk");
   for (const bad of [null, "", "//evil.example", "/\\evil.example", "https://evil.example", "/login?next=/x"]) expect(safeNext(bad)).toBe("/");
+});
+
+test("a look-up always matches what was typed, and ranks after a page that matches", () => {
+  // cmdk hides a row that scores 0 and lists groups by their best score, highest first.
+  const page = (score: number) => () => score;
+  const [lookup] = lookupActions("ravi@gmail.com");
+  expect(paletteScore(lookupValue(lookup.href), page(0))).toBeGreaterThan(0); // its value never contains the query
+  expect(paletteScore("Users", page(0))).toBe(0);
+  expect(paletteScore("FAQs", page(0.4))).toBe(0.4);
+  expect(paletteScore(lookupValue(lookupActions("faq")[0].href), page(0))).toBeLessThan(paletteScore("FAQs", page(0.4)));
 });

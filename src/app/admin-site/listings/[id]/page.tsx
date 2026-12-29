@@ -4,12 +4,12 @@ import { ArrowLeft, ArrowRight, ExternalLink, Sparkles, Trash2, Wrench } from "l
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ConfirmButton, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, Pill, field, useAction, useAdminGet } from "@/components/admin/ui";
+import { ConfirmButton, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, Pill, announceAdminChange, field, useAction, useAdminGet } from "@/components/admin/ui";
 import { ListingForm, type ListingFormBackend } from "@/components/manage/listing-form";
 import { ListingStatusPill } from "@/components/manage/listing-ui";
 import { listingUrl } from "@/components/manage/website-link";
 import { Button } from "@/components/ui/button";
-import { adminFetch, adminUploadPhoto } from "@/lib/client/admin-api";
+import { adminFetch, adminUploadPhoto, dateIN } from "@/lib/client/admin-api";
 import type { ListingAction } from "@/lib/domain/listing";
 import type { AdminListingEdit } from "@/types/api";
 
@@ -23,7 +23,11 @@ function backendFor(d: AdminListingEdit): ListingFormBackend {
     drafts: false,
     noDelete: true,
     create: async () => ({ id }),
-    update: (_id, input) => adminFetch(api(id), { method: "PUT", body: { input } }),
+    update: async (_id, input) => {
+      await adminFetch(api(id), { method: "PUT", body: { input } });
+      // The form saves without useAction: say so here, or the listing's page (and this form, opened again) shows what was kept from before the save.
+      announceAdminChange();
+    },
     publish: async () => {},
     remove: async () => {},
     publishedHref: () => back(id),
@@ -95,8 +99,6 @@ function Delete({ id }: { id: string }) {
   );
 }
 
-const when = (ms: number) => new Date(ms).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
-
 /** Shows the listing first in its locality for a while, whatever the owner's plan. Super admins only. */
 function Featured({ d }: { d: AdminListingEdit }) {
   const [until, setUntil] = useState(d.featuredUntil);
@@ -104,7 +106,7 @@ function Featured({ d }: { d: AdminListingEdit }) {
   const set = (days: number) =>
     act.run(async () => setUntil((await adminFetch<{ featuredUntil: number | null }>(api(d.editable.id, "feature"), { method: "POST", body: { days } })).featuredUntil), days ? `Featured for ${days} days.` : "No longer featured.");
   return (
-    <Panel icon={Sparkles} title="Featured" right={until ? <Pill tone="amber">Until {when(until)}</Pill> : <Pill>Not featured</Pill>}>
+    <Panel icon={Sparkles} title="Featured" right={until ? <Pill tone="amber">Until {dateIN(until)}</Pill> : <Pill>Not featured</Pill>}>
       <p className="mb-3 max-w-[70ch] text-sm text-muted-2">
         A featured listing shows first in its locality with a Featured tag. Owners on Premium feature one of their own for 7 days; here it can be given to any listing that is online.
       </p>
@@ -128,7 +130,9 @@ function Featured({ d }: { d: AdminListingEdit }) {
 /** Edits, pauses or deletes any owner's listing. */
 export default function EditListing() {
   const { id } = useParams<{ id: string }>();
-  const { data: loaded, error, loading } = useAdminGet<AdminListingEdit>(api(id));
+  // `fresh`: the form below copies the listing into its own state once, so it starts only from an
+  // answer asked for after this page opened, never from one kept from before the last save.
+  const { data: loaded, error, loading, reload } = useAdminGet<AdminListingEdit>(api(id), { fresh: true });
   const [changed, setChanged] = useState<AdminListingEdit | null>(null);
   const d = changed ?? loaded;
   const backend = useMemo(() => (loaded ? backendFor(loaded) : null), [loaded]);
@@ -139,7 +143,7 @@ export default function EditListing() {
         <ArrowLeft className="size-4" aria-hidden />
         Back to the listing
       </Link>
-      {error && <ErrorCallout>Couldn’t open this listing: {error}</ErrorCallout>}
+      {error && <ErrorCallout onRetry={() => void reload()}>Couldn’t open this listing: {error}</ErrorCallout>}
       {loading && !d ? (
         <ListSkeleton rows={2} />
       ) : (

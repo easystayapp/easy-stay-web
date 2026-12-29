@@ -16,7 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useCatalog } from "@/hooks/use-catalog";
 import { useCity } from "@/hooks/use-city";
 import { useToast } from "@/hooks/use-toast";
-import { firestoreDb } from "@/lib/client/firebase";
+import { firestoreDb } from "@/lib/client/firestore";
 import {
   ALERT_KM_OPTIONS,
   ALERT_TYPES,

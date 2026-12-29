@@ -118,3 +118,13 @@ export function lookupActions(raw: string): Lookup[] {
   }
   return [find(`Find user named ${q}`)];
 }
+
+/** A look-up's value in the palette: how `paletteScore` tells it from a page. */
+export const lookupValue = (href: string) => `lookup ${href}`;
+
+/**
+ * The palette's score for a row (cmdk hides a row that scores 0, and lists groups by their best
+ * score). A look-up is built from what was typed, so it always matches, but below any page that
+ * does: typing "faq" or "payments" opens that page on Enter, not a user search.
+ */
+export const paletteScore = (value: string, pageScore: () => number) => (value.startsWith("lookup ") ? 1e-6 : pageScore());

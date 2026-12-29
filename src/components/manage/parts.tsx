@@ -170,3 +170,21 @@ export function useView<T extends string>(allowed: readonly T[], fallback: T, ke
     return v && allowed.includes(v) ? v : fallback;
   });
 }
+
+/**
+ * useManageAction for a place with several buttons: `doing` names the action that is running, so
+ * only its button spins. Give each button `loading={doing === key}` and `disabled={busy}`.
+ */
+export function useNamedAction<K extends string = string>() {
+  const { busy, run } = useManageAction();
+  const [doing, setDoing] = useState<K | null>(null);
+  const start = async (key: K, fn: () => Promise<unknown>, done?: string): Promise<boolean> => {
+    setDoing(key);
+    try {
+      return await run(fn, done);
+    } finally {
+      setDoing(null);
+    }
+  };
+  return { busy, doing, run: start };
+}

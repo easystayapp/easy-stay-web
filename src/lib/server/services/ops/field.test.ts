@@ -193,6 +193,16 @@ test("giving access keeps an existing owner's settings and refuses a blocked acc
   expect((await repos.properties.listByOwner("own")).length).toBe(1);
 });
 
+test("giving access is refused to an account the team blocked, even after it made its profile again", async () => {
+  const o = await owner();
+  await createFieldListing(repos, admin, { ownerId: o.id, input: await input(o.id) });
+  // Nothing on the new profile says "blocked": only the server's own note does.
+  await account("blk2", { name: "Back again", email: "blk2@example.com" });
+  await repos.docs<Raw>("userMeta").set("blk2", { ownerBlocked: true });
+  await expect(handoverFieldOwner(repos, admin, o.id, { account: "blk2@example.com" })).rejects.toThrow("blocked from owner tools");
+  expect((await repos.properties.listByOwner(o.id)).length).toBe(1);
+});
+
 /* ------------------------------------------------------------ claim links */
 
 const tokenOf = (url: string) => url.split("/claim/")[1];

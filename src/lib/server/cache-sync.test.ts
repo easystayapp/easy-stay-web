@@ -73,6 +73,21 @@ describe("tagsFor (the Cloud Function)", () => {
     expect(t({ kind: "property", id: "p1" }, prop, { ...prop, rating: { average: 4 } })).toEqual(want);
   });
 
+  it("ignores a listing past its date being marked expired: it was already off every page", () => {
+    const now = 1_800_000_000_000;
+    const live = { ...prop, status: "ACTIVE", expiresAt: now - 60_000, updatedAt: 5 };
+    const settle = (before: Data, after: Data) => tagsFor({ kind: "property", id: "p1" }, before, after, now);
+    expect(settle(live, { ...live, status: "EXPIRED" })).toEqual([]);
+    expect(settle(live, { ...live, status: "EXPIRED", updatedAt: 6, totalViews: 9 })).toEqual([]);
+    // Anything else is a change people can see.
+    const want = ["listings", "listing:p1", "owner:u1"];
+    expect(settle({ ...live, expiresAt: now + 60_000 }, { ...live, expiresAt: now + 60_000, status: "EXPIRED" })).toEqual(want);
+    expect(settle(live, { ...live, status: "EXPIRED", title: "Other" })).toEqual(want);
+    expect(settle(live, { ...live, status: "PAUSED" })).toEqual(want);
+    expect(settle({ ...live, status: "PAUSED" }, { ...live, status: "EXPIRED" })).toEqual(want);
+    expect(settle({ ...live, expiresAt: 0 }, { ...live, expiresAt: 0, status: "EXPIRED" })).toEqual(want);
+  });
+
   it("expires both owners when a listing moves", () => {
     expect(t({ kind: "property", id: "p1" }, prop, { ...prop, ownerId: "u2" })).toEqual(["listings", "listing:p1", "owner:u1", "owner:u2"]);
   });

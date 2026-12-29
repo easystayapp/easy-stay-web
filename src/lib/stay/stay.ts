@@ -7,7 +7,7 @@
 import type { Complaint } from "@/lib/manage/community";
 import type { HouseInfo, RentMonth } from "@/lib/manage/extras";
 import type { FoodPhotos } from "./food";
-import { DAY_MS, type FoodMenuDoc, type Location, type Tenancy, dueFor, isActive, isPaid, unpaidMonths } from "@/lib/manage/models";
+import { DAY_MS, type FoodMenuDoc, type Location, PENDING_MESSAGE, type Tenancy, dueFor, isActive, isPaid, unpaidMonths } from "@/lib/manage/models";
 
 
 export interface MyStay {
@@ -123,7 +123,8 @@ export type StayErrorKind =
   | "notFound"
   | "loginRequired"
   | "invalid"
-  | "network";
+  | "network"
+  | "pending";
 
 /** Why a caretaker (of any place, also one paused for now) can't link a stay as a tenant. */
 export const IS_CARETAKER = "You look after a place for its owner as a caretaker, so you can’t also join a stay as a tenant. Ask the owner who added you to remove you first.";
@@ -147,6 +148,8 @@ const MESSAGES: Record<StayErrorKind, string> = {
   loginRequired: "Please sign in again.",
   invalid: "Check the details and try again.",
   network: "Couldn't reach EasyStay. Check your connection and try again.",
+  // A write Firestore still holds in this tab: it goes out when the connection is back.
+  pending: PENDING_MESSAGE,
 };
 
 export class StayError extends Error {
@@ -158,6 +161,9 @@ export class StayError extends Error {
     this.name = "StayError";
   }
 }
+
+/** The change is kept on this device and goes out when the connection is back: a notice to show, not a failure. */
+export const stayPending = (e: unknown): e is StayError => e instanceof StayError && e.kind === "pending";
 
 /** The Worker's error code as something to tell the tenant (same table as the app's stay repository). */
 export function stayErrorFor(code: string): StayError {

@@ -4,7 +4,7 @@ import { ChevronDownIcon } from "lucide-react";
 import { Select as SelectPrimitive } from "radix-ui";
 import { SelectContent, SelectItem } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { field } from "./ui";
+import { field, useFieldNote } from "./ui";
 
 /** Radix has no empty-valued items, and "All properties", "Not set" and the like are exactly that. */
 const NONE = "__none__";
@@ -34,10 +34,13 @@ export function Select<T extends string>({
   id?: string;
   "aria-label"?: string;
   "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
   /** Takes the cursor when it appears: for the first field of a dialog. */
   autoFocus?: boolean;
 }) {
   const current = options.find(([v]) => v === value);
+  // In a Field with a hint or an error, that text describes this control unless the caller named another.
+  const note = useFieldNote();
   return (
     <SelectPrimitive.Root
       value={current ? value || NONE : ""}
@@ -47,6 +50,8 @@ export function Select<T extends string>({
     >
       <SelectPrimitive.Trigger
         {...trigger}
+        aria-describedby={trigger["aria-describedby"] ?? note?.id}
+        aria-invalid={trigger["aria-invalid"] ?? (note?.invalid || undefined)}
         className={cn(
           field,
           "group/select flex cursor-pointer items-center justify-between gap-2 text-left data-[state=open]:border-coral/60 data-[state=open]:bg-white data-[state=open]:ring-4 data-[state=open]:ring-coral/15",

@@ -77,8 +77,8 @@ test("the user page shows the last change; the next activation replaces it and c
   expect(d.team).toEqual({ caretakers: 2, until: UNTIL });
 
   // A renewal adds to the date the team set, and the activation form's seen date must be the new one.
-  await expect(activatePlan(repos, admin, "o1", { tier: "MULTI", months: 1, amount: 999, paidOn: NOW, renewal: true, seenUntil: UNTIL, seenActivatedAt: NOW - DAY })).rejects.toMatchObject({ code: "conflict" });
-  const r = await activatePlan(repos, admin, "o1", { tier: "MULTI", months: 1, amount: 999, paidOn: NOW, renewal: true, seenUntil: to, seenActivatedAt: NOW - DAY });
+  await expect(activatePlan(repos, admin, "o1", { tier: "MULTI", months: 1, amount: 999, paidOn: Date.now(), renewal: true, seenUntil: UNTIL, seenActivatedAt: NOW - DAY })).rejects.toMatchObject({ code: "conflict" });
+  const r = await activatePlan(repos, admin, "o1", { tier: "MULTI", months: 1, amount: 999, paidOn: Date.now(), renewal: true, seenUntil: to, seenActivatedAt: NOW - DAY });
   expect(r.activeUntil).toBe(ist(2027, 3, 15));
   expect((await userDetail(repos, admin, "o1")).planChange).toBeNull();
 });

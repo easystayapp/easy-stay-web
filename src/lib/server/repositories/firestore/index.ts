@@ -14,15 +14,17 @@ import { firestoreBatch, firestoreDocStore } from "../docstore";
 import { ttlCache } from "../ttl-cache";
 import { cacheEnabled, cachedRead, TAGS } from "../../cache";
 import { createFirestoreContent } from "./content";
+import { withIndexFallback } from "./index-fallback";
 import {
-  APP_OWNER_DEFAULTS,
+  amenitiesOut,
   COLLECTIONS,
   cityIndex,
   contactOut,
   contactedIds,
+  date,
   ms,
-  ownerOut,
   ownerRequestOut,
+  ownerSettingsStored,
   phoneOut,
   propertyIn,
   propertyOut,
@@ -92,16 +94,25 @@ export function createFirestoreRepositories(): Repositories {
     return snaps.filter((s) => s.exists).map((s) => propertyIn(s.id, s.data()!, null, idx)).filter((p): p is Property => !!p);
   };
 
-  /** Full listing (with private contact), whether published or a web draft. */
-  async function load(id: string): Promise<{ property: Property; draft: boolean } | null> {
+  /** Full listing (with private contact), whether published or a web draft. `stored` is the document as it is. */
+  async function load(id: string): Promise<{ property: Property; draft: boolean; stored: Doc } | null> {
     const [snap, contact, idx] = await Promise.all([props.doc(id).get(), contactRef(id).get(), cities()]);
     if (snap.exists) {
       const p = propertyIn(id, snap.data()!, contact.exists ? contact.data()! : null, idx);
-      return p ? { property: p, draft: false } : null;
+      return p ? { property: p, draft: false, stored: snap.data()! } : null;
     }
     const d = await drafts.doc(id).get();
     const p = d.exists ? propertyIn(id, d.data()!, null, idx) : null;
-    return p ? { property: p, draft: true } : null;
+    return p ? { property: p, draft: true, stored: d.data()! } : null;
+  }
+
+  /** The listing without `private/contact` (one read less), whether published or a web draft. */
+  async function loadPublic(id: string): Promise<Property | null> {
+    const [snap, idx] = await Promise.all([props.doc(id).get(), cities()]);
+    const found = snap.exists ? snap : await drafts.doc(id).get();
+    const p = found.exists ? propertyIn(id, found.data()!, null, idx) : null;
+    // A draft keeps its contact inline: blank it too, so every caller gets the same shape.
+    return p && { ...p, contact: { phone: "", whatsapp: null, method: "both" } };
   }
 
   const candidates = ttlCache<Property[]>(CANDIDATES_TTL_MS);
@@ -116,13 +127,21 @@ export function createFirestoreRepositories(): Repositories {
     if (patch.phone !== undefined) data.phone = phoneOut(patch.phone);
     if (patch.photoUrl !== undefined) data.photoUrl = patch.photoUrl;
     if (patch.updatedAt !== undefined) data.updatedAt = ms(patch.updatedAt);
-    if (patch.owner !== undefined) {
-      // Android treats any `ownerSettings` as "owner tools on", so turned-off settings are parked aside.
-      const o = patch.owner ? ownerOut(patch.owner) : null;
-      data.ownerSettings = o && patch.owner?.enabled ? o : FieldValue.delete();
-      data.ownerSettingsOff = o && !patch.owner?.enabled ? o : FieldValue.delete();
+    const owner = patch.owner;
+    if (owner === undefined) {
+      await users.doc(id).set(data, { merge: true });
+      return;
     }
-    await users.doc(id).set(data, { merge: true });
+    // Android treats any `ownerSettings` as "owner tools on", so turned-off settings are parked
+    // aside: the whole stored map, read in the same transaction, so the app's own fields (which
+    // the web has no setting for) are still there when tools are turned on again.
+    const ref = users.doc(id);
+    await fs.runTransaction(async (tx) => {
+      const stored = owner ? ownerSettingsStored((await tx.get(ref)).data(), owner, owner.enabled) : null;
+      data.ownerSettings = stored && owner?.enabled ? stored : FieldValue.delete();
+      data.ownerSettingsOff = stored && !owner?.enabled ? stored : FieldValue.delete();
+      tx.set(ref, data, { merge: true });
+    });
   }
 
   return {
@@ -156,6 +175,9 @@ export function createFirestoreRepositories(): Repositories {
         });
       },
       update: writeUser,
+      async delete(id) {
+        await users.doc(id).delete();
+      },
       async saveOwnerRequest(id, { request, owner, at }) {
         const ref = users.doc(id);
         return fs.runTransaction(async (tx) => {
@@ -165,8 +187,9 @@ export function createFirestoreRepositories(): Repositories {
           // Always a merge: a full overwrite would drop `role`, `saved` and the app's fields.
           const data: Doc = {
             phone: phoneOut(request.phone),
-            // App-only switches get their defaults once, never overwriting a choice made in the app.
-            ownerSettings: { ...(snap.get("ownerSettings") ? {} : APP_OWNER_DEFAULTS), ...ownerOut(owner) },
+            // Settings parked while tools were off come back whole. App-only switches get their
+            // defaults once, never overwriting a choice made in the app.
+            ownerSettings: ownerSettingsStored(snap.data(), owner, true),
             ownerSettingsOff: FieldValue.delete(),
             ownerRequest: ownerRequestOut(request, mapLink(request.geo)),
             updatedAt: at.getTime(),
@@ -185,6 +208,7 @@ export function createFirestoreRepositories(): Repositories {
       async get(id) {
         return (await load(id))?.property ?? null;
       },
+      getPublic: loadPublic,
       async getMany(ids) {
         const unique = [...new Set(ids)].filter(Boolean);
         return fromSnaps(await getAll(unique.map((id) => props.doc(id))));
@@ -206,7 +230,7 @@ export function createFirestoreRepositories(): Repositories {
       async update(id, patch: PropertyPatch) {
         const found = await load(id);
         if (!found) throw new Error(`Property ${id} not found`);
-        const { property: current, draft } = found;
+        const { property: current, draft, stored } = found;
         const next = { ...current, ...patch };
         const idx = await cities();
 
@@ -228,6 +252,8 @@ export function createFirestoreRepositories(): Repositories {
         const after = propertyOut(next, idx);
         const changed: Doc = {};
         for (const [k, v] of Object.entries(after)) if (!sameValue(before[k], v)) changed[k] = v;
+        // Amenity codes the web doesn't know (a newer app's) stay on the listing.
+        if ("amenities" in changed) changed.amenities = amenitiesOut(next.amenities, stored.amenities);
         // Android-only fields only move when the web value really changed.
         if ("houseNumber" in changed && !("landmark" in changed)) changed.landmark = "";
         if ("city" in changed) changed.state = after.state;
@@ -238,6 +264,17 @@ export function createFirestoreRepositories(): Repositories {
         if (Object.keys(changed).length) batch.update(props.doc(id), changed);
         if (!sameValue(contactOut(current), contactOut(next))) batch.set(contactRef(id), contactOut(next));
         await batch.commit();
+      },
+      async expireIfDue(id, now) {
+        const ref = props.doc(id);
+        return fs.runTransaction(async (tx) => {
+          const d = (await tx.get(ref)).data();
+          // Checked on what is stored now, not on the caller's copy: a repost made meanwhile stands.
+          const expiresAt = date(d?.expiresAt);
+          const due = !!d && STATUS.in(d.status) === "active" && !d.unitId && !!expiresAt && expiresAt.getTime() <= now.getTime();
+          if (due) tx.update(ref, { status: STATUS.out("expired") });
+          return due;
+        });
       },
       async delete(id) {
         const batch = fs.batch();
@@ -323,9 +360,16 @@ export function createFirestoreRepositories(): Repositories {
         return { ...rating, id, verified: false };
       },
       async listByProperty(propertyId) {
-        // Equality filter only (no composite index); newest-first sorting happens in the service.
-        const snap = await reviews.where("propertyId", "==", propertyId).limit(100).get();
-        return snap.docs.map((d) => ratingIn(d.id, d.data())).filter((r): r is Rating => !!r);
+        // The latest 100, not any 100: needs the composite index (propertyId asc, updatedAt desc)
+        // from firestore.indexes.json. Until it is built, the plain query still answers.
+        const of = reviews.where("propertyId", "==", propertyId);
+        const snap = await withIndexFallback(
+          "reviews by propertyId, updatedAt desc",
+          () => of.orderBy("updatedAt", "desc").limit(100).get(),
+          () => of.limit(100).get(),
+        );
+        const list = snap.docs.map((d) => ratingIn(d.id, d.data())).filter((r): r is Rating => !!r);
+        return list.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
       },
       async listByUser(userId) {
         const snap = await reviews.where("userId", "==", userId).get();
@@ -403,6 +447,7 @@ export function createFirestoreRepositories(): Repositories {
         });
       },
       async dailyCounts(propertyId, days) {
+        // `days` are UTC days ("YYYY-MM-DD"), the same days `recordUnique` and the app count under ("yyyyMMdd").
         const daily = ((await props.doc(propertyId).get()).get("dailyViews") as Record<string, number> | undefined) ?? {};
         return days.map<DailyViews>((date) => ({ propertyId, date, count: daily[date.replace(/-/g, "")] ?? 0 }));
       },

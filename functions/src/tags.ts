@@ -53,11 +53,25 @@ function changedIn(before: Data, after: Data, fields: string[]): boolean {
 
 const str = (v: unknown) => (typeof v === "string" && v ? v : null);
 
-export function tagsFor(w: Write, before: Data, after: Data): string[] {
+/** Besides the counters, what marking a listing expired may touch. */
+const SETTLE_FIELDS = new Set([...PROPERTY_COUNTERS, "status", "updatedAt"]);
+
+/**
+ * A live listing already past its date being marked expired (by the website when its owner opens
+ * their list, or by the Worker). The website works out "expired" from `expiresAt` after every
+ * cached read, so the listing left every page when its date passed: nothing cached changes.
+ */
+function settledExpiry(before: Data, after: Data, now: number): boolean {
+  if (!before || !after || before.status !== "ACTIVE" || after.status !== "EXPIRED") return false;
+  const expiresAt = after.expiresAt;
+  return typeof expiresAt === "number" && expiresAt > 0 && expiresAt <= now && !changedExcept(before, after, SETTLE_FIELDS);
+}
+
+export function tagsFor(w: Write, before: Data, after: Data, now = Date.now()): string[] {
   const tags: string[] = [];
   switch (w.kind) {
     case "property":
-      if (!changedExcept(before, after, PROPERTY_COUNTERS)) break;
+      if (!changedExcept(before, after, PROPERTY_COUNTERS) || settledExpiry(before, after, now)) break;
       tags.push("listings", `listing:${w.id}`);
       for (const uid of [str(before?.ownerId), str(after?.ownerId)]) if (uid) tags.push(`owner:${uid}`);
       break;

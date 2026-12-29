@@ -5,7 +5,7 @@ import { ArrowLeft, Building2, Camera, Layers, Pencil, Plus, Settings2 } from "l
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
-import { CardHead, ConfirmButton, EmptyState, Pill } from "@/components/admin/ui";
+import { CardHead, EmptyState, Pill } from "@/components/admin/ui";
 import { buildingInput } from "@/components/manage/building-form";
 import { useManage, useManageAction } from "@/components/manage/manage-context";
 import { BedChips } from "@/components/manage/parts";
@@ -14,6 +14,7 @@ import { CaretakersCard, ForTenantsCard } from "@/components/manage/property-ext
 import { PropertyLinkCard, usePropertyLink } from "@/components/manage/property-link";
 import { RoomDialog } from "@/components/manage/room-dialog";
 import { AMENITY_LABEL, ELECTRICITY_LABEL, FURNISHING_LABEL, KIND_LABEL, ListingPill, Screen, Toolbar, floorLabel, rupees, sizeLabel } from "@/components/manage/ui";
+import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { type Building, isPg } from "@/lib/manage/models";
@@ -24,17 +25,26 @@ import { type BuildingView, type UnitView, buildingStats, findBuilding } from "@
 
 export default function Property() {
   const { id } = useParams<{ id: string }>();
-  const { data } = useManage();
+  const router = useRouter();
+  const { data, repo } = useManage();
+  const { busy: deleting, run } = useManageAction();
   const b = data ? findBuilding(data, id) : null;
+  // Set as the delete starts: the property leaves the live data before the list has opened, and
+  // "Property not found" must not show for one the owner has just deleted.
+  const [gone, setGone] = useState(false);
+  const remove = async (building: Building) => {
+    setGone(true);
+    if (await run(() => repo.deleteBuilding(building.id), `${building.name} deleted.`)) router.replace("/manage/properties");
+    else setGone(false);
+  };
   return (
     <Screen title={b?.building.name ?? "Property"} description={b ? `${KIND_LABEL[b.building.kind]} in ${b.building.location.locality}, ${b.building.location.city}` : undefined}>
-      {() => (b ? <Detail b={b} /> : <EmptyState title="Property not found">It may have been removed on another device.</EmptyState>)}
+      {() => (b ? <Detail b={b} deleting={deleting} onDelete={() => void remove(b.building)} /> : gone ? null : <EmptyState title="Property not found">It may have been removed on another device.</EmptyState>)}
     </Screen>
   );
 }
 
-function Detail({ b }: { b: BuildingView }) {
-  const router = useRouter();
+function Detail({ b, deleting, onDelete }: { b: BuildingView; deleting: boolean; onDelete: () => void }) {
   const { repo, now, owns } = useManage();
   const { busy, run } = useManageAction();
   const linkOf = usePropertyLink();
@@ -42,6 +52,8 @@ function Detail({ b }: { b: BuildingView }) {
   const mine = owns(b.building);
   /** The floor rooms are being added to; "any" lets the dialog choose. */
   const [adding, setAdding] = useState<number | "any" | null>(null);
+  /** The "Delete this property?" dialog is open. */
+  const [confirming, setConfirming] = useState(false);
   const { building } = b;
   const s = buildingStats(b, now);
   const flats = building.kind === "FLATS";
@@ -60,10 +72,8 @@ function Detail({ b }: { b: BuildingView }) {
     ...building.amenities.map((a) => AMENITY_LABEL[a]),
     building.electricity && `Electricity: ${ELECTRICITY_LABEL[building.electricity].toLowerCase()}`,
   ].filter(Boolean);
-
-  const remove = async () => {
-    if (await run(() => repo.deleteBuilding(building.id), `${building.name} deleted.`)) router.replace("/manage/properties");
-  };
+  const listed = b.units.filter((u) => u.listing).length;
+  const online = b.units.filter((u) => u.listing?.status === "ACTIVE").length;
 
   return (
     <>
@@ -211,10 +221,29 @@ function Detail({ b }: { b: BuildingView }) {
                 {s.occupied > 0 ? "Tenants are staying here. Record their move-outs first." : "Removes the property, its rooms and their listings. Past tenants’ records are kept."}
               </span>
             </span>
-            <ConfirmButton confirmText="Yes, delete it" disabled={busy || s.occupied > 0} onConfirm={() => void remove()}>Delete property</ConfirmButton>
+            <Button size="sm" variant="destructive" disabled={busy || deleting || s.occupied > 0} onClick={() => setConfirming(true)}>Delete property</Button>
           </div>
         </div>
       </section>}
+
+      {confirming && (
+        <AppDialog open onClose={() => setConfirming(false)} title={`Delete ${building.name}?`} description="This can’t be undone.">
+          <div className="mt-4 space-y-3 text-sm">
+            <p>
+              <strong>{building.name}</strong> in {loc.locality}, {loc.city} is removed for good, and with it:
+            </p>
+            <ul className="list-disc space-y-1 pl-5">
+              <li>{s.units === 0 ? `no ${nouns} (none were added)` : `its ${s.units} ${s.units === 1 ? (flats ? "flat or room" : "room") : nouns}`}</li>
+              <li>{listed === 0 ? "no listings (none of its rooms were listed)" : `${listed === 1 ? "1 listing" : `${listed} listings`} on EasyStay${online > 0 ? `, ${online} online now` : ""}, with their views`}</li>
+            </ul>
+            <p className="text-muted-2">Past tenants’ records are kept.</p>
+          </div>
+          <div className="mt-5 flex justify-end gap-2 border-t border-ink/[0.07] pt-4">
+            <Button size="sm" variant="ghost" className="max-sm:flex-1" disabled={deleting} onClick={() => setConfirming(false)}>Keep it</Button>
+            <Button size="sm" className="bg-destructive text-white hover:bg-destructive/90 hover:text-white max-sm:flex-1" loading={deleting} onClick={onDelete}>Delete property</Button>
+          </div>
+        </AppDialog>
+      )}
 
       {adding !== null && <RoomDialog building={building} floor={adding === "any" ? undefined : adding} addedOnFloor={addedOnFloor} onClose={() => setAdding(null)} />}
     </>

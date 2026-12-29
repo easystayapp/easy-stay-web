@@ -147,7 +147,8 @@ export function listingToFirestore(p: Listing): Doc {
 export function listingFromFirestore(id: string, d: Doc, now: number): Listing | null {
   const type = byCode(PROPERTY_TYPE_CODES, d.type);
   if (!type) return null;
-  const stored = byCode(LISTING_STATUS_CODES, d.status) ?? "ACTIVE";
+  // A status this site doesn't know (or none) is never taken for online: it reads as paused.
+  const stored = byCode(LISTING_STATUS_CODES, d.status) ?? "PAUSED";
   const expiresAt = int(d.expiresAt) ?? 0;
   return {
     id,
@@ -376,10 +377,27 @@ function depositRecordFromFirestore(v: unknown): DepositRecord {
 export const noticeToFirestore = (n: MoveOutNotice | null): Doc | null =>
   n === null ? null : { date: n.date, givenAt: n.givenAt, by: n.byTenant ? "TENANT" : "OWNER", confirmed: n.confirmed };
 
+/**
+ * A tenancy as stored, or null when it has neither a move-in nor a created date: read as 0 those
+ * would make hundreds of "unpaid months" since 1970. One missing date is read from the other.
+ */
+export function tenancyOrNull(id: string, d: Doc): Tenancy | null {
+  return int(d.joinedAt) === null && int(d.createdAt) === null ? null : tenancyFromFirestore(id, d);
+}
+
+/**
+ * Every caller that lists tenancies should use `tenancyOrNull` and skip the nulls. This one always
+ * answers (for code that already holds one document): with both dates missing they read as 0.
+ */
 export function tenancyFromFirestore(id: string, d: Doc): Tenancy {
-  const dueDay = int(d.dueDay);
+  const stored = int(d.dueDay);
   const pause = map(d.reminderPause);
   const notice = map(d.notice);
+  const joined = int(d.joinedAt);
+  const created = int(d.createdAt);
+  // Without a move-in day the app and the Worker count rent as due on the 1st; so does this site,
+  // while showing the day the tenant was added as the move-in.
+  const dueDay = stored === null && joined === null && created !== null ? 1 : stored;
   return {
     id,
     ownerId: str(d.ownerId),
@@ -390,8 +408,8 @@ export function tenancyFromFirestore(id: string, d: Doc): Tenancy {
     phone: str(d.phone),
     rent: int(d.rent) ?? 0,
     deposit: int(d.deposit) ?? 0,
-    joinedAt: int(d.joinedAt) ?? 0,
-    createdAt: int(d.createdAt) ?? 0,
+    joinedAt: joined ?? created ?? 0,
+    createdAt: created ?? joined ?? 0,
     leftAt: int(d.leftAt),
     payments: intMap(d.payments),
     // Written by the Worker only; tenancyToFirestore leaves it out.

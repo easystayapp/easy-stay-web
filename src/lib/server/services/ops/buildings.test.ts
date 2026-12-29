@@ -131,6 +131,8 @@ test("blocking a building blocks its open listings and keeps an earlier block's 
   expect((await doc("properties", "p1")).adminBlockNotified).toBeUndefined();
   const log = await repos.docs<{ id: string; action: string; targetId: string }>("auditLog").query({ limit: 10 });
   expect(log.map((e) => `${e.action}:${e.targetId}`).sort()).toEqual(["building.block:bd1", "listing.block:p1"]);
+  // The entry says how the building stood before: one of its two listings was blocked already.
+  expect(log.find((e) => e.action === "building.block")).toMatchObject({ before: { listings: 2, blocked: 1 }, after: { listings: 1 } });
 });
 
 test("a building without listings can't be blocked this way", async () => {

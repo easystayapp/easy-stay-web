@@ -42,15 +42,33 @@ export async function listAdminTeam(repos: Repositories, auth: AuthUser): Promis
   return { items: items.sort((a, b) => Number(b.kind === "super") - Number(a.kind === "super") || a.name.localeCompare(b.name)), canManage: await isSuperAdmin(repos, auth) };
 }
 
-async function findByEmail(repos: Repositories, email: string): Promise<Raw | null> {
-  for (const e of new Set([email, email.toLowerCase()])) {
-    const [hit] = await usersRaw(repos).query({ where: [["email", "==", e]], limit: 1 });
-    if (hit) return hit;
+/**
+ * The account an email address belongs to, for anything that GIVES that account something
+ * (admin access, an owner's listings). Null when nobody signs in with it.
+ *
+ * Only Firebase Auth answers this. `users.email` is a field each person can write on their own
+ * profile, so looking it up there would hand the grant to whoever typed someone else's address.
+ * The address must also be verified: Auth lets anyone register with an email they don't hold.
+ */
+export async function accountByEmail(repos: Repositories, email: string): Promise<Raw | null> {
+  if (dataBackend() !== "firestore") {
+    // The in-memory backend (unit tests, local demo) has no Firebase Auth to ask, so the stored
+    // email stands in for it. Never reached on the live database.
+    for (const e of new Set([email, email.toLowerCase()])) {
+      const [hit] = await usersRaw(repos).query({ where: [["email", "==", e]], limit: 1 });
+      if (hit) return hit;
+    }
+    return null;
   }
-  if (dataBackend() !== "firestore") return null;
-  // Auth's lookup ignores capitals, which Firestore can't.
-  const uid = await getAuth(getAdminApp()).getUserByEmail(email).then((u) => u.uid, () => null);
-  return uid ? usersRaw(repos).get(uid) : null;
+  const found = await getAuth(getAdminApp()).getUserByEmail(email).catch((e: { code?: string }) => {
+    if (e?.code === "auth/user-not-found" || e?.code === "auth/invalid-email") return null;
+    throw e;
+  });
+  if (!found) return null;
+  if (!found.emailVerified) {
+    throw new DomainError("conflict", "This email isn’t verified on its EasyStay account yet. Ask them to verify it, or to sign in with Google, then try again.", { email: "unverified" });
+  }
+  return usersRaw(repos).get(found.uid);
 }
 
 /** Body: { email }: the Google account they sign in to EasyStay with. They must have signed in once. */
@@ -58,7 +76,7 @@ export async function addAdmin(repos: Repositories, auth: AuthUser, body: Record
   await requireSuperAdmin(repos, auth);
   const email = text(body.email, 200);
   if (!/^\S+@\S+\.\S+$/.test(email)) throw new DomainError("invalid_input", "Enter their email address.", { email: "invalid" });
-  const u = await findByEmail(repos, email);
+  const u = await accountByEmail(repos, email);
   if (!u) throw new DomainError("not_found", "No EasyStay account uses this email. Ask them to sign in at easystay.in once, then add them.", { email: "unknown" });
   const meta = await getMeta(repos, u.id);
   if (meta.banned) throw new DomainError("conflict", "This account is banned. Restore it before making it an admin.");

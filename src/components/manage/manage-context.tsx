@@ -6,12 +6,25 @@ import { useToast } from "@/hooks/use-toast";
 import { firebaseAuth, firestoreDb } from "@/lib/client/firebase";
 import type { Complaint, Visit } from "@/lib/manage/community";
 import type { RentMonth } from "@/lib/manage/extras";
-import type { Invite } from "@/lib/manage/models";
+import { type Invite, isPending, nextMidnight } from "@/lib/manage/models";
 import { type Entitlement, type PlanRequest, entitlement, entitlementAt, nextPlanChange } from "@/lib/manage/plans";
-import { type Account, type Caretaking, type ManageRepo, type OwnerData, type Scope, WorkerError, type WorkerEvent, createManageRepo, scopeKey } from "@/lib/manage/repo";
+import { type Account, type Caretaking, type ManageRepo, type OwnerData, type Scope, WorkerError, type WorkerEvent, createManageRepo, loadErrorText, onLateFailure, scopeKey } from "@/lib/manage/repo";
 import { type ToolsRepo, createToolsRepo } from "@/lib/manage/repo-tools";
 import { type Dashboard, joinDashboard } from "@/lib/manage/views";
 import { LIVE_EMPTY, createLiveStore } from "./live-store";
+
+/** The smaller live lists beside the dashboard's own data. */
+export type SideSource = "caretaking" | "account" | "invites" | "rentToConfirm" | "complaints" | "visits";
+
+/** What to say when one of them stopped loading (what it holds on screen is then old, or empty). */
+export const SIDE_ERROR_TEXT: Record<SideSource, string> = {
+  caretaking: "The places you look after couldn’t be loaded.",
+  account: "Your plan and contact numbers couldn’t be loaded, so a tool may look unlocked when it isn’t.",
+  invites: "Tenant invite codes couldn’t be loaded.",
+  rentToConfirm: "Rent payments waiting for your answer couldn’t be loaded.",
+  complaints: "Complaints couldn’t be loaded.",
+  visits: "Visit requests couldn’t be loaded.",
+};
 
 interface ManageValue {
   /** The signed-in person. */
@@ -36,8 +49,25 @@ interface ManageValue {
   tools: ToolsRepo;
   /** The buildings, rooms, tenants and listings they manage (their own and the ones they look after), kept current. Null while the first load runs. */
   data: Dashboard | null;
+  /**
+   * Why the buildings, rooms, tenants or listings stopped loading, in plain words (never Firebase's
+   * own text). `data` then keeps what was last read, or stays null when nothing ever was. It stays
+   * set until `retry()` has read everything again.
+   */
   error: string | null;
-  /** The time the data was last joined: what "today" and "this month" mean on screen. */
+  /**
+   * The smaller lists that stopped loading (the account, invite codes, rent to confirm, complaints,
+   * visits, the places looked after): what they show is old or empty. SIDE_ERROR_TEXT says it in
+   * words. Cleared by `retry()` once the list answers again.
+   */
+  sideErrors: SideSource[];
+  /** Subscribes to everything again: for a "Try again" button beside `error` or `sideErrors`. */
+  retry: () => void;
+  /**
+   * What "today" and "this month" mean on screen: when the data was last joined, moved on at local
+   * midnight and when the tab is looked at again, so a page left open overnight doesn't stay on
+   * yesterday.
+   */
   now: number;
   /**
    * What the owner's plan unlocks, right now: it is looked at again the moment the free premium or a
@@ -142,6 +172,59 @@ function useEntitlementNow(loaded: Entitlement): Entitlement {
 }
 
 /**
+ * The time, for what the screens call today: it moves on at local midnight, and when a tab that
+ * was in the background (or a laptop that slept, whose timers run late) is looked at again.
+ */
+function useClock(): number {
+  const [at, setAt] = useState(() => Date.now());
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const wait = () => {
+      timer = setTimeout(
+        () => {
+          setAt(Date.now());
+          wait();
+        },
+        Math.min(Math.max(0, nextMidnight(Date.now()) - Date.now()) + 500, MAX_TIMER_MS),
+      );
+    };
+    // Looked at again: a new time when a minute or more has passed (due days, visit times), not on every click.
+    const look = () => {
+      if (document.visibilityState === "visible") setAt((was) => (Date.now() - was >= 60_000 ? Date.now() : was));
+    };
+    wait();
+    document.addEventListener("visibilitychange", look);
+    window.addEventListener("focus", look);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", look);
+      window.removeEventListener("focus", look);
+    };
+  }, []);
+  return at;
+}
+
+/**
+ * One side list of one subscription. Firestore ends a listener that failed, so once `fail` ran the
+ * source stays marked until the next subscription (a retry, another scope) answers.
+ */
+function sideWatch(mark: (source: SideSource, failed: boolean) => void) {
+  return <T,>(source: SideSource, set: (v: T) => void) => {
+    let ended = false;
+    return {
+      ok: (v: T) => {
+        set(v);
+        if (!ended) mark(source, false);
+      },
+      fail: () => {
+        ended = true;
+        mark(source, true);
+      },
+    };
+  };
+}
+
+/**
  * Subscribes to everything the signed-in person manages and offers the repository to change it:
  * what they own (when `isOwner`) and the buildings other owners asked them to look after.
  */
@@ -159,8 +242,28 @@ export function ManageProvider({ uid, isOwner, children }: { uid: string; isOwne
   const [rentToConfirm, setRentToConfirm] = useState<RentMonth[]>([]);
   const [complaints, setComplaints] = useState<Complaint[]>([]);
   const [visits, setVisits] = useState<Visit[]>([]);
+  const [sideErrors, setSideErrors] = useState<SideSource[]>([]);
+  /** Counts retries: every subscription below starts over when it changes. */
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  const toast = useToast();
 
-  useEffect(() => repo.observeCaretaking(uid, setCaring, () => setCaring((c) => c ?? NOT_CARING)), [repo, uid]);
+  const markSide = useCallback(
+    (source: SideSource, failed: boolean) => setSideErrors((all) => (all.includes(source) === failed ? all : failed ? [...all, source] : all.filter((x) => x !== source))),
+    [],
+  );
+
+  // A change that was "saved on this device" while offline and refused once it was sent: Firestore
+  // has taken it off the screen again, so the person is told why.
+  useEffect(() => onLateFailure((e) => toast(`A change made while offline didn’t go through. ${e.message}`, "error")), [toast]);
+
+  useEffect(() => {
+    const caretaking = sideWatch(markSide)("caretaking", setCaring);
+    return repo.observeCaretaking(uid, caretaking.ok, () => {
+      caretaking.fail();
+      setCaring((c) => c ?? NOT_CARING);
+    });
+  }, [repo, uid, markSide, attempt]);
   useEffect(() => repo.observeLivingAsTenant(uid, (living) => setTenant({ uid, living })), [repo, uid]);
   const livingAsTenant = tenant?.uid === uid ? tenant.living : null;
 
@@ -174,30 +277,43 @@ export function ManageProvider({ uid, isOwner, children }: { uid: string; isOwne
   );
 
   useEffect(() => {
-    const quiet = () => {};
+    // A list that fails keeps what it last showed; which one failed is kept in `sideErrors`.
+    const watch = sideWatch(markSide);
+    const account = watch("account", setAccount);
+    const invite = watch("invites", setInvites);
+    const rent = watch("rentToConfirm", setRentToConfirm);
+    const complaint = watch("complaints", setComplaints);
+    const visit = watch("visits", setVisits);
     const stops = [
-      repo.observeAccount(uid, setAccount, quiet),
-      repo.observeInvites(scope, setInvites, quiet),
-      repo.observeRentToConfirm(scope, setRentToConfirm, quiet),
-      tools.observeComplaints(scope, setComplaints, quiet),
+      repo.observeAccount(uid, account.ok, account.fail),
+      repo.observeInvites(scope, invite.ok, invite.fail),
+      repo.observeRentToConfirm(scope, rent.ok, rent.fail),
+      tools.observeComplaints(scope, complaint.ok, complaint.fail),
       // Plans, visits and the waitlist are the owner's own.
-      ...(isOwner ? [repo.observePlanRequest(uid, setPlanRequest), tools.observeVisits(uid, setVisits, quiet)] : []),
+      ...(isOwner ? [repo.observePlanRequest(uid, setPlanRequest), tools.observeVisits(uid, visit.ok, visit.fail)] : []),
     ];
     return () => stops.forEach((stop) => stop());
-  }, [repo, tools, uid, isOwner, scope]);
+  }, [repo, tools, uid, isOwner, scope, markSide, attempt]);
 
-  useEffect(
-    () =>
-      repo.observeManaged(
-        isOwner ? uid : null,
-        caredKey === "" ? [] : caredKey.split(",").map((x) => ({ id: x.split(":")[0], ownerId: x.split(":")[1] })),
-        (raw) => setState({ raw, error: null, now: Date.now() }),
-        (e) => setState((s) => ({ ...s, error: e.message })),
-      ),
-    [repo, uid, isOwner, caredKey],
-  );
+  useEffect(() => {
+    // Firestore ends a listener that failed. From then on this subscription's data is partly old
+    // (or, on a first load, partly missing), so nothing it sends clears the error: only a new
+    // subscription (`retry`, or another set of buildings) that reads everything does.
+    let ended = false;
+    return repo.observeManaged(
+      isOwner ? uid : null,
+      caredKey === "" ? [] : caredKey.split(",").map((x) => ({ id: x.split(":")[0], ownerId: x.split(":")[1] })),
+      (raw) => setState((s) => ({ raw, error: ended ? s.error : null, now: Date.now() })),
+      (e) => {
+        ended = true;
+        setState((s) => ({ ...s, error: loadErrorText(e) }));
+      },
+    );
+  }, [repo, uid, isOwner, caredKey, attempt]);
 
-  const { raw, error, now } = state;
+  const clock = useClock();
+  const { raw, error } = state;
+  const now = Math.max(state.now, clock);
   const data = useMemo(() => (raw ? joinDashboard([...raw.buildings, ...(working ?? [])], raw.units, raw.tenancies, raw.listings, now) : null), [raw, working, now]);
 
   const plan = useEntitlementNow(account?.entitlement ?? assumed);
@@ -214,6 +330,8 @@ export function ManageProvider({ uid, isOwner, children }: { uid: string; isOwne
       tools,
       data,
       error,
+      sideErrors,
+      retry,
       now,
       plan,
       premiumLocked: isOwner && !plan.premiumOn,
@@ -225,11 +343,16 @@ export function ManageProvider({ uid, isOwner, children }: { uid: string; isOwne
       complaints,
       visits,
     };
-  }, [uid, isOwner, caring, livingAsTenant, scope, repo, tools, data, error, now, account, plan, planRequest, invites, rentToConfirm, complaints, visits]);
+  }, [uid, isOwner, caring, livingAsTenant, scope, repo, tools, data, error, sideErrors, retry, now, account, plan, planRequest, invites, rentToConfirm, complaints, visits]);
   return <ManageCtx.Provider value={value}>{children}</ManageCtx.Provider>;
 }
 
-/** Runs a change with a busy flag; says what happened in a toast and returns whether it worked. */
+/**
+ * Runs a change with a busy flag; says what happened in a toast and returns whether it worked.
+ * A change that is saved on this device and waits for the connection (ManageError "pending")
+ * counts as done: it already shows on screen, its form can close, and the toast says it will be
+ * sent, as a notice and not as an error. Doing it again would make a second record.
+ */
 export function useManageAction() {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -240,6 +363,10 @@ export function useManageAction() {
       if (done) toast(done);
       return true;
     } catch (e) {
+      if (isPending(e)) {
+        toast(e.message);
+        return true;
+      }
       toast(e instanceof Error ? e.message : "Something went wrong. Please try again.", "error");
       return false;
     } finally {
@@ -267,19 +394,25 @@ function wireLiveLists() {
  * answer. `key` must stand for everything `subscribe` closes over (building, day, scopeKey…); the
  * signed-in account is added to it here.
  */
-export function useLive<T>(subscribe: (onData: (v: T) => void, onError: (e: Error) => void) => Unsubscribe, key: string): { data: T | null; error: string | null } {
+export function useLive<T>(
+  subscribe: (onData: (v: T) => void, onError: (e: Error) => void) => Unsubscribe,
+  key: string,
+): { data: T | null; error: string | null; /** Starts a failed list again (for a "Try again" button). */ retry: () => void } {
   const uid = useContext(ManageCtx)?.uid ?? firebaseAuth().currentUser?.uid ?? "";
   const shared = `${uid}|${key}`;
   const watch = useCallback(
     (onChange: () => void) => {
       wireLiveLists();
-      return liveLists.watch(shared, uid, subscribe, onChange);
+      // The error a page shows is in plain words, never Firebase's own text.
+      return liveLists.watch<T>(shared, uid, (onData, onError) => subscribe(onData, (e) => onError(new Error(loadErrorText(e)))), onChange);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` (in `shared`) stands for what `subscribe` closes over
     [shared],
   );
   // A list for another key (another building, another day) is a different entry, so it never shows here.
-  return useSyncExternalStore(watch, () => liveLists.snapshot<T>(shared), () => LIVE_EMPTY);
+  const snap = useSyncExternalStore(watch, () => liveLists.snapshot<T>(shared), () => LIVE_EMPTY);
+  const retry = useCallback(() => liveLists.retry(shared), [shared]);
+  return useMemo(() => ({ data: snap.data, error: snap.error, retry }), [snap, retry]);
 }
 
 /** Sends one picture to the Worker's folder of the signed-in owner (stays, meters, docs, or "properties" for food photos). */

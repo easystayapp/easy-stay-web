@@ -7,7 +7,7 @@ import { Select } from "@/components/admin/select";
 import { EmptyState, Segmented, field } from "@/components/admin/ui";
 import { useManage } from "@/components/manage/manage-context";
 import { BedChips, useView } from "@/components/manage/parts";
-import { ListingPill, RowButtons, Screen, Table, Toolbar, buildingOptions, floorLabel, rupees, sizeLabel, td } from "@/components/manage/ui";
+import { ListingPill, RowButtons, Screen, Table, Toolbar, buildingOptions, floorLabel, rupees, sizeLabel, td, TableOrCards } from "@/components/manage/ui";
 import { ButtonLink } from "@/components/ui/button";
 import { isFull, isPg, occupied } from "@/lib/manage/models";
 import type { Dashboard, UnitView } from "@/lib/manage/views";
@@ -72,13 +72,16 @@ function List({ d }: { d: Dashboard }) {
   const needle = q.trim().toLowerCase();
   // A filter with nothing in it is left out, unless it is the one showing.
   const views = VIEWS.filter((v) => v === "all" || v === view || inScope.some(TEST[v]));
+  const viewOptions = views.map((v) => [v, `${LABEL[v]} ${inScope.filter(TEST[v]).length}`] as const);
   const rows = inScope.filter((u) => TEST[view](u) && (!needle || `${u.unit.number} ${u.building.name} ${u.spaces.map((s) => s.tenancy?.name ?? "").join(" ")}`.toLowerCase().includes(needle)));
 
   return (
     <>
       <Toolbar>
-        <Segmented label="Show" options={views.map((v) => [v, `${LABEL[v]} ${inScope.filter(TEST[v]).length}`] as const)} value={view} onChange={setView} />
+        {/* Up to five filters don't fit across a phone: there they are a dropdown, above the search. */}
+        <span className="max-md:hidden"><Segmented label="Show" options={viewOptions} value={view} onChange={setView} /></span>
         <span className="flex w-full flex-wrap gap-2 sm:w-auto">
+          <span className="w-full md:hidden"><Select aria-label="Show" value={view} onChange={setView} options={viewOptions} /></span>
           {d.buildings.length > 1 && (
             <Select aria-label="Property" className="sm:w-48" value={building} onChange={setBuilding} options={[["", "All properties"], ...buildingOptions(d)]} />
           )}
@@ -97,54 +100,61 @@ function List({ d }: { d: Dashboard }) {
         <EmptyState title="No rooms match">{view === "all" ? "Try a different search." : `Nothing under “${LABEL[view]}” right now.`}</EmptyState>
       ) : (
         <section className="admin-card @container rounded-2xl">
-          <div className="hidden @[42rem]:block">
-            <Table head={["Room", "Rent", "Beds and tenants", "Online", "Actions"]} min="42rem">
-              {rows.map((u) => (
-                <tr key={u.unit.id}>
-                  <td className={td("first")}>
-                    <Link href={`/manage/rooms/${u.unit.id}`} className="font-bold text-ink hover:text-brand-dark">{roomName(u)}</Link>
-                    <span className="block text-xs text-muted-2">{u.building.name}</span>
-                    <span className="block text-xs text-muted-2">{floorLabel(u.unit.floor)} · {sizeLabel(u.unit.size)}</span>
-                  </td>
-                  <td className={`${td()} whitespace-nowrap tabular-nums`}>
-                    <span className="block font-semibold">{rupees(u.unit.rent)}</span>
-                    <span className="block text-xs text-muted-2">{isPg(u.unit) ? "a bed" : "a month"}</span>
-                  </td>
-                  <td className={td()}>
-                    <BedChips u={u} />
-                    <span className="mt-1 block text-xs text-muted-2">{tenantsOf(u) || "Nobody yet"}</span>
-                  </td>
-                  <td className={`${td()} whitespace-nowrap`}><OnlineState u={u} /></td>
-                  <td className={td("last")}>
-                    <RowButtons><ButtonLink href={`/manage/rooms/${u.unit.id}`} size="xs" variant="soft">Open</ButtonLink></RowButtons>
-                  </td>
-                </tr>
-              ))}
-            </Table>
-          </div>
-          <ul className="divide-y divide-ink/[0.07] @[42rem]:hidden">
-            {rows.map((u) => (
-              <li key={u.unit.id}>
-                <Link href={`/manage/rooms/${u.unit.id}`} className="block space-y-2 px-4 py-3 text-sm text-ink no-underline hover:bg-white/50 hover:text-ink">
-                  <span className="flex items-start justify-between gap-3">
-                    <span className="min-w-0">
-                      <span className="block font-bold">{roomName(u)}</span>
-                      <span className="block truncate text-xs text-muted-2">{u.building.name} · {floorLabel(u.unit.floor)} · {sizeLabel(u.unit.size)}</span>
-                    </span>
-                    <span className="text-right whitespace-nowrap">
-                      <span className="block font-semibold tabular-nums">{rupees(u.unit.rent)}</span>
-                      <span className="block text-xs text-muted-2">{isPg(u.unit) ? "a bed" : "a month"}</span>
-                    </span>
-                  </span>
-                  <span className="flex flex-wrap items-center justify-between gap-2">
-                    <BedChips u={u} />
-                    <OnlineState u={u} />
-                  </span>
-                  <span className="block truncate text-xs text-muted-2">{tenantsOf(u) || "Nobody yet"}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <TableOrCards
+            min={42}
+            table={() => (
+              <div>
+                <Table head={["Room", "Rent", "Beds and tenants", "Online", "Actions"]} min="42rem">
+                  {rows.map((u) => (
+                    <tr key={u.unit.id}>
+                      <td className={td("first")}>
+                        <Link href={`/manage/rooms/${u.unit.id}`} className="font-bold text-ink hover:text-brand-dark">{roomName(u)}</Link>
+                        <span className="block text-xs text-muted-2">{u.building.name}</span>
+                        <span className="block text-xs text-muted-2">{floorLabel(u.unit.floor)} · {sizeLabel(u.unit.size)}</span>
+                      </td>
+                      <td className={`${td()} whitespace-nowrap tabular-nums`}>
+                        <span className="block font-semibold">{rupees(u.unit.rent)}</span>
+                        <span className="block text-xs text-muted-2">{isPg(u.unit) ? "a bed" : "a month"}</span>
+                      </td>
+                      <td className={td()}>
+                        <BedChips u={u} />
+                        <span className="mt-1 block text-xs text-muted-2">{tenantsOf(u) || "Nobody yet"}</span>
+                      </td>
+                      <td className={`${td()} whitespace-nowrap`}><OnlineState u={u} /></td>
+                      <td className={td("last")}>
+                        <RowButtons><ButtonLink href={`/manage/rooms/${u.unit.id}`} size="xs" variant="soft">Open</ButtonLink></RowButtons>
+                      </td>
+                    </tr>
+                  ))}
+                </Table>
+              </div>
+            )}
+            cards={() => (
+              <ul className="divide-y divide-ink/[0.07]">
+                {rows.map((u) => (
+                  <li key={u.unit.id}>
+                    <Link href={`/manage/rooms/${u.unit.id}`} className="block space-y-2 px-4 py-3 text-sm text-ink no-underline hover:bg-white/50 hover:text-ink">
+                      <span className="flex items-start justify-between gap-3">
+                        <span className="min-w-0">
+                          <span className="block font-bold">{roomName(u)}</span>
+                          <span className="block truncate text-xs text-muted-2">{u.building.name} · {floorLabel(u.unit.floor)} · {sizeLabel(u.unit.size)}</span>
+                        </span>
+                        <span className="text-right whitespace-nowrap">
+                          <span className="block font-semibold tabular-nums">{rupees(u.unit.rent)}</span>
+                          <span className="block text-xs text-muted-2">{isPg(u.unit) ? "a bed" : "a month"}</span>
+                        </span>
+                      </span>
+                      <span className="flex flex-wrap items-center justify-between gap-2">
+                        <BedChips u={u} />
+                        <OnlineState u={u} />
+                      </span>
+                      <span className="block truncate text-xs text-muted-2">{tenantsOf(u) || "Nobody yet"}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          />
         </section>
       )}
     </>

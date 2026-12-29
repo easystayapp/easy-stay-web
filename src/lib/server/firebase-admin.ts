@@ -35,6 +35,21 @@ export function getAdminApp(): App {
   return initializeApp({ projectId });
 }
 
+/**
+ * Whether the Admin SDK can look a user up in Firebase Auth: with service-account credentials,
+ * or against the Auth emulator (which asks for none). With a project id alone (local work on the
+ * in-memory backend) it can verify ID tokens but not ask whether one was revoked.
+ */
+export function canLookUpUsers(): boolean {
+  const env = process.env;
+  return !!(
+    env.FIREBASE_AUTH_EMULATOR_HOST ||
+    env.FIREBASE_SERVICE_ACCOUNT?.trim() ||
+    (env.FIREBASE_CLIENT_EMAIL && env.FIREBASE_PRIVATE_KEY) ||
+    env.GOOGLE_APPLICATION_CREDENTIALS
+  );
+}
+
 /** Parses FIREBASE_SERVICE_ACCOUNT (base64 or raw JSON). Throws a clear error if it's malformed. */
 function serviceAccountFromEnv(): { projectId: string; clientEmail: string; privateKey: string } | null {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT?.trim();

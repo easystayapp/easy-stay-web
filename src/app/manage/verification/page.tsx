@@ -125,7 +125,8 @@ function Body() {
 }
 
 /** A file to upload: a button that opens the picker, and the chosen file's name. */
-function FileField({ label, hint, accept = DOCUMENT, capture, file, onFile }: { label: string; hint?: string; accept?: string; capture?: "user"; file: File | null; onFile: (f: File | null) => void }) {
+/** `photo`: a picture only. The phone then offers its camera and its gallery (no `capture` on the input, which would force the camera). */
+function FileField({ label, hint, accept = DOCUMENT, photo, file, onFile }: { label: string; hint?: string; accept?: string; photo?: boolean; file: File | null; onFile: (f: File | null) => void }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <Field label={label} hint={hint}>
@@ -135,14 +136,14 @@ function FileField({ label, hint, accept = DOCUMENT, capture, file, onFile }: { 
         className={`flex w-full items-center gap-3 rounded-xl border border-dashed px-3 py-2.5 text-left transition-colors hover:border-coral/60 hover:bg-white focus-visible:ring-4 focus-visible:ring-coral/15 focus-visible:outline-none ${file ? "border-ok/40 bg-ok-bg/40" : "border-ink/20 bg-white/60"}`}
       >
         <span className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${file ? "bg-ok-bg text-ok" : "bg-blush text-brand"}`} aria-hidden>
-          {file ? <CheckCircle2 className="size-4" /> : capture ? <Camera className="size-4" /> : <FileUp className="size-4" />}
+          {file ? <CheckCircle2 className="size-4" /> : photo ? <Camera className="size-4" /> : <FileUp className="size-4" />}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold text-ink">{file ? "Change file" : capture ? "Take or choose a photo" : "Choose a photo or PDF"}</span>
+          <span className="block text-sm font-semibold text-ink">{file ? "Change file" : photo ? "Take or choose a photo" : "Choose a photo or PDF"}</span>
           <span className="block truncate text-xs text-muted-2">{file?.name ?? "None chosen"}</span>
         </span>
       </button>
-      <input ref={input} type="file" accept={accept} capture={capture} hidden onChange={(e) => onFile(e.target.files?.[0] ?? null)} />
+      <input ref={input} type="file" accept={accept} hidden onChange={(e) => onFile(e.target.files?.[0] ?? null)} />
     </Field>
   );
 }
@@ -187,7 +188,7 @@ function Identity({ v, now, onDone }: { v: MyVerification | undefined; now: numb
               file={doc}
               onFile={setDoc}
             />
-            <FileField label="Selfie" hint="Face the camera in good light. We match it to your ID." accept="image/*" capture="user" file={selfie} onFile={setSelfie} />
+            <FileField label="Selfie" hint="Face the camera in good light. We match it to your ID." accept="image/*" photo file={selfie} onFile={setSelfie} />
             <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
               <Button type="submit" size="sm" loading={busy} disabled={!doc || !selfie}>Submit for verification</Button>
               <span className="text-xs text-muted-2">Documents are stored privately and only seen by EasyStay reviewers.</span>

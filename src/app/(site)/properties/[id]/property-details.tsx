@@ -2,8 +2,9 @@
 
 import {
   Bath, BadgeCheck, BedDouble, Building2, CalendarClock, CalendarPlus, Car, ChevronLeft, Flag, Heart, Info, MapPin, MessageCircle, Phone,
-  Snowflake, Sofa, User, Users, Utensils, Wallet, Wifi, Zap, type LucideIcon,
+  Snowflake, Sofa, User, Users, Utensils, Wallet, Wifi, WifiOff, Zap, type LucideIcon,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -20,10 +21,11 @@ import { FreshnessLabel, HealthPill, SafetySection, VerifiedPill, VerifiedTick, 
 import { SaveButton } from "@/components/property/property-card";
 import { SosButton } from "@/components/safety/sos-button";
 import { useAuth } from "@/hooks/use-auth";
+import { useBack } from "@/hooks/use-back";
 import { useSaved } from "@/hooks/use-saved";
 import { useToast } from "@/hooks/use-toast";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { EmptyState, StarIcon, StatusBadge } from "@/components/ui/primitives";
+import { EmptyState, ErrorNote, StarIcon, StatusBadge } from "@/components/ui/primitives";
 import { PropertyDetailSkeleton } from "@/components/ui/skeleton";
 import { api, ApiError, errorMessage } from "@/lib/client/api";
 import { cx } from "@/lib/client/cx";
@@ -34,6 +36,7 @@ import {
   ELECTRICITY_LABEL,
   FURNISHING_LABEL,
   GENDER_LABEL,
+  MIN_RATINGS_TO_SHOW,
   PROPERTY_TYPE_SHORT,
   SHARING_LABEL,
 } from "@/lib/domain/catalog";
@@ -41,8 +44,17 @@ import type { ContactInfo, PropertyDetail, RatingsResponse } from "@/types/api";
 import { availabilityLabel, formatDate, formatRupees } from "@/lib/domain/format";
 import type { Amenity, ContactChannel } from "@/lib/domain/types";
 import { BlockedNotice } from "@/components/property/blocked-notice";
-import { BookVisitDialog, VisitStatus, VisitStatusDialog, takesVisits, useMyVisit, visitButtonLabel } from "@/components/property/visit-booking";
+import { takesVisits, useMyVisit, visitButtonLabel } from "@/components/property/visit-state";
 import { visitIsOpen } from "@/lib/manage/community";
+
+/*
+ * The visit sheets write to Firestore. They are fetched when first shown (a visit exists, or the
+ * visitor taps "Book a visit"), so the Firestore SDK is not part of what every visitor downloads.
+ */
+const loadVisitBooking = () => import("@/components/property/visit-booking");
+const BookVisitDialog = dynamic(() => loadVisitBooking().then((m) => m.BookVisitDialog), { ssr: false });
+const VisitStatusDialog = dynamic(() => loadVisitBooking().then((m) => m.VisitStatusDialog), { ssr: false });
+const VisitStatus = dynamic(() => loadVisitBooking().then((m) => m.VisitStatus), { ssr: false });
 
 const AMENITY_ICON: Record<Amenity, LucideIcon> = { wifi: Wifi, ac: Snowflake, parking: Car, attached_bath: Bath };
 
@@ -51,40 +63,102 @@ const LOGIN_COPY = {
   subtitle: "We'll bring you right back to this property.",
 };
 
+/** Why the listing can't be shown: it isn't there for this person (404), or the request failed. */
+type LoadError = { kind: "missing" | "failed"; message: string };
+
 /** 06 · Property details + ratings · W3 · 07–09 contact flow */
-/** `id` is the listing's id: the page's address carries its link name instead. */
-export function PropertyDetails({ id }: { id: string }) {
+/**
+ * `id` is the listing's id: the page's address carries its link name instead.
+ *
+ * `initial` is the listing as the server read it for anyone (so it is in the page's HTML and
+ * shows at once). It knows nothing of the visitor: after mount, a signed-in person's copy is
+ * asked for once, which is how the owner gets their controls. Without `initial` (a listing the
+ * public can't see) the browser asks as before. `backHref` is where the back arrow goes when
+ * there is no page of ours behind this one.
+ */
+export function PropertyDetails({ id, initial = null, backHref = "/properties" }: { id: string; initial?: PropertyDetail | null; backHref?: string }) {
   const router = useRouter();
   const toast = useToast();
-  const { requireLogin } = useAuth();
+  const { user, requireLogin } = useAuth();
+  const uid = user?.uid ?? null;
   const { isSaved, toggle } = useSaved();
-  const [p, setP] = useState<PropertyDetail | null>(null);
+  const back = useBack(backHref);
+  // The listing as `as` sees it (a uid, or null for a visitor), fetched in the browser.
+  const [own, setOwn] = useState<{ as: string | null; data: PropertyDetail } | null>(null);
   const [ratings, setRatings] = useState<RatingsResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [ratingsFailed, setRatingsFailed] = useState(false);
+  const [error, setError] = useState<LoadError | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [contact, setContact] = useState<ContactInfo | null>(null);
   const [busy, setBusy] = useState<ContactChannel | null>(null);
   const [reporting, setReporting] = useState(false);
   const [visitDialog, setVisitDialog] = useState<"book" | "status" | null>(null);
   const viewed = useRef(false);
+  const jumped = useRef(false);
+  // The signed-in person's copy once it has arrived; until then (and for visitors) the server's.
+  const p = own && own.as === uid ? own.data : (initial ?? own?.data ?? null);
   const visit = useMyVisit(p);
 
   useEffect(() => {
+    // The server's copy is the visitor's view: there is nothing more to learn while signed out.
+    if (initial && !uid) return;
     let cancelled = false;
-    Promise.all([api.property(id), api.ratings(id)])
-      .then(([d, r]) => {
+    api
+      .property(id)
+      .then((d) => {
         if (cancelled) return;
-        setP(d);
-        setRatings(r);
-        if (!viewed.current) {
-          viewed.current = true;
-          api.recordView(id, deviceId()).catch(() => {});
-        }
+        setOwn({ as: uid, data: d });
+        setError(null);
       })
-      .catch((e) => !cancelled && setError(e instanceof ApiError && e.status === 404 ? e.message : errorMessage(e)));
+      .catch((e) => {
+        // With the server's copy on screen a failed refresh changes nothing.
+        if (cancelled || initial) return;
+        // Whatever was shown belonged to someone else's sign-in (e.g. the owner, now signed out).
+        setOwn(null);
+        setError(e instanceof ApiError && e.status === 404 ? { kind: "missing", message: e.message } : { kind: "failed", message: errorMessage(e) });
+      });
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, uid, initial, attempt]);
+
+  // Ratings load on their own: failing, they never hide the listing.
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .ratings(id)
+      .then((r) => {
+        if (cancelled) return;
+        setRatings(r);
+        setRatingsFailed(false);
+      })
+      .catch(() => !cancelled && setRatingsFailed(true));
+    return () => {
+      cancelled = true;
+    };
+  }, [id, attempt]);
+
+  const shown = !!p;
+  useEffect(() => {
+    if (!shown || viewed.current) return;
+    viewed.current = true;
+    api.recordView(id, deviceId()).catch(() => {});
+  }, [shown, id]);
+
+  // A link to #ratings or #reviews (e.g. back from rating the place) lands before that part is on the page: go there once it is.
+  const reviewsReady = shown && !!ratings;
+  useEffect(() => {
+    if (!reviewsReady || jumped.current) return;
+    jumped.current = true;
+    const hash = window.location.hash.slice(1);
+    if (hash === "ratings" || hash === "reviews") document.getElementById(hash)?.scrollIntoView();
+  }, [reviewsReady]);
+
+  const retry = () => {
+    setError(null);
+    setRatingsFailed(false);
+    setAttempt((n) => n + 1);
+  };
 
   const connect = useCallback(
     async (channel: ContactChannel) => {
@@ -111,21 +185,30 @@ export function PropertyDetails({ id }: { id: string }) {
     router.push(`/properties/${id}/rate`);
   };
 
-  if (error) {
+  if (!p && error) {
     return (
       <div className="container-page py-12">
-        <EmptyState
-          icon={<Info className="size-7" />}
-          title="This place isn't available"
-          body={error}
-          action={<ButtonLink href="/properties" size="sm">Find similar places</ButtonLink>}
-        />
+        {error.kind === "missing" ? (
+          <EmptyState
+            icon={<Info className="size-7" />}
+            title="This place isn't available"
+            body={error.message}
+            action={<ButtonLink href="/properties" size="sm">Find similar places</ButtonLink>}
+          />
+        ) : (
+          <EmptyState
+            icon={<WifiOff className="size-7" />}
+            title="We couldn't load this place"
+            body="Check your connection and try again."
+            action={<Button size="sm" onClick={retry}>Try again</Button>}
+          />
+        )}
       </div>
     );
   }
-  if (!p || !ratings) return <PropertyDetailSkeleton />;
+  if (!p) return <PropertyDetailSkeleton />;
   // The ratings read counts a new review before the Worker refreshes the listing's own stars.
-  const stars = ratings.count > p.rating.count ? ratings : p.rating;
+  const stars = ratings && ratings.count > p.rating.count ? ratings : p.rating;
 
   const avail = availabilityLabel(p.availableFrom ? new Date(p.availableFrom) : null);
   const availText = avail === "Available now" ? "Immediately" : avail.replace("From ", "");
@@ -138,6 +221,8 @@ export function PropertyDetails({ id }: { id: string }) {
   /** The visit button shows while the listing takes visits, or while the person has one open here. */
   const showVisit = !p.viewerIsOwner && (!!openVisit || takesVisits(p));
   const bookVisit = async () => {
+    // Start fetching the sheet now, so it is there by the time it is needed.
+    void loadVisitBooking();
     if (openVisit) return setVisitDialog("status");
     if (!(await requireLogin({ title: "Log in to book a visit", subtitle: "Pick a time that suits you. The owner confirms or suggests another." }))) return;
     setVisitDialog("book");
@@ -261,7 +346,7 @@ export function PropertyDetails({ id }: { id: string }) {
           {areaName(p.locality)}, {p.city}
         </span>
         <span aria-hidden>·</span>
-        {stars.count >= 3 && stars.average != null ? (
+        {stars.count >= MIN_RATINGS_TO_SHOW && stars.average != null ? (
           <a href="#reviews" className="flex items-center gap-1 font-bold text-ink">
             <StarIcon />
             {stars.average.toFixed(1)}
@@ -275,7 +360,7 @@ export function PropertyDetails({ id }: { id: string }) {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {live ? (
-          <span className="rounded-lg bg-ok-bg px-2.5 py-1 text-[11px] font-extrabold tracking-[0.06em] text-ok">
+          <span suppressHydrationWarning className="rounded-lg bg-ok-bg px-2.5 py-1 text-[11px] font-extrabold tracking-[0.06em] text-ok">
             {avail === "Available now" ? "AVAILABLE NOW" : avail.toUpperCase()}
           </span>
         ) : soldOut ? (
@@ -330,9 +415,10 @@ export function PropertyDetails({ id }: { id: string }) {
         seed={p.id}
         overlay={
           <>
-            <button type="button" aria-label="Back" onClick={() => router.back()} className="absolute top-4 left-4 flex size-11 items-center justify-center rounded-[14px] bg-white/95 text-ink">
+            {/* Back when the page before is ours; from a QR scan or a shared link, the area's listings. */}
+            <Link href={back.href} aria-label="Back" onClick={back.onClick} className="absolute top-4 left-4 flex size-11 items-center justify-center rounded-[14px] bg-white/95 text-ink hover:text-ink">
               <ChevronLeft aria-hidden className="size-5" />
-            </button>
+            </Link>
             <SaveButton id={p.id} className="absolute top-4 right-4 size-11" />
           </>
         }
@@ -369,7 +455,7 @@ export function PropertyDetails({ id }: { id: string }) {
                   </span>
                   <span className="flex min-w-0 flex-col leading-tight">
                     <dt className="text-[10px] font-extrabold tracking-[0.12em] text-muted-foreground uppercase">{k}</dt>
-                    <dd className="text-[15px] font-extrabold sm:truncate">{v}</dd>
+                    <dd suppressHydrationWarning className="text-[15px] font-extrabold sm:truncate">{v}</dd>
                   </span>
                 </div>
               ))}
@@ -463,7 +549,16 @@ export function PropertyDetails({ id }: { id: string }) {
           <div id="reviews" className="scroll-mt-36">
             <div className="flex flex-col gap-5">
               <SectionHeading title="Reviews" />
-              <RatingsSection ratings={ratings} foodServed={p.food} onRate={rate} />
+              {ratings ? (
+                <RatingsSection ratings={ratings} foodServed={p.food} onRate={rate} />
+              ) : ratingsFailed ? (
+                <div className="flex flex-col items-start gap-3">
+                  <ErrorNote>Reviews didn&apos;t load. Check your connection and try again.</ErrorNote>
+                  <Button variant="outline" size="sm" onClick={retry}>Try again</Button>
+                </div>
+              ) : (
+                <div role="status" aria-label="Loading reviews" className="h-40 animate-pulse rounded-[20px] bg-surface motion-reduce:animate-none" />
+              )}
             </div>
           </div>
         </div>
@@ -490,7 +585,7 @@ export function PropertyDetails({ id }: { id: string }) {
                 <span className="font-bold">{p.deposit != null ? formatRupees(p.deposit) : "Ask owner"}</span>
               </div>
               {ownerControls || contactButtons()}
-              {p.owner.ownerRating != null && stars.count >= 3 && (
+              {p.owner.ownerRating != null && stars.count >= MIN_RATINGS_TO_SHOW && (
                 <p className="text-center text-xs text-muted-foreground">Owner rated {p.owner.ownerRating.toFixed(1)}</p>
               )}
             </div>

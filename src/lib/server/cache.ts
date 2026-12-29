@@ -75,11 +75,28 @@ function unpack<T>(json: string): T {
   ) as T;
 }
 
-/** The data cache skips entries over 2 MB; stay clear of that. */
-export const MAX_ENTRY_CHARS = 1_900_000;
+/** The data cache quietly skips an entry over 2 MiB, measured as it writes it (see `storedSize`). */
+export const NEXT_ENTRY_LIMIT = 2 * 1024 * 1024;
+/** What we store at most, measured the same way: 15% clear of that, as Next's own wrapping may grow. */
+export const MAX_ENTRY_CHARS = Math.floor(NEXT_ENTRY_LIMIT * 0.85);
+
+/**
+ * The size Next checks before storing what `unstable_cache` returned: not the packed text, but
+ * the entry it builds around it, as JSON (`cacheNewResult` in next/dist/server/web/spec-extension/
+ * unstable-cache.js, checked in incremental-cache `set`). The packed text is JSON already and is
+ * turned into JSON twice more on the way, so each quote in it ends up as four characters: a list
+ * of listings grows by a fifth or more. Measuring the packed text alone let entries through that
+ * Next then dropped without a word, and every request read Firestore again.
+ */
+function storedSize(packed: string): number {
+  return JSON.stringify({ kind: "FETCH", data: { headers: {}, body: JSON.stringify(packed), status: 200, url: "" }, revalidate: 31536000 }).length;
+}
 
 class TooBig extends Error {
-  constructor(readonly json: string) {
+  constructor(
+    readonly json: string,
+    readonly size: number,
+  ) {
     super("cache entry too big");
   }
 }
@@ -90,7 +107,7 @@ export interface CachedRead<T> {
   tags: string[];
   /** Fallback lifetime in seconds, in case an invalidation never arrives. */
   revalidate: number;
-  /** Told when a result was too big to store (it is still returned). */
+  /** Told when a result was too big to store (it is still returned). `chars`: its size as Next would store it. */
   onTooBig?: (value: T, chars: number) => void;
 }
 
@@ -114,7 +131,9 @@ export async function cachedRead<T>(opts: CachedRead<T>, load: () => Promise<T>)
         inflight.set(id, json);
       }
       const value = await json;
-      if (value.length > MAX_ENTRY_CHARS) throw new TooBig(value);
+      // Only a text that could reach the limit is measured (a character grows to four at most).
+      const size = value.length * 4 > MAX_ENTRY_CHARS - 256 ? storedSize(value) : 0;
+      if (size > MAX_ENTRY_CHARS) throw new TooBig(value, size);
       return value;
     },
     opts.key,
@@ -125,11 +144,11 @@ export async function cachedRead<T>(opts: CachedRead<T>, load: () => Promise<T>)
   } catch (err) {
     if (!(err instanceof TooBig)) throw err;
     const value = unpack<T>(err.json);
-    console.warn(`[cache] ${id} is ${err.json.length} chars, too big to cache`);
-    opts.onTooBig?.(value, err.json.length);
+    console.warn(`[cache] ${id} would be stored as ${err.size} chars (${err.json.length} of text), too big to cache`);
+    opts.onTooBig?.(value, err.size);
     return value;
   }
 }
 
 /** For unit tests. */
-export const _internal = { pack, unpack };
+export const _internal = { pack, unpack, storedSize };

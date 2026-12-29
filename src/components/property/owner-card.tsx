@@ -6,7 +6,8 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   return (
     <div className="flex items-center justify-between gap-3 py-3.5">
       <dt className="text-[11px] font-extrabold tracking-[0.12em] text-muted-foreground uppercase">{label}</dt>
-      <dd className="flex items-center gap-1.5 text-[15px] font-extrabold">{children}</dd>
+      {/* The month's short name comes from the runtime's locale data, which a phone and the server may word differently. */}
+      <dd suppressHydrationWarning className="flex items-center gap-1.5 text-[15px] font-extrabold">{children}</dd>
     </div>
   );
 }

@@ -35,11 +35,51 @@ export function storeOwnerHint(on: boolean) {
   write("es.owner", on ? "1" : "0");
 }
 
+/**
+ * The chosen city also goes in a cookie, so the pages the server renders per request (search
+ * results) can start from it instead of the default city. Same name in
+ * src/app/(site)/properties/page.tsx.
+ */
+export const CITY_COOKIE = "easystay_city";
+const CITY_COOKIE_MAX_AGE = 365 * 24 * 60 * 60;
+
+/** The `document.cookie` line that remembers `city` for a year. */
+export function cityCookie(city: string): string {
+  return `${CITY_COOKIE}=${encodeURIComponent(city)}; Max-Age=${CITY_COOKIE_MAX_AGE}; Path=/; SameSite=Lax`;
+}
+
+/** The city in a Cookie header (or `document.cookie`), or null. */
+export function cityFromCookie(header: string | null | undefined): string | null {
+  for (const part of (header ?? "").split(";")) {
+    const [name, ...rest] = part.trim().split("=");
+    if (name !== CITY_COOKIE) continue;
+    try {
+      return decodeURIComponent(rest.join("=")) || null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 export function storedCity(): string | null {
   return read("es.city");
 }
 export function storeCity(city: string) {
   write("es.city", city);
+  try {
+    document.cookie = cityCookie(city);
+  } catch {
+    /* no document (server render) or cookies blocked: this device's storage still has it */
+  }
+}
+/** Copies a city remembered before the cookie existed into it. */
+export function syncCityCookie(city: string) {
+  try {
+    if (cityFromCookie(document.cookie) !== city) document.cookie = cityCookie(city);
+  } catch {
+    /* cookies blocked */
+  }
 }
 
 export interface RecentSearch {

@@ -3,6 +3,7 @@
  * the app's own collections (users, properties, planRequests, reports) with
  * exactly the field names the app and the Worker use (admin guide §3).
  */
+import { DomainError } from "@/lib/domain/errors";
 import type { AdminListingRow, AdminOwnerRequest, AdminPlan, AdminUserRow } from "@/types/api";
 import type { Repositories } from "../../repositories/types";
 
@@ -25,6 +26,22 @@ export const str = (v: unknown): string | null => (typeof v === "string" && v.tr
 
 /** Trimmed text up to `max` characters, or "" when missing. */
 export const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+const DOC_ID = /^[A-Za-z0-9_-]{1,128}$/;
+
+/**
+ * An id the caller sent that goes into a document path. Every id EasyStay makes is letters,
+ * digits, "_" and "-"; anything else (a "/" would name some other document) is refused.
+ */
+export const isDocId = (v: unknown): v is string => typeof v === "string" && DOC_ID.test(v);
+
+export function docId(v: unknown, message = "That id isn’t valid."): string {
+  if (!isDocId(v)) throw new DomainError("invalid_input", message);
+  return v;
+}
+
+/** `xs` in runs of `n`: a batched write holds at most 500 operations. */
+export const chunked = <T>(xs: T[], n = 400): T[][] => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
 
 export function planOf(u: Raw | null): AdminPlan | null {
   const p = u?.plan as Record<string, unknown> | undefined;

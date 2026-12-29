@@ -20,6 +20,8 @@ interface Entry {
   /** The last request started, and the newest one whose answer was applied. */
   seq: number;
   applied: number;
+  /** The newest request that came back with data (0: none yet). */
+  good: number;
   pending: number;
   inflight: Promise<void> | null;
   subs: Set<() => void>;
@@ -40,7 +42,7 @@ export function createAdminCache(fetcher: (path: string) => Promise<unknown>, cl
   const entry = (path: string): Entry => {
     let e = entries.get(path);
     if (!e) {
-      e = { state: ADMIN_LOADING, at: -Infinity, seq: 0, applied: 0, pending: 0, inflight: null, subs: new Set() };
+      e = { state: ADMIN_LOADING, at: -Infinity, seq: 0, applied: 0, good: 0, pending: 0, inflight: null, subs: new Set() };
       entries.set(path, e);
       prune();
     }
@@ -77,6 +79,7 @@ export function createAdminCache(fetcher: (path: string) => Promise<unknown>, cl
       (data) => {
         if (seq < e.applied) return;
         e.applied = seq;
+        e.good = seq;
         e.at = clock();
         set(e, { data, error: null });
       },
@@ -109,6 +112,17 @@ export function createAdminCache(fetcher: (path: string) => Promise<unknown>, cl
     },
 
     revalidate,
+
+    /**
+     * Always fetches, and resolves true when the path then holds an answer asked for no earlier than
+     * this call. An edit form starts from that and never from what was kept: a kept answer can be
+     * older than the last save, and saving it again would undo that save.
+     */
+    refetch(path: string): Promise<boolean> {
+      const e = entry(path);
+      const mine = e.seq + 1;
+      return revalidate(path, { force: true }).then(() => e.good >= mine);
+    },
 
     /** After an action: everything kept may be out of date, so the next page opened asks again (and still shows the old data meanwhile). */
     markAllStale() {

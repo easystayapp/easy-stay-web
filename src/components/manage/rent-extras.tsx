@@ -30,10 +30,29 @@ export function RentToConfirmCard({ d }: { d: Dashboard }) {
   );
 }
 
-function Row({ r, d }: { r: RentMonth; d: Dashboard }) {
+/**
+ * The second step of "Received", the same on the Rent page and in the dashboard's popup: the amount
+ * and the month are said back, so a slip of the finger isn't recorded as rent paid.
+ */
+export function ReceivedStep({ r, onBack }: { r: RentMonth; onBack: () => void }) {
   const { repo } = useManage();
   const { busy, run } = useManageAction();
+  const what = `${rupees(r.amount)} for ${monthLabel(r.month)}`;
+  return (
+    <div className="admin-well flex w-full flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm">
+      <span className="font-semibold">Mark {what} as received?</span>
+      <span className="flex gap-2 max-sm:w-full">
+        <Button size="sm" variant="ghost" className="max-sm:flex-1" disabled={busy} onClick={onBack}>Back</Button>
+        <Button size="sm" className="max-sm:flex-1" loading={busy} autoFocus onClick={() => void run(() => repo.answerRent(r, true), `${what} marked received.`)}>Yes, received</Button>
+      </span>
+    </div>
+  );
+}
+
+function Row({ r, d }: { r: RentMonth; d: Dashboard }) {
   const [refusing, setRefusing] = useState(false);
+  /** "Received" was tapped: the second step is showing. */
+  const [confirming, setConfirming] = useState(false);
   const t = d.tenancies.find((x) => x.id === r.tenancyId) ?? null;
   const u = t ? findUnit(d, t.unitId) : null;
   return (
@@ -52,10 +71,14 @@ function Row({ r, d }: { r: RentMonth; d: Dashboard }) {
           {r.proof && <a href={r.proof} target="_blank" rel="noreferrer" className="font-bold">See the screenshot</a>}
         </span>
       </span>
-      <span className="flex items-center gap-2">
-        <Button size="sm" variant="destructive" disabled={busy} onClick={() => setRefusing(true)}>Not received</Button>
-        <Button size="sm" loading={busy} onClick={() => void run(() => repo.answerRent(r, true), "Marked paid.")}>Received</Button>
-      </span>
+      {confirming ? (
+        <ReceivedStep r={r} onBack={() => setConfirming(false)} />
+      ) : (
+        <span className="flex items-center gap-2 max-sm:w-full">
+          <Button size="sm" variant="destructive" className="max-sm:flex-1" onClick={() => setRefusing(true)}>Not received</Button>
+          <Button size="sm" className="max-sm:flex-1" onClick={() => setConfirming(true)}>Received</Button>
+        </span>
+      )}
       {refusing && <NotReceivedDialog r={r} who={t?.name || "the tenant"} onClose={() => setRefusing(false)} />}
     </li>
   );

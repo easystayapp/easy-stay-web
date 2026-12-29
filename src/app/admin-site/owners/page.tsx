@@ -96,7 +96,7 @@ function Owners() {
   const status = (STATUSES.find(([s]) => s === sp.get("status"))?.[0] ?? "approved") as Status;
   // In the address, so Back from an owner brings the same filtered list.
   const [filter, setFilter] = useUrlParam<string>("f", "");
-  const { data, error, loading } = useAdminGet<AdminCappedList<AdminUserRow>>(`/owners?status=${status}`);
+  const { data, error, loading, reload } = useAdminGet<AdminCappedList<AdminUserRow>>(`/owners?status=${status}`);
   const now = useNow();
   const q = filter.trim().toLowerCase();
   const rows = (data?.items ?? []).filter((u) => !q || haystack(u).includes(q));
@@ -117,7 +117,7 @@ function Owners() {
         />
       </div>
       {error && !data ? (
-        <ErrorCallout>Couldn’t load owners: {error}</ErrorCallout>
+        <ErrorCallout onRetry={() => void reload()}>Couldn’t load owners: {error}</ErrorCallout>
       ) : loading && !data ? (
         <ListSkeleton />
       ) : !data?.items.length ? (

@@ -6,7 +6,7 @@ import type { AuthUser } from "../../auth";
 import type { Repositories } from "../../repositories/types";
 import { planById } from "@/lib/domain/plan-catalog";
 import { freshPlanCatalog } from "../plan-catalog";
-import { audit, requireAdmin } from "./guard";
+import { audit, auditOp, requireAdmin } from "./guard";
 import { ms, planOf, str, text, usersRaw, withoutId, type Raw } from "./team-shared";
 
 /** Only a verified owner has a plan (`role` owner, or admin: an owner who also gets the team's alerts). */
@@ -17,6 +17,64 @@ const dateIN = (at: number) => new Date(at).toLocaleDateString("en-IN", { day: "
 const payments = (repos: Repositories) => repos.docs<Raw>("planPayments");
 /** One record per activation: the moment it was activated (kept on users.plan) and whose it is. */
 const paymentId = (at: number, uid: string) => `${at}_${uid}`;
+/** Its audit entry is named the same way, so saving an activation's record twice never logs it twice. */
+const activationAuditId = (at: number, uid: string) => `${at}_plan_${uid}`;
+
+const DAY_MS = 86_400_000;
+/** The paid date may be "tomorrow" on the server's clock while it is still today in India; never later. */
+const PAID_ON_AHEAD_MS = DAY_MS;
+/** A payment entered late is still a recent one. */
+const PAID_ON_BACK_MS = 2 * 365 * DAY_MS;
+
+interface Activation {
+  uid: string;
+  /** users.plan.activatedAt: what names the record. */
+  at: number;
+  tier: string;
+  months: number;
+  amount: number;
+  utr: string | null;
+  paidOn: number;
+  activeUntil: number;
+  by: string;
+  bought: { planId: string; planName: string } | null;
+}
+
+/**
+ * The payment record and the audit entry of one activation, in one write: both are saved or
+ * neither is, and both ids come from the activation, so a second save changes nothing.
+ */
+async function recordActivation(repos: Repositories, a: Activation, log: { before: unknown; note: string | null }) {
+  const { uid, at, by, bought, tier, ...paid } = a;
+  await repos.batch([
+    { op: "set", path: "planPayments", id: paymentId(at, uid), data: { uid, tier, ...(bought ?? {}), ...paid, by, at } },
+    auditOp(
+      { actorId: by, action: "plan.activate", targetType: "user", targetId: uid, before: log.before, after: { tier, planId: bought?.planId ?? null, activeUntil: a.activeUntil }, note: log.note },
+      activationAuditId(at, uid),
+    ),
+  ]);
+}
+
+/**
+ * users.plan is written first, its payment record after, in another write. If that second write
+ * failed, the plan stands with nothing in the ledger. When the same activation is sent again it
+ * is refused (the plan already has it), and this saves the record and audit entry it is missing,
+ * from what users.plan kept about it. Returns whether anything was missing.
+ */
+async function recordIfMissing(repos: Repositories, auth: AuthUser, uid: string, last: Record<string, unknown>, at: number): Promise<boolean> {
+  if (await payments(repos).get(paymentId(at, uid))) return false;
+  const planId = str(last.planId);
+  await recordActivation(
+    repos,
+    {
+      uid, at, tier: String(last.tier ?? ""), months: Number(last.months ?? 0), amount: Number(last.amount ?? 0), utr: str(last.utr),
+      paidOn: ms(last.paidOn) ?? at, activeUntil: ms(last.activeUntil) ?? 0, by: auth.uid,
+      bought: planId ? { planId, planName: str(last.planName) ?? "" } : null,
+    },
+    { before: null, note: "Saved when the activation was sent again: the first save of this record failed." },
+  );
+  return true;
+}
 
 export async function listPlanRequests(repos: Repositories, auth: AuthUser): Promise<{ items: AdminPlanRequest[] }> {
   await requireAdmin(repos, auth);
@@ -56,7 +114,8 @@ export async function planContext(repos: Repositories, auth: AuthUser, uid: stri
 type Outcome =
   | { error: "missing" | "role" }
   | { error: "repeat"; last: Record<string, unknown>; at: number }
-  | { error: "changed"; current: AdminPlan | null }
+  /** `same`: the activation users.plan holds is this very request (its time, when it is). */
+  | { error: "changed"; current: AdminPlan | null; last: Record<string, unknown>; same: number | null }
   | { before: AdminPlan | null; change: PlanChange; at: number };
 
 /**
@@ -70,6 +129,11 @@ type Outcome =
  * (`seenUntil`: the activeUntil the form showed, 0 for none; `seenActivatedAt`: the last activation
  * it showed, 0 for none. A tier switch can keep the same end date, so the end alone can't tell).
  * `renewal` skips the repeat check, so it needs both: another payment is added to what was seen.
+ *
+ * The payment record and the audit entry are one write (`recordActivation`), made after the plan's.
+ * Should it fail, the admin sees an error and sends the same activation again: it is refused as a
+ * repeat or as a changed plan, and that refusal saves what was missing (`recordIfMissing`), for a
+ * first activation and for added months alike. Nothing is ever added twice.
  *
  * `planNotified` (the Worker's "owner was told about this end date") is cleared: the new plan can
  * end on the same date as the one before (a tier switch during the trial), and the Worker only tells
@@ -94,20 +158,22 @@ export async function activatePlan(
   }
   if (!PLAN_TIERS.includes(tier)) throw new DomainError("invalid_input", "Choose a plan.", { planId: "invalid" });
   /** Which catalog plan was bought, kept on users.plan and the payment record (left out when only a tier was sent). */
-  const boughtFields = bought ? { planId: bought.id, planName: bought.name } : {};
+  const boughtFields = bought ? { planId: bought.id, planName: bought.name } : null;
   const months = Number(body.months);
   if (!Number.isInteger(months) || months < 1 || months > 24) throw new DomainError("invalid_input", "Months must be between 1 and 24.", { months: "invalid" });
   const amount = Number(body.amount);
   if (!Number.isInteger(amount) || amount < 0 || amount > 1_000_000) throw new DomainError("invalid_input", "Enter the amount paid in whole rupees.", { amount: "invalid" });
+  const now = Date.now();
   const paidOn = Number(body.paidOn);
   if (!Number.isFinite(paidOn) || paidOn <= 0) throw new DomainError("invalid_input", "Enter the date it was paid.", { paidOn: "invalid" });
+  if (paidOn > now + PAID_ON_AHEAD_MS) throw new DomainError("invalid_input", "The paid date can’t be in the future.", { paidOn: "future" });
+  if (paidOn < now - PAID_ON_BACK_MS) throw new DomainError("invalid_input", "The paid date can’t be more than 2 years back. Check the year.", { paidOn: "old" });
   const utr = text(body.utr, 40) || null;
   const renewal = body.renewal === true;
   const seenUntil = typeof body.seenUntil === "number" ? body.seenUntil : null;
   const seenActivatedAt = typeof body.seenActivatedAt === "number" ? body.seenActivatedAt : null;
   if (renewal && (seenUntil === null || seenActivatedAt === null)) throw new DomainError("invalid_input", "Reload the owner’s plan, then add the months again.");
 
-  const now = Date.now();
   const outcome = await usersRaw(repos).update<Outcome>(uid, (cur) => {
     if (!cur) return { result: { error: "missing" } };
     if (!isOwner(cur)) return { result: { error: "role" } };
@@ -115,13 +181,17 @@ export async function activatePlan(
     const last = planNotes(cur);
     const lastAt = ms(last.activatedAt);
     if (!renewal && last.tier === tier && last.months === months && lastAt !== null && now - lastAt < PLAN_REPEAT_MS) return { result: { error: "repeat", last, at: lastAt } };
-    if ((seenUntil !== null && seenUntil !== (current?.activeUntil ?? 0)) || (seenActivatedAt !== null && seenActivatedAt !== (lastAt ?? 0))) return { result: { error: "changed", current } };
+    if ((seenUntil !== null && seenUntil !== (current?.activeUntil ?? 0)) || (seenActivatedAt !== null && seenActivatedAt !== (lastAt ?? 0))) {
+      const same =
+        lastAt !== null && last.tier === tier && last.months === months && Number(last.amount ?? 0) === amount && str(last.utr) === utr && ms(last.paidOn) === paidOn && str(last.planId) === (bought?.id ?? null);
+      return { result: { error: "changed", current, last, same: same ? lastAt : null } };
+    }
     const change = planChange({ current, tier, months, now, trialEnd: trialEndOf(ms(cur.trialEndsAt), now) });
     // Later than the activation before it, so each one has its own payment record.
     const at = Math.max(now, (lastAt ?? 0) + 1);
     const kept = withoutId(cur);
     delete kept.planNotified;
-    return { next: { ...kept, plan: { tier, activeUntil: change.activeUntil, amount, utr, paidOn, months, activatedAt: at, ...boughtFields } }, result: { before: current, change, at } };
+    return { next: { ...kept, plan: { tier, activeUntil: change.activeUntil, amount, utr, paidOn, months, activatedAt: at, ...(boughtFields ?? {}) } }, result: { before: current, change, at } };
   });
 
   if ("error" in outcome) {
@@ -129,12 +199,17 @@ export async function activatePlan(
       // The plan is written before its payment record. If that record didn't get saved, the retry saves it (same id: never twice).
       const { last, at } = outcome;
       const until = ms(last.activeUntil);
-      await payments(repos).create(paymentId(at, uid), { uid, tier, months, amount: Number(last.amount ?? 0), utr: str(last.utr), paidOn: ms(last.paidOn) ?? at, activeUntil: until ?? 0, by: auth.uid, at });
+      await recordIfMissing(repos, auth, uid, last, at);
       throw new DomainError("conflict", `${PLAN_LABEL[tier]} for ${months} ${months === 1 ? "month" : "months"} was activated for this owner a moment ago${until ? ` (until ${dateIN(until)})` : ""}. If this is another payment, choose “Add more months”.`);
     }
     if (outcome.error === "changed") {
       const p = outcome.current;
-      throw new DomainError("conflict", `This owner’s plan changed while the form was open${p ? ` (now ${PLAN_LABEL[p.tier as PlanTier] ?? p.tier} until ${dateIN(p.activeUntil)})` : ""}. Check the new dates, then activate again.`);
+      const standing = p ? ` (now ${PLAN_LABEL[p.tier as PlanTier] ?? p.tier} until ${dateIN(p.activeUntil)})` : "";
+      // The same request as the plan's last activation: sent again because its record wasn't saved.
+      if (outcome.same !== null && (await recordIfMissing(repos, auth, uid, outcome.last, outcome.same))) {
+        throw new DomainError("conflict", `This payment was already recorded on this owner’s plan${standing}; only its payment record was missing, and that is saved now. Nothing was added twice. Reload the plan to see it.`);
+      }
+      throw new DomainError("conflict", `This owner’s plan changed while the form was open${standing}. Check the new dates, then activate again.`);
     }
     if (outcome.error === "missing") throw new DomainError("not_found", "User not found.");
     throw new DomainError("not_eligible", "Only a verified owner can have a plan. Approve or unblock this person first.");
@@ -142,9 +217,8 @@ export async function activatePlan(
 
   const { before, change, at } = outcome;
   const { activeUntil } = change;
-  await payments(repos).set(paymentId(at, uid), { uid, tier, ...boughtFields, months, amount, utr, paidOn, activeUntil, by: auth.uid, at });
   const notes = [bought ? bought.name : null, utr ? `UTR ${utr}` : null, change.replaces ? `replaced ${PLAN_LABEL[change.replaces.tier]} that ran until ${dateIN(change.replaces.activeUntil)}` : null, renewal ? "more months added" : null].filter(Boolean);
-  await audit(repos, { actorId: auth.uid, action: "plan.activate", targetType: "user", targetId: uid, before, after: { tier, planId: bought?.id ?? null, activeUntil }, note: notes.length ? notes.join("; ") : null });
+  await recordActivation(repos, { uid, at, tier, months, amount, utr, paidOn, activeUntil, by: auth.uid, bought: boughtFields }, { before, note: notes.length ? notes.join("; ") : null });
   return { ok: true, activeUntil };
 }
 

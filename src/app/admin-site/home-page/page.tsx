@@ -245,7 +245,7 @@ export default function HomePage() {
   return (
     <>
       <PageHeader title="Home page" description="What easystay.in says on its front page, section by section. Each section saves on its own and the website follows within a minute." />
-      {error && <ErrorCallout>Couldn’t load the home page: {error}</ErrorCallout>}
+      {error && <ErrorCallout onRetry={() => void reload()}>Couldn’t load the home page: {error}</ErrorCallout>}
       {!data ? (
         !error && <ListSkeleton rows={3} />
       ) : (

@@ -44,7 +44,8 @@ async function send(tags: string[]): Promise<void> {
     headers: {
       "content-type": "application/json",
       "x-cache-sync-at": String(at),
-      "x-cache-sync-signature": signCacheSync(CACHE_SYNC_SECRET.value(), at, body),
+      // Trimmed, as the website trims its copy: a newline pasted with the secret must not break every signature.
+      "x-cache-sync-signature": signCacheSync(CACHE_SYNC_SECRET.value().trim(), at, body),
     },
     body,
     signal: AbortSignal.timeout(TIMEOUT_MS),

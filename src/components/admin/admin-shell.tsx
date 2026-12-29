@@ -1,14 +1,15 @@
 "use client";
 
-import { onIdTokenChanged, signOut } from "firebase/auth";
+import { type User, onIdTokenChanged, signOut } from "firebase/auth";
 import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Dialog as DialogPrimitive } from "radix-ui";
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { AlertDialog, Dialog as DialogPrimitive } from "radix-ui";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { PageSpinner } from "@/components/ui/page-spinner";
-import { adminFetch } from "@/lib/client/admin-api";
+import { ADMIN_SESSION_EXPIRED, AdminApiError, adminFetch } from "@/lib/client/admin-api";
 import { firebaseAuth, firebaseConfigured } from "@/lib/client/firebase";
 import { type BarTitle, BarTitleCtx } from "./shell/bar-title";
 import { CommandPalette, ShortcutHint, useCommandShortcut } from "./shell/command-palette";
@@ -34,26 +35,58 @@ const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
-  const [state, setState] = useState<"loading" | "anon" | "ok">(firebaseConfigured() ? "loading" : "anon");
+  // "unreachable": signed in, but the first access check never got an answer (no connection).
+  const [state, setState] = useState<"loading" | "anon" | "ok" | "unreachable">(firebaseConfigured() ? "loading" : "anon");
   const [admin, setAdmin] = useState<Admin | null>(null);
+  /** The API refused the sign-in part-way through (a 401 on any call): ask before leaving the page. */
+  const [expired, setExpired] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const onLogin = path === "/login";
+
+  const check = useCallback(async (u: User) => {
+    try {
+      const me = await adminFetch<Admin>("/me");
+      if (firebaseAuth().currentUser?.uid !== u.uid) return; // signed out while it was asked
+      setAdmin(me);
+      setState("ok");
+    } catch (e) {
+      if (firebaseAuth().currentUser?.uid !== u.uid) return; // signed out meanwhile: that already set the state
+      if (e instanceof AdminApiError && (e.status === 401 || e.status === 403)) {
+        await signOut(firebaseAuth()); // signed in but not an admin (or session too old)
+        setState("anon");
+      } else {
+        // No answer (a network blip while the hourly token refresh ran): that says nothing about
+        // access, so someone already in stays in, with whatever they were typing.
+        setState((s) => (s === "ok" ? "ok" : "unreachable"));
+      }
+    }
+  }, []);
 
   useEffect(() => {
     if (!firebaseConfigured()) return;
-    return onIdTokenChanged(firebaseAuth(), async (u) => {
+    return onIdTokenChanged(firebaseAuth(), (u) => {
       if (!u) {
         setAdmin(null);
+        setExpired(false);
+        setLeaving(false);
         return setState("anon");
       }
-      try {
-        setAdmin(await adminFetch<Admin>("/me"));
-        setState("ok");
-      } catch {
-        await signOut(firebaseAuth()); // signed in but not an admin (or session too old)
-        setState("anon");
-      }
+      void check(u);
     });
+  }, [check]);
+
+  useEffect(() => {
+    const onExpired = () => setExpired(true);
+    window.addEventListener(ADMIN_SESSION_EXPIRED, onExpired);
+    return () => window.removeEventListener(ADMIN_SESSION_EXPIRED, onExpired);
   }, []);
+
+  const retry = () => {
+    const u = firebaseAuth().currentUser;
+    if (!u) return setState("anon");
+    setState("loading");
+    void check(u);
+  };
 
   useEffect(() => {
     // A scanned QR code opens a page of the console: signing in comes back to it.
@@ -72,6 +105,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-20 h-2 backdrop-blur-xl md:h-4" />
       {onLogin ? (
         children
+      ) : state === "unreachable" ? (
+        <main className="flex min-h-screen items-center justify-center p-4">
+          <section role="alert" className="admin-float w-full max-w-sm rounded-2xl p-7 text-center">
+            <h1 className="text-lg font-bold tracking-tight">Couldn’t reach EasyStay</h1>
+            <p className="mt-1 text-sm text-muted-2">Check your connection and try again.</p>
+            <Button className="mt-5" size="sm" onClick={retry}>Try again</Button>
+          </section>
+        </main>
       ) : state !== "ok" || !admin ? (
         <PageSpinner label="Checking access" />
       ) : (
@@ -81,6 +122,30 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </QueueCountsProvider>
         </AdminCtx.Provider>
       )}
+      {/* Blocking, and it can't be dismissed: nothing on the page behind it will save until they sign in again. */}
+      <AlertDialog.Root open={expired && state === "ok" && !onLogin}>
+        <AlertDialog.Portal>
+          <AlertDialog.Overlay className="fixed inset-0 z-[60] bg-ink/40 backdrop-blur-[2px]" />
+          <AlertDialog.Content className="admin-float fixed top-1/2 left-1/2 z-[60] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-2xl p-6 text-ink outline-none">
+            <AlertDialog.Title className="text-lg font-bold tracking-tight">Your session ended</AlertDialog.Title>
+            <AlertDialog.Description className="mt-1 text-sm text-muted-2">
+              Sign in again. You’ll come back to this page, but anything not yet saved on it will need typing again.
+            </AlertDialog.Description>
+            <Button
+              className="mt-5"
+              size="sm"
+              loading={leaving}
+              onClick={() => {
+                setLeaving(true);
+                // Signing out sets "anon" above, and that sends the browser to /login?next=<this page and its query>.
+                void signOut(firebaseAuth()).catch(() => setLeaving(false));
+              }}
+            >
+              Sign in again
+            </Button>
+          </AlertDialog.Content>
+        </AlertDialog.Portal>
+      </AlertDialog.Root>
     </div>
   );
 }

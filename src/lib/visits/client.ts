@@ -9,6 +9,7 @@
 import { doc, onSnapshot, setDoc, updateDoc } from "firebase/firestore";
 import { firebaseAuth, firestoreDb } from "@/lib/client/firebase";
 import { type Visit, visitFromFirestore } from "@/lib/manage/community";
+import { PENDING_MESSAGE } from "@/lib/manage/models";
 
 export const visitId = (propertyId: string, uid: string) => `${propertyId}_${uid}`;
 
@@ -29,7 +30,14 @@ export interface VisitRequest {
 }
 
 export class VisitError extends Error {
-  constructor(message: string) {
+  /**
+   * "pending": the request got no answer in time, but Firestore keeps it in this tab and sends it
+   * when the connection is back. Something to tell the person, not a failure to book again.
+   */
+  constructor(
+    message: string,
+    public readonly kind: "failed" | "pending" = "failed",
+  ) {
     super(message);
     this.name = "VisitError";
   }
@@ -37,14 +45,17 @@ export class VisitError extends Error {
 
 const NETWORK_CODES = new Set(["unavailable", "network-request-failed", "deadline-exceeded"]);
 
-/** Firestore's refusal or a dropped connection, in words; never spins for ever. */
-async function write(work: Promise<void>): Promise<void> {
+/**
+ * Firestore's refusal or a dropped connection, in words; never spins for ever. No answer in 20
+ * seconds is "pending" (see VisitError.kind): the write is still queued, not lost.
+ */
+export async function write(work: Promise<void>): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([
       work,
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new VisitError("No connection. Check your internet and try again.")), 20_000);
+        timer = setTimeout(() => reject(new VisitError(PENDING_MESSAGE, "pending")), 20_000);
       }),
     ]);
   } catch (e) {
@@ -111,14 +122,12 @@ export async function requestVisit(r: VisitRequest): Promise<void> {
       createdAt: now,
       updatedAt: now,
       lastBy: "SEEKER",
-    }),
+    }).then(() => void notify(id)), // the owner is told once it has reached the server, also when that takes a while
   );
-  void notify(id);
 }
 
 /** Cancel, take the owner's suggested time, or say they visited. */
 export async function moveVisit(propertyId: string, move: SeekerMove): Promise<void> {
   const id = visitId(propertyId, me());
-  await write(updateDoc(doc(firestoreDb(), "visits", id), { status: MOVE_STATUS[move], updatedAt: Date.now(), lastBy: "SEEKER" }));
-  void notify(id);
+  await write(updateDoc(doc(firestoreDb(), "visits", id), { status: MOVE_STATUS[move], updatedAt: Date.now(), lastBy: "SEEKER" }).then(() => void notify(id)));
 }

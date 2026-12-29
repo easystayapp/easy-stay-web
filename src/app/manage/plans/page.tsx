@@ -3,7 +3,8 @@
 import { BadgeCheck, Check, PhoneCall } from "lucide-react";
 import { CardHead, Pill } from "@/components/admin/ui";
 import { OwnerOnly } from "@/components/manage/caretaking";
-import { useManage, useManageAction } from "@/components/manage/manage-context";
+import { useManage } from "@/components/manage/manage-context";
+import { useNamedAction } from "@/components/manage/parts";
 import { PlanPrice, endedTitle, usePlanNow } from "@/components/manage/plan-gate";
 import { Screen, dateIN, rupees } from "@/components/manage/ui";
 import { Button } from "@/components/ui/button";
@@ -28,7 +29,8 @@ function Body() {
   const { planRequest, repo } = useManage();
   // As it stands this minute: a page left open says "ended" when the free premium or the plan runs out.
   const { plan } = usePlanNow();
-  const { busy, run } = useManageAction();
+  // Which request is going out (a plan's id, or "withdraw"): only its button spins.
+  const { busy, doing, run } = useNamedAction();
   // The plans, prices and features saved in the admin console.
   const { catalog, failed, retry } = usePlanCatalog();
   const active = plan.activePlan;
@@ -37,7 +39,7 @@ function Body() {
   const mine = active && catalog ? planFor(catalog, active.tier, active.planId) : null;
   const mineName = mine?.name ?? (active ? NAME[active.tier as PaidTier] : null);
   // The app asks for an access level, not a plan: the team chooses the plan on the call.
-  const ask = (p: CatalogPlan) => void run(() => repo.requestPlan(p.access as PaidTier), `Asked for ${p.name}. EasyStay will call you.`);
+  const ask = (p: CatalogPlan) => void run(p.id, () => repo.requestPlan(p.access as PaidTier), `Asked for ${p.name}. EasyStay will call you.`);
   const asked = (p: CatalogPlan) => planRequest?.tier === p.access;
   const renewFrom = active ? active.activeUntil - RENEW_WINDOW_DAYS * DAY_MS : 0;
   const tooEarly = !!active && plan.now < renewFrom;
@@ -76,8 +78,8 @@ function Body() {
                     key={p.id}
                     size="sm"
                     variant={renew ? "neutral" : "primary"}
-                    loading={busy}
-                    disabled={asked(p) || (renew && tooEarly)}
+                    loading={doing === p.id}
+                    disabled={busy || asked(p) || (renew && tooEarly)}
                     title={renew && tooEarly ? `Renewing opens on ${dateIN(renewFrom)}` : undefined}
                     onClick={() => ask(p)}
                   >
@@ -100,14 +102,14 @@ function Body() {
             <span className="block font-bold">You asked for {(catalog && planFor(catalog, planRequest.tier)?.name) ?? NAME[planRequest.tier as PaidTier]}{planRequest.createdAt ? ` on ${dateIN(planRequest.createdAt)}` : ""}</span>
             <span className="block text-muted-2">EasyStay will call you to take the payment, then switch the plan on. You’ll see it here.</span>
           </p>
-          <Button size="sm" variant="ghost" loading={busy} onClick={() => void run(() => repo.withdrawPlanRequest(), "Request withdrawn.")}>Withdraw request</Button>
+          <Button size="sm" variant="ghost" loading={doing === "withdraw"} disabled={busy} onClick={() => void run("withdraw", () => repo.withdrawPlanRequest(), "Request withdrawn.")}>Withdraw request</Button>
         </section>
       )}
 
       {/* Shown only while no plan is bought; an active plan is renewed from the card above. */}
       {!active &&
         (catalog ? (
-          <PlanCards catalog={catalog} premiumOn={plan.premiumOn} busy={busy} asked={asked} onAsk={ask} />
+          <PlanCards catalog={catalog} premiumOn={plan.premiumOn} busy={busy} doing={doing} asked={asked} onAsk={ask} />
         ) : failed ? (
           <section role="alert" className="admin-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-4 text-sm">
             <span className="font-semibold text-brand-dark">Couldn’t load the plans. Check your connection.</span>
@@ -132,7 +134,7 @@ function Body() {
 }
 
 /** The plans owners can ask for, cheapest first: Free, then each offered paid plan. Cards of one height, their buttons on one line. */
-function PlanCards({ catalog, premiumOn, busy, asked, onAsk }: { catalog: PlanCatalog; premiumOn: boolean; busy: boolean; asked: (p: CatalogPlan) => boolean; onAsk: (p: CatalogPlan) => void }) {
+function PlanCards({ catalog, premiumOn, busy, doing, asked, onAsk }: { catalog: PlanCatalog; premiumOn: boolean; busy: boolean; doing: string | null; asked: (p: CatalogPlan) => boolean; onAsk: (p: CatalogPlan) => void }) {
   const shown = byPrice(catalog.plans.filter((p) => p.offered || p.id === FREE_PLAN_ID));
   // The cheapest paid plan is the one to look at first.
   const featured = shown.find((p) => p.access !== "FREE")?.id;
@@ -161,7 +163,7 @@ function PlanCards({ catalog, premiumOn, busy, asked, onAsk }: { catalog: PlanCa
             ) : (
               <>
                 <span className="block pt-5" aria-hidden />
-                <Button size="sm" variant={p.id === featured ? "primary" : "neutral"} className="mt-auto w-full" loading={busy} disabled={asked(p)} onClick={() => onAsk(p)}>
+                <Button size="sm" variant={p.id === featured ? "primary" : "neutral"} className="mt-auto w-full" loading={doing === p.id} disabled={busy || asked(p)} onClick={() => onAsk(p)}>
                   {asked(p) ? "Requested" : `Ask for ${p.name}`}
                 </Button>
               </>

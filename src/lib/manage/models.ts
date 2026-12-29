@@ -249,6 +249,11 @@ export function previousMonth(key: string): string {
   const d = monthStart(key);
   return keyOf(new Date(d.getFullYear(), d.getMonth() - 1, 1));
 }
+/** The first moment of the day after `now`, on this device's calendar: when "today" on screen stops being true. */
+export function nextMidnight(now: number): number {
+  const d = new Date(now);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+}
 /** "December 2026". */
 export const monthLabel = (key: string) => monthStart(key).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 
@@ -506,7 +511,15 @@ export type ManageErrorKind =
   | "ownerNumbersMissing"
   | "invalidMoveOutDate"
   | "planRequired"
-  | "network";
+  | "network"
+  | "pending";
+
+/**
+ * A write that got no answer in time. It is not lost: Firestore keeps it in this tab and sends it
+ * when the connection is back, so entering it again would make a second record. The tab has to
+ * stay open for that (nothing is kept on disk).
+ */
+export const PENDING_MESSAGE = "Saved on this device. It will be sent when you're back online. Keep this page open, and don't enter it again.";
 
 const MESSAGES: Record<ManageErrorKind, string> = {
   ownerToolsOff: "You can't manage this property from this account.",
@@ -521,6 +534,7 @@ const MESSAGES: Record<ManageErrorKind, string> = {
   invalidMoveOutDate: "Choose a move-out date from tomorrow up to 90 days ahead.",
   planRequired: "This is part of a paid plan. See Plans to switch it on.",
   network: "Couldn't reach EasyStay. Check your connection and try again.",
+  pending: PENDING_MESSAGE,
 };
 
 export class ManageError extends Error {
@@ -532,3 +546,6 @@ export class ManageError extends Error {
     this.name = "ManageError";
   }
 }
+
+/** The change is kept on this device and goes out when the connection is back: a notice to show, not a failure. */
+export const isPending = (e: unknown): e is ManageError => e instanceof ManageError && e.kind === "pending";

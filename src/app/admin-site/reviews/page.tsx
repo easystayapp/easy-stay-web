@@ -6,12 +6,12 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo } from "react";
 import { SuperDelete } from "@/components/admin/team/super-delete";
 import { EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pager, Pill, Segmented, field, usePaged, useAdminGet, useUrlParam } from "@/components/admin/ui";
+import { dateIN } from "@/lib/client/admin-api";
 import { RATING_RELATION_LABEL } from "@/lib/domain/catalog";
 import type { RatingRelation } from "@/lib/domain/types";
 import type { AdminReview, AdminReviews } from "@/types/api";
 
 const enc = encodeURIComponent;
-const when = (ms: number) => new Date(ms).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 const FILTERS = [
   ["all", "All"],
   ["low", "2 stars or less"],
@@ -34,7 +34,7 @@ function Review({ r, canDelete, onDeleted }: { r: AdminReview; canDelete: boolea
             {r.city && <span className="font-medium text-muted-2"> · {r.city}</span>}
           </p>
           <p className="mt-0.5 text-sm text-muted-2">
-            By <Link href={`/users?uid=${enc(r.userId)}`} className="font-semibold">{r.authorName || "Someone"}</Link> · {RATING_RELATION_LABEL[r.relation as RatingRelation] ?? r.relation} · {when(r.at)}
+            By <Link href={`/users?uid=${enc(r.userId)}`} className="font-semibold">{r.authorName || "Someone"}</Link> · {RATING_RELATION_LABEL[r.relation as RatingRelation] ?? r.relation} · {dateIN(r.at)}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">

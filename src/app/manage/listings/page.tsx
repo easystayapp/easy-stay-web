@@ -3,6 +3,7 @@
 import { Bell, BedDouble, ChevronDown, Megaphone, Plus } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useState } from "react";
+import { Select } from "@/components/admin/select";
 import { CardHead, EmptyState, Segmented } from "@/components/admin/ui";
 import { AccountScreen, LoadNote, useLoaded } from "@/components/manage/account";
 import { OwnerOnly } from "@/components/manage/caretaking";
@@ -63,6 +64,7 @@ function Body() {
   if (!data) return <LoadNote loaded={listings} what="your listings" />;
 
   const filters = FILTERS.filter((f) => f !== "draft" || data.counts.draft > 0 || filter === "draft");
+  const filterOptions = filters.map((f) => [f, `${FILTER_LABEL[f]} ${f === "all" ? data.counts.total : data.counts[f]}`] as const);
   const r = data.reminder;
   const reminded = r && data.items.find((l) => l.id === r.propertyId);
 
@@ -181,10 +183,14 @@ function Body() {
   return (
     <>
       <Toolbar>
-        <Segmented label="Which listings" options={filters.map((f) => [f, `${FILTER_LABEL[f]} ${f === "all" ? data.counts.total : data.counts[f]}`] as const)} value={filter} onChange={setFilter} />
-        <ButtonLink href="/manage/listings/new" size="sm">
-          <Plus aria-hidden /> Add a listing
-        </ButtonLink>
+        {/* Six filters don't fit across a phone: there they are a dropdown, beside the button. */}
+        <span className="max-md:hidden"><Segmented label="Which listings" options={filterOptions} value={filter} onChange={setFilter} /></span>
+        <span className="flex w-full items-center gap-2 md:w-auto">
+          <span className="min-w-0 flex-1 md:hidden"><Select aria-label="Which listings" value={filter} onChange={setFilter} options={filterOptions} /></span>
+          <ButtonLink href="/manage/listings/new" size="sm" className="shrink-0">
+            <Plus aria-hidden /> Add a listing
+          </ButtonLink>
+        </span>
       </Toolbar>
 
       <section className="admin-card mb-4 rounded-2xl p-5">

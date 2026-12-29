@@ -6,6 +6,15 @@ import { PropertyImage } from "@/components/ui/property-image";
 import { cx } from "@/lib/client/cx";
 import { PhotoViewer, SNAP_TRACK, useSnapTrack } from "./photo-viewer";
 
+/**
+ * The cover: the page's largest picture, so it is asked for first. The phone strip and the desktop
+ * mosaic both show it (one is hidden by CSS); it is the same address, so it is fetched once.
+ */
+function CoverImage({ src, alt, className }: { src: string; alt: string; className?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element -- photos come from user uploads on any storage host
+  return <img src={src} alt={alt} loading="eager" fetchPriority="high" decoding="async" className={cx("object-cover", className)} />;
+}
+
 /** One clickable photo in the desktop mosaic. */
 function MosaicCell({
   photos, k, n, title, seed, onOpen, className, iconSize, children,
@@ -20,14 +29,17 @@ function MosaicCell({
       aria-label={k === 0 ? "Open photo gallery" : `Open photo ${k + 1} of ${n}`}
       className={cx("group relative block min-h-0 overflow-hidden outline-offset-[-3px] focus-visible:outline-3 focus-visible:outline-brand", className)}
     >
-      <PropertyImage
-        src={photos[k]}
-        alt={k === 0 ? `${title} — cover photo` : `${title} — photo ${k + 1}`}
-        seed={k === 0 ? seed : `${seed}${k + 1}`}
-        className="size-full transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none"
-        iconSize={iconSize}
-        priority={k === 0}
-      />
+      {k === 0 && photos[0] ? (
+        <CoverImage src={photos[0]} alt={`${title} — cover photo`} className="size-full transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none" />
+      ) : (
+        <PropertyImage
+          src={photos[k]}
+          alt={k === 0 ? `${title} — cover photo` : `${title} — photo ${k + 1}`}
+          seed={k === 0 ? seed : `${seed}${k + 1}`}
+          className="size-full transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none"
+          iconSize={iconSize}
+        />
+      )}
       {children}
     </button>
   );
@@ -63,7 +75,11 @@ export function Gallery({ photos, title, seed, overlay }: { photos: string[]; ti
                 aria-label={`Open photo ${k + 1} of ${n} full screen`}
                 className="size-full shrink-0 snap-center outline-offset-[-3px] focus-visible:outline-3 focus-visible:outline-brand"
               >
-                <PropertyImage src={src} alt={`${title}, photo ${k + 1}`} seed={seed} className="size-full" priority={k === 0} />
+                {k === 0 ? (
+                  <CoverImage src={src} alt={`${title}, photo 1`} className="size-full" />
+                ) : (
+                  <PropertyImage src={src} alt={`${title}, photo ${k + 1}`} seed={seed} className="size-full" />
+                )}
               </button>
             ))}
           </div>

@@ -415,7 +415,7 @@ function Revenue() {
         title="Payments & revenue"
         description="What owners paid, and whose plan ends soon."
       />
-      {error && <ErrorCallout>Couldn’t load payments: {error}</ErrorCallout>}
+      {error && <ErrorCallout onRetry={() => void reload()}>Couldn’t load payments: {error}</ErrorCallout>}
       {loading && !data ? (
         <ListSkeleton rows={4} />
       ) : data && empty ? (

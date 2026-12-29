@@ -6,6 +6,7 @@ import type { Repositories } from "@/lib/server/repositories/types";
 import { emptyFilters } from "@/lib/domain/search";
 import { getPropertyDetail, searchProperties } from "../properties";
 import { createFieldOwner, deleteFieldOwner, fieldDashboard, fieldOwnerDetail, handoverFieldOwner, updateFieldListing } from "./field";
+import { moderateListing } from "./verification";
 import {
   addFieldRooms,
   createFieldBuilding,
@@ -170,4 +171,67 @@ test("giving access moves the property and its rooms to the owner, and the team 
   await expect(addFieldRooms(repos, admin, id, { floor: 1, first: "103", count: 1, type: "pg", sharing: "2_sharing", rent: 7000 })).rejects.toThrow("owner’s own account");
   await expect(updateFieldRoom(repos, admin, rooms(d)[0].id, { rent: 1 })).rejects.toThrow("owner’s own account");
   await expect(deleteFieldBuilding(repos, admin, id)).rejects.toThrow("owner’s own account");
+});
+
+test("a handover that stopped half-way is finished by trying again: rooms left behind follow their property", async () => {
+  const { o, id } = await pg();
+  const d = await addFieldRooms(repos, admin, id, { floor: 1, first: "101", count: 2, type: "pg", sharing: "2_sharing", rent: 7000 });
+  memoryStore().users.set("u9", { ...makeUser("u9", false), email: "ramesh@example.com" });
+  await repos.docs<Raw>("users").set("u9", { name: "Ramesh", email: "ramesh@example.com" });
+  // As a first try that failed left it: the listings and the property moved, the rooms and the owner's record did not.
+  await repos.properties.transferOwner(o.id, "u9");
+  await repos.docs<Raw>("buildings").merge(id, { ownerId: "u9" });
+
+  const done = await handoverFieldOwner(repos, admin, o.id, { account: "ramesh@example.com" });
+  expect(done).toMatchObject({ uid: "u9", listings: 2 });
+  for (const r of rooms(d)) expect((await repos.docs<Raw>("units").get(r.id))!.ownerId).toBe("u9");
+  expect((await fieldOwnerDetail(repos, admin, o.id)).owner.linkedUid).toBe("u9");
+  // The record of it names every listing handed over, whichever try moved it.
+  const log = (await repos.docs<Raw>("auditLog").query({ limit: 100 })).filter((a) => a.action === "field_owner.handover");
+  expect(log).toHaveLength(1);
+  expect(((log[0].after as Raw).listings as string[]).sort()).toEqual(rooms(d).map((r) => r.listing!.id).sort());
+});
+
+test("a handover that began for one account can’t be finished with another", async () => {
+  const { o, id } = await pg();
+  await addFieldRooms(repos, admin, id, { floor: 1, first: "101", count: 1, type: "pg", sharing: "2_sharing", rent: 7000 });
+  for (const uid of ["u9", "u10"]) {
+    memoryStore().users.set(uid, { ...makeUser(uid, false), email: `${uid}@example.com` });
+    await repos.docs<Raw>("users").set(uid, { name: uid, email: `${uid}@example.com` });
+  }
+  await repos.properties.transferOwner(o.id, "u9");
+  await expect(handoverFieldOwner(repos, admin, o.id, { account: "u10@example.com" })).rejects.toThrow("another account");
+  expect((await repos.docs<Raw>("buildings").get(id))!.ownerId).toBe(o.id);
+  await expect(handoverFieldOwner(repos, admin, o.id, { account: "u9@example.com" })).resolves.toMatchObject({ uid: "u9", listings: 1 });
+});
+
+test("a room whose listing EasyStay hid stays offline through a repost, an edit of the property and an edit of the room", async () => {
+  const { o, id } = await pg();
+  const d = await addFieldRooms(repos, admin, id, { floor: 1, first: "101", count: 2, type: "pg", sharing: "2_sharing", rent: 7000 });
+  const [hiddenRoom, other] = rooms(d);
+  await moderateListing(repos, admin, hiddenRoom.listing!.id, { hide: true, reason: "Photos of another building" });
+  expect((await repos.properties.get(hiddenRoom.listing!.id))!.status).toBe("paused");
+
+  await repostFieldRooms(repos, admin, id);
+  await updateFieldBuilding(repos, admin, id, { input: await details(o.id, { title: "Sri Sai Mens PG (new)" }) });
+  await updateFieldRoom(repos, admin, hiddenRoom.id, { rent: 7200, freeBeds: 2 });
+  expect((await repos.properties.get(hiddenRoom.listing!.id))!).toMatchObject({ status: "paused", rent: 7200 });
+  expect((await repos.properties.get(other.listing!.id))!.status).toBe("active");
+
+  // With every room that has a free bed hidden, a repost says so instead of doing nothing.
+  await moderateListing(repos, admin, other.listing!.id, { hide: true, reason: "Same" });
+  await expect(repostFieldRooms(repos, admin, id)).rejects.toThrow("hidden on the website");
+
+  await moderateListing(repos, admin, hiddenRoom.listing!.id, { hide: false });
+  await repostFieldRooms(repos, admin, id);
+  expect((await repos.properties.get(hiddenRoom.listing!.id))!.status).toBe("active");
+  expect((await repos.properties.get(other.listing!.id))!.status).toBe("paused");
+});
+
+test("ticking or unticking a property's verification records what it was before", async () => {
+  const { id } = await pg();
+  await addFieldRooms(repos, admin, id, { floor: 1, first: "101", count: 1, type: "pg", sharing: "2_sharing", rent: 7000 });
+  await verifyFieldBuilding(repos, admin, id, { verified: false });
+  const log = (await repos.docs<Raw>("auditLog").query({ limit: 100 })).filter((a) => a.action === "field_building.verified");
+  expect(log).toMatchObject([{ before: { verified: true }, after: { verified: false } }]);
 });

@@ -23,7 +23,7 @@ const session = vi.hoisted(() => {
   return state;
 });
 
-vi.mock("./firebase", () => ({
+vi.mock("./firebase-auth", () => ({
   firebaseConfigured: () => session.configured,
   firebaseAuth: () => ({
     get currentUser() {

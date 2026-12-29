@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useLayoutEffect, useState } from "react";
 import { ErrorCallout, PageHeader, Pill, field } from "@/components/admin/ui";
 import type { AmenityCode, ElectricityCode, EndReason, FurnishingCode, GenderCode, Listing, PropertyTypeCode, Tenancy } from "@/lib/manage/models";
-import { daysOverdue, monthKey, monthStart, unpaidMonths } from "@/lib/manage/models";
+import { daysOverdue, mobileDigits, monthKey, monthStart, unpaidMonths } from "@/lib/manage/models";
 import type { Dashboard, SpaceStatus, UnitView } from "@/lib/manage/views";
 import { useManage } from "./manage-context";
 import { useBarTitle } from "./manage-shell";
@@ -111,6 +112,40 @@ export const Table = ({ head, children, min = "40rem" }: { head: string[]; child
     </table>
   </div>
 );
+/**
+ * Whether the element given `ref` is at least `rem` wide inside, kept current as it resizes: for a
+ * list that is a table where there is room and cards where there isn't, so only one of the two is
+ * rendered (not both, with one hidden by CSS). Put `ref` on the list's own container; the width is
+ * the one a container query on it would see. False (cards) until measured, which happens before
+ * the first paint.
+ */
+export function useWide(rem: number): [(el: HTMLElement | null) => void, boolean] {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  const [wide, setWide] = useState(false);
+  useLayoutEffect(() => {
+    if (!el) return;
+    const min = rem * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+    const cs = getComputedStyle(el);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- measured before the first paint, so a wide screen never shows the cards first
+    setWide(el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) >= min);
+    const watch = new ResizeObserver(([entry]) => setWide(entry.contentRect.width >= min));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [el, rem]);
+  return [setEl, wide];
+}
+
+/**
+ * A list that reads as a table where there is room and as cards where there isn't. Only the one
+ * in use is built: rendering both and hiding one doubled the work on a phone, where it matters most.
+ * `min` is the width in rem from which the table fits. Cards until measured, so a phone never
+ * builds the table at all.
+ */
+export function TableOrCards({ min, table, cards }: { min: number; table: () => React.ReactNode; cards: () => React.ReactNode }) {
+  const [box, wide] = useWide(min);
+  return <div ref={box}>{wide ? table() : cards()}</div>;
+}
+
 export const td = (i: "first" | "mid" | "last" = "mid") => `py-3 align-top ${i === "first" ? "pr-3 pl-5" : i === "last" ? "pr-5 pl-3" : "px-3"}`;
 /** The buttons of one table row, in its "Actions" cell. */
 export const RowButtons = ({ children }: { children: React.ReactNode }) => <span className="flex flex-wrap items-center justify-end gap-1.5">{children}</span>;
@@ -162,6 +197,51 @@ export function RupeeField({ value, onChange, placeholder, id, invalid, autoFocu
           onChange(digits === "" ? null : Number(digits));
         }}
         className={`${field} pl-7 font-semibold tabular-nums`}
+      />
+    </span>
+  );
+}
+
+/**
+ * A 10-digit Indian mobile number behind a fixed +91: only digits are kept, and a pasted or
+ * autofilled "+91 98765 43210" or "09876543210" loses its prefix, not its last digits. `value` may
+ * be a saved number in any format; `onChange` gives the ten (or fewer) digits typed so far.
+ * `autoComplete="off"` is for someone else's number (a tenant's), so the browser doesn't offer the user's own.
+ */
+export function PhoneField({
+  value,
+  onChange,
+  placeholder = "10 digits",
+  id,
+  invalid,
+  autoFocus,
+  required,
+  autoComplete = "tel-national",
+}: {
+  value: string;
+  onChange: (digits: string) => void;
+  placeholder?: string;
+  id?: string;
+  invalid?: boolean;
+  autoFocus?: boolean;
+  required?: boolean;
+  autoComplete?: "tel-national" | "off";
+}) {
+  return (
+    <span className="relative block">
+      <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm font-semibold text-muted-2" aria-hidden>+91</span>
+      <input
+        id={id}
+        className={`${field} pl-11 tabular-nums`}
+        type="tel"
+        inputMode="numeric"
+        autoComplete={autoComplete}
+        autoFocus={autoFocus}
+        required={required}
+        aria-invalid={invalid || undefined}
+        placeholder={placeholder}
+        value={mobileDigits(value)}
+        onChange={(e) => onChange(mobileDigits(e.target.value))}
       />
     </span>
   );

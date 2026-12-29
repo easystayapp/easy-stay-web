@@ -19,6 +19,8 @@ service cloud.firestore {
       return signedIn() && approved(get(/databases/$(database)/documents/users/$(request.auth.uid)).data);
     }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    // The email written on a document is the signed-in account's own (none, for an account without one).
+    function ownEmail() { return request.resource.data.get('email', null) == request.auth.token.get('email', null); }
 
     // ── Caretakers: buildings/{id}.members {<uid>: "caretaker"}, added by the Worker when an invited
     // person accepts; the owner removes them. A caretaker has the owner's tools for that building,
@@ -77,6 +79,12 @@ service cloud.firestore {
         && request.resource.data.get('expiresAt', 0) <= request.time.toMillis() + 16 * 86400000;
     }
     function expiryKeptOrOk() { return !changed().hasAny(['expiresAt']) || expiryOk(); }
+    // "Newest first" sorts on publishedAt, so it can't be set ahead of now (a day of margin for a wrong clock).
+    function publishedOk() {
+      return request.resource.data.get('publishedAt', 0) is int
+        && request.resource.data.get('publishedAt', 0) <= request.time.toMillis() + 86400000;
+    }
+    function publishedKeptOrOk() { return !changed().hasAny(['publishedAt']) || publishedOk(); }
 
     // EasyStay blocks a listing (Firebase console / Worker). Owners can't change or set these fields,
     // and can't put a blocked listing live: no status ACTIVE, no repost (publishedAt / expiresAt).
@@ -86,6 +94,15 @@ service cloud.firestore {
       return resource.data.get('adminBlocked', false) != true
         || !changed().hasAny(['status', 'publishedAt', 'expiresAt'])
         || request.resource.data.status != 'ACTIVE';
+    }
+    // The team can also hide a listing from the admin console (a report or a takedown): that is kept
+    // in propertySafety/{id}.hidden, which only the server writes. Its owner can't put it live either.
+    // The document is read only when a write would make the listing live.
+    function notHidden(propertyId) {
+      return !changed().hasAny(['status', 'publishedAt', 'expiresAt'])
+        || request.resource.data.status != 'ACTIVE'
+        || !exists(/databases/$(database)/documents/propertySafety/$(propertyId))
+        || get(/databases/$(database)/documents/propertySafety/$(propertyId)).data.get('hidden', false) != true;
     }
 
     // A listing of a managed unit may only go live while that unit offers a space (vacant, or listed
@@ -114,15 +131,16 @@ service cloud.firestore {
         && !request.resource.data.keys().hasAny(blockFields())
         && startsUncounted()
         && expiryOk()
+        && publishedOk()
         && unitOffered();
 
       // Owners edit their own listings (ownerId can't change).
       // Anyone may count one view (Details screen records a view).
       allow update: if (((ownsDoc() && isOwnerRole()) || caretakerListing(resource.data))
-          && keepsOwner() && sameRating() && keepsBlock() && staysOffline()
+          && keepsOwner() && sameRating() && keepsBlock() && staysOffline() && notHidden(propertyId)
           // People who contacted it: counted by the Worker only (listing insights).
           && !changed().hasAny(['contactCount', 'featuredUntil'])
-          && viewsKept() && expiryKeptOrOk()
+          && viewsKept() && expiryKeptOrOk() && publishedKeptOrOk()
           && request.resource.data.get('unitId', null) == resource.data.get('unitId', null)
           && (request.resource.data.status != 'ACTIVE' || resource.data.status == 'ACTIVE' || unitOffered()))
         || oneView(); // guests are counted too
@@ -133,8 +151,12 @@ service cloud.firestore {
       match /private/contact {
         allow read: if signedIn();
         allow write: if isUser(get(/databases/$(database)/documents/properties/$(propertyId)).data.ownerId)
+          // A new listing: its numbers arrive in the same batch or transaction as the listing
+          // itself, and only under a listing that is the writer's own once that write lands.
+          // (Without the second half anyone could leave contact documents under made-up ids.)
           || (signedIn() && request.resource.data.ownerId == request.auth.uid
-              && !exists(/databases/$(database)/documents/properties/$(propertyId)))
+              && !exists(/databases/$(database)/documents/properties/$(propertyId))
+              && getAfter(/databases/$(database)/documents/properties/$(propertyId)).data.ownerId == request.auth.uid)
           // A caretaker putting a room online: the owner's numbers (from buildings.ownerContact).
           || (caretakerListing(getAfter(/databases/$(database)/documents/properties/$(propertyId)).data)
               && request.resource.data.ownerId == getAfter(/databases/$(database)/documents/properties/$(propertyId)).data.ownerId);
@@ -149,10 +171,20 @@ service cloud.firestore {
         && request.auth.uid in get(/databases/$(database)/documents/buildings/$(
              get(/databases/$(database)/documents/units/$(unitId)).data.buildingId)).data.get('tenantUids', []);
     }
+    // A score is 1 to 5 (0: not rated), on the five things people rate. Rules can't loop, so each is named.
+    function scoreOk(s, k) { return !(k in s) || (s[k] is number && s[k] >= 0 && s[k] <= 5); }
+    function reviewOk(d) {
+      let s = d.get('scores', {});
+      return s is map && s.keys().hasOnly(['PROPERTY', 'OWNER', 'ENVIRONMENT', 'VALUE', 'FOOD'])
+        && scoreOk(s, 'PROPERTY') && scoreOk(s, 'OWNER') && scoreOk(s, 'ENVIRONMENT') && scoreOk(s, 'VALUE') && scoreOk(s, 'FOOD')
+        && short(d.get('reviewerName', ''), 80)
+        && short(d.get('text', ''), 2000);
+    }
     match /reviews/{reviewId} {
       allow read: if true;
       allow create, update: if signedIn()
         && request.resource.data.userId == request.auth.uid
+        && reviewOk(request.resource.data)
         && reviewId == 'r_' + request.resource.data.propertyId + '_' + request.auth.uid
         // "Verified tenant" is set by the Worker only, after checking the stay.
         && !('verified' in request.resource.data)
@@ -325,8 +357,9 @@ service cloud.firestore {
         || caretakes(resource.data.buildingId));
       allow update: if ((ownsDoc() && isOwnerRole()) || caretakes(resource.data.buildingId))
         && resource.data.get('tenantUid', null) != request.auth.uid
-        && resource.data.status == 'SENT'
-        && request.resource.data.status in ['PAID', 'NOT_RECEIVED']
+        && ((resource.data.status == 'SENT' && request.resource.data.status in ['PAID', 'NOT_RECEIVED'])
+            // Undo of a month marked paid by mistake: back to Not received, so the tenant can report again.
+            || (resource.data.status == 'PAID' && request.resource.data.status == 'NOT_RECEIVED'))
         && changed().hasOnly(['status', 'markedAt', 'markedBy'])
         && request.resource.data.markedBy == request.auth.uid;
       allow delete: if ownsDoc(); // account deletion
@@ -699,11 +732,15 @@ service cloud.firestore {
       allow read, delete: if isUser(uid);
       // A person may only ask ("pending"); only the Firebase console can make them an owner.
       // "contacted" is written by the Worker only (contact event), so ratings can trust it.
+      // `email` is the address of the account that is signed in, never one that was typed: the admin
+      // console finds people by it.
       allow create: if isUser(uid) && request.resource.data.get('role', 'pending') == 'pending'
+        && (!('email' in request.resource.data) || ownEmail())
         && noneOf(['contacted', 'activeTenancyId', 'stayOwner', 'trialEndsAt', 'plan', 'planNotified', 'superAdmin', 'rejectReason']);
       // contacted, activeTenancyId, stayOwner, the trial, the plan and superAdmin (the admin dashboard)
       // are written by the Worker (or EasyStay in the console) only.
       allow update: if isUser(uid)
+        && (!changed().hasAny(['email']) || ownEmail())
         && !changed().hasAny(['contacted', 'activeTenancyId', 'stayOwner', 'trialEndsAt', 'plan', 'planNotified', 'superAdmin', 'rejectReason'])
         && (request.resource.data.get('role', '') == resource.data.get('role', '')
             // Withdrawing a request that waits or was not approved (never an owner or a blocked person).

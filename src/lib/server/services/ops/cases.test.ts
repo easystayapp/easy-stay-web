@@ -3,7 +3,8 @@ import { makeAuth, makeProperty, makeUser, seed } from "@/test/factories";
 import { createMemoryRepositories } from "@/lib/server/repositories/memory";
 import type { Repositories } from "@/lib/server/repositories/types";
 import { toAppReportReason } from "@/lib/domain/ops";
-import { fileCase } from "./cases";
+import { fileCase, setBan, startTakedown, updateCase } from "./cases";
+import { closeReports } from "./reports";
 
 type ReportDoc = Record<string, unknown> & { id: string; text: string; createdAt: unknown; status: string };
 
@@ -95,3 +96,76 @@ test("a reason the app doesn't have keeps its label in the text, within 500 char
   expect(text.startsWith("Already rented / not available: ")).toBe(true);
 });
 
+
+/* -------------------------------------------------------------------- ban */
+
+type Row = { id: string } & Record<string, unknown>;
+const root = { ...makeAuth("root"), admin: true };
+
+test("a super admin is never banned, an added admin only by a super admin, and an unknown account not at all", async () => {
+  await repos.docs<Row>("users").set("sup1", { name: "Sup", superAdmin: true });
+  await repos.docs<Row>("users").set("adm1", { name: "Added" });
+  await repos.docs<Row>("users").set("adm2", { name: "Other added" });
+  await repos.docs<Row>("userMeta").set("adm1", { admin: true });
+  await repos.docs<Row>("userMeta").set("adm2", { admin: true });
+  const added = makeAuth("adm2");
+
+  for (const who of [added, root]) await expect(setBan(repos, who, "sup1", { banned: true, reason: "x" })).rejects.toMatchObject({ code: "forbidden" });
+  await expect(setBan(repos, added, "adm1", { banned: true, reason: "x" })).rejects.toThrow("Only a super admin");
+  expect((await repos.docs<Row>("userMeta").get("adm1"))!.banned).toBeUndefined();
+  expect(await repos.docs<Row>("userMeta").get("sup1")).toBeNull();
+
+  await expect(setBan(repos, root, "nobody9", { banned: true, reason: "x" })).rejects.toMatchObject({ code: "not_found" });
+  expect(await repos.docs<Row>("userMeta").get("nobody9")).toBeNull();
+
+  await setBan(repos, root, "adm1", { banned: true, reason: "Misuse" });
+  expect(await repos.docs<Row>("userMeta").get("adm1")).toMatchObject({ banned: true, bannedReason: "Misuse" });
+});
+
+test("a ban's audit entry says what the account was before", async () => {
+  await setBan(repos, root, "s1", { banned: true, reason: "Spam" });
+  await setBan(repos, root, "s1", { banned: false });
+  const log = await repos.docs<Row>("auditLog").query({ limit: 10 });
+  expect(log.find((a) => a.action === "user.ban")).toMatchObject({ before: false, after: true });
+  expect(log.find((a) => a.action === "user.unban")).toMatchObject({ before: true, after: false });
+});
+
+/* ------------------------------------------------------ twins and takedowns */
+
+test("resolving a report's case closes the app's report too, and closing a listing's reports closes their cases", async () => {
+  await report();
+  await updateCase(repos, root, "p1_s1", { action: "resolve", resolution: "Checked with the owner" });
+  expect(await repos.docs<Row>("reports").get("p1_s1")).toMatchObject({ status: "DONE", handledBy: "root", note: "Checked with the owner" });
+
+  await report(makeAuth("s2"), "scam", "Asked for an advance");
+  // A report made in the app has no case: closing must not invent one.
+  await repos.docs<Row>("reports").set("p1_s3", { propertyId: "p1", ownerId: "o1", reporterUid: "s3", reason: "FAKE", text: "", createdAt: 5, status: "OPEN" });
+  expect(await closeReports(repos, root, "p1", { note: "Owner fixed it" })).toMatchObject({ closed: 2 });
+  // The reporter reads the case's resolution, so it never carries the team's own note.
+  expect(await repos.docs<Row>("cases").get("p1_s2")).toMatchObject({ status: "resolved", resolution: "Reviewed and closed by the EasyStay team.", assigneeId: "root" });
+  expect(await repos.docs<Row>("cases").get("p1_s3")).toBeNull();
+  // The case closed earlier keeps its own resolution.
+  expect(await repos.docs<Row>("cases").get("p1_s1")).toMatchObject({ status: "resolved", resolution: "Checked with the owner" });
+});
+
+test("rejecting a report's case closes the app's report as well", async () => {
+  await report();
+  await updateCase(repos, root, "p1_s1", { action: "reject", resolution: "Not a real problem" });
+  expect(await repos.docs<Row>("reports").get("p1_s1")).toMatchObject({ status: "DONE" });
+});
+
+test("a listing has one open takedown at a time", async () => {
+  const first = await startTakedown(repos, root, { propertyId: "p1", reason: "fake" });
+  await expect(startTakedown(repos, root, { propertyId: "p1", reason: "scam" })).rejects.toMatchObject({ code: "conflict" });
+  await updateCase(repos, root, first.id, { action: "reject", resolution: "Notice withdrawn" });
+  await expect(startTakedown(repos, root, { propertyId: "p1", reason: "scam" })).resolves.toMatchObject({ id: expect.any(String) });
+});
+
+test("an id that isn't one of ours never reaches a document path", async () => {
+  for (const targetId of ["p1/private/contact", "../users/o1", "a b", "x".repeat(129)]) {
+    await expect(fileCase(repos, seekerAuth, { kind: "report", targetType: "user", targetId, reason: "abusive" })).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(fileCase(repos, seekerAuth, { kind: "report", targetType: "property", targetId, reason: "fake" })).rejects.toMatchObject({ code: "invalid_input" });
+  }
+  await expect(startTakedown(repos, root, { propertyId: "p1/x" })).rejects.toMatchObject({ code: "invalid_input" });
+  expect(await repos.docs<Row>("cases").query({ limit: 10 })).toEqual([]);
+});

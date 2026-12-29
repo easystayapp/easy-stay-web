@@ -184,6 +184,38 @@ describe("an owner's property, start to finish", () => {
     expect(await read(`tenancies/${t.id}`)).toMatchObject({ name: "Meera K", rent: 8500, dueDay: 10, payments: t.payments });
   });
 
+  test("a tenant's move-out date is confirmed as it stands now, never brought back from an old copy", async () => {
+    const t = (await load(owner)).tenancies.find((x) => x.bed === "B")!;
+    const day = new Date(clock + 20 * DAY_MS);
+    const date = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
+    // The Worker writes the tenant's notice.
+    const given = { date, givenAt: clock, by: "TENANT", confirmed: false };
+    await admin.doc(`tenancies/${t.id}`).update({ notice: given });
+    const seen = (await load(owner)).tenancies.find((x) => x.id === t.id)!;
+    // The tenant withdraws it while the owner's page still shows it.
+    await admin.doc(`tenancies/${t.id}`).update({ notice: null });
+    await expect(repo.confirmNotice(seen)).rejects.toThrow(/withdrawn/);
+    expect((await read(`tenancies/${t.id}`))?.notice).toBeNull();
+    // ...or moves it to another day.
+    await admin.doc(`tenancies/${t.id}`).update({ notice: { ...given, date: date + DAY_MS } });
+    await expect(repo.confirmNotice(seen)).rejects.toThrow(/changed the move-out date/);
+    await admin.doc(`tenancies/${t.id}`).update({ notice: given });
+    await repo.confirmNotice(seen);
+    expect((await read(`tenancies/${t.id}`))?.notice).toEqual({ ...given, confirmed: true });
+    await admin.doc(`tenancies/${t.id}`).update({ notice: null });
+  });
+
+  test("Mark vacant is refused while the tenant's record is there, and frees a bed whose record is gone", async () => {
+    const t = (await load(owner)).tenancies.find((x) => x.bed === "B")!;
+    await expect(repo.freeMissingSpace(t.unitId, "B", t.id)).rejects.toThrow("This tenant's record still exists. Reload the page.");
+    expect((await read(`units/${t.unitId}`))?.beds.B.tenancyId).toBe(t.id);
+    // A bed left pointing at a record that no longer exists.
+    await admin.doc(`units/${t.unitId}`).update({ "beds.B.tenancyId": "gone" });
+    await repo.freeMissingSpace(t.unitId, "B", "gone");
+    expect((await read(`units/${t.unitId}`))?.beds.B.tenancyId).toBeNull();
+    await admin.doc(`units/${t.unitId}`).update({ "beds.B.tenancyId": t.id });
+  });
+
   test("a move-out date can be recorded, listed ahead and cancelled", async () => {
     let t = (await load(owner)).tenancies.find((x) => x.bed === "A")!;
     await repo.recordNotice(t, new Date(clock + 10 * DAY_MS));
@@ -228,6 +260,21 @@ describe("an owner's property, start to finish", () => {
     await signInAs("owner");
   });
 
+  test("a room with a tenant is never deleted; an empty one is, and deleting it twice is harmless", async () => {
+    const d = await load(owner);
+    await repo.addUnits(d.buildings[0], { floor: 2, numbers: ["201"], type: "PG_HOSTEL", size: "SHARING_2", rent: 8000, deposit: null });
+    const room = (await load(owner)).units.find((u) => u.number === "201")!;
+    await repo.addTenant(room.id, "A", { ...tenant, name: "Late Arrival" });
+    await expect(repo.deleteUnit(room.id)).rejects.toThrow(/tenant is staying/);
+    expect(await read(`units/${room.id}`)).toBeDefined();
+    const late = (await load(owner)).tenancies.find((x) => x.name === "Late Arrival")!;
+    await repo.vacate(late, { toLet: false });
+    await repo.deleteUnit(room.id);
+    expect(await read(`units/${room.id}`)).toBeUndefined();
+    // Deleting it again (it is gone on this device's copy too) is not an error.
+    await repo.deleteUnit(room.id);
+  });
+
   test("an empty room and then the building can be deleted; former tenants are kept", async () => {
     const d = await load(owner);
     const b = d.tenancies.find((x) => x.bed === "B" && x.leftAt === null)!;
@@ -238,7 +285,7 @@ describe("an owner's property, start to finish", () => {
     expect(after.buildings).toHaveLength(0);
     expect(after.units).toHaveLength(0);
     expect(after.listings).toHaveLength(0);
-    expect(after.tenancies).toHaveLength(2);
+    expect(after.tenancies).toHaveLength(3);
     expect(await read(`properties/${unit101.listingId}/private/contact`)).toBeUndefined();
     await signOut(auth);
   });

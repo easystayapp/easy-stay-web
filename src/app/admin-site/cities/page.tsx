@@ -5,7 +5,7 @@ import { useState } from "react";
 import { EmptyState, CardHead, ConfirmButton, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, Pill, field, useAction, useAdminGet } from "@/components/admin/ui";
 import { RowButtons, Table, td } from "@/components/manage/ui";
 import { Button } from "@/components/ui/button";
-import { AdminApiError, adminFetch } from "@/lib/client/admin-api";
+import { AdminApiError, adminFetch, fieldProblem } from "@/lib/client/admin-api";
 import type { AdminCities, AdminCity } from "@/types/api";
 
 /** Brings the form into view when it opens (once per open: the function never changes, so React calls it only on mount). */
@@ -24,6 +24,9 @@ function CityForm({ city, onSaved, onCancel }: { city: AdminCity | null; onSaved
   const [problems, setProblems] = useState<Record<string, string>>({});
   const act = useAction();
   const bad = (k: string) => (problems[k] ? true : undefined);
+  // Each refused field says its own problem under itself; only what belongs to no field is said under the form.
+  const why = (k: string) => fieldProblem(problems, k, act.error);
+  const placed = ["label", "state", "localities"].some((k) => problems[k]);
   const count = lines(localities).length;
   const save = () =>
     act.run(async () => {
@@ -45,19 +48,19 @@ function CityForm({ city, onSaved, onCancel }: { city: AdminCity | null; onSaved
       }}
     >
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Field label="City" hint="The short name shown on the site." error={problems.label && act.error}>
+        <Field label="City" hint="The short name shown on the site." error={why("label")}>
           <input autoFocus className={field} maxLength={40} value={label} onChange={(e) => setLabel(e.target.value)} aria-invalid={bad("label")} />
         </Field>
         <Field label="Full name" optional={!city} hint={city ? "Saved on its listings, so it can’t change." : "If longer than the short name, e.g. a metropolitan region."}>
           <input className={field} maxLength={80} value={name} disabled={!!city} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label="State" error={problems.state && act.error}>
+        <Field label="State" error={why("state")}>
           <input className={field} maxLength={40} value={state} onChange={(e) => setState(e.target.value)} aria-invalid={bad("state")} />
         </Field>
         <Field label="Position" optional hint="Lower numbers come first.">
           <input className={field} type="number" inputMode="numeric" min={0} max={999} value={order} onChange={(e) => setOrder(e.target.value)} />
         </Field>
-        <Field label="Localities" hint={`One per line. ${count} now. Owners choose from these when listing.`} error={problems.localities && act.error} className="sm:col-span-2">
+        <Field label="Localities" hint={`One per line. ${count} now. Owners choose from these when listing.`} error={why("localities")} className="sm:col-span-2">
           <textarea className={`${field} h-56 resize-y py-2`} value={localities} onChange={(e) => setLocalities(e.target.value)} aria-invalid={bad("localities")} />
         </Field>
         <Field label="Popular localities" optional hint="Up to 12, one per line, from the list beside. Shown first as quick choices." className="sm:col-span-2">
@@ -75,13 +78,13 @@ function CityForm({ city, onSaved, onCancel }: { city: AdminCity | null; onSaved
         <Button type="submit" size="sm" loading={act.busy}>{city ? "Save changes" : "Add city"}</Button>
         <Button size="sm" variant="ghost" disabled={act.busy} onClick={onCancel}>Cancel</Button>
       </div>
-      <Note error={act.error} />
+      <Note error={placed ? null : act.error} />
     </form>
   );
 }
 
 export default function Cities() {
-  const { data: loaded, error, loading } = useAdminGet<AdminCities>("/catalog/cities");
+  const { data: loaded, error, loading, reload } = useAdminGet<AdminCities>("/catalog/cities");
   const [changed, setChanged] = useState<AdminCities | null>(null);
   const data = changed ?? loaded;
   // "new", a city's id, or nothing open.
@@ -96,7 +99,7 @@ export default function Cities() {
         description="The cities EasyStay works in and the localities owners choose from when listing."
         actions={<Button size="sm" onClick={() => setEditing("new")}><Plus aria-hidden /> Add city</Button>}
       />
-      {error && <ErrorCallout>Couldn’t load the cities: {error}</ErrorCallout>}
+      {error && <ErrorCallout onRetry={() => void reload()}>Couldn’t load the cities: {error}</ErrorCallout>}
       {data && data.items.length === 0 && !editing && <EmptyState title="No cities yet">Add the first city EasyStay works in, with the localities owners choose from.</EmptyState>}
       {editing && (editing === "new" || open) && (
         <div ref={reveal} key={editing} className="scroll-mt-24">

@@ -11,7 +11,7 @@ import type { AdminTeam } from "@/types/api";
 
 /** Who can open this console. A super admin adds people by email and removes them. */
 export default function Team() {
-  const { data: loaded, error, loading } = useAdminGet<AdminTeam>("/team");
+  const { data: loaded, error, loading, reload } = useAdminGet<AdminTeam>("/team");
   const [changed, setChanged] = useState<AdminTeam | null>(null);
   const data = changed ?? loaded;
   const [email, setEmail] = useState("");
@@ -20,7 +20,7 @@ export default function Team() {
   return (
     <>
       <PageHeader title="Admin team" description="The people who can open this console. Every admin can do everything in it except change this list." />
-      {error && <ErrorCallout>Couldn’t load the team: {error}</ErrorCallout>}
+      {error && <ErrorCallout onRetry={() => void reload()}>Couldn’t load the team: {error}</ErrorCallout>}
       {data?.canManage && (
         <Panel icon={UserRoundPlus} title="Add an admin">
           <form

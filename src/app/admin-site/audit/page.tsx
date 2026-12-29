@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { useAdmin } from "@/components/admin/admin-shell";
 import { Button } from "@/components/ui/button";
-import { CardHead, CopyId, EmptyState, ErrorCallout, Field, ListSkeleton, PageHeader, field, useAdminGet } from "@/components/admin/ui";
+import { CardHead, CopyId, EmptyState, ErrorCallout, Field, ListSkeleton, PageHeader, field, useAdminGet, useNow } from "@/components/admin/ui";
 import type { AuditEntry } from "@/lib/domain/ops";
 import { upperMeridiem } from "@/lib/domain/format";
 
@@ -128,8 +128,15 @@ const TARGET: Record<string, (id: string) => [href: string, label: string]> = {
   page: () => ["/content", "Open the editor"],
 };
 
-const when = (ms: number) =>
-  upperMeridiem(new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }));
+const yearIN = (ms: number) => new Date(ms).toLocaleDateString("en-IN", { year: "numeric", timeZone: "Asia/Kolkata" });
+/** "12 Dec, 3:05 PM" in India time; the year too when it is not this year's, so last December can't pass for this one. */
+const when = (ms: number, now: number) =>
+  upperMeridiem(
+    new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", ...(yearIN(ms) === yearIN(now) ? {} : { year: "numeric" }), hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }),
+  );
+
+/** The API may name who acted; until it does, an entry carries only their id. */
+type Entry = AuditEntry & { actorName?: string | null };
 
 /** Before → after, readable: plain values as they are, objects as the keys that changed. */
 function Change({ before, after }: { before: unknown; after: unknown }) {
@@ -167,6 +174,7 @@ function Change({ before, after }: { before: unknown; after: unknown }) {
 
 function Audit() {
   const me = useAdmin();
+  const now = useNow();
   // Other pages link here with ?target=<id> to show the actions on one item.
   const linked = useSearchParams().get("target")?.trim() ?? "";
   const [input, setInput] = useState(linked);
@@ -180,7 +188,13 @@ function Audit() {
   const after = cursors.target === target ? cursors.after : [];
   const at = after.at(-1);
   const query = new URLSearchParams({ ...(target ? { targetId: target } : {}), ...(at ? { after: String(at) } : {}) }).toString();
-  const { data, error, loading } = useAdminGet<{ items: AuditEntry[]; next: number | null }>(`/audit${query ? `?${query}` : ""}`);
+  const { data, error, loading, reload } = useAdminGet<{ items: Entry[]; next: number | null }>(`/audit${query ? `?${query}` : ""}`);
+  // While a page loads, the one on screen is still the last one: its "next" is already where we are going.
+  // Stepping on from it would queue the same cursor twice, so both buttons wait.
+  const older = () => {
+    if (loading || !data?.next || at === data.next) return;
+    setCursors({ target, after: [...after, data.next] });
+  };
 
   return (
     <>
@@ -188,7 +202,7 @@ function Audit() {
       <Field label="Show actions on one listing, property, user, case or payment" hint="Paste its id." className="mb-4 max-w-md">
         <input className={`${field} font-mono`} value={input} onChange={(e) => setInput(e.target.value)} spellCheck={false} />
       </Field>
-      {error && <ErrorCallout>Couldn’t load the log: {error}</ErrorCallout>}
+      {error && <ErrorCallout onRetry={() => void reload()}>Couldn’t load the log: {error}</ErrorCallout>}
       {loading && !data ? (
         <ListSkeleton rows={2} />
       ) : data?.items.length === 0 ? (
@@ -202,7 +216,7 @@ function Audit() {
             {data?.items.map((a) => (
               <li key={a.id} className="grid gap-1 px-5 py-3 text-sm sm:grid-cols-[9rem_1fr]">
                 <time dateTime={new Date(a.at).toISOString()} className="text-xs tabular-nums text-muted-2 sm:pt-0.5">
-                  {when(a.at)}
+                  {when(a.at, now)}
                 </time>
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-1.5">
@@ -210,7 +224,15 @@ function Audit() {
                     {TARGET[a.targetType] && <Link href={TARGET[a.targetType](a.targetId)[0]} className="text-xs font-bold">{TARGET[a.targetType](a.targetId)[1]}</Link>}
                     <CopyId id={a.targetId} />
                     <span className="text-xs text-muted-2">
-                      by {a.actorId === me.uid ? "you" : <Link href={`/users?uid=${encodeURIComponent(a.actorId)}`} className="font-semibold">another admin</Link>}
+                      by{" "}
+                      {a.actorId === me.uid ? (
+                        "you"
+                      ) : (
+                        // Who it was, not just "another admin": their name when the API sends it, else enough of their id to tell two admins apart.
+                        <Link href={`/users?uid=${encodeURIComponent(a.actorId)}`} title={a.actorId} className="font-semibold">
+                          {a.actorName?.trim() || <>admin <span className="font-mono">{a.actorId.slice(0, 6)}</span></>}
+                        </Link>
+                      )}
                     </span>
                   </p>
                   <Change before={a.before} after={a.after} />
@@ -221,9 +243,9 @@ function Audit() {
           </ol>
           {(after.length > 0 || data?.next) && (
             <p className="flex items-center justify-between gap-3 border-t border-ink/[0.07] px-5 py-3">
-              <Button size="sm" variant="neutral" disabled={after.length === 0} onClick={() => setCursors({ target, after: after.slice(0, -1) })}>Newer</Button>
-              <span className="text-xs text-muted-2">50 at a time</span>
-              <Button size="sm" variant="neutral" disabled={!data?.next} onClick={() => data?.next && setCursors({ target, after: [...after, data.next] })}>Older</Button>
+              <Button size="sm" variant="neutral" disabled={loading || after.length === 0} onClick={() => setCursors({ target, after: after.slice(0, -1) })}>Newer</Button>
+              <span className="text-xs text-muted-2" aria-live="polite">{loading ? "Loading…" : "50 at a time"}</span>
+              <Button size="sm" variant="neutral" disabled={loading || !data?.next} onClick={older}>Older</Button>
             </p>
           )}
         </section>

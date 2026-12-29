@@ -5,7 +5,7 @@
  * this file.
  */
 import { DomainError } from "@/lib/domain/errors";
-import { getAdminApp } from "./firebase-admin";
+import { canLookUpUsers, getAdminApp } from "./firebase-admin";
 
 export interface AuthUser {
   uid: string;
@@ -24,13 +24,23 @@ export interface AuthUser {
   idToken: string;
 }
 
-export async function verifyBearer(header: string | null): Promise<AuthUser | null> {
+export interface VerifyOptions {
+  /**
+   * Also ask Firebase Auth whether the session was revoked or the account disabled or deleted
+   * since the token was issued (one more call to Auth). An ID token is otherwise good for up to
+   * an hour whatever happened to the account, so writes ask; reads don't, to stay fast.
+   */
+  checkRevoked?: boolean;
+}
+
+export async function verifyBearer(header: string | null, opts: VerifyOptions = {}): Promise<AuthUser | null> {
   const token = header?.match(/^Bearer (.+)$/i)?.[1];
   if (!token) return null;
   // Loaded only when a request carries a token, so public routes never depend on the Auth module.
   const { getAuth } = await import("firebase-admin/auth");
   try {
-    const t = await getAuth(getAdminApp()).verifyIdToken(token);
+    // Asking needs credentials: without them (local, in-memory backend) the token alone is checked.
+    const t = await getAuth(getAdminApp()).verifyIdToken(token, !!opts.checkRevoked && canLookUpUsers());
     return {
       uid: t.uid,
       email: t.email ?? null,
