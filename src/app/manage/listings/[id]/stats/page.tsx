@@ -127,7 +127,7 @@ function Body({ id }: { id: string }) {
         A view is counted when someone opens your property, once per person per day. Who viewed it stays private.
       </p>
 
-      <WebsiteLinkCard l={{ id: s.id, slug: s.property.slug }} title="QR code & website link" className="mt-4 max-w-2xl">
+      <WebsiteLinkCard l={{ id: s.id, slug: s.property.slug }} title="QR code & website link" className="mt-4">
         <AssignedQr kind="listing" id={s.id} banner={{ title: s.property.name, place: s.locality, headlines: ["Rooms available", "To Let"], chips: [], online: s.status === "active" }} />
       </WebsiteLinkCard>
     </>

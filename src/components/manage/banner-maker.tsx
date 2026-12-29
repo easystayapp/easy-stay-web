@@ -6,7 +6,6 @@ import { Field, field } from "@/components/admin/ui";
 import { BANNER_PRINT_MM, BANNER_SIZE_MM, HEADLINE_MAX, type Measure, PHONE_MAX, POSTER_SIZE_MM, type PosterChip, bannerSvg, posterSvg } from "@/components/manage/poster-art";
 import { canvasMeasure, downloadPdf, downloadPng, embeddedFontCss, loadPosterFont, printPoster, siteFontFamily } from "@/components/manage/poster-export";
 import { AMENITY_LABEL } from "@/components/manage/ui";
-import { AppDialog } from "@/components/ui/app-dialog";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/client/api";
 import type { AmenityCode, Building } from "@/lib/manage/models";
@@ -72,8 +71,16 @@ function Pills({ legend, options, value, onChange }: { legend: string; options: 
   );
 }
 
-/** Makes a banner with the property's assigned QR code (`url`): preview, then download or print. Nothing is saved. */
-export function BannerDialog({ about, url, onClose }: { about: BannerSubject; url: string; onClose: () => void }) {
+/** Longest name and area that can be typed; the banner makes the letters smaller, then cuts what still doesn't fit. */
+const LINE_MAX = 80;
+
+/**
+ * Makes a banner with the property's assigned QR code (`url`): the form, filled in from the
+ * property, beside the banner as it will print. Nothing typed here is saved or changes the property.
+ */
+export function BannerMaker({ about, url }: { about: BannerSubject; url: string }) {
+  const [title, setTitle] = useState(about.title);
+  const [place, setPlace] = useState(about.place);
   const [shape, setShape] = useState<Shape>("wide");
   const [choice, setChoice] = useState(about.headlines[0]);
   const [custom, setCustom] = useState("");
@@ -96,12 +103,12 @@ export function BannerDialog({ about, url, onClose }: { about: BannerSubject; ur
   const draw = useMemo(() => {
     if (!font) return null;
     const headline = (choice === CUSTOM ? custom.trim() : choice) || about.headlines[0];
-    const said = { headline, title: about.title, place: about.place, chips: about.chips, url, phone };
+    const said = { headline, title: title.trim() || about.title, place: place.trim(), chips: about.chips, url, phone };
     return (css?: string) =>
       shape === "wide"
         ? bannerSvg(said, font.measure, font.family, css)
         : posterSvg({ ...said, website: url, rent: null, rentFrom: false, tabs: false, inkSaver: false }, font.measure, font.family, css);
-  }, [font, shape, choice, custom, phone, about, url]);
+  }, [font, shape, choice, custom, title, place, phone, about, url]);
   const preview = useMemo(() => draw?.() ?? null, [draw]);
 
   const run = async (what: Action) => {
@@ -124,53 +131,61 @@ export function BannerDialog({ about, url, onClose }: { about: BannerSubject; ur
   const off = !draw || busy !== null;
 
   return (
-    <AppDialog open onClose={onClose} title="Create a banner" description={`${about.title}, with its QR code.`} wide keepOnOutsideClick>
-      <div className="mt-4 space-y-5 text-left">
-        <div className={`mx-auto overflow-hidden rounded-sm bg-white shadow-md ring-1 ring-ink/10 ${shape === "a4" ? "max-w-64" : ""}`}>
-          {preview ? (
-            // Built from escaped text only (see poster-art.ts); the same picture is downloaded.
-            <div className="[&>svg]:block [&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: preview }} />
-          ) : (
-            <div aria-busy className="aspect-[2/1] w-full animate-pulse bg-surface-2" />
-          )}
-        </div>
-
-        {!about.online && (
-          <p className="flex gap-2 rounded-xl bg-warn-bg px-3 py-2.5 text-sm text-warn">
-            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-            No room of this property is online, so people who scan the code see “No rooms available right now”. Put a room online before the banner goes up.
-          </p>
-        )}
-
-        <Pills legend="Size" options={Object.entries(SHAPES)} value={shape} onChange={(v) => setShape(v as Shape)} />
-        <div>
-          <Pills legend="Headline" options={[...about.headlines, CUSTOM].map((h) => [h, h])} value={choice} onChange={setChoice} />
-          {choice === CUSTOM && (
-            <input className={`${field} mt-2`} aria-label="Your own headline" placeholder="Rooms available from 1 Jan" maxLength={HEADLINE_MAX} value={custom} onChange={(e) => setCustom(e.target.value)} autoFocus />
-          )}
-        </div>
-        <Field label="Phone number to print" optional hint="Anyone who sees the banner can read it. Leave it empty and people reach you through EasyStay.">
-          <input className={field} type="tel" inputMode="tel" autoComplete="off" maxLength={PHONE_MAX} placeholder="98765 43210" value={phone} onChange={(e) => setPhone(e.target.value)} />
-        </Field>
-
-        <div className="space-y-2">
-          <div className="flex flex-wrap gap-2">
-            <Button className="flex-1" disabled={off} loading={busy === "pdf"} onClick={() => void run("pdf")}>
-              <FileDown aria-hidden /> Download PDF
-            </Button>
-            <Button className="flex-1" variant="neutral" disabled={off} loading={busy === "png"} onClick={() => void run("png")}>
-              <Download aria-hidden /> Download image
-            </Button>
-            {shape === "a4" && (
-              <Button className="flex-1" variant="neutral" disabled={off} onClick={() => void run("print")}>
-                <Printer aria-hidden /> Print
-              </Button>
+    <div className="@container text-left">
+      <div className="grid gap-6 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @3xl:gap-8">
+        <div className="space-y-4">
+          <Pills legend="Size" options={Object.entries(SHAPES)} value={shape} onChange={(v) => setShape(v as Shape)} />
+          <div>
+            <Pills legend="Headline" options={[...about.headlines, CUSTOM].map((h) => [h, h])} value={choice} onChange={setChoice} />
+            {choice === CUSTOM && (
+              <input className={`${field} mt-2`} aria-label="Your own headline" placeholder="Rooms available from 1 Jan" maxLength={HEADLINE_MAX} value={custom} onChange={(e) => setCustom(e.target.value)} autoFocus />
             )}
           </div>
-          <p className="text-xs text-muted-2">{shape === "wide" ? "Give the PDF to a print shop: it is set to 6 × 3 ft. The image is handy for WhatsApp." : "Print it at home on A4, or share the image on WhatsApp."}</p>
-          {error && <p role="alert" className="text-sm font-semibold text-brand-dark">{error}</p>}
+          <Field label="Property name">
+            <input className={field} autoComplete="off" maxLength={LINE_MAX} placeholder={about.title} value={title} onChange={(e) => setTitle(e.target.value)} />
+          </Field>
+          <Field label="Area and city" optional>
+            <input className={field} autoComplete="off" maxLength={LINE_MAX} value={place} onChange={(e) => setPlace(e.target.value)} />
+          </Field>
+          <Field label="Phone number to print" optional hint="Anyone who sees the banner can read it. Leave it empty and people reach you through EasyStay.">
+            <input className={field} type="tel" inputMode="tel" autoComplete="off" maxLength={PHONE_MAX} placeholder="98765 43210" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          </Field>
+        </div>
+
+        <div className="space-y-4">
+          <div className={`mx-auto overflow-hidden rounded-sm bg-white shadow-md ring-1 ring-ink/10 ${shape === "a4" ? "max-w-72" : ""}`}>
+            {preview ? (
+              // Built from escaped text only (see poster-art.ts); the same picture is downloaded.
+              <div className="[&>svg]:block [&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: preview }} />
+            ) : (
+              <div aria-busy className="aspect-[2/1] w-full animate-pulse bg-surface-2" />
+            )}
+          </div>
+          {!about.online && (
+            <p className="flex gap-2 rounded-xl bg-warn-bg px-3 py-2.5 text-sm text-warn">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+              No room of this property is online, so people who scan the code see “No rooms available right now”. Put a room online before the banner goes up.
+            </p>
+          )}
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-2">
+              <Button className="flex-1" disabled={off} loading={busy === "pdf"} onClick={() => void run("pdf")}>
+                <FileDown aria-hidden /> Download PDF
+              </Button>
+              <Button className="flex-1" variant="neutral" disabled={off} loading={busy === "png"} onClick={() => void run("png")}>
+                <Download aria-hidden /> Download image
+              </Button>
+              {shape === "a4" && (
+                <Button className="flex-1" variant="neutral" disabled={off} onClick={() => void run("print")}>
+                  <Printer aria-hidden /> Print
+                </Button>
+              )}
+            </div>
+            <p className="text-xs text-muted-2">{shape === "wide" ? "Give the PDF to a print shop: it is set to 6 × 3 ft. The image is handy for WhatsApp." : "Print it at home on A4, or share the image on WhatsApp."}</p>
+            {error && <p role="alert" className="text-sm font-semibold text-brand-dark">{error}</p>}
+          </div>
         </div>
       </div>
-    </AppDialog>
+    </div>
   );
 }
