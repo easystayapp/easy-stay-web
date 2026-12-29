@@ -71,6 +71,23 @@ describe("posterSvg", () => {
     expect(posterSvg(spec({ phone: "98765 43210" }), measure, "Arial")).toContain("98765 43210");
   });
 
+  it("prints no link when it has none to print", () => {
+    expect(posterSvg(spec({ website: "" }), measure, "Arial")).not.toContain("easystay.in/");
+  });
+
+  it("leaves no empty band: the QR block starts soon after what is above it, whatever the listing says", () => {
+    for (const over of [{ rent: null, chips: [] }, { rent: null }, { headline: "To Let", rent: null }, { title: "Sri Venkateswara Luxury Executive Ladies Hostel and PG" }, { tabs: true }]) {
+      const svg = posterSvg(spec(over), measure, "Arial");
+      const block = /<rect x="[\d.]+" y="([\d.]+)" width="[\d.]+" height="([\d.]+)" rx="5" fill="#ffffff" stroke="#[0-9a-f]+" stroke-width="0.6"/i.exec(svg)!;
+      const above = svg.slice(0, block.index);
+      const ends = [...above.matchAll(/<text x="[\d.]+" y="([\d.]+)"/g)].map((t) => Number(t[1]));
+      const gap = Number(block[1]) - Math.max(...ends);
+      expect(gap).toBeGreaterThan(5);
+      expect(gap).toBeLessThan(32);
+      expect(Number(block[1]) + Number(block[2])).toBeLessThanOrEqual(297 - 10);
+    }
+  });
+
   it("adds seven tear-off slips when asked", () => {
     const count = (s: string) => (s.match(/shape-rendering="crispEdges"/g) ?? []).length;
     expect(count(posterSvg(spec(), measure, "Arial"))).toBe(1);

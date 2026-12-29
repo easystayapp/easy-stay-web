@@ -107,7 +107,7 @@ export function BannerMaker({ about, url }: { about: BannerSubject; url: string 
     return (css?: string) =>
       shape === "wide"
         ? bannerSvg(said, font.measure, font.family, css)
-        : posterSvg({ ...said, website: url, rent: null, rentFrom: false, tabs: false, inkSaver: false }, font.measure, font.family, css);
+        : posterSvg({ ...said, website: "", rent: null, rentFrom: false, tabs: false, inkSaver: false }, font.measure, font.family, css);
   }, [font, shape, choice, custom, title, place, phone, about, url]);
   const preview = useMemo(() => draw?.() ?? null, [draw]);
 

@@ -28,7 +28,7 @@ export interface PosterSpec {
   chips: PosterChip[];
   /** What the QR codes hold: the property's QR link. */
   url: string;
-  /** The property's website link, printed to be typed. */
+  /** The property's website link, printed to be typed; empty prints none. */
   website: string;
   /** Printed as typed; empty prints none. */
   phone: string;
@@ -214,115 +214,131 @@ export function posterSvg(p: PosterSpec, m: Measure, fontFamily: string, fontCss
   parts.push(mark(M, M, logoH));
   parts.push(text(M + markWidth(logoH) + 2.6, M + 8.6, "EasyStay", 8.4, 800, INK, ' letter-spacing="-0.15"'));
 
-  // The headline board: what a "to let" sign is, from across the street.
-  const boardY = M + logoH + 6;
-  const pad = 11;
-  const innerW = W - 2 * pad;
-  const head = fit(m, p.headline || "Rooms available", 800, 28, 13, innerW, 2);
-  const lineH = head.size * 1.02;
-  const showRent = p.rent != null && p.rent > 0;
-  const rentSize = 13;
-  const boardH = pad + head.lines.length * lineH - head.size * 0.24 + (showRent ? 7 + rentSize * 0.76 : 0) + pad;
-  const onBoard = p.inkSaver ? BRAND_DARK : "#ffffff";
-  if (p.inkSaver) {
-    parts.push(`<rect x="${n(M + 0.9)}" y="${n(boardY + 0.9)}" width="${n(W - 1.8)}" height="${n(boardH - 1.8)}" rx="5" fill="#ffffff" stroke="${BRAND}" stroke-width="1.8"/>`);
-  } else {
-    parts.push(`<rect x="${M}" y="${n(boardY)}" width="${W}" height="${n(boardH)}" rx="6" fill="${BRAND}"/>`);
-    // The mark again, large and faint, running off the board's right edge.
-    parts.push(`<clipPath id="es-board"><rect x="${M}" y="${n(boardY)}" width="${W}" height="${n(boardH)}" rx="6"/></clipPath>`);
-    parts.push(`<g clip-path="url(#es-board)" opacity="0.13">${mark(M + W - boardH * 0.95, boardY + boardH * 0.12, boardH * 1.15, "#ffffff")}</g>`);
-  }
-  let y = boardY + pad + head.size * 0.76;
-  for (const line of head.lines) {
-    parts.push(text(M + pad, y, line, head.size, 800, onBoard, ' letter-spacing="-0.4"'));
-    y += lineH;
-  }
-  if (showRent) {
-    const ry = y - lineH + head.size * 0.24 + 7 + rentSize * 0.76;
-    const amount = rupees(p.rent!);
-    const from = p.rentFrom ? "from " : "";
-    parts.push(
-      `<text x="${n(M + pad)}" y="${n(ry)}" fill="${onBoard}">` +
-        (from ? `<tspan font-size="6.2" font-weight="600">${from}</tspan>` : "") +
-        `<tspan font-size="${rentSize}" font-weight="800">${esc(amount)}</tspan>` +
-        `<tspan font-size="6.2" font-weight="600"> a month</tspan></text>`,
-    );
-  }
-
-  // The place itself.
-  y = boardY + boardH + 10;
-  const title = fit(m, p.title, 800, 11, 7, W, p.tabs ? 1 : 2);
-  y += title.size * 0.76;
-  for (const line of title.lines) {
-    parts.push(text(M, y, line, title.size, 800, INK, ' letter-spacing="-0.15"'));
-    y += title.size * 1.12;
-  }
-  y += -title.size * 1.12 + 7.4;
-  if (p.place) {
-    parts.push(text(M, y, clip(m, p.place, 600, 5.4, W), 5.4, 600, MUTED));
-    y += 5;
-  }
-
-  // What it offers, as outlined chips: they survive a black-and-white photocopy.
-  const chipH = 10;
-  const chipText = 4.3;
-  const gap = 2.6;
-  const rows = p.tabs ? 1 : 2;
-  let cx = M;
-  let row = 0;
-  let cy = y + 4;
-  for (const c of p.chips) {
-    const label = clip(m, c.label, 700, chipText, W - 16);
-    const cw = 3.4 + 5 + 2 + m(label, 700, chipText) + 3.8;
-    if (cx > M && cx + cw > M + W) {
-      if (++row >= rows) break;
-      cx = M;
-      cy += chipH + gap;
+  /** The headline board, the place and what it offers, `k` times their smallest size, with `air` mm more between them. */
+  const words = (k: number, air: number) => {
+    const parts: string[] = [];
+    // The headline board: what a "to let" sign is, from across the street.
+    const boardY = M + logoH + 6;
+    const pad = 11;
+    const innerW = W - 2 * pad;
+    const headline = p.headline || "Rooms available";
+    const head = m(headline, 800, 34 * k) <= innerW ? { size: 34 * k, lines: [headline] } : fit(m, headline, 800, 28 * k, 13, innerW, 2);
+    const lineH = head.size * 1.02;
+    const showRent = p.rent != null && p.rent > 0;
+    const rentSize = 13 * k;
+    const boardH = pad + head.lines.length * lineH + (showRent ? 7 + rentSize * 0.76 : -head.size * 0.24) + pad;
+    const onBoard = p.inkSaver ? BRAND_DARK : "#ffffff";
+    if (p.inkSaver) {
+      parts.push(`<rect x="${n(M + 0.9)}" y="${n(boardY + 0.9)}" width="${n(W - 1.8)}" height="${n(boardH - 1.8)}" rx="5" fill="#ffffff" stroke="${BRAND}" stroke-width="1.8"/>`);
+    } else {
+      parts.push(`<rect x="${M}" y="${n(boardY)}" width="${W}" height="${n(boardH)}" rx="6" fill="${BRAND}"/>`);
+      // The mark again, large and faint, running off the board's right edge.
+      parts.push(`<clipPath id="es-board"><rect x="${M}" y="${n(boardY)}" width="${W}" height="${n(boardH)}" rx="6"/></clipPath>`);
+      parts.push(`<g clip-path="url(#es-board)" opacity="0.13">${mark(M + W - boardH * 0.95, boardY + boardH * 0.12, boardH * 1.15, "#ffffff")}</g>`);
     }
-    parts.push(`<rect x="${n(cx + 0.2)}" y="${n(cy + 0.2)}" width="${n(cw - 0.4)}" height="${n(chipH - 0.4)}" rx="${n((chipH - 0.4) / 2)}" fill="#ffffff" stroke="${INK}" stroke-width="0.4"/>`);
-    parts.push(icon(c.icon, cx + 3.4, cy + (chipH - 5) / 2, 5, INK));
-    parts.push(text(cx + 3.4 + 5 + 2, cy + chipH / 2 + chipText * 0.36, label, chipText, 700, INK));
-    cx += cw + gap;
-  }
-  y = p.chips.length ? cy + chipH : y;
+    let y = boardY + pad + head.size * 0.76;
+    for (const line of head.lines) {
+      parts.push(text(M + pad, y, line, head.size, 800, onBoard, ' letter-spacing="-0.4"'));
+      y += lineH;
+    }
+    if (showRent) {
+      const ry = y - lineH + head.size * 0.24 + 7 + rentSize * 0.76;
+      const amount = rupees(p.rent!);
+      const from = p.rentFrom ? "from " : "";
+      parts.push(
+        `<text x="${n(M + pad)}" y="${n(ry)}" fill="${onBoard}">` +
+          (from ? `<tspan font-size="6.2" font-weight="600">${from}</tspan>` : "") +
+          `<tspan font-size="${rentSize}" font-weight="800">${esc(amount)}</tspan>` +
+          `<tspan font-size="6.2" font-weight="600"> a month</tspan></text>`,
+      );
+    }
 
-  // The QR block, as large as the room left allows.
+    // The place itself.
+    y = boardY + boardH + 10 * k + air;
+    const title = fit(m, p.title, 800, 11 * k, 7, W, p.tabs ? 1 : 2);
+    y += title.size * 0.76;
+    for (const line of title.lines) {
+      parts.push(text(M, y, line, title.size, 800, INK, ' letter-spacing="-0.15"'));
+      y += title.size * 1.12;
+    }
+    y += -title.size * 1.12 + 7.4 * k;
+    if (p.place) {
+      parts.push(text(M, y, clip(m, p.place, 600, 5.4 * k, W), 5.4 * k, 600, MUTED));
+      y += 5 * k;
+    }
+
+    // What it offers, as outlined chips: they survive a black-and-white photocopy.
+    const chipH = 10 * k;
+    const chipText = 4.3 * k;
+    const gap = 2.6;
+    const rows = p.tabs ? 1 : 2;
+    let cx = M;
+    let row = 0;
+    let cy = y + 4 * k + air / 2;
+    for (const c of p.chips) {
+      const label = clip(m, c.label, 700, chipText, W - 16 * k);
+      const cw = 10.4 * k + m(label, 700, chipText) + 3.8 * k;
+      if (cx > M && cx + cw > M + W) {
+        if (++row >= rows) break;
+        cx = M;
+        cy += chipH + gap;
+      }
+      parts.push(`<rect x="${n(cx + 0.2)}" y="${n(cy + 0.2)}" width="${n(cw - 0.4)}" height="${n(chipH - 0.4)}" rx="${n((chipH - 0.4) / 2)}" fill="#ffffff" stroke="${INK}" stroke-width="0.4"/>`);
+      parts.push(icon(c.icon, cx + 3.4 * k, cy + (chipH - 5 * k) / 2, 5 * k, INK));
+      parts.push(text(cx + 10.4 * k, cy + chipH / 2 + chipText * 0.36, label, chipText, 700, INK));
+      cx += cw + gap;
+    }
+    return { parts, end: p.chips.length ? cy + chipH : y };
+  };
+
+  // The words are set as large as leaves a QR code of a good size; slips take the room they would grow into.
   const qPad = 8;
-  const top = y + 8;
-  const qSize = Math.max(38, Math.min(74, bottom - top - 2 * qPad));
+  const wanted = p.tabs ? 38 : 76;
+  const room = (end: number) => bottom - end - 9 - 2 * qPad;
+  const k = (p.tabs ? [] : [1.5, 1.4, 1.3, 1.2, 1.1]).find((x) => room(words(x, 0).end) >= wanted) ?? 1;
+  const qMax = p.tabs ? 74 : 92;
+  // Room still left over is shared between the parts, so no empty band stays in the middle.
+  const spare = Math.max(0, room(words(k, 0).end) - qMax);
+  const above = words(k, Math.min(14, spare / 2.5));
+  parts.push(...above.parts);
+
+  const top = above.end + 9;
+  const qSize = Math.max(38, Math.min(qMax, room(above.end)));
   const blockH = qSize + 2 * qPad;
   const blockY = Math.max(top, bottom - blockH);
   parts.push(`<rect x="${n(M + 0.3)}" y="${n(blockY)}" width="${n(W - 0.6)}" height="${n(blockH)}" rx="5" fill="#ffffff" stroke="${INK}" stroke-width="0.6"/>`);
   parts.push(qr(p.url, M + qPad, blockY + qPad, qSize, "Q"));
+
+  // Beside the code: what a scan gives, the link and the number, together at mid-height.
   const tx = M + qPad + qSize + 8;
   const tw = M + W - qPad - tx;
-  // Broken after the comma when both halves fit, rather than wherever the width runs out.
-  const scanText = "Scan to see photos, rent & book a visit";
-  const halves = ["Scan to see photos,", "rent & book a visit"];
-  const scan = (() => {
-    for (let size = 7.6; size >= 5.6; size -= 0.4) if (halves.every((h) => m(h, 800, size) <= tw)) return { size, lines: halves };
-    return fit(m, scanText, 800, 5.6, 4.4, tw, 3);
-  })();
-  let ty = blockY + qPad + scan.size * 0.76;
-  for (const line of scan.lines) {
-    parts.push(text(tx, ty, line, scan.size, 800, INK));
-    ty += scan.size * 1.14;
-  }
+  const big = qSize >= 70;
+  const scan = fit(m, "Scan to see photos, rent & book a visit", 800, big ? 10.5 : 7.6, 4.4, tw, 3);
   const link = p.website.replace(/^https?:\/\//, "");
-  const linkFit = fit(m, link, 600, 3.9, 3, tw, 2, "/");
-  ty += 1.5 - scan.size * 0.38;
-  for (const line of linkFit.lines) {
-    parts.push(text(tx, ty, line, linkFit.size, 600, MUTED));
-    ty += linkFit.size * 1.3;
-  }
+  const linkFit = link ? fit(m, link, 600, 3.9, 3, tw, 2, "/") : null;
   const phone = p.phone.trim();
+  const ps = Math.min(big ? 11 : 8, Math.max(5, (tw - 11) / Math.max(1, m(phone, 800, 1))));
+  const between = big ? 8 : 4;
+  const tagText = "Straight from the owner. No brokerage.";
+  const tagSize = big ? 4.6 : 3.9;
+  const tag = { size: tagSize, lines: m(tagText, 600, tagSize) <= tw ? [tagText] : ["Straight from the owner.", "No brokerage."] };
+  const scanH = scan.size * (0.76 + (scan.lines.length - 1) * 1.16);
+  const linkH = linkFit ? 4.5 + linkFit.size * (0.76 + (linkFit.lines.length - 1) * 1.3) : 0;
+  const phoneH = phone ? between + ps * 0.76 : 0;
+  const tagH = between + tag.size * (0.76 + (tag.lines.length - 1) * 1.3);
+  let ty = blockY + Math.max(qPad, (blockH - scanH - linkH - phoneH - tagH) / 2);
+  scan.lines.forEach((line, i) => parts.push(text(tx, ty + scan.size * (0.76 + i * 1.16), line, scan.size, 800, INK)));
+  ty += scanH;
+  linkFit?.lines.forEach((line, i) => parts.push(text(tx, ty + 4.5 + linkFit.size * (0.76 + i * 1.3), line, linkFit.size, 600, MUTED)));
+  ty += linkH;
   if (phone) {
-    const ps = Math.min(8, Math.max(5, (tw - 9) / Math.max(1, m(phone, 800, 1))));
-    const py = ty + 4 + ps * 0.76;
-    parts.push(icon("phone", tx, py - ps * 0.76 + (ps * 0.76 - 6) / 2, 6, INK, 2.2));
-    parts.push(text(tx + 8.4, py, clip(m, phone, 800, ps, tw - 8.4), ps, 800, INK));
+    const py = ty + phoneH;
+    const is = ps * 0.8;
+    parts.push(icon("phone", tx, py - ps * 0.38 - is / 2, is, INK, 2.2));
+    parts.push(text(tx + is + 2.2, py, clip(m, phone, 800, ps, tw - is - 2.2), ps, 800, INK));
+    ty = py;
   }
-  parts.push(text(tx, blockY + blockH - qPad, clip(m, "Straight from the owner. No brokerage.", 600, 3.9, tw), 3.9, 600, MUTED));
+  tag.lines.forEach((line, i) => parts.push(text(tx, ty + between + tag.size * (0.76 + i * 1.3), line, tag.size, 600, MUTED)));
 
   // Tear-off slips: each a small QR code and the name, cut apart along the dashes.
   if (p.tabs) {
