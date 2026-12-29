@@ -10,11 +10,11 @@
  *     app and the Worker included. It calls POST /api/cache/invalidate.
  *
  * Every entry also has a fallback lifetime (`revalidate`), in case an invalidation is lost: five
- * minutes for the lists of listings, an hour for a listing's page, an owner, ratings and the
- * catalog. On its own that lifetime is not a limit on age: where nothing waits for the read (an
+ * minutes for the lists of listings and for a listing itself, an hour for an owner, ratings and
+ * the catalog. On its own that lifetime is not a limit on age: where nothing waits for the read (an
  * API route), Next hands back an entry past its lifetime as it is, however old, and reads again
  * in the background, so the first visitor after a quiet night would still get last night's copy.
- * The lists of listings ask for `neverStale`, which makes the lifetime a limit. Anything that
+ * The lists of listings and a listing itself ask for `neverStale`, which makes the lifetime a limit. Anything that
  * depends on the time (expiry, "verified until") is worked out after the cached read, never inside it.
  *
  * Off with the in-memory backend, in tests and scripts (no Next request), and with CACHE=off.

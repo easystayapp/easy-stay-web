@@ -54,6 +54,9 @@ const load = cache(async (param: string, option: string | null): Promise<(Resolv
     return { ...found, p: await getPropertyDetail(repos, found.id, null), place: null };
   } catch (e) {
     if (!(e instanceof DomainError) || e.code !== "not_found") throw e;
+    // The room closed between the two reads: the property itself is still there.
+    const place = found.whole && (await restingBuilding(repos, found.whole));
+    if (place) return { ...found, p: null, place };
     // A link name can outlive its listing: deleted is "not found", hidden is the owner's to see.
     return (await repos.properties.get(found.id)) ? { ...found, p: null, place: null } : null;
   }

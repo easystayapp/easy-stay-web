@@ -163,6 +163,8 @@ async function loadProperty(repos: Repositories, id: string): Promise<Property> 
 
 /** Fallback lifetime of a cached listing page, in case an invalidation is lost. */
 const DETAIL_REVALIDATE_S = 3600;
+/** The same for the listing itself (rent, status): the most a page may lag behind when an invalidation is lost. */
+const LISTING_REVALIDATE_S = 300;
 
 /** What a listing page shows of the listing, the same for every visitor except its owner. */
 interface ListingPart {
@@ -197,12 +199,21 @@ async function readOwnerPart(repos: Repositories, ownerId: string): Promise<Owne
 
 /** Both parts through the shared cache (tags `listing:{id}` and `owner:{uid}`). */
 async function cachedListingPart(repos: Repositories, id: string) {
-  return cachedRead({ key: ["listing", "v1", id], tags: [TAGS.listing(id)], revalidate: DETAIL_REVALIDATE_S }, () => readListingPart(repos, id));
+  return cachedRead({ key: ["listing", "v2", id], tags: [TAGS.listing(id)], revalidate: LISTING_REVALIDATE_S, neverStale: true }, () => readListingPart(repos, id));
 }
 async function cachedOwnerPart(repos: Repositories, ownerId: string) {
   return cachedRead({ key: ["owner", "v1", ownerId], tags: [TAGS.owner(ownerId)], revalidate: DETAIL_REVALIDATE_S }, () =>
     readOwnerPart(repos, ownerId),
   );
+}
+
+/** Why nobody but its owner may open this listing now; null when anyone may. */
+function closedReason({ property: p, safety }: ListingPart, now: Date): string | null {
+  // Rented listings stay viewable (shown as "Sold out") so saved and shared links still explain themselves.
+  // Blocked listings are never shown to anyone but their owner.
+  if (p.adminBlocked || (!isPubliclyVisible(p, now) && p.status !== "rented")) return "This property is no longer available. It may have been rented or expired.";
+  // Nor is a listing EasyStay hid, whatever its status (hiding pauses it, but the app can change that).
+  return safety?.hidden ? "This property is no longer available." : null;
 }
 
 export async function getPropertyDetail(
@@ -214,20 +225,15 @@ export async function getPropertyDetail(
   // drafts and blocks at once, and their copy is never shared.
   let part = await cachedListingPart(repos, id);
   const isOwner = !!part && auth?.uid === part.property.ownerId;
-  if (isOwner) part = await readListingPart(repos, id);
+  const now = new Date();
+  // Nobody is turned away on the word of the shared copy: it may be from before the listing was put
+  // (back) online, when search already shows it. Firestore has the last word.
+  if (isOwner || !part || closedReason(part, now)) part = await readListingPart(repos, id);
   if (!part) throw new DomainError("not_found", "This property no longer exists.");
   const { property: p, safety: rawSafety } = part;
 
-  const now = new Date();
-  // Rented listings stay viewable (shown as "Sold out") so saved and shared links still explain themselves.
-  // Blocked listings are never shown to anyone but their owner.
-  if (!isOwner && (p.adminBlocked || (!isPubliclyVisible(p, now) && p.status !== "rented"))) {
-    throw new DomainError("not_found", "This property is no longer available. It may have been rented or expired.");
-  }
-  // Nor is a listing EasyStay hid, whatever its status (hiding pauses it, but the app can change that).
-  if (!isOwner && rawSafety?.hidden) {
-    throw new DomainError("not_found", "This property is no longer available.");
-  }
+  const closed = isOwner ? null : closedReason(part, now);
+  if (closed) throw new DomainError("not_found", closed);
   const { owner, listings } = isOwner ? await readOwnerPart(repos, p.ownerId) : await cachedOwnerPart(repos, p.ownerId);
   const live = listings.filter((x) => isPubliclyVisible(x, now));
   const { sum, count } = ownerScore(live.length ? live : [p]);
