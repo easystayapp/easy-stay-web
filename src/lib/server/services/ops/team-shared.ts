@@ -6,24 +6,14 @@
 import { DomainError } from "@/lib/domain/errors";
 import type { AdminListingRow, AdminOwnerRequest, AdminPlan, AdminUserRow } from "@/types/api";
 import type { Repositories } from "../../repositories/types";
-import { getCatalog } from "../content";
 
 export type Raw = { id: string } & Record<string, unknown>;
 
 export const usersRaw = (repos: Repositories) => repos.docs<Raw>("users");
 export const propertiesRaw = (repos: Repositories) => repos.docs<Raw>("properties");
 
-/**
- * The cities a listing may be in, for `assertPropertyInput`: the catalog's active ones by label
- * (read through the shared cache), then `keep`, the city an edited listing is already in, so it
- * stays editable after its city is taken off the list. Empty when the catalog can't be read: the
- * city is then not checked. The same rule as the owner's own form (services/properties.ts).
- */
-export async function offeredCities(repos: Repositories, keep?: string | null): Promise<string[]> {
-  const catalog = await getCatalog(repos).catch(() => null);
-  const offered = catalog?.cities.map((c) => c.label) ?? [];
-  return offered.length && keep ? [...offered, keep] : offered;
-}
+/** The cities a listing may be in, for `assertPropertyInput`: one rule with the owner's own form. */
+export { offeredCities } from "../properties";
 
 /** A copy of a document without the named fields. */
 export function without<T extends object, K extends keyof T>(doc: T, ...keys: K[]): Omit<T, K> {
@@ -148,3 +138,14 @@ export const newestFirst =
   <T>(key: (x: T) => number | null) =>
   (a: T, b: T) =>
     (key(b) ?? 0) - (key(a) ?? 0);
+
+/**
+ * What must come with giving a listing the "Verified by EasyStay" tick: how the place was
+ * confirmed (a visit, a call with the owner), up to 300 characters. It is kept on the audit entry.
+ * `field` is the body's name for it, so the form can mark the right box.
+ */
+export function tickNote(raw: unknown, field = "note"): string {
+  const note = typeof raw === "string" ? raw.trim().slice(0, 300) : "";
+  if (!note) throw new DomainError("invalid_input", "Say how this place was confirmed (a visit, a call with the owner) before giving it the tick.", { [field]: "required" });
+  return note;
+}

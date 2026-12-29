@@ -6,11 +6,11 @@ import { useState } from "react";
 import { Select } from "@/components/admin/select";
 import { CardHead, EmptyState, Pill, field } from "@/components/admin/ui";
 import { useManage } from "@/components/manage/manage-context";
-import { PaidButton, TenantCell } from "@/components/manage/parts";
+import { ElectricityOwed, PaidButton, TenantCell } from "@/components/manage/parts";
 import { RemindAllButton, RentToConfirmCard } from "@/components/manage/rent-extras";
 import { RoomLink, Screen, Table, Toolbar, buildingOptions, dateIN, monthShort, ordinal, rupees, td, useWide } from "@/components/manage/ui";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { type Tenancy, WHOLE_UNIT, daysOverdue, dueFor, isActive, isPaid, monthKey, monthLabel, nextMonth, payState, previousMonth, rentDueDay, tenancyMonths, unitName, unpaidMonths } from "@/lib/manage/models";
+import { type Tenancy, WHOLE_UNIT, daysOverdue, dueFor, electricityNotCollected, isActive, isPaid, monthKey, monthLabel, nextMonth, payState, previousMonth, rentDueDate, tenancyMonths, unitName, unpaidMonths } from "@/lib/manage/models";
 import { type Dashboard, findUnit, monthRent } from "@/lib/manage/views";
 
 export default function Rent() {
@@ -64,6 +64,8 @@ function Month({ d }: { d: Dashboard }) {
   // Rent of this month that tenants who have since moved out never paid: not in "Not paid yet" (nobody to remind), but not paid either.
   const leftOwing = d.tenancies.filter((t) => !isActive(t) && (!building || t.buildingId === building) && tenancyMonths(t, now).includes(month) && !isPaid(t, month));
   const paid = m.paid.filter(matches);
+  // Paid before the month's electricity bill was added: the share is still to be collected.
+  const powerOwed = m.paid.filter((t) => electricityNotCollected(t, month) > 0);
   const count = (shown: number, all: number) => (q ? `${shown} of ${all}` : String(all));
   // Someone looked for is shown wherever they are, so the folded Paid list opens for a search.
   const paidOpen = showPaid ?? (m.pending.length === 0 || q !== "");
@@ -91,7 +93,7 @@ function Month({ d }: { d: Dashboard }) {
     const earlier = unpaidMonths(t, now).filter((x) => x < month);
     return (
       <span className="flex flex-wrap items-center gap-1.5">
-        {late > 0 ? <Pill tone="red">{late} {late === 1 ? "day" : "days"} late</Pill> : <Pill tone="amber">Due on the {ordinal(rentDueDay(t))}</Pill>}
+        {late > 0 ? <Pill tone="red">{late} {late === 1 ? "day" : "days"} late</Pill> : <Pill tone="amber">Due on the {ordinal(rentDueDate(t, month).getDate())}</Pill>}
         {reported.has(t.id) && <Pill tone="blue">Reported paid by UPI</Pill>}
         {earlier.length > 0 && <Pill tone="red">{earlier.map((x) => monthShort(x).split(" ")[0]).join(", ")} also unpaid</Pill>}
       </span>
@@ -237,6 +239,29 @@ function Month({ d }: { d: Dashboard }) {
             </ul>
         )}
       </section>
+
+      {powerOwed.length > 0 && (
+        <section className="admin-card mb-4 overflow-hidden rounded-2xl border-star/30">
+          <CardHead
+            title="Electricity added after the rent was paid"
+            icon={Clock}
+            tint="#b45309"
+            right={<span className="text-xs text-muted-2">{rupees(powerOwed.reduce((sum, t) => sum + electricityNotCollected(t, month), 0))}</span>}
+          />
+          <p className="px-5 pt-3 text-sm text-muted-2">These tenants had already paid {monthLabel(month)} when the meter reading was saved, so their share isn’t in what they paid. Collect it, then mark it here.</p>
+          <ul className="divide-y divide-ink/[0.07] text-sm">
+            {powerOwed.map((t) => (
+              <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
+                <span className="min-w-0">
+                  <Link href={`/manage/tenants/${t.id}`} className="font-bold text-ink hover:text-brand-dark">{t.name || "No name"}</Link>
+                  <span className="block truncate text-xs text-muted-2">{whereLine(t)}</span>
+                </span>
+                <ElectricityOwed t={t} month={month} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {m.paid.length > 0 && (
         <section className="admin-card overflow-hidden rounded-2xl">

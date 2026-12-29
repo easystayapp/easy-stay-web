@@ -25,7 +25,7 @@ import { randomUUID } from "node:crypto";
 import { PATHS, getPrivateStorage, type Repositories } from "../../repositories";
 import { assertActive, audit, notify, patchMeta, requireAdmin, requireVerifiedEmail } from "./guard";
 import { cacheEnabled, cachedRead, TAGS } from "../../cache";
-import { docId, without } from "./team-shared";
+import { docId, tickNote, without } from "./team-shared";
 
 const MAX_DOC_BYTES = 10 * 1024 * 1024;
 const DOC_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
@@ -312,11 +312,10 @@ export async function setVerified(repos: Repositories, auth: AuthUser, propertyI
   const verified = body.verified === true;
   const now = Date.now();
   const before = (await safetyStore(repos).get(propertyId))?.verified === true;
+  // Given only with a note of how the place was confirmed; taking it off needs none.
+  const note = verified && !before ? tickNote(body.note) : typeof body.note === "string" ? body.note.trim().slice(0, 300) || null : null;
   await safetyStore(repos).merge(propertyId, { ...base(propertyId, now), verified, verifiedAt: verified ? now : null });
-  await audit(repos, {
-    actorId: auth.uid, action: "listing.verified", targetType: "property", targetId: propertyId,
-    before, after: verified, note: typeof body.note === "string" ? body.note.slice(0, 300) : null,
-  });
+  await audit(repos, { actorId: auth.uid, action: "listing.verified", targetType: "property", targetId: propertyId, before, after: verified, note });
   return { ok: true };
 }
 

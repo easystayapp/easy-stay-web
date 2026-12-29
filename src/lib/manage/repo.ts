@@ -108,6 +108,7 @@ import {
   bedKeys,
   cleanFloors,
   dueFor,
+  electricityNotCollected,
   isEmpty,
   isFull,
   TENANT_LIMIT_MESSAGE,
@@ -886,6 +887,28 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
     );
   }
 
+  /**
+   * The electricity share of a month that was already marked paid when the share was added
+   * (the usual order: rent at the start of the month, the meter at its end). Records that the
+   * share has been collected too: the payment becomes the full amount due and the rent history
+   * gets a line. When the month was paid, and by whom, stay as they were, so a tenant who paid on
+   * time doesn't turn into one who paid late.
+   */
+  async function collectElectricity(t: Tenancy, month: string): Promise<void> {
+    const who = me();
+    if (electricityNotCollected(t, month) <= 0) return;
+    const at = now();
+    const amount = dueFor(t, month);
+    await sent(
+      updateDoc(ref("tenancies", t.id), {
+        [`payments.${month}`]: amount,
+        rentLog: arrayUnion(rentChangeToFirestore({ month, paid: true, amount, by: who, at })),
+        ...by(),
+      }),
+      RENT_WRITE,
+    );
+  }
+
   // ───────────── Move-out notice ─────────────
 
   const setNotice = (tenancyId: string, notice: MoveOutNotice | null) =>
@@ -1215,6 +1238,7 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
     vacate: (t: Tenancy, opts: { toLet: boolean; reason?: EndReason | null }) => run(t.unitId, vacate(t, opts.toLet, opts.reason)),
     freeMissingSpace: (unitId: string, bedKey: string, tenancyId: string) => run(unitId, freeMissingSpace(bedKey, tenancyId)),
     setPaid,
+    collectElectricity,
     /** The owner records (or changes) the day `t` moves out; it counts as confirmed. */
     recordNotice: (t: Tenancy, day: Date) => {
       const notice = recordedNotice(t, day, now());

@@ -66,7 +66,7 @@ test("an owner needs a name and an Indian mobile number, and a number is added o
 
 test("a property added for an owner is live at once, with the owner's number as its contact", async () => {
   const o = await owner();
-  const d = await createFieldListing(repos, admin, { ownerId: o.id, input: await input(o.id), verified: true });
+  const d = await createFieldListing(repos, admin, { ownerId: o.id, input: await input(o.id), verified: true, verifiedNote: "Visited" });
   expect(d.listing).toMatchObject({ title: "Sri Sai PG", status: "active", verified: true, handedOver: false, fieldOwnerId: o.id, daysLeft: 15 });
   const p = (await repos.properties.get(d.listing.id))!;
   expect(p).toMatchObject({ ownerId: o.id, status: "active", contact: { phone: "+919876543210", whatsapp: null, method: "both" } });
@@ -153,7 +153,7 @@ async function account(uid: string, raw: Record<string, unknown>, isOwner = fals
 
 test("giving access moves the listings to the owner's account and makes it an owner", async () => {
   const o = await owner();
-  const a = await createFieldListing(repos, admin, { ownerId: o.id, input: await input(o.id), verified: true });
+  const a = await createFieldListing(repos, admin, { ownerId: o.id, input: await input(o.id), verified: true, verifiedNote: "Visited" });
   const b = await createFieldListing(repos, admin, { ownerId: o.id, input: await input(o.id, { title: "Sri Sai PG Annexe" }) });
   await account("u9", { name: "Ramesh", email: "ramesh@example.com" });
 
@@ -211,7 +211,7 @@ const tokenOf = (url: string) => url.split("/claim/")[1];
 test("an owner takes over their listings with a claim link and their mobile number", async () => {
   const o = await owner({ address: "Plot 12, Road 3, Madhapur" });
   await expect(createClaimLink(repos, admin, o.id)).rejects.toThrow("Add a property");
-  const a = await createFieldListing(repos, admin, { ownerId: o.id, input: await input(o.id), verified: true });
+  const a = await createFieldListing(repos, admin, { ownerId: o.id, input: await input(o.id), verified: true, verifiedNote: "Visited" });
   await expect(createClaimLink(repos, stranger, o.id)).rejects.toThrow("Admin access required.");
 
   const link = await createClaimLink(repos, admin, o.id);
@@ -324,4 +324,26 @@ test("a listing the team adds is in a city EasyStay offers; one already elsewher
   await updateFieldListing(repos, admin, d.listing.id, { input: await input(o.id, { city: "Pune", title: "Renamed PG" }) });
   expect((await repos.properties.get(d.listing.id))!).toMatchObject({ title: "Renamed PG", location: { city: "Pune" } });
   await expect(updateFieldListing(repos, admin, d.listing.id, { input: await input(o.id, { city: "Atlantis" }) })).rejects.toMatchObject({ details: { city: expect.any(String) } });
+});
+
+test("a listing the team adds or edits gets the Verified tick only with a note of how it was confirmed", async () => {
+  const o = await owner();
+  const log = async (action: string) => (await repos.docs<Raw>("auditLog").query({ limit: 100 })).filter((a) => a.action === action);
+  await expect(createFieldListing(repos, admin, { ownerId: o.id, input: await input(o.id), verified: true })).rejects.toMatchObject({ code: "invalid_input", details: { verifiedNote: "required" } });
+  expect((await fieldOwnerDetail(repos, admin, o.id)).listings).toHaveLength(0);
+
+  const made = await createFieldListing(repos, admin, { ownerId: o.id, input: await input(o.id), verified: true, verifiedNote: "Visited 20 Dec" });
+  expect(made.listing.verified).toBe(true);
+  expect(await log("field_listing.create")).toMatchObject([{ after: { verified: true }, note: "Visited 20 Dec" }]);
+
+  // Saved again with the tick already on: nothing more to say. Taken off: no note either.
+  await updateFieldListing(repos, admin, made.listing.id, { input: await input(o.id), verified: true });
+  const off = await updateFieldListing(repos, admin, made.listing.id, { input: await input(o.id), verified: false });
+  expect(off.listing.verified).toBe(false);
+  // Turned on again from the form: the note is asked for, and nothing is saved without it.
+  await expect(updateFieldListing(repos, admin, made.listing.id, { input: await input(o.id, { title: "Changed" }), verified: true })).rejects.toMatchObject({ code: "invalid_input", details: { verifiedNote: "required" } });
+  expect((await repos.properties.get(made.listing.id))!.title).toBe("Sri Sai PG");
+  const on = await updateFieldListing(repos, admin, made.listing.id, { input: await input(o.id), verified: true, verifiedNote: "Owner confirmed on a call" });
+  expect(on.listing.verified).toBe(true);
+  expect((await log("field_listing.update")).at(-1)).toMatchObject({ before: { verified: false }, after: { verified: true }, note: "Owner confirmed on a call" });
 });

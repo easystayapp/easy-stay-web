@@ -104,7 +104,7 @@ function Featured({ d }: { d: AdminListingEdit }) {
   const [until, setUntil] = useState(d.featuredUntil);
   const act = useAction();
   const set = (days: number) =>
-    act.run(async () => setUntil((await adminFetch<{ featuredUntil: number | null }>(api(d.editable.id, "feature"), { method: "POST", body: { days } })).featuredUntil), days ? `Featured for ${days} days.` : "No longer featured.");
+    act.run(async () => setUntil((await adminFetch<{ featuredUntil: number | null }>(api(d.editable.id, "feature"), { method: "POST", body: { days } })).featuredUntil), days ? `Featured for ${days} days.` : "The team’s featuring has ended. Time the owner bought, if any, still runs.");
   return (
     <Panel icon={Sparkles} title="Featured" right={until ? <Pill tone="amber">Until {dateIN(until)}</Pill> : <Pill>Not featured</Pill>}>
       <p className="mb-3 max-w-[70ch] text-sm text-muted-2">

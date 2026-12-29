@@ -51,7 +51,8 @@ async function load(repos: Repositories, id: string): Promise<Property> {
 async function loadChangeable(repos: Repositories, id: string): Promise<Property> {
   const p = await load(repos, id);
   const lock = lockOf(p);
-  if (lock) throw new DomainError("conflict", lock);
+  // `reason` is for the console: it says which screen the listing is changed on instead.
+  if (lock) throw new DomainError("conflict", lock, { reason: lock === TEAM ? "team_added" : "room_of_property" });
   return p;
 }
 

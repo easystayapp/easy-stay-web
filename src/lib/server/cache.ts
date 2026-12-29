@@ -16,9 +16,34 @@
  */
 import { revalidateTag, unstable_cache } from "next/cache";
 
+/**
+ * A city's name as a cache tag can carry it: lower case, anything but a-z and 0-9 as "-". Worked
+ * out from the name alone, so the Cloud Function gets the same from a listing's stored `city`
+ * (functions/src/tags.ts has the same function; the tests compare them). Empty for a name with
+ * no such character in it.
+ */
+export function cityTagSlug(city: unknown): string {
+  if (typeof city !== "string") return "";
+  return city.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
+}
+
 export const TAGS = {
-  /** The live listings behind home, search, featured, suggestions, top owners and landing pages. */
+  /**
+   * Every cached list of live listings, of one city or of all: expiring it empties them all. For
+   * what changes every list (a city renamed) and for a Cloud Function older than the city tags.
+   */
   listings: "listings",
+  /** The lists read for every city at once: expired with any listing that is, or was, live. */
+  listingsAnywhere: "listings:any",
+  /**
+   * The lists of one city (home, search, featured, suggestions, top owners, its landing pages),
+   * by the city as a listing stores it or as the site shows it: a list carries the tag of each
+   * spelling. A name no tag can carry gets `listings`, which is wider but never wrong.
+   */
+  listingsIn: (city: unknown) => {
+    const slug = cityTagSlug(city);
+    return slug ? `listings:city:${slug}` : "listings";
+  },
   /** One listing's page: the listing, its safety facts. */
   listing: (id: string) => `listing:${id}`,
   /** An owner as shown on their listings: name, join date, their other listings. */
@@ -32,7 +57,7 @@ export const TAGS = {
 } as const;
 
 /** Every tag the invalidation endpoint accepts. Ids are Firestore ids (no "/"). */
-export const TAG_PATTERN = /^(?:listings|catalog|safety|(?:listing|owner|ratings):[A-Za-z0-9_-]{1,128})$/;
+export const TAG_PATTERN = /^(?:listings|listings:any|listings:city:[a-z0-9-]{1,64}|catalog|safety|(?:listing|owner|ratings):[A-Za-z0-9_-]{1,128})$/;
 
 export const isCacheTag = (t: unknown): t is string => typeof t === "string" && TAG_PATTERN.test(t);
 

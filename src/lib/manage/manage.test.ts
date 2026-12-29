@@ -15,6 +15,12 @@ import {
   bed,
   bedKeys,
   cleanFloors,
+  daysOverdue,
+  electricityNotCollected,
+  owedForStay,
+  payState,
+  rentDueDate,
+  unpaidOfStay,
   moveOutDay,
   nextMidnight,
   rentDueDay,
@@ -285,6 +291,57 @@ describe("rent", () => {
     // December isn't late before its due day.
     expect(rentOverdue(stay({ payments: { "202610": 8000, "202611": 8000 }, dueDay: 20 }), NOW)).toBe(false);
     expect(attention(joinDashboard([building()], [u], [stay({ notice: { ...leaving, date: new Date(2026, 11, 9).getTime() } })], [], NOW), NOW)).toMatchObject({ moveOutsPassed: 1, leavingSoon: 0 });
+  });
+});
+
+describe("when a month's rent is due, and what a stay still owes", () => {
+  const at = (y: number, m: number, d: number, h = 10) => new Date(y, m, d, h).getTime();
+  const stay = (over: Record<string, unknown>) =>
+    tenancyFromFirestore("t1", { ownerId: "o1", buildingId: "b1", unitId: "u1", bed: "A", rent: 7000, joinedAt: at(2026, 11, 20), createdAt: at(2026, 11, 20), ...over });
+
+  test("nobody is late for the month they moved in before the day they moved in", () => {
+    // Joined on the 20th with rent due on the 5th: December was never due on 5 December.
+    const t = stay({ dueDay: 5 });
+    expect(rentDueDate(t, "202612").getDate()).toBe(20);
+    expect(daysOverdue(t, "202612", at(2026, 11, 20))).toBe(0);
+    expect(daysOverdue(t, "202612", at(2026, 11, 23))).toBe(3);
+    expect(payState({ ...t, payments: { "202612": 7000 }, paidOn: { "202612": at(2026, 11, 20, 18) } }, "202612")).toBe("onTime");
+    // From the next month on, the 5th it is.
+    expect(rentDueDate(t, "202701").getDate()).toBe(5);
+    expect(daysOverdue(t, "202701", at(2027, 0, 7))).toBe(2);
+  });
+  test("joining on the 31st (due day 28) isn't three days late on arrival, and paying that day is on time", () => {
+    const t = stay({ joinedAt: at(2026, 11, 31), createdAt: at(2026, 11, 31) });
+    expect(rentDueDay(t)).toBe(28);
+    expect(daysOverdue(t, "202612", at(2026, 11, 31))).toBe(0);
+    expect(payState({ ...t, payments: { "202612": 7000 }, paidOn: { "202612": at(2026, 11, 31, 21) } }, "202612")).toBe("onTime");
+    expect(payState({ ...t, payments: { "202612": 7000 }, paidOn: { "202612": at(2027, 0, 2) } }, "202612")).toBe("late");
+  });
+  test("a due day after the move-in day is unchanged", () => {
+    const t = stay({ joinedAt: at(2026, 11, 3), createdAt: at(2026, 11, 3), dueDay: 10 });
+    expect(rentDueDate(t, "202612").getDate()).toBe(10);
+    expect(daysOverdue(t, "202612", at(2026, 11, 9))).toBe(-1);
+  });
+
+  test("the months a stay didn't pay are known after move-out too", () => {
+    const t = stay({ joinedAt: at(2026, 9, 5), createdAt: at(2026, 9, 5), payments: { "202610": 7000 }, leftAt: at(2026, 11, 8) });
+    expect(unpaidMonths(t, NOW)).toEqual([]); // not chased once they have left (as the app does)
+    expect(unpaidOfStay(t, NOW)).toEqual(["202612", "202611"]);
+    expect(owedForStay(t, NOW)).toBe(14000);
+    // A stay still running: the same months as unpaidMonths.
+    const here = { ...t, leftAt: null };
+    expect(unpaidOfStay(here, NOW)).toEqual(unpaidMonths(here, NOW));
+  });
+
+  test("an electricity share added after the month was marked paid shows as not collected", () => {
+    const paid = stay({ joinedAt: at(2026, 9, 5), createdAt: at(2026, 9, 5), payments: { "202611": 7000 }, electricity: { "202611": 500 } });
+    expect(electricityNotCollected(paid, "202611")).toBe(500);
+    // Paid with the share, not paid at all, or no share: nothing to collect separately.
+    expect(electricityNotCollected({ ...paid, payments: { "202611": 7500 } }, "202611")).toBe(0);
+    expect(electricityNotCollected({ ...paid, payments: {} }, "202611")).toBe(0);
+    expect(electricityNotCollected({ ...paid, electricity: {} }, "202611")).toBe(0);
+    // A gap bigger than the share is a rent change since the payment, not an unpaid share.
+    expect(electricityNotCollected({ ...paid, rent: 9000 }, "202611")).toBe(0);
   });
 });
 

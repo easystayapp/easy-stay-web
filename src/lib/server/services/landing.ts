@@ -2,7 +2,7 @@
  * Server data for SEO landing pages: /pg/[city] and /pg/[city]/[area].
  * Built from live listings, so pages only exist where there is real inventory.
  */
-import type { City } from "@/lib/domain/content";
+import { citySpellings, type City } from "@/lib/domain/content";
 import { areaName, inArea, landingStats, slugify, type LandingStats } from "@/lib/domain/landing";
 import { isPubliclyVisible } from "@/lib/domain/listing";
 import { collapseRooms } from "@/lib/domain/rooms";
@@ -31,7 +31,8 @@ export interface Landing {
 
 async function liveIn(repos: Repositories, city: City): Promise<Property[]> {
   const now = new Date();
-  const all = await repos.properties.findCandidates(emptyFilters(city.label), 1000);
+  // This city's newest 1,000, read by its spellings: other cities' newer listings don't count.
+  const all = await repos.properties.findCandidates(emptyFilters(city.label), 1000, citySpellings(city.label, [city]));
   return all.filter((p) => isPubliclyVisible(p, now) && inCity(p, city.label));
 }
 

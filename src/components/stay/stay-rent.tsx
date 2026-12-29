@@ -10,7 +10,7 @@ import { ErrorNote } from "@/components/ui/primitives";
 import { useToast } from "@/hooks/use-toast";
 import { formatRupees } from "@/lib/domain/format";
 import { deducted, depositHeld } from "@/lib/manage/extras";
-import { daysOverdue, dueFor, isPaid, monthLabel, rentDueDay, tenancyMonths } from "@/lib/manage/models";
+import { daysOverdue, dueFor, isPaid, monthLabel, rentDueDate, rentDueDay, tenancyMonths } from "@/lib/manage/models";
 import { type MeterReading, meterCost, meterUnits } from "@/lib/manage/premium";
 import { everUndone, historyLabel, rentChangeLine, rentChangesOf } from "@/lib/manage/rent-history";
 import type { StayRepo } from "@/lib/stay/repo";
@@ -84,7 +84,7 @@ function PayBox({ stay, repo, month, now }: { stay: MyStay; repo: StayRepo; mont
       ) : (
         late > 0 && (
           <p className="text-xs font-semibold text-brand-dark">
-            {late === 1 ? "Due since yesterday." : `Overdue by ${late} days.`} It was due on the {ordinal(rentDueDay(t))}.
+            {late === 1 ? "Due since yesterday." : `Overdue by ${late} days.`} It was due on the {ordinal(rentDueDate(t, month).getDate())}.
           </p>
         )
       )}

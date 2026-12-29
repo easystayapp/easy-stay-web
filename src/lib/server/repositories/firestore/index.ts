@@ -12,7 +12,8 @@ import { adminDb } from "../../firebase-admin";
 import type { NewProperty, PropertyPatch, Repositories, UserPatch } from "../types";
 import { firestoreBatch, firestoreDocStore } from "../docstore";
 import { ttlCache } from "../ttl-cache";
-import { cacheEnabled, cachedRead, TAGS } from "../../cache";
+import { cacheEnabled, cachedRead } from "../../cache";
+import { candidatesEntry, readCandidates } from "./candidates";
 import { createFirestoreContent } from "./content";
 import { withIndexFallback } from "./index-fallback";
 import {
@@ -49,10 +50,14 @@ export { COLLECTIONS } from "./schema";
  */
 export const CANDIDATES_TTL_MS = 30_000;
 
-/** Lists up to this long go through the shared cache (tag `listings`); longer ones are read here. */
+/** Lists up to this long go through the shared cache (see ./candidates.ts for its tags); longer ones are read here. */
 export const SHARED_CANDIDATES_MAX = 1000;
-/** Fallback lifetime of the shared list, in case an invalidation is lost (each refresh reads it all). */
-const CANDIDATES_REVALIDATE_S = 3600;
+/**
+ * How long a shared list lives when the notice that a listing changed never arrives: a paused or
+ * blocked listing is off every list within five minutes whatever was lost. Each refresh reads the
+ * whole list again (up to its limit, per city), and only a list someone asks for is refreshed.
+ */
+export const CANDIDATES_REVALIDATE_S = 300;
 /** After a list was too big to share, how long to keep it per instance before trying again. */
 const TOO_BIG_RETRY_MS = 10 * 60_000;
 
@@ -116,7 +121,7 @@ export function createFirestoreRepositories(): Repositories {
   }
 
   const candidates = ttlCache<Property[]>(CANDIDATES_TTL_MS);
-  const tooBigUntil = new Map<number, number>();
+  const tooBigUntil = new Map<string, number>();
 
   const draftDoc = (p: Omit<Property, "id">, idx: CityIndex) => ({ ...propertyOut(p, idx), contact: contactOut(p) });
 
@@ -313,29 +318,27 @@ export function createFirestoreRepositories(): Repositories {
         await batch.commit();
         return [...live.docs, ...unpublished.docs].map((d) => d.id);
       },
-      async findCandidates(_f: SearchFilters, limit) {
-        // City and text are matched in memory: Android stores display names
-        // ("Mumbai Metropolitan Region (MMR)") and no search tokens. So the query depends on
-        // `limit` alone, and home, featured, top owners, search, suggestions and the landing
-        // pages all share one read of it, kept in the shared cache until a listing changes.
+      async findCandidates(_f: SearchFilters, limit, citySpellings = []) {
+        // Read by city (the stored `city` is one of the spellings) and by nothing else: text is
+        // matched in memory, as Android stores no search tokens. So the query depends on the city
+        // and `limit` alone, and home, featured, top owners, search and suggestions of one city
+        // share one read of it, kept in the shared cache until a listing of that city changes.
         // These documents carry no contact numbers (those are in `private/contact`, which this
-        // never loads). Visibility (expiry) is checked by each caller after this read.
-        const read = async () => {
-          const snap = await props.where("status", "==", STATUS.out("active")).orderBy("publishedAt", "desc").limit(limit).get();
-          return fromSnaps(snap.docs);
-        };
-        const shared = cacheEnabled() && limit <= SHARED_CANDIDATES_MAX && (tooBigUntil.get(limit) ?? 0) < Date.now();
+        // never loads). Visibility (expiry) and the city are checked by each caller after this read.
+        const entry = candidatesEntry(limit, citySpellings);
+        const read = async () => fromSnaps((await readCandidates(props, limit, citySpellings)).docs);
+        const shared = cacheEnabled() && limit <= SHARED_CANDIDATES_MAX && (tooBigUntil.get(entry.id) ?? 0) < Date.now();
         const list = shared
           ? await cachedRead(
               {
-                key: ["candidates", "v1", String(limit)],
-                tags: [TAGS.listings],
+                key: entry.key,
+                tags: entry.tags,
                 revalidate: CANDIDATES_REVALIDATE_S,
-                onTooBig: () => tooBigUntil.set(limit, Date.now() + TOO_BIG_RETRY_MS),
+                onTooBig: () => tooBigUntil.set(entry.id, Date.now() + TOO_BIG_RETRY_MS),
               },
               read,
             )
-          : await candidates.get(String(limit), read);
+          : await candidates.get(entry.id, read);
         return [...list]; // each caller sorts and slices a list of its own
       },
       async refreshRatingSummary(id) {

@@ -244,3 +244,34 @@ test("a bed isn't freed as 'record gone' while the tenant's record is there with
   await expect(assertTenantGone(repos, "left")).resolves.toBeUndefined();
   await expect(assertTenantGone(repos, "never-was")).resolves.toBeUndefined();
 });
+
+test("a tenant's rent day can be set, kept, and cleared back to the day they joined", async () => {
+  let d = await addOwnerRooms(repos, boss, "b1", { floor: 1, first: "101", count: 1, type: "PG_HOSTEL", size: "SHARING_2", rent: 7000 });
+  const room = rooms(d)[0].id;
+  d = await addOwnerTenant(repos, boss, room, { bed: "A", name: "Arjun", phone: "9123456789", dueDay: 5 });
+  const id = rooms(d)[0].beds[0].tenancyId!;
+  await repos.docs<Raw>("tenancies").merge(id, { payments: { "202612": 7000 } });
+
+  // Left out of an edit, the day stays.
+  await updateOwnerTenant(repos, boss, id, { rent: 7100 });
+  expect((await doc("tenancies", id))!.dueDay).toBe(5);
+
+  // null takes the field off the record, as the app stores "the day they joined"; nothing else goes.
+  d = await updateOwnerTenant(repos, boss, id, { dueDay: null });
+  const stored = (await doc("tenancies", id))!;
+  expect("dueDay" in stored).toBe(false);
+  expect(stored).toMatchObject({ name: "Arjun", rent: 7100, unitId: room, bed: "A", payments: { "202612": 7000 }, updatedBy: "o1" });
+  expect(rooms(d)[0].beds[0].tenant!.dueDay).toBeNull();
+  const edits = (await repos.docs<Raw>("auditLog").query({ limit: 100 })).filter((a) => a.action === "owner_tenant.edit");
+  expect(edits).toContainEqual(expect.objectContaining({ before: expect.objectContaining({ dueDay: 5 }), after: expect.objectContaining({ dueDay: null }) }));
+
+  await updateOwnerTenant(repos, boss, id, { dueDay: 12 });
+  expect((await doc("tenancies", id))!.dueDay).toBe(12);
+});
+
+test("a property the team added is refused with a reason the console can read", async () => {
+  await repos.docs<Raw>("buildings").set("bf", { ownerId: "fo_abc", name: "Team PG", kind: "PG", city: "Hyderabad", locality: "Madhapur", createdAt: 1 });
+  const refusal = { code: "conflict", message: "The team added this property. Change it under Properties › Add properties.", details: { reason: "team_added" } };
+  await expect(getOwnerBuilding(repos, boss, "bf")).rejects.toMatchObject(refusal);
+  await expect(updateOwnerBuilding(repos, boss, "bf", { name: "X" })).rejects.toMatchObject(refusal);
+});

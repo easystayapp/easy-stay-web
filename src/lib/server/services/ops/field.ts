@@ -31,7 +31,7 @@ import { checkFile, deleteMedia, ownerPrefix, verifyPhotos } from "../media";
 import { accountByEmail } from "./admin-team";
 import { audit, auditOp, freshMeta, requireAdmin } from "./guard";
 import { fieldBuildingRows, transferFieldBuildings } from "./field-buildings";
-import { isDocId, offeredCities, text, usersRaw, withoutId } from "./team-shared";
+import { isDocId, offeredCities, text, tickNote, usersRaw, withoutId } from "./team-shared";
 
 /** `fieldOwners/{id}` as stored. Times are epoch ms. */
 export interface FieldOwner {
@@ -319,11 +319,16 @@ export async function getFieldListing(repos: Repositories, auth: AuthUser, id: s
   return { listing: listingRow(p, o, verified.has(id), now), owner: ownerRow(o, mine.get(o.id) ?? [], now), editable: editable(p, o, now) };
 }
 
-/** Adds a listing for an owner and publishes it at once. Body: { ownerId, input, verified? }. */
+/**
+ * Adds a listing for an owner and publishes it at once. Body: { ownerId, input, verified?,
+ * verifiedNote? }: the tick is given only with the note of how the place was confirmed.
+ */
 export async function createFieldListing(repos: Repositories, auth: AuthUser, body: Record<string, unknown>): Promise<FieldListingDetail> {
   await requireAdmin(repos, auth);
   const o = await loadOpenOwner(repos, text(body.ownerId, 64));
   const input = assertPropertyInput(body.input, "publish", { cities: await offeredCities(repos) });
+  const verified = body.verified === true;
+  const verifiedNote = verified ? tickNote(body.verifiedNote, "verifiedNote") : null;
   input.photos = await verifyPhotos(o.id, input.photos);
   const now = new Date();
   const created = await repos.properties.create({
@@ -347,9 +352,8 @@ export async function createFieldListing(repos: Repositories, auth: AuthUser, bo
   await store(repos).update(o.id, (cur) =>
     cur ? { next: { ...withoutFieldId(cur), listingIds: [...new Set([...(cur.listingIds ?? []), p.id])], updatedAt: now.getTime() }, result: null } : { result: null },
   );
-  const verified = body.verified === true;
   if (verified) await setVerifiedFlag(repos, p.id, true, now.getTime());
-  await audit(repos, { actorId: auth.uid, action: "field_listing.create", targetType: "property", targetId: p.id, before: null, after: { fieldOwnerId: o.id, title: p.title, verified } });
+  await audit(repos, { actorId: auth.uid, action: "field_listing.create", targetType: "property", targetId: p.id, before: null, after: { fieldOwnerId: o.id, title: p.title, verified }, note: verifiedNote });
   await sendListingEvent(repos, auth, p);
   const next = { ...o, listingIds: [...o.listingIds, p.id] };
   const mine = (await listingsOf(repos, [next])).get(o.id) ?? [];
@@ -362,11 +366,14 @@ function withoutFieldId(o: FieldOwner): Omit<FieldOwner, "id"> {
   return rest as Omit<FieldOwner, "id">;
 }
 
-/** Body: { input, verified? }. */
+/** Body: { input, verified?, verifiedNote? }. Turning the tick on needs the note; saving with it already on doesn't. */
 export async function updateFieldListing(repos: Repositories, auth: AuthUser, id: string, body: Record<string, unknown>): Promise<FieldListingDetail> {
   await requireAdmin(repos, auth);
   const { p, o } = await loadOpenListing(repos, id);
   const input = assertPropertyInput(body.input, "publish", { cities: await offeredCities(repos, p.location.city) });
+  const was = (await verifiedIds(repos, [id])).has(id);
+  const verified = typeof body.verified === "boolean" ? body.verified : was;
+  const verifiedNote = verified && !was ? tickNote(body.verifiedNote, "verifiedNote") : null;
   input.photos = await verifyPhotos(o.id, input.photos, p.photos);
   const fields = listingFields(input, o);
   const now = new Date();
@@ -374,7 +381,7 @@ export async function updateFieldListing(repos: Repositories, auth: AuthUser, id
   const kept = new Set(input.photos.map((x) => x.path));
   await deleteMedia(p.photos.map((x) => x.path).filter((path) => !kept.has(path)));
   if (typeof body.verified === "boolean") await setVerifiedFlag(repos, id, body.verified, now.getTime());
-  await audit(repos, { actorId: auth.uid, action: "field_listing.update", targetType: "property", targetId: id, before: { title: p.title, rent: p.rent }, after: { title: fields.title, rent: fields.rent } });
+  await audit(repos, { actorId: auth.uid, action: "field_listing.update", targetType: "property", targetId: id, before: { title: p.title, rent: p.rent, verified: was }, after: { title: fields.title, rent: fields.rent, verified }, note: verifiedNote });
   await sendListingEvent(repos, auth, { ...p, ...fields });
   return getFieldListing(repos, auth, id);
 }

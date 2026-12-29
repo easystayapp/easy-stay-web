@@ -21,18 +21,10 @@ export async function getMeta(repos: Repositories, uid: string): Promise<UserMet
 }
 
 /**
- * What only this server remembers about a block: users.role "blocked" sits on a document its
- * owner can delete and write again, so the block is also kept here, where no client can reach.
- * `ownerBlocked` is set whenever the team sets that role (an owner blocked, or someone stopped
- * from asking) and cleared when the team undoes it.
- */
-export type BlockMemory = { ownerBlocked?: boolean };
-
-/**
  * The meta as stored right now, past the cache: for a decision that gives someone access, where
  * a flag another server instance wrote seconds ago must count.
  */
-export async function freshMeta(repos: Repositories, uid: string): Promise<UserMeta & BlockMemory> {
+export async function freshMeta(repos: Repositories, uid: string): Promise<UserMeta> {
   cache.delete(uid);
   return getMeta(repos, uid);
 }
@@ -95,9 +87,34 @@ export function auditOp(e: AuditInput, id = `${Date.now()}_${randomUUID().slice(
   return { op: "set", path: PATHS.audit, id, data: { ...e, note: e.note ?? null, at: Date.now() } };
 }
 
-export async function audit(repos: Repositories, e: AuditInput) {
+/**
+ * Records a change that has already been made. It never throws: an error here would tell the
+ * admin that a change failed when it didn't, and they would make it a second time. A failed
+ * write is tried once more; an entry that still can't be saved goes to the function logs whole,
+ * as one `[audit-lost] {json}` line, so it can be put back by hand.
+ */
+export async function audit(repos: Repositories, e: AuditInput): Promise<void> {
   const id = `${Date.now()}_${randomUUID().slice(0, 8)}`;
-  await repos.docs<AuditEntry>(PATHS.audit).set(id, { ...e, note: e.note ?? null, at: Date.now() });
+  const entry = { ...e, note: e.note ?? null, at: Date.now() };
+  const write = () => repos.docs<AuditEntry>(PATHS.audit).set(id, entry);
+  try {
+    await write();
+  } catch {
+    try {
+      await write();
+    } catch (err) {
+      console.error(`[audit-lost] ${lostLine({ id, ...entry, error: err instanceof Error ? err.message : String(err) })}`);
+    }
+  }
+}
+
+/** The entry as JSON; values JSON can't hold (a circular `before`, a BigInt) become their text. */
+function lostLine(entry: Record<string, unknown>): string {
+  try {
+    return JSON.stringify(entry);
+  } catch {
+    return JSON.stringify(Object.fromEntries(Object.entries(entry).map(([k, v]) => [k, typeof v === "object" && v !== null ? String(v) : typeof v === "bigint" ? String(v) : v])));
+  }
 }
 
 /** Stores an in-app notification and sends a push (best effort, never throws). */

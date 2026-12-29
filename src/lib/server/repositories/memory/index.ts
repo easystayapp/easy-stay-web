@@ -166,11 +166,12 @@ export function createMemoryRepositories(): Repositories {
         for (const p of moved) p.ownerId = toOwnerId;
         return moved.map((p) => p.id);
       },
-      async findCandidates(_f, limit) {
-        // As the Firestore adapter: every live listing, whatever the filters. Services filter
-        // (city included), so a service that forgets to fails its tests here too.
+      async findCandidates(_f, limit, citySpellings = []) {
+        // As the Firestore adapter: the live listings whose city is exactly one of the spellings
+        // (every city's when none are given), whatever the filters. Services filter (city
+        // included), so a service that forgets to fails its tests here too.
         return [...s.properties.values()]
-          .filter((p) => p.status === "active")
+          .filter((p) => p.status === "active" && (!citySpellings.length || citySpellings.includes(p.location.city)))
           .sort((a, b) => (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0))
           .slice(0, limit)
           .map(clone);

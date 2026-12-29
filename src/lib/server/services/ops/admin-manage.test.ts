@@ -223,3 +223,12 @@ test("an edit by the team keeps a listing in a city EasyStay offers, or in the o
   await updateAdminListing(repos, admin, "p1", { input: { ...toInput(p), city: "hyderabad" } });
   expect((await repos.properties.get("p1"))!.location.city).toBe("Hyderabad");
 });
+
+test("a locked listing's refusal says which kind of lock it is", async () => {
+  seed({
+    users: [makeUser("o1", true)],
+    properties: [makeProperty({ id: "pt", ownerId: "fo_abc" }), makeProperty({ id: "pr", ownerId: "o1", unitId: "u1" })],
+  });
+  await expect(updateAdminListing(repos, admin, "pt", { input: {} })).rejects.toMatchObject({ code: "conflict", message: expect.stringContaining("The team added this listing."), details: { reason: "team_added" } });
+  await expect(updateAdminListing(repos, admin, "pr", { input: {} })).rejects.toMatchObject({ code: "conflict", message: expect.stringContaining("room of a property"), details: { reason: "room_of_property" } });
+});

@@ -44,7 +44,7 @@ import { deleteMedia, verifyPhotos } from "../media";
 import { ensureSlug } from "../slugs";
 import { type FieldOwner, fieldOwnerStore, listingFields, listingRow, listingsOf, loadOpenOwner, loadOwner, ownerRow, setVerifiedFlag, verifiedIds } from "./field";
 import { audit, requireAdmin } from "./guard";
-import { chunked, offeredCities, text } from "./team-shared";
+import { chunked, offeredCities, text, tickNote } from "./team-shared";
 
 type Raw = { id: string } & Record<string, unknown>;
 const buildings = (repos: Repositories) => repos.docs<Raw>("buildings");
@@ -418,9 +418,11 @@ async function saveFloors(repos: Repositories, b: Building) {
 }
 
 /**
- * Adds rooms to a floor. Body: { floor, first, count, type, sharing, rent, deposit?, freeBeds?, verified? }:
- * `count` rooms numbered on from `first` ("101", 6 → 101…106), all the same size and rent, each
- * with `freeBeds` beds free (all of them when left out). Rooms with a free bed go online.
+ * Adds rooms to a floor. Body: { floor, first, count, type, sharing, rent, deposit?, freeBeds?,
+ * verified?, verifiedNote? }: `count` rooms numbered on from `first` ("101", 6 → 101…106), all the
+ * same size and rent, each with `freeBeds` beds free (all of them when left out). Rooms with a
+ * free bed go online. The first rooms get the Verified tick only when `verified` is true, with
+ * the note of how the place was confirmed; later rooms follow the property.
  */
 export async function addFieldRooms(repos: Repositories, auth: AuthUser, id: string, body: Record<string, unknown>): Promise<FieldBuildingDetail> {
   await requireAdmin(repos, auth);
@@ -439,9 +441,11 @@ export async function addFieldRooms(repos: Repositories, auth: AuthUser, id: str
   if (clash) throw new DomainError("conflict", `Room ${clash} is already in this property.`, { first: "duplicate" });
   if (existing.length + numbers.length > MAX_ROOMS) throw new DomainError("conflict", `A property holds up to ${MAX_ROOMS} rooms.`);
   if (f.free > 0 && b.photoUrls.length < 3) throw new DomainError("conflict", "The property needs 3 photos before its rooms can go online.");
-  // New rooms are verified like the rest of the property (the first ones as the team chose).
+  // New rooms are verified like the rest of the property; the first ones only when the team says
+  // so and how it was confirmed. Checked before any room is written.
   const siblings = existing.flatMap((u) => u.listingId ?? []);
-  const verified = siblings.length ? (await verifiedIds(repos, siblings)).size > 0 : body.verified !== false;
+  const verified = siblings.length ? (await verifiedIds(repos, siblings)).size > 0 : body.verified === true;
+  const verifiedNote = !siblings.length && verified ? tickNote(body.verifiedNote, "verifiedNote") : null;
 
   for (const number of numbers) {
     const u: Unit = { id: newId(), ownerId: b.ownerId, buildingId: b.id, floor, number, type: f.type, size: f.size, rent: f.rent, deposit: f.deposit, beds: bedsFor(f, f.free), listingId: null };
@@ -450,7 +454,7 @@ export async function addFieldRooms(repos: Repositories, auth: AuthUser, id: str
     if (synced.listingId) await units(repos).merge(u.id, { listingId: synced.listingId });
   }
   await saveFloors(repos, b);
-  await audit(repos, { actorId: auth.uid, action: "field_rooms.add", targetType: "building", targetId: id, before: null, after: { floor, numbers, sharing: f.size, rent: f.rent, freeBeds: f.free } });
+  await audit(repos, { actorId: auth.uid, action: "field_rooms.add", targetType: "building", targetId: id, before: null, after: { floor, numbers, sharing: f.size, rent: f.rent, freeBeds: f.free, verified }, note: verifiedNote });
   return getFieldBuilding(repos, auth, id);
 }
 
@@ -477,7 +481,9 @@ export async function updateFieldRoom(repos: Repositories, auth: AuthUser, unitI
   if (f.free > 0 && b.photoUrls.length < 3) throw new DomainError("conflict", "The property needs 3 photos before its rooms can go online.");
   const next: Unit = { ...u, number, floor, type: f.type, size: f.size, rent: f.rent, deposit: f.deposit, beds: bedsFor(f, f.free) };
   const siblings = (await unitsOf(repos, b.id)).flatMap((x) => x.listingId ?? []);
-  const synced = await syncRoom(repos, auth, o, b, next, { verified: siblings.length ? (await verifiedIds(repos, siblings)).size > 0 : true });
+  // A listing made here follows the property's tick. With no other room online there is nothing
+  // to follow: it starts without the tick, which is given from the property with its note.
+  const synced = await syncRoom(repos, auth, o, b, next, { verified: siblings.length > 0 && (await verifiedIds(repos, siblings)).size > 0 });
   await units(repos).set(u.id, unitToFirestore(synced));
   await saveFloors(repos, b);
   await audit(repos, { actorId: auth.uid, action: "field_room.update", targetType: "unit", targetId: u.id, before: { number: u.number, rent: u.rent, size: u.size, free: toLetCount(u) }, after: { number, rent: f.rent, size: f.size, free: f.free } });
@@ -522,7 +528,10 @@ export async function repostFieldRooms(repos: Repositories, auth: AuthUser, id: 
   return getFieldBuilding(repos, auth, id);
 }
 
-/** Gives or removes the "Verified by EasyStay" tick on every room of the property. Body: { verified }. */
+/**
+ * Gives or removes the "Verified by EasyStay" tick on every room of the property. Body:
+ * { verified, note? }: giving it needs the note of how the place was confirmed.
+ */
 export async function verifyFieldBuilding(repos: Repositories, auth: AuthUser, id: string, body: Record<string, unknown>): Promise<FieldBuildingDetail> {
   await requireAdmin(repos, auth);
   const b = await loadBuilding(repos, id);
@@ -532,8 +541,9 @@ export async function verifyFieldBuilding(repos: Repositories, auth: AuthUser, i
   const listingIds = (await unitsOf(repos, id)).flatMap((u) => u.listingId ?? []);
   // A property reads as verified when any of its rooms is (see getFieldBuilding).
   const was = (await verifiedIds(repos, listingIds)).size > 0;
+  const note = verified && !was ? tickNote(body.note) : text(body.note, 300) || null;
   for (const listingId of listingIds) await setVerifiedFlag(repos, listingId, verified, now);
-  await audit(repos, { actorId: auth.uid, action: "field_building.verified", targetType: "building", targetId: id, before: { verified: was }, after: { verified } });
+  await audit(repos, { actorId: auth.uid, action: "field_building.verified", targetType: "building", targetId: id, before: { verified: was }, after: { verified }, note });
   return getFieldBuilding(repos, auth, id);
 }
 

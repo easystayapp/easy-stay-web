@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { City } from "@/lib/domain/content";
 import { makeUser } from "@/test/factories";
-import { amenitiesOut, cityIndex, ownerSettingsStored, propertyIn, userIn } from "./schema";
+import { amenitiesOut, cityIn, cityIndex, cityOut, ownerSettingsStored, propertyIn, userIn } from "./schema";
 
 const idx = cityIndex([{ id: "hyd", name: "Hyderabad", label: "Hyderabad", state: "Telangana" } as City]);
 
@@ -67,4 +67,14 @@ test("owner settings get the app's defaults only when none are stored at all", (
   // Live settings win over anything still parked, and are never given defaults again.
   expect(ownerSettingsStored({ ownerSettings: { rentReminders: false }, ownerSettingsOff: { rentReminders: true } }, owner, true)).toMatchObject({ rentReminders: false });
   expect(ownerSettingsStored({ ownerSettings: { upiId: "x" } }, owner, true)).not.toHaveProperty("enquiryAlerts");
+});
+
+test("a city stored in another letter case is still the catalog's city, on the way in and out", () => {
+  const cities = cityIndex([{ id: "mumbai", name: "Mumbai Metropolitan Region (MMR)", label: "Mumbai", state: "Maharashtra" } as City]);
+  for (const stored of ["Mumbai Metropolitan Region (MMR)", "mumbai metropolitan region (mmr)", " MUMBAI METROPOLITAN REGION (MMR) "]) expect(cityIn(stored, cities)).toBe("Mumbai");
+  // A city the catalog doesn't have is kept as stored.
+  expect(cityIn("Panaji", cities)).toBe("Panaji");
+  expect(cityIn(undefined, cities)).toBe("");
+  for (const label of ["Mumbai", "mumbai", "MUMBAI METROPOLITAN REGION (MMR)"]) expect(cityOut(label, cities)).toEqual({ city: "Mumbai Metropolitan Region (MMR)", state: "Maharashtra" });
+  expect(cityOut("Panaji", cities)).toEqual({ city: "Panaji", state: "" });
 });

@@ -14,7 +14,7 @@ import { assertActive, audit, freshMeta, notify, patchMeta, requireAdmin } from 
 import { memoized } from "./memo";
 import { moderateListing } from "./verification";
 import { sendEvent } from "../events";
-import { docId, usersRaw, type Raw } from "./team-shared";
+import { docId, isDocId, str, usersRaw, type Raw } from "./team-shared";
 
 const store = (r: Repositories) => r.docs<Case>(PATHS.cases);
 
@@ -240,7 +240,36 @@ export async function listAudit(repos: Repositories, auth: AuthUser, opts: { tar
     where: typeof opts.targetId === "string" ? [["targetId", "==", opts.targetId]] : [],
     orderBy: ["at", "desc"], limit: 50, after: after > 0 ? after : undefined,
   });
-  return { items: rows, next: rows.length === 50 ? rows[rows.length - 1].at : null };
+  const names = await actorNames(repos, [...new Set(rows.map((r) => r.actorId).filter(isDocId))]);
+  return { items: rows.map((r) => ({ ...r, actorName: names.get(r.actorId) ?? null })), next: rows.length === 50 ? rows[rows.length - 1].at : null };
+}
+
+/**
+ * Who the actors of one page of the audit log are: the name on their profile, else its email,
+ * from one batched read. People with neither (or no profile) are looked up in Firebase Auth in a
+ * single call for all of them. Nobody found: left out, shown as unknown. Never stored.
+ */
+async function actorNames(repos: Repositories, uids: string[]): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  if (!uids.length) return names;
+  for (const u of await usersRaw(repos).getMany(uids)) {
+    const name = str(u.name)?.trim() || str(u.email)?.trim();
+    if (name) names.set(u.id, name);
+  }
+  const unknown = uids.filter((uid) => !names.has(uid));
+  if (unknown.length && dataBackend() === "firestore") {
+    try {
+      // getUsers takes up to 100 ids; a page holds 50 entries.
+      const found = await getAuth(getAdminApp()).getUsers(unknown.slice(0, 100).map((uid) => ({ uid })));
+      for (const u of found.users) {
+        const name = u.displayName?.trim() || u.email?.trim();
+        if (name) names.set(u.uid, name);
+      }
+    } catch (err) {
+      console.error("audit: actor names could not be read from Auth", err);
+    }
+  }
+  return names;
 }
 
 /** How long the queue counters are reused: the sidebar polls them, and every admin page shares one answer. */

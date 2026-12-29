@@ -379,6 +379,42 @@ export function tenancyMonths(t: Pick<Tenancy, "joinedAt" | "createdAt" | "leftA
 }
 
 export const unpaidMonths = (t: Tenancy, now: number) => (!isActive(t) ? [] : tenancyMonths(t, now).filter((m) => !isPaid(t, m)));
+/**
+ * The months of the stay that were never marked paid, newest first, whether or not the tenant has
+ * left. `unpaidMonths` stops chasing at move-out (as the app and the Worker's reminders do); this
+ * is for telling the owner what a move-out leaves behind, and what a past tenant still owes.
+ */
+export const unpaidOfStay = (t: Tenancy, now: number) => tenancyMonths(t, now).filter((m) => !isPaid(t, m));
+/** What those months come to. */
+export const owedForStay = (t: Tenancy, now: number) => unpaidOfStay(t, now).reduce((sum, m) => sum + dueFor(t, m), 0);
+
+/**
+ * The part of `month`'s electricity share the tenant hasn't paid, when the share was added after
+ * the month was marked paid: the month still reads paid (a month is paid once it has a payment),
+ * so without this the share is never asked for. 0 when the month is unpaid (the share is in what
+ * is due), when the payment covered it, or when the gap is bigger than the share (the rent was
+ * changed after the payment: not something to collect).
+ */
+export function electricityNotCollected(t: Pick<Tenancy, "rent" | "electricity" | "payments">, month: string): number {
+  const share = t.electricity[month] ?? 0;
+  if (share <= 0 || !isPaid(t, month)) return 0;
+  const gap = dueFor(t, month) - t.payments[month];
+  return gap > 0 && gap <= share ? gap : 0;
+}
+
+/**
+ * The day `month`'s rent falls due. In the month the tenant moved in it is never before the
+ * move-in day: nobody is late for a room they hadn't taken yet. (The Worker's reminders and the
+ * Android app don't make this exception yet; their "due day" is `rentDueDay` in every month.)
+ */
+export function rentDueDate(t: Pick<Tenancy, "dueDay" | "joinedAt">, month: string): Date {
+  const start = monthStart(month);
+  const due = new Date(start.getFullYear(), start.getMonth(), rentDueDay(t));
+  if (monthKey(t.joinedAt) !== month) return due;
+  const joined = new Date(t.joinedAt);
+  const movedIn = new Date(joined.getFullYear(), joined.getMonth(), joined.getDate());
+  return movedIn > due ? movedIn : due;
+}
 
 export type MonthPay = "onTime" | "late" | "paid" | "pending";
 /** On time, late, paid (date unknown) or pending. */
@@ -386,15 +422,14 @@ export function payState(t: Tenancy, month: string): MonthPay {
   if (!isPaid(t, month)) return "pending";
   const at = t.paidOn[month];
   if (at === undefined) return "paid";
-  const start = monthStart(month);
-  const dueEnd = new Date(start.getFullYear(), start.getMonth(), rentDueDay(t) + 1);
+  const due = rentDueDate(t, month);
+  const dueEnd = new Date(due.getFullYear(), due.getMonth(), due.getDate() + 1);
   return at < dueEnd.getTime() ? "onTime" : "late";
 }
 
 /** Days `t`'s rent for `month` is late on `now`; 0 or less while not due yet. */
 export function daysOverdue(t: Tenancy, month: string, now: number): number {
-  const start = monthStart(month);
-  const due = new Date(start.getFullYear(), start.getMonth(), rentDueDay(t));
+  const due = rentDueDate(t, month);
   const today = new Date(now);
   const midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   return Math.round((midnight.getTime() - due.getTime()) / DAY_MS);

@@ -58,7 +58,7 @@ test("a property is saved as the app stores it, and rooms with free beds go onli
   expect(stored).toMatchObject({ ownerId: o.id, name: "Sri Sai Mens PG", kind: "PG", gender: "MALE" });
 
   // Three 2-sharing rooms on floor 1, one bed free in each; one full 3-sharing room on floor 2.
-  await addFieldRooms(repos, admin, id, { floor: 1, first: "101", count: 3, type: "pg", sharing: "2_sharing", rent: 7000, deposit: 5000, freeBeds: 1 });
+  await addFieldRooms(repos, admin, id, { floor: 1, first: "101", count: 3, type: "pg", sharing: "2_sharing", rent: 7000, deposit: 5000, freeBeds: 1, verified: true, verifiedNote: "Visited" });
   const d = await addFieldRooms(repos, admin, id, { floor: 2, first: "201", count: 1, type: "pg", sharing: "3_sharing", rent: 6000, freeBeds: 0 });
   expect(d.building).toMatchObject({ rooms: 4, beds: 9, freeBeds: 3, onlineRooms: 3, verified: true, handedOver: false });
   expect(d.floors.map((f) => [f.floor, f.rooms.map((r) => r.number)])).toEqual([[1, ["101", "102", "103"]], [2, ["201"]]]);
@@ -122,7 +122,7 @@ test("the property's details reach every room, the tick covers all rooms, and ex
   for (const lid of ids) expect((await repos.properties.get(lid))!).toMatchObject({ availableFor: "anyone", location: { locality: "Kondapur" }, status: "active" });
   expect((await repos.properties.get(ids[0]))!.title).toBe("Sai Residency · Room 101");
 
-  expect((await verifyFieldBuilding(repos, admin, id, { verified: true })).building.verified).toBe(true);
+  expect((await verifyFieldBuilding(repos, admin, id, { verified: true, note: "Visited" })).building.verified).toBe(true);
   expect((await getPropertyDetail(repos, ids[1], null)).safety?.verified).toBe(true);
 
   // Fifteen days later both rooms have run out; one press brings them back.
@@ -230,7 +230,7 @@ test("a room whose listing EasyStay hid stays offline through a repost, an edit 
 
 test("ticking or unticking a property's verification records what it was before", async () => {
   const { id } = await pg();
-  await addFieldRooms(repos, admin, id, { floor: 1, first: "101", count: 1, type: "pg", sharing: "2_sharing", rent: 7000 });
+  await addFieldRooms(repos, admin, id, { floor: 1, first: "101", count: 1, type: "pg", sharing: "2_sharing", rent: 7000, verified: true, verifiedNote: "Visited" });
   await verifyFieldBuilding(repos, admin, id, { verified: false });
   const log = (await repos.docs<Raw>("auditLog").query({ limit: 100 })).filter((a) => a.action === "field_building.verified");
   expect(log).toMatchObject([{ before: { verified: true }, after: { verified: false } }]);
@@ -247,4 +247,34 @@ test("a property the team registers is in a city EasyStay offers; one already el
   await updateFieldBuilding(repos, admin, d.building.id, { input: await details(o.id, { city: "Pune", title: "Renamed PG" }) });
   expect((await repos.docs<Raw>("buildings").get(d.building.id))!).toMatchObject({ name: "Renamed PG", city: "Pune" });
   await expect(updateFieldBuilding(repos, admin, d.building.id, { input: await details(o.id, { city: "Atlantis" }) })).rejects.toMatchObject({ details: { city: expect.any(String) } });
+});
+
+test("a property's rooms get the Verified tick only with a note of how the place was confirmed", async () => {
+  const { id } = await pg();
+  const room = { floor: 1, first: "101", count: 1, type: "pg", sharing: "2_sharing", rent: 7000 };
+  const log = async (action: string) => (await repos.docs<Raw>("auditLog").query({ limit: 100 })).filter((a) => a.action === action);
+  // The first rooms: ticked only when asked, and then with the note.
+  await expect(addFieldRooms(repos, admin, id, { ...room, verified: true })).rejects.toMatchObject({ code: "invalid_input", details: { verifiedNote: "required" } });
+  expect(rooms(await getFieldBuilding(repos, admin, id))).toHaveLength(0);
+  let d = await addFieldRooms(repos, admin, id, room);
+  expect(d.building.verified).toBe(false);
+
+  await expect(verifyFieldBuilding(repos, admin, id, { verified: true })).rejects.toMatchObject({ code: "invalid_input", details: { note: "required" } });
+  d = await verifyFieldBuilding(repos, admin, id, { verified: true, note: "Visited 20 Dec" });
+  expect(d.building.verified).toBe(true);
+  expect(await log("field_building.verified")).toMatchObject([{ before: { verified: false }, after: { verified: true }, note: "Visited 20 Dec" }]);
+
+  // More rooms of a verified property follow it; no second note.
+  d = await addFieldRooms(repos, admin, id, { ...room, first: "102" });
+  const second = rooms(d).find((r) => r.number === "102")!;
+  expect((await getPropertyDetail(repos, second.listing!.id, null)).safety?.verified).toBe(true);
+  await verifyFieldBuilding(repos, admin, id, { verified: false });
+});
+
+test("the first rooms of a property can be added verified, with the note on the audit log", async () => {
+  const { id } = await pg();
+  const d = await addFieldRooms(repos, admin, id, { floor: 1, first: "101", count: 2, type: "pg", sharing: "2_sharing", rent: 7000, verified: true, verifiedNote: "Visited with the owner" });
+  expect(d.building.verified).toBe(true);
+  const [entry] = (await repos.docs<Raw>("auditLog").query({ limit: 100 })).filter((a) => a.action === "field_rooms.add");
+  expect(entry).toMatchObject({ after: { verified: true }, note: "Visited with the owner" });
 });

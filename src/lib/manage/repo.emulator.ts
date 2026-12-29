@@ -4,7 +4,7 @@
  * (emulator) user, so a field the rules refuse fails here instead of in production.
  */
 import { initializeApp as initAdmin } from "firebase-admin/app";
-import { getFirestore as adminFirestore } from "firebase-admin/firestore";
+import { FieldValue, getFirestore as adminFirestore } from "firebase-admin/firestore";
 import { initializeApp } from "firebase/app";
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { connectFirestoreEmulator, doc, getDoc, getFirestore, setDoc } from "firebase/firestore";
@@ -164,6 +164,33 @@ describe("an owner's property, start to finish", () => {
       [true, 8000],
       [false, null],
     ]);
+  });
+
+  test("an electricity share added after the month was paid is collected without changing when it was paid", async () => {
+    const month = monthKey(clock);
+    let t = (await load(owner)).tenancies.find((x) => x.bed === "A")!;
+    clock += 1_000; // a rent-history line is told apart by its time
+    await repo.setPaid(t, month, true);
+    t = (await load(owner)).tenancies.find((x) => x.id === t.id)!;
+    const paidOn = t.paidOn[month];
+    // The meter reading arrives later (the tools write the share; here the server stands in).
+    await admin.doc(`tenancies/${t.id}`).update({ [`electricity.${month}`]: 500 });
+    t = (await load(owner)).tenancies.find((x) => x.id === t.id)!;
+    expect(t.payments[month]).toBe(8000);
+    clock += 1_000; // a rent-history line is told apart by its time
+    await repo.collectElectricity(t, month);
+    t = (await load(owner)).tenancies.find((x) => x.id === t.id)!;
+    expect(t.payments[month]).toBe(8500);
+    expect(t.paidOn[month]).toBe(paidOn);
+    expect(t.rentLog.at(-1)).toMatchObject({ month, paid: true, amount: 8500, by: owner });
+    // Nothing left to collect: a second call writes nothing.
+    const lines = t.rentLog.length;
+    await repo.collectElectricity(t, month);
+    expect((await load(owner)).tenancies.find((x) => x.id === t.id)!.rentLog).toHaveLength(lines);
+    // Leave the month as the tests below expect it.
+    await admin.doc(`tenancies/${t.id}`).update({ [`electricity.${month}`]: FieldValue.delete() });
+    clock += 1_000; // a rent-history line is told apart by its time
+    await repo.setPaid((await load(owner)).tenancies.find((x) => x.id === t.id)!, month, false);
   });
 
   test("marking paid a month the tenant reported by UPI answers the report", async () => {

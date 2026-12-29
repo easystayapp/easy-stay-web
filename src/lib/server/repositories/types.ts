@@ -89,19 +89,26 @@ export interface PropertyRepository {
    */
   transferOwner(fromOwnerId: ID, toOwnerId: ID): Promise<ID[]>;
   /**
-   * Candidate listings for a search. Adapters may use any of the filters to
-   * narrow the result in the database, but must never drop a listing that
-   * `matchesFilters` would accept. Services re-apply every filter (the city
-   * included: both adapters here return every city's listings), sort and
-   * paginate in memory, so returning a superset is always safe.
+   * Candidate listings for a search: the newest `limit` live ones (status "active"; whether one
+   * is past its date or blocked is for the caller to check).
    *
-   * The result can be old: the Firestore adapter keeps one read in the shared
-   * cache until a listing changes, for up to an hour if that notice is lost (and
-   * for half a minute per server when the shared cache can't hold it). So it is
-   * for public lists only: never use it to check a listing right after changing
-   * it. Treat the listings as read-only.
+   * `citySpellings` narrows the read to one city: every way that city may be written on a stored
+   * listing (`citySpellings` in domain/content.ts). Only listings whose city is exactly one of
+   * them are returned, so `limit` counts that city's listings alone and other cities' newer ones
+   * can't push them out. Empty or left out: every city's listings.
+   *
+   * Adapters may use the filters to narrow further, but must never drop a listing that
+   * `matchesFilters` would accept. Services re-apply every filter (the city included: the
+   * Firestore adapter answers with every city's listings while its city index is being built),
+   * sort and paginate in memory, so a superset is always safe.
+   *
+   * The result can be old: the Firestore adapter keeps one read per city in the shared cache
+   * until a listing of that city changes, for up to five minutes if that notice is lost (and for
+   * half a minute per server when the shared cache can't hold it, as for lists over 1,000). So
+   * it is for public lists only: never use it to check a listing right after changing it. Treat
+   * the listings as read-only.
    */
-  findCandidates(filters: SearchFilters, limit: number): Promise<Property[]>;
+  findCandidates(filters: SearchFilters, limit: number, citySpellings?: readonly string[]): Promise<Property[]>;
   /**
    * Called after a rating is saved. Adapters that keep the aggregate
    * themselves recompute it; with Firestore the Worker maintains `rating`

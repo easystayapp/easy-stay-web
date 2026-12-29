@@ -51,7 +51,7 @@ import { PATHS, type BatchOp, type Repositories } from "../../repositories/types
 import { sendEvent } from "../events";
 import { isSuperAdmin, requireSuperAdmin } from "./admin-team";
 import { audit, requireAdmin } from "./guard";
-import { str, text, usersRaw, withoutId, type Raw } from "./team-shared";
+import { str, text, usersRaw, without, withoutId, type Raw } from "./team-shared";
 
 const buildings = (r: Repositories) => r.docs<Raw>("buildings");
 const units = (r: Repositories) => r.docs<Raw>("units");
@@ -76,7 +76,8 @@ async function loadBuilding(repos: Repositories, id: string): Promise<Building> 
   const d = await buildings(repos).get(id);
   const b = d ? buildingFromFirestore(id, d) : null;
   if (!b) throw new DomainError("not_found", "Property not found.");
-  if (b.ownerId.startsWith("fo_")) throw new DomainError("conflict", "The team added this property. Change it under Properties › Add properties.");
+  // `reason` is for the console, which sends the admin to the Field team's screen for it.
+  if (b.ownerId.startsWith("fo_")) throw new DomainError("conflict", "The team added this property. Change it under Properties › Add properties.", { reason: "team_added" });
   return b;
 }
 
@@ -459,12 +460,20 @@ export async function updateOwnerTenant(repos: Repositories, auth: AuthUser, id:
     throw new DomainError("invalid_input", "This tenant’s record has no joining date. Enter it to save the record.", { joinedAt: "required" });
   }
   const input = tenantInput(body, t);
-  await tenancies(repos).merge(id, {
-    name: input.name, phone: appPhone(input.phone), rent: input.rent, deposit: input.deposit, joinedAt: input.joinedAt,
-    ...(input.dueDay === null ? {} : { dueDay: input.dueDay }),
-    updatedBy: t.ownerId,
+  const changes = { name: input.name, phone: appPhone(input.phone), rent: input.rent, deposit: input.deposit, joinedAt: input.joinedAt, updatedBy: t.ownerId };
+  if (input.dueDay !== null) {
+    await tenancies(repos).merge(id, { ...changes, dueDay: input.dueDay });
+  } else {
+    // "The day they joined" is stored as no `dueDay` at all (tenancyToFirestore). A merge can't
+    // take a field away, so the record is written back without it, in a transaction on the
+    // record as it is then: a payment marked meanwhile is kept.
+    await tenancies(repos).update(id, (cur) => (cur ? { next: { ...without(cur, "id", "dueDay"), ...changes }, result: null } : { result: null }));
+  }
+  await audit(repos, {
+    actorId: auth.uid, action: "owner_tenant.edit", targetType: "tenancy", targetId: id,
+    before: { name: t.name, phone: t.phone, rent: t.rent, deposit: t.deposit, dueDay: t.dueDay },
+    after: { name: input.name, phone: appPhone(input.phone), rent: input.rent, deposit: input.deposit, dueDay: input.dueDay },
   });
-  await audit(repos, { actorId: auth.uid, action: "owner_tenant.edit", targetType: "tenancy", targetId: id, before: { name: t.name, phone: t.phone, rent: t.rent, deposit: t.deposit }, after: { name: input.name, phone: appPhone(input.phone), rent: input.rent, deposit: input.deposit } });
   return getOwnerBuilding(repos, auth, t.buildingId);
 }
 

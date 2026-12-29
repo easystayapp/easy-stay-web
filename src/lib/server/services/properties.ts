@@ -50,7 +50,7 @@ import { PATHS, type Repositories } from "../repositories";
 import { safetyBadge, type PropertySafety } from "@/lib/domain/ops";
 import { cachedRead, TAGS } from "../cache";
 import { deleteMedia, verifyPhotos } from "./media";
-import { getCatalog, popularIn } from "./content";
+import { getCatalog, popularIn, spellingsOf } from "./content";
 import { sendListingEvent } from "./events";
 import { collapseRooms, propertyKey, propertyName, roomOf } from "@/lib/domain/rooms";
 import { listingPath } from "@/lib/domain/slug";
@@ -58,14 +58,16 @@ import { ensureSlug, withSlugs } from "./slugs";
 import { blockReason, factorAverages, toDetail, toEditable, toInput, toOwnerListing } from "./mappers";
 import { requireOwner } from "./users";
 
-const CANDIDATE_LIMIT = 500;
+/** How many of a city's newest live listings search, featured, suggestions and top owners pick from. */
+export const CANDIDATE_LIMIT = 500;
 
 /* -------------------------------------------------------------- public */
 
 export async function searchProperties(repos: Repositories, filters: SearchFilters): Promise<SearchResponse> {
   const now = new Date();
   const [candidates, womenFirst] = await Promise.all([
-    repos.properties.findCandidates(filters, CANDIDATE_LIMIT),
+    // The city's own newest listings: other cities' newer ones don't count against the limit.
+    spellingsOf(repos, filters.city).then((spellings) => repos.properties.findCandidates(filters, CANDIDATE_LIMIT, spellings)),
     filters.womenFirst ? womenFirstIds(repos) : null,
   ]);
   const from = filters.userLat != null && filters.userLng != null ? { lat: filters.userLat, lng: filters.userLng } : null;
@@ -88,11 +90,11 @@ export async function searchProperties(repos: Repositories, filters: SearchFilte
 }
 
 /**
- * The live listings of one city. The city is matched here: an adapter may return every city's
- * listings (Firestore's does, see `findCandidates`).
+ * The live listings of one city, read by the city's spellings. The city is matched here as well:
+ * an adapter may still return every city's listings (see `findCandidates`).
  */
 async function liveInCity(repos: Repositories, city: string, now: Date, q = ""): Promise<Property[]> {
-  const candidates = await repos.properties.findCandidates({ ...emptyFilters(city), q }, CANDIDATE_LIMIT);
+  const candidates = await repos.properties.findCandidates({ ...emptyFilters(city), q }, CANDIDATE_LIMIT, await spellingsOf(repos, city));
   return candidates.filter((p) => isPubliclyVisible(p, now) && inCity(p, city));
 }
 
@@ -404,11 +406,14 @@ function buildFields(input: PropertyInput, owner: User & { owner: NonNullable<Us
 
 /**
  * The cities a listing may be in: the catalog's active ones, by label. Read through the shared
- * cache (no database read on a hit); if it can't be read, the city is simply not checked.
+ * cache (no database read on a hit); if it can't be read, the list is empty and the city is
+ * simply not checked. `keep`: the city a listing is in now, which it may keep after that city is
+ * taken off the list. The owner's form and the team's forms (services/ops) share this rule.
  */
-async function offeredCities(repos: Repositories): Promise<string[]> {
+export async function offeredCities(repos: Repositories, keep?: string | null): Promise<string[]> {
   const catalog = await getCatalog(repos).catch(() => null);
-  return catalog?.cities.map((c) => c.label) ?? [];
+  const offered = catalog?.cities.map((c) => c.label) ?? [];
+  return offered.length && keep ? [...offered, keep] : offered;
 }
 
 export async function createProperty(
@@ -456,8 +461,7 @@ export async function updateProperty(
 ): Promise<EditableProperty> {
   const { owner, p } = await loadChangeable(repos, auth, id);
   // A listing keeps its current city even when that city is no longer offered.
-  const offered = await offeredCities(repos);
-  const cities = offered.length && p.location.city ? [...offered, p.location.city] : offered;
+  const cities = await offeredCities(repos, p.location.city);
   const input = assertPropertyInput(body, p.status === "draft" ? "draft" : "publish", { cities });
   input.photos = await verifyPhotos(auth.uid, input.photos, p.photos);
   const fields = buildFields(input, owner);

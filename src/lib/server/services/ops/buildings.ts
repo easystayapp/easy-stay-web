@@ -9,8 +9,8 @@
  * Worker pauses them and tells the owner. Tenants and rent keep working: a block only takes
  * rooms off EasyStay search.
  *
- * Months follow the server's time zone, as `joinDashboard` does in the owner's browser: set
- * TZ=Asia/Kolkata on the server so the first hours of a month count the way owners see them.
+ * Months and rent days are India's, whatever zone the server runs in (see `india` below), so
+ * the first hours of a month count the way owners see them and as the tenants directory does.
  */
 import { DomainError } from "@/lib/domain/errors";
 import { type Complaint, complaintFromFirestore, complaintIsOpen, complaintWaiting } from "@/lib/manage/community";
@@ -45,9 +45,26 @@ async function whereIn(repos: Repositories, path: string, field: string, values:
 
 const parse = <T>(rows: Raw[], fn: (id: string, d: Raw) => T | null): T[] => rows.flatMap((r) => fn(r.id, r) ?? []);
 
+const IST_MS = 5.5 * 3_600_000;
+
+/**
+ * `at`, moved so that this process's own calendar reads for it what India's reads at `at`. The
+ * rent maths shared with the owner's dashboard (`@/lib/manage`) takes months and days off the
+ * local clock: India's in an owner's browser, but UTC on the server, where 00:00 to 05:30 on the
+ * 1st in India is still the month before. Exact wherever the local zone keeps one offset all
+ * year (UTC in production, India on a developer's machine). Only for that maths: never shown.
+ */
+const india = (at: number) => at + IST_MS + new Date(at).getTimezoneOffset() * 60_000;
+
+/** A tenancy with the dates the rent maths reads (months tracked, rent day) on India's calendar. */
+const onIndiaClock = (t: Tenancy): Tenancy => ({ ...t, joinedAt: india(t.joinedAt), createdAt: india(t.createdAt), leftAt: t.leftAt === null ? null : india(t.leftAt) });
+
 interface Loaded {
+  /** Their spaces hold the `clock` tenancies: read counts and names from them, not dates. */
   views: BuildingView[];
   tenancies: Tenancy[];
+  /** The same tenancies on India's calendar, for the shared rent maths. */
+  clock: Tenancy[];
   complaints: Complaint[];
   listingsRaw: Raw[];
   owners: Map<string, Raw>;
@@ -74,10 +91,12 @@ async function load(repos: Repositories, buildingRows: Raw[], now: number): Prom
   const listings = parse<Listing>(listingsRaw, (id, d) => listingFromFirestore(id, d, now));
   // A record with neither a move-in nor a created date is left out: it would owe rent since 1970.
   const tenancies = tenancyRows.flatMap((r) => tenancyOrNull(r.id, r) ?? []);
-  const { buildings: views } = joinDashboard(buildings, units, tenancies, listings, now);
+  const clock = tenancies.map(onIndiaClock);
+  const { buildings: views } = joinDashboard(buildings, units, clock, listings, india(now));
   return {
     views,
     tenancies,
+    clock,
     complaints: parse<Complaint>(complaintRows, complaintFromFirestore),
     listingsRaw,
     owners: new Map(ownerRows.map((o) => [o.id, o])),
@@ -86,10 +105,11 @@ async function load(repos: Repositories, buildingRows: Raw[], now: number): Prom
 
 function rowOf(v: BuildingView, l: Loaded, now: number): AdminBuildingRow {
   const b = v.building;
-  const s = buildingStats(v, now);
+  const at = india(now);
+  const s = buildingStats(v, at);
   const owner = l.owners.get(b.ownerId) ?? null;
   const staying = l.tenancies.filter((t) => t.buildingId === b.id && isActive(t));
-  const rent = monthRent(l.tenancies, monthKey(now), now, b.id);
+  const rent = monthRent(l.clock, monthKey(at), at, b.id);
   const complaints = l.complaints.filter((c) => c.buildingId === b.id);
   const unitIds = new Set(v.units.map((u) => u.unit.id));
   const listings = l.listingsRaw.filter((p) => unitIds.has(String(p.unitId ?? "")));
@@ -159,10 +179,10 @@ function tenancyRow(t: Tenancy, building: Building, rooms: Map<string, Unit>, ow
     deposit: t.deposit,
     joinedAt: t.joinedAt || null,
     leftAt: t.leftAt,
-    dueDay: t.dueDay ?? (t.joinedAt ? Math.min(28, new Date(t.joinedAt).getDate()) : null),
+    dueDay: t.dueDay ?? (t.joinedAt ? Math.min(28, new Date(india(t.joinedAt)).getDate()) : null),
     linkedUid: t.linkedUid,
     notice: t.notice ? { date: t.notice.date, byTenant: t.notice.byTenant, confirmed: t.notice.confirmed } : null,
-    unpaid: unpaidMonths(t, now),
+    unpaid: unpaidMonths(onIndiaClock(t), india(now)),
     endReason: t.endReason,
   };
 }
@@ -177,12 +197,13 @@ export async function getBuilding(repos: Repositories, auth: AuthUser, id: strin
   if (!v) throw new DomainError("not_found", "This building’s record can’t be read.");
   const b = v.building;
   const row = rowOf(v, l, now);
-  const month = monthKey(now);
-  const rent = monthRent(l.tenancies, month, now, b.id);
+  const at = india(now);
+  const month = monthKey(at);
+  const rent = monthRent(l.clock, month, at, b.id);
   const units = new Map(v.units.map((u) => [u.unit.id, u.unit]));
   const tenancyById = new Map(l.tenancies.map((t) => [t.id, t]));
   const staying = l.tenancies.filter((t) => isActive(t)).sort((a, b) => b.joinedAt - a.joinedAt);
-  const overdue = staying.reduce((sum, t) => sum + unpaidMonths(t, now).filter((m) => m !== month).reduce((s, m) => s + dueFor(t, m), 0), 0);
+  const overdue = l.clock.filter((t) => isActive(t)).reduce((sum, t) => sum + unpaidMonths(t, at).filter((m) => m !== month).reduce((s, m) => s + dueFor(t, m), 0), 0);
 
   const rooms: AdminRoom[] = v.units.map((u) => ({
     id: u.unit.id,

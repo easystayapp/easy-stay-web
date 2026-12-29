@@ -5,7 +5,7 @@ import { Fragment, useState } from "react";
 import { EmptyState, Pill, field } from "@/components/admin/ui";
 import { TenantCell } from "@/components/manage/parts";
 import { END_REASON_LABEL, RoomLink, Screen, Table, Toolbar, dateIN, rupees, td, useWide } from "@/components/manage/ui";
-import { type Tenancy, WHOLE_UNIT, digitsOf, isActive } from "@/lib/manage/models";
+import { type Tenancy, WHOLE_UNIT, digitsOf, isActive, owedForStay } from "@/lib/manage/models";
 import { type Dashboard, findBuilding, findUnit } from "@/lib/manage/views";
 
 export default function MovedOut() {
@@ -18,6 +18,11 @@ export default function MovedOut() {
 
 const DAY = 86_400_000;
 const received = (t: Tenancy) => Object.values(t.payments).reduce((a, b) => a + b, 0);
+/** Rent of their stay that was never marked paid: it can still be marked on the tenant's page. */
+function NeverPaid({ t }: { t: Tenancy }) {
+  const owed = owedForStay(t, t.leftAt ?? 0);
+  return owed > 0 ? <span className="block text-xs font-semibold text-destructive">{rupees(owed)} never paid</span> : null;
+}
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /** How long a stay lasted, in words: "12 days", "4 months", "1 year 2 months". */
@@ -100,7 +105,7 @@ function List({ d }: { d: Dashboard }) {
                           <span className="block text-xs text-muted-2">to {t.leftAt ? dateIN(t.leftAt) : "unknown"}</span>
                         </td>
                         <td className={td()}>{reason(t)}</td>
-                        <td className={`${td("last")} font-semibold whitespace-nowrap tabular-nums`}>{rupees(received(t))}</td>
+                        <td className={`${td("last")} font-semibold whitespace-nowrap tabular-nums`}>{rupees(received(t))}<NeverPaid t={t} /></td>
                       </tr>
                     ))}
                   </Fragment>
@@ -122,6 +127,7 @@ function List({ d }: { d: Dashboard }) {
                           <span className="text-right text-base font-bold whitespace-nowrap tabular-nums">
                             {rupees(received(t))}
                             <span className="block text-[11px] font-normal text-muted-2">rent received</span>
+                            <NeverPaid t={t} />
                           </span>
                         </div>
                         <div>{where(t)}</div>

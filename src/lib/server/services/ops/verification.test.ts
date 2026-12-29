@@ -4,7 +4,7 @@ import { createMemoryRepositories } from "@/lib/server/repositories/memory";
 import type { Repositories } from "@/lib/server/repositories/types";
 import { verificationId, type Verification } from "@/lib/domain/ops";
 import { getPrivateStorage } from "@/lib/server/repositories";
-import { createDocUploadTicket, reviewVerification, setHealthScore } from "./verification";
+import { createDocUploadTicket, reviewVerification, setHealthScore, setVerified } from "./verification";
 
 type Raw = { id: string } & Record<string, unknown>;
 const admin = { ...makeAuth("a1"), admin: true };
@@ -96,4 +96,24 @@ test("a document upload is signed for the size the file was checked at", async (
   await createDocUploadTicket(repos, makeAuth("vo1"), { contentType: "application/pdf", size: 204_800 });
   expect(sign).toHaveBeenCalledWith(expect.stringContaining("owners-kyc-docs/vo1/"), "application/pdf", 204_800);
   sign.mockRestore();
+});
+
+test("the Verified tick is given only with a note of how the place was confirmed", async () => {
+  const log = async () => (await repos.docs<Raw>("auditLog").query({ limit: 20 })).filter((a) => a.action === "listing.verified");
+  for (const note of [undefined, "", "   ", 42]) {
+    await expect(setVerified(repos, admin, "vp1", { verified: true, note })).rejects.toMatchObject({ code: "invalid_input", details: { note: "required" } });
+  }
+  expect((await safety("vp1"))?.verified ?? false).toBe(false);
+  expect(await log()).toEqual([]);
+
+  await setVerified(repos, admin, "vp1", { verified: true, note: `  Visited on 20 Dec, met the owner ${"x".repeat(400)}` });
+  expect(await safety("vp1")).toMatchObject({ verified: true, verifiedAt: expect.any(Number) });
+  const [entry] = await log();
+  expect(entry).toMatchObject({ before: false, after: true });
+  expect(entry.note).toMatch(/^Visited on 20 Dec, met the owner x+$/);
+  expect(String(entry.note)).toHaveLength(300);
+
+  // Taking it off needs no note.
+  await setVerified(repos, admin, "vp1", { verified: false });
+  expect(await safety("vp1")).toMatchObject({ verified: false, verifiedAt: null });
 });

@@ -7,6 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Spinner } from "@/components/ui/spinner";
 import { api, errorMessage } from "@/lib/client/api";
 import { MAX_PHOTOS, MIN_PHOTOS } from "@/lib/domain/catalog";
+import { shrinkImage } from "@/lib/client/shrink-image";
 import type { Photo } from "@/lib/domain/types";
 
 /** A chosen file on its way up: waiting its turn, uploading, or failed (kept, with a retry). */
@@ -70,7 +71,8 @@ export function PhotoUploader({
         const { id, file } = next;
         patch(id, "uploading");
         try {
-          const uploaded = await upload(file);
+          // Scaled down first (a phone photo is several MB; a listing shows 1600 px at most).
+          const uploaded = await upload(await shrinkImage(file));
           // Removed while it was uploading: leave it out.
           if (!queue.current.some((x) => x.id === id)) continue;
           latest.current = [...latest.current, uploaded];

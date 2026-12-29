@@ -14,6 +14,7 @@ import {
   getPropertyStats,
   listOwnerListings,
   ANON_VIEWS_PER_ADDRESS,
+  CANDIDATE_LIMIT,
   recordView,
   searchProperties,
   searchSuggestions,
@@ -117,6 +118,46 @@ describe("lists of a city", () => {
 
   test("search keeps to its city too", async () => {
     expect((await searchProperties(repos, emptyFilters("bengaluru"))).items.map((c) => c.id)).toEqual(["blr"]);
+  });
+});
+
+/* ------------------------------------------- a city behind many newer listings */
+
+describe("a city's listings when other cities have more newer ones than one read holds", () => {
+  const DAY = 86_400_000;
+  const old = new Date(Date.now() - 5 * DAY);
+  const rated: Property["ratingSummary"] = { ...emptySummary(), count: 3, average: 4, factors: { ...emptySummary().factors, owner: { sum: 12, count: 3 } } };
+
+  beforeEach(() => {
+    seed({
+      users: [makeUser("o2", true)],
+      properties: [
+        makeProperty({ id: "old-hyd", ownerId: "o1", title: "Quiet Corner PG", publishedAt: old, ratingSummary: rated }),
+        ...Array.from({ length: CANDIDATE_LIMIT + 5 }, (_, i) =>
+          makeProperty({ id: `blr${i}`, ownerId: "o2", publishedAt: new Date(), location: { city: "Bengaluru", locality: "Indiranagar", address: "", geo: null } }),
+        ),
+      ],
+    });
+  });
+
+  test("search, featured, top owners and suggestions still find them", async () => {
+    expect((await searchProperties(repos, emptyFilters("Hyderabad"))).items.map((c) => c.id)).toContain("old-hyd");
+    expect((await featuredProperties(repos, "hyderabad")).map((c) => c.id)).toContain("old-hyd");
+    expect((await topOwners(repos, "Hyderabad")).map((o) => o.propertyId)).toContain("old-hyd");
+    expect((await searchSuggestions(repos, "quiet", "Hyderabad")).map((s) => s.label)).toContain("Quiet Corner PG");
+  });
+
+  test("the read asks for the city's spellings, so the database can do the narrowing", async () => {
+    const find = vi.spyOn(repos.properties, "findCandidates");
+    await searchProperties(repos, emptyFilters("hyderabad"));
+    expect(find).toHaveBeenLastCalledWith(expect.anything(), CANDIDATE_LIMIT, ["Hyderabad", "hyderabad", "HYDERABAD"]);
+  });
+
+  test("a city the catalog doesn't have is still matched as before, from a read of every city", async () => {
+    seed({ properties: [makeProperty({ id: "goa", ownerId: "o1", publishedAt: new Date(Date.now() + DAY), location: { city: "Panaji", locality: "Fontainhas", address: "", geo: null } })] });
+    const find = vi.spyOn(repos.properties, "findCandidates");
+    expect((await searchProperties(repos, emptyFilters("panaji"))).items.map((c) => c.id)).toEqual(["goa"]);
+    expect(find).toHaveBeenLastCalledWith(expect.anything(), CANDIDATE_LIMIT, []);
   });
 });
 

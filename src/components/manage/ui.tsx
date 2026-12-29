@@ -6,7 +6,7 @@ import { ErrorCallout, PageHeader, Pill, field } from "@/components/admin/ui";
 import type { AmenityCode, ElectricityCode, EndReason, FurnishingCode, GenderCode, Listing, PropertyTypeCode, Tenancy } from "@/lib/manage/models";
 import { daysOverdue, mobileDigits, monthKey, monthStart, unpaidMonths } from "@/lib/manage/models";
 import type { Dashboard, SpaceStatus, UnitView } from "@/lib/manage/views";
-import { useManage } from "./manage-context";
+import { SIDE_ERROR_TEXT, useManage } from "./manage-context";
 import { useBarTitle } from "./manage-shell";
 
 const IN = new Intl.NumberFormat("en-IN");
@@ -167,11 +167,14 @@ export const Toolbar = ({ children }: { children: React.ReactNode }) => <div cla
  */
 export function Screen({ title, description, children }: { title: string; description?: string; children: (d: Dashboard) => React.ReactNode }) {
   useBarTitle(title, description);
-  const { data, error } = useManage();
+  const { data, error, sideErrors, retry } = useManage();
   return (
     <>
       <PageHeader className="md:hidden" title={title} description={description} />
-      {error && <ErrorCallout>Couldn’t load your properties: {error}</ErrorCallout>}
+      {/* The message is a full sentence in plain words (the context writes it). What was last loaded stays on screen under it. */}
+      {error && <ErrorCallout onRetry={retry}>{error}{data ? " What you see below may be out of date." : ""}</ErrorCallout>}
+      {/* A smaller list (requests, complaints, visits…) that stopped: the page still works, but that part is old or empty. */}
+      {!error && sideErrors.length > 0 && <ErrorCallout onRetry={retry}>{sideErrors.map((s) => SIDE_ERROR_TEXT[s]).join(" ")}</ErrorCallout>}
       {data ? children(data) : !error && <Loading />}
     </>
   );
