@@ -1,7 +1,8 @@
 "use client";
 
-import { Clock, KeyRound, LogIn, ShieldAlert } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { Clock, KeyRound, LogIn, ShieldAlert, WifiOff } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { SIGN_IN_WITH } from "@/components/auth/login-panel";
 import { useAuth } from "@/hooks/use-auth";
 import { useOwnerApprovalWatch } from "@/hooks/use-owner-approval";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -9,11 +10,38 @@ import { EmptyState } from "@/components/ui/primitives";
 import { PageSpinner } from "@/components/ui/page-spinner";
 import type { Me } from "@/types/api";
 
+/**
+ * Signed in, but the profile didn't load (no connection, or the server failed). Says so and
+ * retries, instead of the page's skeleton staying up for ever.
+ */
+export function ProfileLoadError() {
+  const { refreshMe } = useAuth();
+  const [retrying, setRetrying] = useState(false);
+  const retry = async () => {
+    setRetrying(true);
+    try {
+      await refreshMe();
+    } finally {
+      setRetrying(false);
+    }
+  };
+  return (
+    <div className="container-page py-12">
+      <EmptyState
+        icon={<WifiOff className="size-7" />}
+        title="We couldn't load your account"
+        body="Check your connection and try again. You're still signed in."
+        action={<Button size="sm" loading={retrying} onClick={retry}>Try again</Button>}
+      />
+    </div>
+  );
+}
+
 /** Renders children for signed-in users; otherwise prompts login in place. */
 export function RequireAuth({
   children,
   title = "Log in to continue",
-  subtitle = "Use Google or your mobile number. Browsing never needs an account.",
+  subtitle = `${SIGN_IN_WITH} Browsing never needs an account.`,
   fallback,
 }: {
   children: (me: Me) => ReactNode;
@@ -22,7 +50,7 @@ export function RequireAuth({
   /** Shown while the login state loads. Pass the page's skeleton so there's no spinner-then-skeleton flash. */
   fallback?: ReactNode;
 }) {
-  const { ready, user, me, requireLogin } = useAuth();
+  const { ready, user, me, meError, requireLogin } = useAuth();
   const asked = useRef(false);
 
   useEffect(() => {
@@ -32,6 +60,7 @@ export function RequireAuth({
     }
   }, [ready, user, requireLogin, title, subtitle]);
 
+  if (ready && user && !me && meError) return <ProfileLoadError />;
   if (!ready || (user && !me)) return <>{fallback ?? <PageSpinner />}</>;
   if (!user || !me) {
     return (
@@ -70,8 +99,8 @@ export function NotOwnerYet({ me }: { me: Me }) {
     blocked: {
       icon: <ShieldAlert className="size-7" />,
       title: "Owner access is stopped",
-      body: "EasyStay has stopped owner tools on this account. You can still browse and contact owners.",
-      action: null,
+      body: "EasyStay has stopped owner tools on this account. You can still browse and contact owners. If you think this is a mistake, reach us from Help & support.",
+      action: <ButtonLink href="/help" size="sm" variant="neutral">Help &amp; support</ButtonLink>,
     },
     approved: {
       icon: <KeyRound className="size-7" />,

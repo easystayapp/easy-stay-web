@@ -77,3 +77,84 @@ test("signing out or another account signing in stops the other account's lists"
   store.forgetOthers("");
   expect([two.s.stopped, store.size()]).toEqual([1, 0]);
 });
+
+test("stepping through days keeps only the last one left: an older sibling stops at once", () => {
+  const store = createLiveStore(1000);
+  const days = [source<number>(), source<number>(), source<number>()];
+  const keys = ["u1|skips:b1:20261210", "u1|skips:b1:20261211", "u1|skips:b1:20261212"];
+  const away = source<number>();
+  store.watch("u1|away:b1", "u1", away.subscribe, () => {});
+  // React releases the day that was showing, then watches the next.
+  let release = store.watch(keys[0], "u1", days[0].subscribe, () => {});
+  release();
+  release = store.watch(keys[1], "u1", days[1].subscribe, () => {});
+  expect(days[0].s.stopped).toBe(0); // the day just left waits, so going back is instant
+  release();
+  expect(days[0].s.stopped).toBe(1); // superseded by the day left after it
+  expect(days[1].s.stopped).toBe(0);
+  store.watch(keys[2], "u1", days[2].subscribe, () => {});
+  expect(store.size()).toBe(3); // the day showing, the one before it, and the away list
+  expect(away.s.stopped).toBe(0); // another kind of list is never touched
+  vi.advanceTimersByTime(1000);
+  expect(days[1].s.stopped).toBe(1);
+  expect(store.size()).toBe(2);
+});
+
+test("a sibling that a page still shows is never stopped by another one being left", () => {
+  const store = createLiveStore(1000);
+  const one = source<number>();
+  const two = source<number>();
+  store.watch("u1|messages:c1", "u1", one.subscribe, () => {});
+  store.watch("u1|messages:c2", "u1", two.subscribe, () => {})();
+  store.watch("u1|messages:c1", "u1", one.subscribe, () => {})();
+  expect([one.s.stopped, two.s.stopped]).toEqual([0, 0]); // c1 is still open elsewhere; c2 is the one resting
+  expect(store.size()).toBe(2);
+});
+
+test("going back to the day left before last starts it again", () => {
+  const store = createLiveStore(1000);
+  const a = source<number>();
+  const b = source<number>();
+  store.watch("u1|skips:b1:1", "u1", a.subscribe, () => {})();
+  store.watch("u1|skips:b1:2", "u1", b.subscribe, () => {})();
+  expect(a.s.stopped).toBe(1);
+  store.watch("u1|skips:b1:1", "u1", a.subscribe, () => {});
+  expect(a.s.subscribed).toBe(2);
+  expect(store.snapshot("u1|skips:b1:1")).toBe(LIVE_EMPTY);
+});
+
+test("an answer after a failure doesn't hide the failure (one part of a merged list still answers)", () => {
+  const store = createLiveStore(1000);
+  const { s, subscribe } = source<number[]>();
+  store.watch("k", "u1", subscribe, () => {});
+  s.fail(new Error("Couldn't load part of this."));
+  s.push([1]);
+  expect(store.snapshot("k")).toEqual({ data: [1], error: "Couldn't load part of this." });
+});
+
+test("starting a failed list again stops what was left of the old one, and a clean answer clears the error", () => {
+  const store = createLiveStore(1000);
+  const { s, subscribe } = source<number[]>();
+  store.watch("k", "u1", subscribe, () => {});
+  s.push([1]);
+  s.fail(new Error("Couldn't load part of this."));
+  store.watch("k", "u1", subscribe, () => {}); // a second page opens it
+  expect([s.subscribed, s.stopped]).toEqual([2, 1]);
+  s.push([1, 2]);
+  expect(store.snapshot("k")).toEqual({ data: [1, 2], error: null });
+});
+
+test("a failed list can be started again by the page showing it", () => {
+  const store = createLiveStore(1000);
+  const { s, subscribe } = source<number[]>();
+  const changed = vi.fn();
+  store.watch("k", "u1", subscribe, changed);
+  store.retry("k"); // nothing failed: nothing to do
+  expect(s.subscribed).toBe(1);
+  s.fail(new Error("Couldn't load this."));
+  store.retry("k");
+  expect([s.subscribed, s.stopped]).toEqual([2, 1]);
+  s.push([3]);
+  expect(store.snapshot("k")).toEqual({ data: [3], error: null });
+  store.retry("gone"); // a list nobody holds
+});

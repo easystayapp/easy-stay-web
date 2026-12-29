@@ -5,11 +5,11 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo } from "react";
 import { SuperDelete } from "@/components/admin/team/super-delete";
 import { EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pager, Pill, Segmented, field, useAdminGet, useNow, usePaged, useUrlParam } from "@/components/admin/ui";
+import { dayIN } from "@/lib/client/admin-api";
 import { slotLabel, visitEndsAt } from "@/lib/manage/community";
 import type { AdminVisit, AdminVisits } from "@/types/api";
 
 const enc = encodeURIComponent;
-const day = (ms: number) => new Date(ms).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 const STATUS: Record<string, { label: string; tone: "amber" | "green" | "blue" | "gray" | "red" }> = {
   REQUESTED: { label: "Waiting for the owner", tone: "amber" },
   ACCEPTED: { label: "Accepted", tone: "green" },
@@ -45,7 +45,7 @@ function Visit({ v, now, onDeleted }: { v: AdminVisit; now: number; onDeleted: (
             <Link href={`/listings?id=${enc(v.propertyId)}`}>{v.propertyName || "A listing"}</Link>
           </p>
           <p className="mt-0.5 text-sm text-ink">
-            {day(v.date)}
+            {dayIN(v.date)}
             {v.slot && `, ${slotLabel(v.slot)}`}
           </p>
         </div>
@@ -67,7 +67,7 @@ function Visit({ v, now, onDeleted }: { v: AdminVisit; now: number; onDeleted: (
         </div>
         <div>
           <dt className="inline text-muted-2">Asked on </dt>
-          <dd className="inline">{v.createdAt ? day(v.createdAt) : "—"}</dd>
+          <dd className="inline">{v.createdAt ? dayIN(v.createdAt) : "—"}</dd>
         </div>
         <div>
           <dt className="inline text-muted-2">Last move by </dt>

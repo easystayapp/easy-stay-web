@@ -44,6 +44,8 @@ export interface UserRepository {
   /** Creates the user if missing; returns the stored user either way. */
   createIfMissing(user: User): Promise<User>;
   update(id: ID, patch: UserPatch): Promise<void>;
+  /** Removes the user's document and everything stored on it (account deletion). Missing: no error. */
+  delete(id: ID): Promise<void>;
   /**
    * Saves an owner request in one transaction: the request, the phone number
    * and owner settings (turned on). Only when no role is stored does it also
@@ -54,10 +56,23 @@ export interface UserRepository {
 }
 
 export interface PropertyRepository {
+  /** The whole listing, private contact included (with Firestore: one more read than `getPublic`). */
   get(id: ID): Promise<Property | null>;
+  /**
+   * The listing without its private contact, for callers that don't need the number: `contact` is
+   * always `{ phone: "", whatsapp: null, method: "both" }`, whatever is stored. Finds drafts too.
+   */
+  getPublic(id: ID): Promise<Property | null>;
   getMany(ids: ID[]): Promise<Property[]>;
   create(data: NewProperty): Promise<Property>;
   update(id: ID, patch: PropertyPatch): Promise<void>;
+  /**
+   * Marks a listing "expired", atomically, only if what is stored right now is still "active",
+   * past its `expiresAt` at `now`, and not tied to a room of the app (`unitId`). Returns whether it
+   * was changed. Safe to call with a stale copy in hand: a listing reposted meanwhile is left alone.
+   * Changes nothing a visitor sees (a listing past its date is already off every public page).
+   */
+  expireIfDue(id: ID, now: Date): Promise<boolean>;
   delete(id: ID): Promise<void>;
   listByOwner(ownerId: ID): Promise<Property[]>;
   /** Stores the listing's link name on a published listing (see services/slugs.ts). Touches nothing else. */
@@ -74,16 +89,26 @@ export interface PropertyRepository {
    */
   transferOwner(fromOwnerId: ID, toOwnerId: ID): Promise<ID[]>;
   /**
-   * Candidate listings for a search. Adapters may use any of the filters to
-   * narrow the result in the database, but must never drop a listing that
-   * `matchesFilters` would accept. Services re-apply every filter, sort and
-   * paginate in memory, so returning a superset is always safe.
+   * Candidate listings for a search: the newest `limit` live ones (status "active"; whether one
+   * is past its date or blocked is for the caller to check).
    *
-   * The result may be up to half a minute old (the Firestore adapter reuses one
-   * read across requests), so it is for public lists only: never use it to check
-   * a listing right after changing it. Treat the listings as read-only.
+   * `citySpellings` narrows the read to one city: every way that city may be written on a stored
+   * listing (`citySpellings` in domain/content.ts). Only listings whose city is exactly one of
+   * them are returned, so `limit` counts that city's listings alone and other cities' newer ones
+   * can't push them out. Empty or left out: every city's listings.
+   *
+   * Adapters may use the filters to narrow further, but must never drop a listing that
+   * `matchesFilters` would accept. Services re-apply every filter (the city included: the
+   * Firestore adapter answers with every city's listings while its city index is being built),
+   * sort and paginate in memory, so a superset is always safe.
+   *
+   * The result can be old: the Firestore adapter keeps one read per city in the shared cache
+   * until a listing of that city changes, for up to five minutes if that notice is lost (and for
+   * half a minute per server when the shared cache can't hold it, as for lists over 1,000). So
+   * it is for public lists only: never use it to check a listing right after changing it. Treat
+   * the listings as read-only.
    */
-  findCandidates(filters: SearchFilters, limit: number): Promise<Property[]>;
+  findCandidates(filters: SearchFilters, limit: number, citySpellings?: readonly string[]): Promise<Property[]>;
   /**
    * Called after a rating is saved. Adapters that keep the aggregate
    * themselves recompute it; with Firestore the Worker maintains `rating`
@@ -103,6 +128,7 @@ export interface RatingRepository {
    * checked the stay again (after the "rating" event).
    */
   upsert(rating: NewRating): Promise<Rating>;
+  /** A listing's latest ratings, newest first (by `updatedAt`), 100 at most. */
   listByProperty(propertyId: ID): Promise<Rating[]>;
   listByUser(userId: ID): Promise<Rating[]>;
   /** The latest ratings across every listing, newest first (the team's review page). */
@@ -112,8 +138,18 @@ export interface RatingRepository {
 }
 
 export interface ContactRepository {
+  /**
+   * Whether this person has contacted the listing's owner: null when not. Rely on that alone.
+   * Firestore keeps only the list of listings a person contacted (`users.contacted`, which the
+   * shared rules read too), so what it returns has no channels, a count of 1 and no real times;
+   * only an adapter that stores each contact fills those in.
+   */
   get(propertyId: ID, userId: ID): Promise<ContactEvent | null>;
-  /** Atomic upsert: first contact creates, later ones bump count/lastAt. */
+  /**
+   * Records a contact. Idempotent and atomic: with Firestore it adds the listing to the person's
+   * `contacted` list once, however often it is called; an adapter that keeps the details creates
+   * the record the first time and bumps its count and `lastAt` after that.
+   */
   record(e: { propertyId: ID; ownerId: ID; userId: ID; channel: ContactChannel; at: Date }): Promise<void>;
 }
 
@@ -139,9 +175,12 @@ export interface ViewRepository {
   /**
    * Atomically records one view per (property, viewer, day). Returns true
    * when the view is new, in which case the day's count and the property's
-   * `viewCount` are both incremented in the same operation.
+   * `viewCount` are both incremented in the same operation. `day` only tells
+   * one viewer's days apart; the count is kept under the UTC day of `at`, as
+   * the app keeps it (and as the shared rules check it).
    */
   recordUnique(propertyId: ID, viewerKey: string, day: string, at: Date): Promise<boolean>;
+  /** Views per day. `days` are UTC days, "YYYY-MM-DD" (see `utcDayKey` in lib/domain/time). */
   dailyCounts(propertyId: ID, days: string[]): Promise<DailyViews[]>;
 }
 
@@ -226,6 +265,8 @@ export const PATHS = {
   fieldClaims: "fieldClaims",
   /** `{code}` → the property easystay.in/qr/{code} opens (services/ops/qr-codes.ts). */
   qrCodes: "qrCodes",
+  /** `{what}:{uid}` → how often that person did it in the current window (../rate-limit.ts). */
+  rateLimits: "rateLimits",
 } as const;
 
 export interface Repositories {
@@ -274,8 +315,11 @@ export interface FileStorage {
   publicUrl(path: string): string;
   /** Server-side upload (used when direct uploads aren't available). */
   upload(path: string, data: Uint8Array, contentType: string): Promise<StoredFile>;
-  /** Direct browser upload URL, or null if this backend can't presign. */
-  presignUpload(path: string, contentType: string): Promise<PresignedUpload | null>;
+  /**
+   * Direct browser upload URL, or null if this backend can't presign. With `size` (bytes), the
+   * URL only accepts an upload of exactly that size: pass the size the server approved.
+   */
+  presignUpload(path: string, contentType: string, size?: number): Promise<PresignedUpload | null>;
   /** Object metadata, or null if it doesn't exist. */
   /** Short-lived read URL for private objects (KYC / NOC documents). */
   signedUrl?(path: string, expiresIn: number): Promise<string>;

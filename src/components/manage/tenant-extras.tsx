@@ -275,11 +275,12 @@ export function DepositCard({ t }: { t: Tenancy }) {
   const held = depositHeld(t);
   const [amount, setAmount] = useState<number | null>(null);
   const [reason, setReason] = useState("");
-  const [back, setBack] = useState<number | null>(null);
+  // undefined: untouched, so the box offers everything still held. null: emptied, and it stays empty.
+  const [back, setBack] = useState<number | null | undefined>(undefined);
   const save = (record: DepositRecord, done: string) => run(() => repo.setDeposit(t, record), done);
   const room = t.deposit - deducted(r) - (r.returned ?? 0);
   const canDeduct = amount !== null && amount > 0 && amount <= room && reason.trim() !== "";
-  const returning = back ?? held;
+  const returning = back === undefined ? held : back;
 
   if (t.deposit <= 0) {
     return (
@@ -353,8 +354,20 @@ export function DepositCard({ t }: { t: Tenancy }) {
                 {!isActive(t) && <Pill tone="amber">To settle</Pill>}
               </span>
               <span className="flex items-center gap-2">
-                <span className="w-28"><RupeeField value={returning} onChange={setBack} /></span>
-                <Button size="sm" variant={isActive(t) ? "ghost" : "soft"} loading={busy} disabled={returning < 0 || returning > held} onClick={() => void save({ ...r, returned: returning, returnedAt: now }, `${rupees(returning)} recorded as returned.`)}>Record return</Button>
+                <span className="w-28 pointer-coarse:w-32"><RupeeField value={returning} onChange={setBack} placeholder="Amount" invalid={returning !== null && returning > held} /></span>
+                <Button
+                  size="sm"
+                  variant={isActive(t) ? "ghost" : "soft"}
+                  loading={busy}
+                  disabled={returning === null || returning > held}
+                  title={returning === null ? "Enter the amount returned (0 if nothing went back)." : returning > held ? `At most ${rupees(held)} is still with you.` : undefined}
+                  onClick={() => {
+                    if (returning === null) return;
+                    void save({ ...r, returned: returning, returnedAt: now }, `${rupees(returning)} recorded as returned.`).then((ok) => ok && setBack(undefined));
+                  }}
+                >
+                  Record return
+                </Button>
               </span>
             </>
           )}
@@ -384,6 +397,13 @@ function Stage({ t, stage, title, photos }: { t: Tenancy; stage: "IN" | "OUT"; t
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(0);
   const [removing, setRemoving] = useState<string | null>(null);
+  // The photo whose bin was tapped: it asks "Remove / Keep" over the photo, and lets go after five seconds.
+  const [asking, setAsking] = useState<string | null>(null);
+  useEffect(() => {
+    if (!asking) return;
+    const timer = setTimeout(() => setAsking(null), 5000);
+    return () => clearTimeout(timer);
+  }, [asking]);
   const room = MAX_STAY_PHOTOS - photos.length - uploading;
 
   const add = async (files: FileList | null) => {
@@ -428,12 +448,34 @@ function Stage({ t, stage, title, photos }: { t: Tenancy; stage: "IN" | "OUT"; t
               <img src={p.url} alt={`${title} photo by ${p.byTenant ? "the tenant" : "you"}, ${dateIN(p.at)}`} loading="lazy" className="size-full object-cover" />
             </a>
             <span className="absolute inset-x-0 bottom-0 bg-ink/65 px-1.5 py-0.5 text-[10px] font-semibold text-white">{p.byTenant ? "Tenant" : "You"} · {dateIN(p.at)}</span>
-            {p.uid === uid && (
-              <button type="button" disabled={removing === p.url} onClick={() => void remove(p)} className="absolute top-1 right-1 flex size-6 items-center justify-center rounded-full bg-white/90 text-ink focus-visible:outline-2 focus-visible:outline-brand">
-                {removing === p.url ? <Spinner className="size-3" aria-hidden /> : <Trash2 className="size-3" aria-hidden />}
-                <span className="sr-only">Remove this photo</span>
-              </button>
-            )}
+            {p.uid === uid &&
+              (asking === p.url ? (
+                // The second step covers the photo, so neither answer is a small target.
+                <div role="group" aria-label="Remove this photo?" className="absolute inset-0 grid grid-rows-2 text-xs font-bold">
+                  <button
+                    type="button"
+                    autoFocus
+                    onClick={() => {
+                      setAsking(null);
+                      void remove(p);
+                    }}
+                    className="bg-destructive/95 text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
+                  >
+                    Remove
+                  </button>
+                  <button type="button" onClick={() => setAsking(null)} className="bg-ink/85 text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white">
+                    Keep
+                  </button>
+                </div>
+              ) : (
+                // A 40px target in the corner; the bin itself stays the small white disc.
+                <button type="button" disabled={removing === p.url} onClick={() => setAsking(p.url)} className="group absolute top-0 right-0 flex size-10 items-start justify-end p-1 focus-visible:outline-none">
+                  <span className="flex size-6 items-center justify-center rounded-full bg-white/90 text-ink group-focus-visible:outline-2 group-focus-visible:outline-brand">
+                    {removing === p.url ? <Spinner className="size-3" aria-hidden /> : <Trash2 className="size-3" aria-hidden />}
+                  </span>
+                  <span className="sr-only">Remove this photo</span>
+                </button>
+              ))}
           </li>
         ))}
         {Array.from({ length: uploading }, (_, i) => (

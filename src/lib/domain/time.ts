@@ -12,17 +12,25 @@ export function dayKey(date: Date): string {
   return new Date(date.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
 }
 
-/** The last `n` day keys ending today, oldest first. */
-export function lastDayKeys(n: number, now: Date = new Date()): string[] {
-  return Array.from({ length: n }, (_, i) => dayKey(addDays(now, i - (n - 1))));
+/**
+ * Calendar day key (YYYY-MM-DD) in UTC. View counts are kept per UTC day: the app writes them
+ * that way and the shared rules check it, so stats are read by these keys, not IST ones.
+ */
+export function utcDayKey(date: Date): string {
+  return date.toISOString().slice(0, 10);
 }
 
-/** Day keys from `from` through `to`, inclusive, capped at `max`. */
-export function dayKeysBetween(from: Date, to: Date, max = 60): string[] {
+/** The last `n` day keys ending today, oldest first (IST days, or UTC ones with `key = utcDayKey`). */
+export function lastDayKeys(n: number, now: Date = new Date(), key: (d: Date) => string = dayKey): string[] {
+  return Array.from({ length: n }, (_, i) => key(addDays(now, i - (n - 1))));
+}
+
+/** Day keys from `from` through `to`, inclusive, capped at `max` (IST days, or UTC ones with `key = utcDayKey`). */
+export function dayKeysBetween(from: Date, to: Date, max = 60, key: (d: Date) => string = dayKey): string[] {
   const keys: string[] = [];
-  const end = dayKey(to);
+  const end = key(to);
   for (let d = from, i = 0; i < max; d = addDays(d, 1), i++) {
-    const k = dayKey(d);
+    const k = key(d);
     keys.push(k);
     if (k >= end) break;
   }

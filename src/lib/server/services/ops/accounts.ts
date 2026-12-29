@@ -5,10 +5,9 @@ import type { OwnerSettings } from "@/lib/domain/types";
 import type { AdminAccountEdit } from "@/types/api";
 import type { AuthUser } from "../../auth";
 import type { Repositories } from "../../repositories/types";
-import { accessFacts } from "./access";
 import { audit, requireAdmin } from "./guard";
-import { eraseAccount } from "./privacy";
-import { planOf, text, usersRaw, type Raw } from "./team-shared";
+import { eraseAccount, erasureBlock, signInLeft } from "./privacy";
+import { text } from "./team-shared";
 
 async function load(repos: Repositories, uid: string) {
   const u = await repos.users.get(uid);
@@ -91,18 +90,15 @@ export async function deleteAccount(repos: Repositories, auth: AuthUser, uid: st
   const reason = text(body.reason, 300);
   if (!reason) throw new DomainError("invalid_input", "Say why this account is being deleted.", { reason: "required" });
   if (uid === auth.uid) throw new DomainError("forbidden", "You can’t delete your own account here.");
-  const u = await load(repos, uid);
-  const raw = await usersRaw(repos).get(uid);
-  if (raw?.superAdmin === true || (await accessFacts(repos, [uid])).admins.has(uid)) {
-    throw new DomainError("conflict", "This person is an admin. Remove them from the admin team first.");
-  }
-  const plan = planOf(raw);
-  if (plan && plan.activeUntil > Date.now()) throw new DomainError("conflict", "This person has a paid plan that is still running. End the plan first.");
-  if ((await repos.docs<Raw>("buildings").query({ where: [["ownerId", "==", uid]], limit: 1 })).length) {
-    throw new DomainError("conflict", "This owner still has properties with rooms and tenant records. Those must be removed first.");
-  }
+  const u = await repos.users.get(uid);
+  // No profile: gone already, unless an earlier try removed the data and then couldn't remove
+  // the sign-in. That one is finished by running the deletion again.
+  if (!u && !(await signInLeft(uid))) throw new DomainError("not_found", "User not found.");
+  const block = await erasureBlock(repos, uid);
+  if (block === "admin") throw new DomainError("conflict", "This person is an admin. Remove them from the admin team first.");
+  if (block === "plan") throw new DomainError("conflict", "This person has a paid plan that is still running. End the plan first.");
+  if (block === "rooms") throw new DomainError("conflict", "This owner still has properties with rooms and tenant records. Those must be removed first.");
   const listings = (await repos.properties.listByOwner(uid)).length;
-  await eraseAccount(repos, uid);
-  await audit(repos, { actorId: auth.uid, action: "user.delete", targetType: "user", targetId: uid, before: { name: u.displayName, email: u.email ?? null, listings }, after: null, note: reason });
+  await eraseAccount(repos, uid, { actorId: auth.uid, action: "user.delete", targetType: "user", targetId: uid, before: { name: u?.displayName ?? null, email: u?.email ?? null, listings }, after: null, note: reason });
   return { ok: true, listings };
 }

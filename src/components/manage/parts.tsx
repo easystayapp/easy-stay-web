@@ -6,10 +6,10 @@ import { useEffect, useState } from "react";
 import { CardHead, Pill } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { formatPhone } from "@/lib/domain/format";
-import { DAY_MS, type Tenancy, WHOLE_UNIT, isLinked } from "@/lib/manage/models";
+import { DAY_MS, type Tenancy, WHOLE_UNIT, electricityNotCollected, isLinked } from "@/lib/manage/models";
 import type { UnitView } from "@/lib/manage/views";
 import { useManage, useManageAction } from "./manage-context";
-import { dateIN, monthShort, phoneHref } from "./ui";
+import { dateIN, monthShort, phoneHref, rupees } from "./ui";
 
 /**
  * Marks one month's rent paid, or takes that back. Either way the rent history keeps a line.
@@ -54,6 +54,25 @@ export function PaidButton({ t, month, paid = false, size = "sm" }: { t: Tenancy
     <Button size={size} variant="soft" loading={busy} onClick={() => void run(() => repo.setPaid(t, month, true), `${monthShort(month)} rent of ${t.name} marked paid.`)}>
       Mark {monthShort(month).split(" ")[0]} paid
     </Button>
+  );
+}
+
+/**
+ * For a month already marked paid whose electricity share was added afterwards: says so, and lets
+ * the owner record that the share has been collected too. Nothing when there is none.
+ */
+export function ElectricityOwed({ t, month, size = "sm" }: { t: Tenancy; month: string; size?: "sm" | "xs" }) {
+  const { repo } = useManage();
+  const { busy, run } = useManageAction();
+  const owed = electricityNotCollected(t, month);
+  if (owed <= 0) return null;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <span className="rounded-full bg-star/15 px-2 py-0.5 text-xs font-semibold text-[#92400e]">{rupees(owed)} electricity not collected</span>
+      <Button size={size} variant="soft" loading={busy} onClick={() => void run(() => repo.collectElectricity(t, month), `${rupees(owed)} electricity for ${monthShort(month)} from ${t.name} marked collected.`)}>
+        Mark collected
+      </Button>
+    </span>
   );
 }
 
@@ -169,4 +188,22 @@ export function useView<T extends string>(allowed: readonly T[], fallback: T, ke
     const v = new URLSearchParams(window.location.search).get(key) as T | null;
     return v && allowed.includes(v) ? v : fallback;
   });
+}
+
+/**
+ * useManageAction for a place with several buttons: `doing` names the action that is running, so
+ * only its button spins. Give each button `loading={doing === key}` and `disabled={busy}`.
+ */
+export function useNamedAction<K extends string = string>() {
+  const { busy, run } = useManageAction();
+  const [doing, setDoing] = useState<K | null>(null);
+  const start = async (key: K, fn: () => Promise<unknown>, done?: string): Promise<boolean> => {
+    setDoing(key);
+    try {
+      return await run(fn, done);
+    } finally {
+      setDoing(null);
+    }
+  };
+  return { busy, doing, run: start };
 }

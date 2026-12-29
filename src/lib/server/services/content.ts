@@ -1,5 +1,5 @@
 /** Reference data and content from the database, through the shared cache (see ../cache.ts). */
-import { greetingFor, popularLocalities, type Catalog, type Page } from "@/lib/domain/content";
+import { citySpellings, greetingFor, popularLocalities, type Catalog, type Page } from "@/lib/domain/content";
 import type { PropertyType } from "@/lib/domain/types";
 import type { Repositories } from "../repositories";
 import { LEGAL_PAGES, fillLegal } from "../seed/legal";
@@ -34,6 +34,16 @@ export function getCatalog(repos: Repositories): Promise<Catalog> {
 
 export async function defaultCity(repos: Repositories): Promise<string> {
   return (await getCatalog(repos)).defaultCity;
+}
+
+/**
+ * How `city` may be written on a stored listing, for `findCandidates` to read that city alone.
+ * Empty (read every city, match in memory) for a city the catalog doesn't have, and when the
+ * catalog can't be read: a list is then slower to fill, never wrong.
+ */
+export async function spellingsOf(repos: Repositories, city: string): Promise<string[]> {
+  const catalog = await getCatalog(repos).catch(() => null);
+  return citySpellings(city, catalog?.cities ?? []);
 }
 
 export async function popularIn(repos: Repositories, city: string): Promise<string[]> {

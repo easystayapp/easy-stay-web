@@ -24,7 +24,7 @@ test("requests for one path at the same time share one fetch, and watchers hear 
   expect(calls).toHaveLength(1);
   calls[0].resolve({ n: 1 });
   await Promise.all([a, b]);
-  expect(cache.snapshot("/overview")).toEqual({ data: { n: 1 }, error: null, loading: false });
+  expect(cache.snapshot("/overview")).toEqual({ data: { n: 1 }, error: null, errorDetails: null, loading: false });
   expect(heard).toBeGreaterThan(0);
 });
 
@@ -64,7 +64,7 @@ test("a late answer to an older request never replaces a newer one", async () =>
   expect(cache.snapshot("/x")).toMatchObject({ data: "new", loading: true }); // the older one is still out
   calls[0].resolve("old");
   await old;
-  expect(cache.snapshot("/x")).toEqual({ data: "new", error: null, loading: false });
+  expect(cache.snapshot("/x")).toEqual({ data: "new", error: null, errorDetails: null, loading: false });
 });
 
 test("a failure keeps the data and says what went wrong", async () => {
@@ -76,7 +76,7 @@ test("a failure keeps the data and says what went wrong", async () => {
   await cache.revalidate("/x");
   fail = true;
   await cache.revalidate("/x", { force: true });
-  expect(cache.snapshot("/x")).toEqual({ data: "ok", error: "Request failed.", loading: false });
+  expect(cache.snapshot("/x")).toEqual({ data: "ok", error: "Request failed.", errorDetails: null, loading: false });
 });
 
 test("clear forgets unwatched paths and loads watched ones again", async () => {
@@ -90,4 +90,66 @@ test("clear forgets unwatched paths and loads watched ones again", async () => {
   expect(cache.snapshot("/kept")).toMatchObject({ data: null, loading: true });
   await new Promise((r) => setTimeout(r, 0));
   expect(cache.snapshot("/kept")).toMatchObject({ data: 3, loading: false });
+});
+
+test("refetch always asks again, and says whether the answer it holds was asked for after the call", async () => {
+  const { calls, fetcher } = manual();
+  const cache = createAdminCache(fetcher, () => 0);
+  const first = cache.revalidate("/listing/1/edit");
+  calls[0].resolve("before the save");
+  await first;
+
+  // Fresh by the clock, but an edit form must not start from it.
+  const fresh = cache.refetch("/listing/1/edit");
+  expect(calls).toHaveLength(2);
+  expect(cache.snapshot("/listing/1/edit")).toMatchObject({ data: "before the save", loading: true });
+  calls[1].resolve("after the save");
+  await expect(fresh).resolves.toBe(true);
+  expect(cache.snapshot("/listing/1/edit")).toMatchObject({ data: "after the save", loading: false });
+});
+
+test("refetch that fails is not an answer: the old data is kept but not vouched for", async () => {
+  const { calls, fetcher } = manual();
+  const cache = createAdminCache(fetcher);
+  const first = cache.revalidate("/x");
+  calls[0].resolve("old");
+  await first;
+  const failed = cache.refetch("/x");
+  calls[1].reject(new Error("Couldn’t reach EasyStay."));
+  await expect(failed).resolves.toBe(false);
+  expect(cache.snapshot("/x")).toEqual({ data: "old", error: "Couldn’t reach EasyStay.", errorDetails: null, loading: false });
+});
+
+test("refetch overtaken by a newer answer still counts: what is held is newer than the call", async () => {
+  const { calls, fetcher } = manual();
+  const cache = createAdminCache(fetcher);
+  const mine = cache.refetch("/x");
+  const later = cache.revalidate("/x", { force: true });
+  calls[1].resolve("newest");
+  await later;
+  calls[0].resolve("mine, late");
+  await expect(mine).resolves.toBe(true);
+  expect(cache.snapshot("/x").data).toBe("newest");
+});
+
+test("a refusal keeps the details the server sent with it, and the next answer clears them", async () => {
+  let refuse = true;
+  const cache = createAdminCache(async () => {
+    if (refuse) throw Object.assign(new Error("The team added this property."), { details: { reason: "team_added" } });
+    return "ok";
+  });
+  await cache.revalidate("/owner-buildings/b1");
+  expect(cache.snapshot("/owner-buildings/b1")).toMatchObject({ error: "The team added this property.", errorDetails: { reason: "team_added" } });
+  refuse = false;
+  await cache.revalidate("/owner-buildings/b1", { force: true });
+  expect(cache.snapshot("/owner-buildings/b1")).toMatchObject({ data: "ok", error: null, errorDetails: null });
+});
+
+test("a failure with no details reads as none", async () => {
+  const cache = createAdminCache(async () => {
+    throw new Error("Request failed.");
+  });
+  await cache.revalidate("/x");
+  expect(cache.snapshot("/x").errorDetails).toBeNull();
+  expect(ADMIN_LOADING.errorDetails).toBeNull();
 });

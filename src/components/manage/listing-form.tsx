@@ -31,7 +31,8 @@ import { type FieldErrors, type PropertyInput, type ValidationMode, checkPropert
 import type { EditableProperty } from "@/types/api";
 import { type ChecklistStep, ChecklistSteps, Chip, FormCard, SuggestInput } from "./building-form";
 import { ListingStatusPill } from "./listing-ui";
-import { Problem, RupeeField, rupees } from "./ui";
+import { PhoneField, Problem, RupeeField, rupees } from "./ui";
+import { useUnsavedGuard } from "./use-unsaved-guard";
 import { Dictation } from "@/components/ui/voice-button";
 import { DatePicker } from "@/components/ui/date-picker";
 
@@ -136,7 +137,15 @@ export function ListingForm({
   useEffect(() => {
     onInput?.(input);
   }, [input, onInput]);
+  // What the form held when it opened: anything else is unsaved. A form that took over another's
+  // input (`initial`) counts whatever was carried over as unsaved too.
+  const [baseline] = useState(() => JSON.stringify(initial ? { ...emptyPropertyInput(city), type: input.type, sharing: input.sharing } : input));
+  /** Saved or deleted, and on the way to the next page: nothing is left to lose. */
+  const [left, setLeft] = useState(false);
+  const { confirmLeave } = useUnsavedGuard(!left && JSON.stringify(input) !== baseline);
   const [checked, setChecked] = useState<ValidationMode | null>(null);
+  /** Why the last save, publish or delete didn't go through: kept on the page until the next try. */
+  const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState<"save" | "publish" | "delete" | null>(null);
   const [otherWhatsapp, setOtherWhatsapp] = useState(!!existing?.input.whatsapp);
   const [locating, setLocating] = useState(false);
@@ -172,6 +181,8 @@ export function ListingForm({
   const saveLabel = shared ? shared.saveLabel : direct ? "Publish property" : !draft ? "Save changes" : existing ? "Save draft" : "Save as draft";
   const errorCount = Object.keys(errors).length;
   const fixNote = errorCount === 0 ? null : errorCount === 1 ? "1 detail needs fixing first." : `${errorCount} details need fixing first.`;
+  /** What the bar by the buttons says when something is wrong: what to fix, or why the last try failed. */
+  const barNote = fixNote ?? failure;
 
   const valid = (mode: ValidationMode) => {
     if (Object.keys(checkPropertyInput(probe, mode).errors).length === 0) return true;
@@ -183,6 +194,7 @@ export function ListingForm({
   const save = async (publish: boolean) => {
     if (!valid(publish || !draft ? "publish" : "draft")) return;
     setBusy(publish ? "publish" : "save");
+    setFailure(null);
     try {
       let id = existing?.id;
       if (existing) {
@@ -194,11 +206,13 @@ export function ListingForm({
       } else {
         id = (await backend.create(probe, publish)).id;
       }
+      setLeft(true);
       if (publish) return router.push(backend.publishedHref(id!));
       toast(existing && !draft ? "Changes saved" : "Saved as draft");
       router.push(backend.listHref);
     } catch (e) {
-      toast(errorMessage(e), "error");
+      // Kept on the page, by the buttons: the reason may be long, and the form is still here to fix.
+      setFailure(errorMessage(e));
       setBusy(null);
     }
   };
@@ -206,12 +220,14 @@ export function ListingForm({
   const remove = async () => {
     if (!existing) return;
     setBusy("delete");
+    setFailure(null);
     try {
       await backend.remove(existing.id);
+      setLeft(true);
       toast("Listing deleted");
       router.push(backend.listHref);
     } catch (e) {
-      toast(errorMessage(e), "error");
+      setFailure(errorMessage(e));
       setBusy(null);
     }
   };
@@ -396,7 +412,8 @@ export function ListingForm({
             )}
             {!shared && otherWhatsapp && (
               <Field label="WhatsApp number" className="max-w-xs">
-                <input className={field} type="tel" inputMode="tel" placeholder="10-digit mobile number" value={input.whatsapp} onChange={(e) => set({ whatsapp: e.target.value })} aria-invalid={!!errors.whatsapp || undefined} />
+                {/* The team types an owner's number: the browser shouldn't offer their own. */}
+                <PhoneField value={input.whatsapp} onChange={(whatsapp) => set({ whatsapp })} invalid={!!errors.whatsapp} autoComplete={backend === OWNER_BACKEND ? "tel-national" : "off"} />
                 <Problem>{errors.whatsapp}</Problem>
               </Field>
             )}
@@ -436,9 +453,10 @@ export function ListingForm({
           )}
           <div className={`hidden space-y-2 p-3 @4xl:block ${pending ? "border-t border-ink/[0.07]" : ""}`}>
             {fixNote && <p role="alert" className="text-xs font-semibold text-brand-dark">{fixNote}</p>}
+            {failure && !fixNote && <p role="alert" className="text-xs font-semibold text-brand-dark">{failure}</p>}
             {publishable && <Button size="sm" block loading={busy === "publish"} disabled={busy !== null} onClick={() => void save(true)}>Publish property</Button>}
             <div className="grid grid-cols-2 gap-2">
-              <ButtonLink href={backend.listHref} size="sm" variant="ghost" block>Cancel</ButtonLink>
+              <ButtonLink href={backend.listHref} size="sm" variant="ghost" block onClick={confirmLeave}>Cancel</ButtonLink>
               <Button type="submit" size="sm" block variant={publishable ? "neutral" : "primary"} loading={busy === "save"} disabled={busy !== null}>{saveLabel}</Button>
             </div>
           </div>
@@ -460,11 +478,11 @@ export function ListingForm({
       {/* On a narrower screen the same buttons ride along the bottom. */}
       <div className="sticky bottom-2 z-20 mt-4 @4xl:hidden">
         <div className="admin-float flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl p-2">
-          <p className={`min-w-0 px-2 text-xs font-semibold ${fixNote ? "w-full pt-1 text-brand-dark sm:w-auto sm:flex-1 sm:pt-0" : "hidden flex-1 text-muted-2 sm:block"}`} role={fixNote ? "alert" : undefined}>
-            {fixNote ?? (pending ? (stepsDone === steps.length ? (shared ? "Ready to save." : "Ready to publish.") : `${stepsDone} of ${steps.length} done for publishing.`) : "")}
+          <p className={`min-w-0 px-2 text-xs font-semibold ${barNote ? "w-full pt-1 text-brand-dark sm:w-auto sm:flex-1 sm:pt-0" : "hidden flex-1 text-muted-2 sm:block"}`} role={barNote ? "alert" : undefined}>
+            {barNote ?? (pending ? (stepsDone === steps.length ? (shared ? "Ready to save." : "Ready to publish.") : `${stepsDone} of ${steps.length} done for publishing.`) : "")}
           </p>
           <span className="ml-auto flex items-center gap-2">
-            <ButtonLink href={backend.listHref} size="sm" variant="ghost">Cancel</ButtonLink>
+            <ButtonLink href={backend.listHref} size="sm" variant="ghost" onClick={confirmLeave}>Cancel</ButtonLink>
             <Button type="submit" size="sm" variant={publishable ? "neutral" : "primary"} loading={busy === "save"} disabled={busy !== null}>{saveLabel}</Button>
             {publishable && <Button size="sm" loading={busy === "publish"} disabled={busy !== null} onClick={() => void save(true)}>Publish</Button>}
           </span>

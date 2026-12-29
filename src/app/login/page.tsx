@@ -6,16 +6,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { LoginPanel } from "@/components/auth/login-panel";
 import { useAuth } from "@/hooks/use-auth";
-
-/** Only same-site relative paths are allowed as a return target. */
-function safeNext(v: string | null): string {
-  return v && v.startsWith("/") && !v.startsWith("//") ? v : "/";
-}
+import { safeInternalPath } from "@/lib/domain/safe-path";
 
 function LoginView() {
   const router = useRouter();
   const params = useSearchParams();
-  const next = safeNext(params.get("next"));
+  // Only a path on this site is accepted as the place to return to ("/\evil.com" and the like go home).
+  const next = safeInternalPath(params.get("next"));
   const { ready, user, me } = useAuth();
   const [step, setStep] = useState<"choose" | "name">("choose");
 

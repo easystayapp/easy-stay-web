@@ -4,6 +4,7 @@ import { Building2, ChevronLeft, Clock, MapPin, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { useBack } from "@/hooks/use-back";
 import { useCity } from "@/hooks/use-city";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Chip } from "@/components/ui/primitives";
@@ -33,6 +34,7 @@ function SearchView() {
   const router = useRouter();
   const params = useSearchParams();
   const { city } = useCity();
+  const back = useBack("/");
   const [q, setQ] = useState(params.get("q") ?? "");
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [recent, setRecent] = useState<RecentSearch[]>([]);
@@ -77,7 +79,8 @@ function SearchView() {
           if (q.trim()) go(q.trim(), { q: q.trim() });
         }}
       >
-        <Link href="/" aria-label="Back" className="flex size-11 shrink-0 items-center justify-center rounded-[14px] border-[1.5px] border-line text-ink">
+        {/* Back to where the visitor came from (the results, when editing a search); home when there is nothing behind. */}
+        <Link href={back.href} onClick={back.onClick} aria-label="Back" className="flex size-11 shrink-0 items-center justify-center rounded-[14px] border-[1.5px] border-line text-ink">
           <ChevronLeft aria-hidden className="size-5" />
         </Link>
         <InputGroup className="flex-1 border-brand">
@@ -108,7 +111,7 @@ function SearchView() {
             >
               {s.kind === "property" && s.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- listing photo from user uploads
-                <img src={s.imageUrl} alt="" className="size-10 shrink-0 rounded-xl object-cover" />
+                <img src={s.imageUrl} alt="" width={40} height={40} loading="lazy" decoding="async" className="size-10 shrink-0 rounded-xl object-cover" />
               ) : (
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blush text-brand">
                   {s.kind === "locality" ? <MapPin aria-hidden className="size-[18px]" /> : <Building2 aria-hidden className="size-[18px]" />}

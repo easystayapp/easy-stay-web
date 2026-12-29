@@ -112,22 +112,26 @@ export const FACTOR = upper<RatingFactor>(["property", "owner", "environment", "
 
 /**
  * Listings store the city's canonical `name` (Android's catalog name); the web
- * works with the short `label`. Both come from the `cities` collection.
+ * works with the short `label`. Both come from the `cities` collection. A city is
+ * looked up whatever its letter case or outer spaces: a listing saved before the
+ * city was checked against the catalog may differ, and is read by city all the same
+ * (`citySpellings` in domain/content.ts). Both maps are keyed by `cityKey`.
  */
 export interface CityIndex {
   byName: Map<string, City>;
   byLabel: Map<string, City>;
 }
+const cityKey = (s: string) => s.trim().toLowerCase();
 export const cityIndex = (cities: City[]): CityIndex => ({
-  byName: new Map(cities.map((c) => [c.name, c])),
-  byLabel: new Map(cities.map((c) => [c.label, c])),
+  byName: new Map(cities.map((c) => [cityKey(c.name), c])),
+  byLabel: new Map(cities.map((c) => [cityKey(c.label), c])),
 });
 export function cityIn(stored: unknown, idx: CityIndex): string {
   const s = typeof stored === "string" ? stored : "";
-  return idx.byName.get(s)?.label ?? s;
+  return idx.byName.get(cityKey(s))?.label ?? s;
 }
 export function cityOut(label: string, idx: CityIndex): { city: string; state: string } {
-  const c = idx.byLabel.get(label) ?? idx.byName.get(label);
+  const c = idx.byLabel.get(cityKey(label)) ?? idx.byName.get(cityKey(label));
   return { city: c?.name ?? label, state: c?.state ?? "" };
 }
 
@@ -219,7 +223,8 @@ export function propertyIn(id: string, d: Doc, contact: Doc | null, cities: City
     electricity: ELECTRICITY.in(d.electricity),
     availableFrom: date(d.availableFrom),
     description: str(d.description),
-    status: STATUS.in(d.status) ?? "active",
+    // A status the web doesn't know (a newer app's, or none) must never read as live.
+    status: STATUS.in(d.status) ?? "paused",
     publishedAt: date(d.publishedAt),
     expiresAt: date(d.expiresAt),
     availabilityConfirmedAt: date(d.availabilityConfirmedAt),
@@ -234,6 +239,15 @@ export function propertyIn(id: string, d: Doc, contact: Doc | null, cities: City
     createdAt: created,
     updatedAt: date(d.updatedAt) ?? created,
   };
+}
+
+/**
+ * The `amenities` to store when the web rewrites them: its own codes, then every stored code it
+ * doesn't know (a newer app's), which it can neither show nor untick and so must not drop.
+ */
+export function amenitiesOut(amenities: Amenity[], stored: unknown): string[] {
+  const unknown = strings(stored).filter((a) => !AMENITY.in(a));
+  return [...new Set([...amenities.map((a) => AMENITY.out(a)), ...unknown])];
 }
 
 /**
@@ -450,6 +464,22 @@ export const ownerRequestOut = (r: OwnerRequest, mapLink: string | null): Doc =>
 
 /** Owner settings the app expects that the web has no setting for (written once, with the request). */
 export const APP_OWNER_DEFAULTS = { enquiryAlerts: true, rentReminders: true } as const;
+
+const isMap = (v: unknown): v is Doc => !!v && typeof v === "object" && !Array.isArray(v);
+
+/**
+ * The whole owner-settings map to store for `o`, given the user document as it is now. Android
+ * treats any `ownerSettings` as "owner tools on", so turned-off settings are parked in
+ * `ownerSettingsOff`; either way the map is kept whole. Whatever is stored (live settings first,
+ * then parked ones) stays, the app's own fields included, with the web's values on top: turning
+ * tools off and on again loses nothing. `appDefaults` adds the app's defaults when no live
+ * settings are stored, never over a stored choice.
+ */
+export function ownerSettingsStored(user: Doc | undefined, o: OwnerSettings, appDefaults = false): Doc {
+  const live = isMap(user?.ownerSettings) ? user.ownerSettings : null;
+  const parked = isMap(user?.ownerSettingsOff) ? user.ownerSettingsOff : null;
+  return { ...(appDefaults && !live ? APP_OWNER_DEFAULTS : {}), ...parked, ...live, ...ownerOut(o) };
+}
 
 export function userIn(id: string, d: Doc): User {
   const created = date(d.createdAt) ?? date(d.lastSignInAt) ?? new Date(0);

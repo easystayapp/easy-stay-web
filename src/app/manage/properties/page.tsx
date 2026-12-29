@@ -8,7 +8,7 @@ import { ManagingFor } from "@/components/manage/caretaking";
 import { useManage } from "@/components/manage/manage-context";
 import { Occupancy } from "@/components/manage/parts";
 import { type PropertyLink, PropertyLinkButtons, usePropertyLink } from "@/components/manage/property-link";
-import { KIND_LABEL, RowButtons, Screen, Table, Toolbar, rupees, td } from "@/components/manage/ui";
+import { KIND_LABEL, RowButtons, Screen, Table, Toolbar, rupees, td, TableOrCards } from "@/components/manage/ui";
 import { ButtonLink } from "@/components/ui/button";
 import type { Building } from "@/lib/manage/models";
 import { type BuildingStats as Stats, type BuildingView, type Dashboard, buildingStats } from "@/lib/manage/views";
@@ -74,55 +74,62 @@ function List({ d }: { d: Dashboard }) {
       </Toolbar>
       <div className="@container">
         {/* Cards (with the photo) until there is room for every column without squeezing the name. */}
-        <section className="admin-card hidden overflow-hidden rounded-2xl @[56rem]:block">
-          <Table head={["Property", "Occupancy", "Rent unpaid", "Free", "Actions"]} min="56rem">
-            {d.buildings.map((b) => <Row key={b.building.id} b={b} s={buildingStats(b, now)} mine={owns(b.building)} link={linkOf(b)} />)}
-          </Table>
-        </section>
-        <ul className="grid gap-4 @xl:grid-cols-2 @[56rem]:hidden">
-          {d.buildings.map((b) => {
-            const s = buildingStats(b, now);
-            const { building } = b;
-            return (
-              <li key={building.id} className="flex flex-col gap-2">
-                <Link
-                  href={`/manage/properties/${building.id}`}
-                  className="admin-card group flex h-full flex-col overflow-hidden rounded-2xl text-ink no-underline hover:border-blush-line hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                >
-                  <span className="relative block aspect-[5/2] bg-ink/[0.05]">
-                    {building.photoUrls[0] ? (
-                      <img src={building.photoUrls[0]} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
-                    ) : (
-                      <span className="flex size-full items-center justify-center text-muted-2" aria-hidden><Building2 className="size-8" /></span>
-                    )}
-                    <span className="absolute top-3 left-3"><Pill>{KIND_LABEL[building.kind]}</Pill></span>
-                  </span>
-                  <span className="flex flex-1 flex-col gap-3 p-4">
-                    <span className="min-w-0">
-                      <span className="block truncate text-base font-bold">{building.name}</span>
-                      <span className="block truncate text-xs text-muted-2">{building.location.locality}, {building.location.city} · {FOR_WHOM[building.gender]}</span>
-                      <ManagingFor building={building} className="mt-0.5 block truncate text-xs font-semibold text-brand-dark" />
-                    </span>
-                    <span className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="flex items-center gap-1.5">
-                        <Occupancy occupied={s.occupied} spaces={s.spaces} />
-                        <span className="text-xs text-muted-2">{taken(building)}</span>
+        <TableOrCards
+          min={56}
+          table={() => (
+            <section className="admin-card overflow-hidden rounded-2xl">
+              <Table head={["Property", "Occupancy", "Rent unpaid", "Free", "Actions"]} min="56rem">
+                {d.buildings.map((b) => <Row key={b.building.id} b={b} s={buildingStats(b, now)} mine={owns(b.building)} link={linkOf(b)} />)}
+              </Table>
+            </section>
+          )}
+          cards={() => (
+            <ul className="grid gap-4 @xl:grid-cols-2">
+              {d.buildings.map((b) => {
+                const s = buildingStats(b, now);
+                const { building } = b;
+                return (
+                  <li key={building.id} className="flex flex-col gap-2">
+                    <Link
+                      href={`/manage/properties/${building.id}`}
+                      className="admin-card group flex h-full flex-col overflow-hidden rounded-2xl text-ink no-underline hover:border-blush-line hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                    >
+                      <span className="relative block aspect-[5/2] bg-ink/[0.05]">
+                        {building.photoUrls[0] ? (
+                          <img src={building.photoUrls[0]} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+                        ) : (
+                          <span className="flex size-full items-center justify-center text-muted-2" aria-hidden><Building2 className="size-8" /></span>
+                        )}
+                        <span className="absolute top-3 left-3"><Pill>{KIND_LABEL[building.kind]}</Pill></span>
                       </span>
-                      <span className="text-xs text-muted-2">{roomsLabel(building, s)}</span>
-                    </span>
-                    <span className="mt-auto grid grid-cols-2 gap-3 border-t border-ink/[0.07] pt-3 text-sm">
-                      <span><span className="block text-xs text-muted-2">Rent unpaid</span><RentState s={s} /></span>
-                      <span><span className="block text-xs text-muted-2">Free</span><span className="block font-semibold">{freeLabel(s)}</span></span>
-                    </span>
-                    <Blockers building={building} s={s} />
-                  </span>
-                </Link>
-                {/* Outside the card's link: buttons can't sit inside one. */}
-                <span className="flex flex-wrap gap-1.5 empty:hidden"><PropertyLinkButtons link={linkOf(b)} size="sm" /></span>
-              </li>
-            );
-          })}
-        </ul>
+                      <span className="flex flex-1 flex-col gap-3 p-4">
+                        <span className="min-w-0">
+                          <span className="block truncate text-base font-bold">{building.name}</span>
+                          <span className="block truncate text-xs text-muted-2">{building.location.locality}, {building.location.city} · {FOR_WHOM[building.gender]}</span>
+                          <ManagingFor building={building} className="mt-0.5 block truncate text-xs font-semibold text-brand-dark" />
+                        </span>
+                        <span className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="flex items-center gap-1.5">
+                            <Occupancy occupied={s.occupied} spaces={s.spaces} />
+                            <span className="text-xs text-muted-2">{taken(building)}</span>
+                          </span>
+                          <span className="text-xs text-muted-2">{roomsLabel(building, s)}</span>
+                        </span>
+                        <span className="mt-auto grid grid-cols-2 gap-3 border-t border-ink/[0.07] pt-3 text-sm">
+                          <span><span className="block text-xs text-muted-2">Rent unpaid</span><RentState s={s} /></span>
+                          <span><span className="block text-xs text-muted-2">Free</span><span className="block font-semibold">{freeLabel(s)}</span></span>
+                        </span>
+                        <Blockers building={building} s={s} />
+                      </span>
+                    </Link>
+                    {/* Outside the card's link: buttons can't sit inside one. */}
+                    <span className="flex flex-wrap gap-1.5 empty:hidden"><PropertyLinkButtons link={linkOf(b)} size="sm" /></span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        />
       </div>
     </>
   );

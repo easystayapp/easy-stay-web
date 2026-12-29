@@ -4,10 +4,10 @@ import { CircleCheck, Clock, Download, ReceiptIndianRupee, type LucideIcon } fro
 import { useState } from "react";
 import { Select } from "@/components/admin/select";
 import { CardHead, EmptyState, Segmented } from "@/components/admin/ui";
-import { useLive, useManage } from "@/components/manage/manage-context";
+import { useManage } from "@/components/manage/manage-context";
 import { PremiumScreen } from "@/components/manage/plan-gate";
-import { BuildingSelect, EXPENSE_LABEL, Figure, LiveNote, MonthStepper } from "@/components/manage/premium-ui";
-import { Table, Toolbar, dateIN, monthShort, rupees, td } from "@/components/manage/ui";
+import { BuildingSelect, EXPENSE_LABEL, Figure, LiveNote, MonthStepper, useLiveRetry } from "@/components/manage/premium-ui";
+import { Table, Toolbar, dateIN, monthShort, rupees, td, useWide } from "@/components/manage/ui";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { monthKey, monthLabel } from "@/lib/manage/models";
@@ -39,7 +39,7 @@ export default function Reports() {
 function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
   const { tools, scope, scopeKey, now } = useManage();
   const toast = useToast();
-  const live = useLive<Expense[]>((onData, onError) => tools.observeExpenses(scope, onData, onError), `expenses:${scopeKey}`);
+  const live = useLiveRetry<Expense[]>((onData, onError) => tools.observeExpenses(scope, onData, onError), `expenses:${scopeKey}`);
   const thisMonth = monthKey(now);
   const thisYear = new Date(now).getFullYear();
   const [span, setSpan] = useState<"month" | "year">("month");
@@ -63,8 +63,12 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
     const a = document.createElement("a");
     a.href = url;
     a.download = `easystay-${span === "month" ? month : year}-${(name ?? "report").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.csv`;
+    // Some phone browsers only download from a link that is in the page, and read the file a moment after the tap.
+    a.hidden = true;
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast(`Report downloaded: ${a.download}`);
   };
 
@@ -170,8 +174,10 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
 
 /** One part of the report: its table where there is room for it, the same rows as a list on a phone. */
 function Section({ title, icon, tint, summary, total, empty, rows, children }: { title: string; icon: LucideIcon; tint?: string; summary: string; total: number; empty: string; rows: React.ReactNode[]; children: React.ReactNode }) {
+  // The table from 40rem of room, the list below it: only the one in use is rendered.
+  const [box, wide] = useWide(40);
   return (
-    <section className="admin-card @container rounded-2xl">
+    <section ref={box} className="admin-card @container rounded-2xl">
       <CardHead
         title={title}
         icon={icon}
@@ -180,11 +186,10 @@ function Section({ title, icon, tint, summary, total, empty, rows, children }: {
       />
       {rows.length === 0 ? (
         <p className="px-5 py-6 text-center text-sm text-muted-2">{empty}</p>
+      ) : wide ? (
+        children
       ) : (
-        <>
-          <div className="hidden @[40rem]:block">{children}</div>
-          <ul className="divide-y divide-ink/[0.07] @[40rem]:hidden">{rows}</ul>
-        </>
+        <ul className="divide-y divide-ink/[0.07]">{rows}</ul>
       )}
     </section>
   );

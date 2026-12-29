@@ -35,11 +35,16 @@ export interface LandingStats {
   rated: number;
 }
 
-export function landingStats(list: Property[]): LandingStats {
+/**
+ * `list`: every listing, for the rents (each room of a PG is a listing with its own rent).
+ * `places`: one listing per property (its rooms collapsed into one), for the counts, so
+ * "12 places" means twelve properties and not twelve rooms.
+ */
+export function landingStats(list: Property[], places: Property[] = list): LandingStats {
   const rents = list.map((p) => p.rent).sort((a, b) => a - b);
-  const count = (f: (p: Property) => boolean) => list.filter(f).length;
+  const count = (f: (p: Property) => boolean) => places.filter(f).length;
   return {
-    count: list.length,
+    count: places.length,
     minRent: rents[0] ?? null,
     medianRent: rents.length ? rents[Math.floor(rents.length / 2)] : null,
     maxRent: rents[rents.length - 1] ?? null,

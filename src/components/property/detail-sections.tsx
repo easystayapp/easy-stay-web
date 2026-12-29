@@ -94,7 +94,16 @@ export function SectionTabs({ tabs }: { tabs: Tab[] }) {
           <li key={t.id} className="shrink-0">
             <a
               href={`#${t.id}`}
-              onClick={() => go(t.id)}
+              onClick={(e) => {
+                // Leave new-tab clicks to the link itself.
+                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                // Jump without adding a history entry per tab: Back leaves the listing instead of
+                // walking back through its sections. The address still carries the section.
+                e.preventDefault();
+                go(t.id);
+                document.getElementById(t.id)?.scrollIntoView();
+                window.history.replaceState(null, "", `#${t.id}`);
+              }}
               aria-current={active === t.id ? "true" : undefined}
               className={cx(
                 "relative flex h-12 items-center px-3.5 text-sm font-semibold transition-colors",
@@ -193,7 +202,7 @@ export function InfoTile({ icon, label, value, hint }: { icon: ReactNode; label:
       <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-blush text-brand [&_svg]:size-5">{icon}</span>
       <span className="flex min-w-0 flex-col leading-tight">
         <span className="text-[10px] font-extrabold tracking-[0.12em] text-muted-foreground uppercase">{label}</span>
-        <span className="truncate text-[17px] font-extrabold">{value}</span>
+        <span suppressHydrationWarning className="truncate text-[17px] font-extrabold">{value}</span>
         {hint && <span className="mt-0.5 truncate text-xs text-muted-foreground">{hint}</span>}
       </span>
     </div>

@@ -2,7 +2,7 @@
 
 import { XIcon } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from "./dialog";
 
@@ -26,19 +26,28 @@ export function AppDialog({
   description?: string;
   hideTitle?: boolean;
   wide?: boolean;
-  /** For a form: a click outside doesn't close it and lose what was typed (Esc and the form's Cancel still do). */
+  /**
+   * A click outside doesn't close it and lose what was typed (Esc, the Close button and the form's
+   * Cancel still do). Left out, a dialog that holds a <form> keeps itself open and any other closes;
+   * pass `false` to let a form dialog close on an outside click.
+   */
   keepOnOutsideClick?: boolean;
   children: ReactNode;
 }) {
+  const contentRef = useRef<HTMLDivElement>(null);
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogPortal>
         <DialogOverlay className="z-[60] bg-ink/45 backdrop-blur-[2px]" />
         <DialogPrimitive.Content
           {...(description ? {} : { "aria-describedby": undefined })}
-          onPointerDownOutside={keepOnOutsideClick ? (e) => e.preventDefault() : undefined}
+          ref={contentRef}
+          onPointerDownOutside={(e) => {
+            if (keepOnOutsideClick ?? !!contentRef.current?.querySelector("form")) e.preventDefault();
+          }}
           className={cn(
-            "fixed inset-x-0 bottom-0 z-[60] flex max-h-[92vh] flex-col overflow-y-auto rounded-t-[28px] bg-white px-[22px] pt-3 pb-7 text-foreground outline-none",
+            // dvh: the sheet stays inside the screen while a phone's address bar is showing. The bottom padding clears the home indicator.
+            "fixed inset-x-0 bottom-0 z-[60] flex max-h-[92vh] flex-col overflow-y-auto rounded-t-[28px] bg-white px-[22px] pt-3 pb-[max(1.75rem,env(safe-area-inset-bottom))] text-foreground outline-none supports-[height:100dvh]:max-h-[92dvh]",
             // Phones: the sheet rises from the bottom edge and drops back down, quicker on the way out.
             "duration-[420ms] ease-emphasized data-open:animate-in data-open:slide-in-from-bottom data-closed:animate-out data-closed:slide-out-to-bottom data-closed:duration-220 data-closed:ease-exit",
             // Larger screens: a card that scales up into focus.
@@ -48,11 +57,12 @@ export function AppDialog({
           )}
         >
           <div aria-hidden className="mx-auto mb-4 h-[5px] w-11 shrink-0 rounded-full bg-input md:hidden" />
-          <div className={cn("flex items-start justify-between gap-4", hideTitle && "absolute top-5 right-5 md:top-6 md:right-6")}>
+          {/* The Close button is there at every width: on a phone the handle above is only decoration. With the title hidden it takes a row of its own on phones, so it never sits over the content. */}
+          <div className={cn("flex items-start justify-between gap-4", hideTitle && "max-md:-mt-2 max-md:justify-end md:absolute md:top-6 md:right-6")}>
             <DialogTitle className={cn("text-xl font-extrabold", hideTitle && "sr-only")}>{title}</DialogTitle>
             <DialogPrimitive.Close
               aria-label="Close"
-              className="press hidden size-10 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-border text-foreground hover:border-input md:flex"
+              className="press flex size-11 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-border text-foreground hover:border-input md:size-10"
             >
               <XIcon aria-hidden className="size-[18px]" />
             </DialogPrimitive.Close>

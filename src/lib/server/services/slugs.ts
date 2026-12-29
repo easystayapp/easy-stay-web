@@ -62,7 +62,8 @@ export async function resolveListing(repos: Repositories, param: string): Promis
     const named = await store(repos).get(param);
     if (named) return { id: named.propertyId, slug: param };
   }
-  const p = await repos.properties.get(param);
+  // Only the listing's id, name and place are needed: no read of its private contact.
+  const p = await repos.properties.getPublic(param);
   if (!p) return null;
   // Its own name, as the registry has it: the copy on the listing is not proof.
   const own = p.slug ? await store(repos).get(p.slug) : null;

@@ -6,12 +6,14 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { FIELD, PhoneLink, buildingApi, buildingHref, ownerHref } from "@/components/admin/field/parts";
 import { Select } from "@/components/admin/select";
+import { TICK_NOTE_NEEDED, tickBody } from "@/components/admin/tick-note";
+import { TickNoteField, TickSwitch } from "@/components/admin/tick-note-field";
 import { CardHead, ConfirmButton, ErrorCallout, Field, Flash, ListSkeleton, Note, PageHeader, Panel, Pill, field, useAction, useAdminGet } from "@/components/admin/ui";
 import { ListingStatusPill } from "@/components/manage/listing-ui";
-import { KIND_LABEL, RowButtons, RupeeField, Table, floorLabel, rupees, td } from "@/components/manage/ui";
+import { KIND_LABEL, RowButtons, RupeeField, Table, floorLabel, rupees, td, useWide } from "@/components/manage/ui";
 import { WebsiteLinkCard, listingUrl } from "@/components/manage/website-link";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { AdminApiError, adminFetch } from "@/lib/client/admin-api";
+import { AdminApiError, adminFetch, fieldProblem } from "@/lib/client/admin-api";
 import { PROPERTY_TYPE_LABEL, SHARING_BY_TYPE, SHARING_FIELD_LABEL, SHARING_LABEL } from "@/lib/domain/catalog";
 import type { PropertyType, SharingOption } from "@/lib/domain/types";
 import type { FieldBuildingDetail, FieldRoom } from "@/types/api";
@@ -39,27 +41,40 @@ function AddRooms({ d, onDone }: { d: FieldBuildingDetail; onDone: Reload }) {
   const [deposit, setDeposit] = useState<number | null>(null);
   const beds = bedsIn(type, sharing);
   const [free, setFree] = useState<string | null>(null);
-  const [verified, setVerified] = useState(true);
+  // Off until someone says so: the tick tells seekers the team checked the place.
+  const [verified, setVerified] = useState(false);
+  // How the place was confirmed: asked for only when the box is ticked, and sent with it.
+  const [verifiedNote, setVerifiedNote] = useState("");
   const [problems, setProblems] = useState<Record<string, string>>({});
   const act = useAction();
   const freeNow = Math.min(beds, free === null ? beds : Number(free));
   const n = Math.max(1, Math.min(50, parseInt(count, 10) || 1));
-  const add = () =>
-    act.run(async () => {
+  // The tick is offered with the first rooms only; later rooms follow the property, whatever is sent.
+  const firstRooms = d.building.rooms === 0;
+  const add = () => {
+    // The server refuses the tick without the note: said here first, under the note's own box.
+    if (firstRooms && verified && !verifiedNote.trim()) {
+      setProblems({ verifiedNote: TICK_NOTE_NEEDED });
+      return;
+    }
+    return act.run(async () => {
       setProblems({});
       try {
         const next = await adminFetch<FieldBuildingDetail>(`${buildingApi(d.building.id)}/rooms`, {
           method: "POST",
-          body: { floor: Number(floor), first: first.trim(), count: n, type, sharing, rent, deposit, freeBeds: freeNow, verified },
+          body: { floor: Number(floor), first: first.trim(), count: n, type, sharing, rent, deposit, freeBeds: freeNow, ...(firstRooms ? tickBody(verified, verifiedNote, "verifiedNote") : {}) },
         });
         onDone(next);
         setFirst("");
+        setVerified(false);
+        setVerifiedNote("");
       } catch (e) {
         const details = (e as { details?: Record<string, string> }).details;
         if (details) setProblems(details);
         throw e;
       }
     }, n === 1 ? "Room added." : `${n} rooms added.`);
+  };
   const whole = type !== "pg";
   return (
     <form
@@ -112,26 +127,40 @@ function AddRooms({ d, onDone }: { d: FieldBuildingDetail; onDone: Reload }) {
           <Select value={String(freeNow)} onChange={setFree} options={bedOptions(beds, whole)} />
         </Field>
       </div>
-      {d.building.rooms === 0 && (
+      {firstRooms && (
         <label className="mt-3 flex cursor-pointer gap-2.5 text-sm">
-          <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={verified} onChange={(e) => setVerified(e.target.checked)} />
+          <input
+            type="checkbox"
+            className="mt-0.5 size-4 shrink-0 accent-primary"
+            checked={verified}
+            onChange={(e) => {
+              setVerified(e.target.checked);
+              setProblems({});
+            }}
+          />
           <span>
             <span className="flex items-center gap-1 font-bold">Verified by EasyStay <BadgeCheck className="size-4 fill-ok text-white" aria-hidden /></span>
-            <span className="block max-w-[65ch] text-muted-2">Tick it when you visited the place or confirmed it with the owner. Seekers see a green tick beside its name.</span>
+            <span className="block max-w-[65ch] text-muted-2">Tick it when you visited the place or confirmed it with the owner. Seekers see a green tick beside its name. Left off, the rooms go online without it.</span>
           </span>
         </label>
+      )}
+      {firstRooms && verified && (
+        <TickNoteField className="mt-3 max-w-xl" value={verifiedNote} onChange={setVerifiedNote} error={fieldProblem(problems, "verifiedNote", act.error)} />
       )}
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button type="submit" size="sm" loading={act.busy}><Plus aria-hidden /> {n === 1 ? "Add room" : `Add ${n} rooms`}</Button>
         <span className="text-xs text-muted-2">{freeNow > 0 ? "Rooms with a free bed go online at once, for 15 days." : "With nothing free, the rooms are saved but stay offline."}</span>
       </div>
-      <Note error={act.error} done={act.done} />
+      <Note error={problems.verifiedNote ? null : act.error} done={problems.verifiedNote ? null : act.done} />
     </form>
   );
 }
 
-/** One room in a floor's table: shows it, or edits its number, size, rent, deposit and free beds. */
-function RoomRow({ r, locked, onDone }: { r: FieldRoom; locked: boolean; onDone: Reload }) {
+/**
+ * One room of a floor: shows it, or edits its number, size, rent, deposit and free beds.
+ * A table row where there is room for the table; `card`: a list item, with buttons a thumb can hit.
+ */
+function RoomRow({ r, locked, onDone, card = false }: { r: FieldRoom; locked: boolean; onDone: Reload; card?: boolean }) {
   const [editing, setEditing] = useState(false);
   const [number, setNumber] = useState(r.number);
   const [sharing, setSharing] = useState(r.sharing);
@@ -151,7 +180,8 @@ function RoomRow({ r, locked, onDone }: { r: FieldRoom; locked: boolean; onDone:
     setEditing(true);
   };
   const [problems, setProblems] = useState<Record<string, string>>({});
-  const why = (k: string) => (problems[k] ? act.error : null);
+  const why = (k: string) => fieldProblem(problems, k, act.error);
+  const size = card ? "sm" : "xs";
   const save = () =>
     act.run(async () => {
       setProblems({});
@@ -165,10 +195,22 @@ function RoomRow({ r, locked, onDone }: { r: FieldRoom; locked: boolean; onDone:
     }, "Saved.");
   const remove = () => act.run(async () => onDone(await adminFetch<FieldBuildingDetail>(api, { method: "DELETE" })), "Removed.");
 
+  const freeText = whole ? (r.freeBeds > 0 ? "Available" : <span className="text-muted-2">Not available</span>) : <>{r.freeBeds} <span className="text-muted-2">of {r.beds} free</span></>;
+  const online = r.listing ? <ListingStatusPill status={r.listing.status} blocked={!!r.listing.adminBlockReason} /> : <Pill tone="gray">Offline</Pill>;
+  const left = r.listing?.status === "active" && r.listing.daysLeft != null ? (
+    <span className={`mt-1 block text-xs ${r.listing.daysLeft <= 3 ? "font-semibold text-warn" : "text-muted-2"}`}>{r.listing.daysLeft === 1 ? "1 day left" : `${r.listing.daysLeft} days left`}</span>
+  ) : null;
+  const tools = !locked && (
+    <>
+      <Button size={size} variant="neutral" disabled={act.busy} onClick={open}><Pencil aria-hidden /> Edit</Button>
+      <ConfirmButton size={size} confirmText="Yes, delete room" disabled={act.busy} onConfirm={() => void remove()}>Delete</ConfirmButton>
+      {act.error && <span role="alert" className={`basis-full text-xs font-semibold text-brand-dark ${card ? "" : "text-right"}`}>{act.error}</span>}
+    </>
+  );
+
   if (editing) {
-    return (
-      <tr>
-        <td colSpan={6} className="px-5 py-4">
+    const form = (
+      <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <Field label="Number" error={why("number")}>
               <input className={field} maxLength={12} value={number} onChange={(e) => setNumber(e.target.value)} aria-invalid={problems.number ? true : undefined} />
@@ -187,12 +229,36 @@ function RoomRow({ r, locked, onDone }: { r: FieldRoom; locked: boolean; onDone:
             </Field>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Button size="xs" loading={act.busy} onClick={() => void save()}>Save room</Button>
-            <Button size="xs" variant="ghost" disabled={act.busy} onClick={() => setEditing(false)}>Cancel</Button>
+            <Button size={size} loading={act.busy} onClick={() => void save()}>Save room</Button>
+            <Button size={size} variant="ghost" disabled={act.busy} onClick={() => setEditing(false)}>Cancel</Button>
           </div>
           <Note error={["number", "rent", "deposit"].some((k) => problems[k]) ? null : act.error} />
-        </td>
+      </>
+    );
+    return card ? (
+      <li className="px-5 py-4">{form}</li>
+    ) : (
+      <tr>
+        <td colSpan={6} className="px-5 py-4">{form}</td>
       </tr>
+    );
+  }
+  if (card) {
+    return (
+      <li className="px-5 py-4 text-sm">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <span className="block font-bold">{r.name}</span>
+            <span className="block text-muted-2">{SHARING_LABEL[r.sharing]}</span>
+          </div>
+          <span className="shrink-0 text-right">{online}{left}</span>
+        </div>
+        <p className="mt-2 tabular-nums">
+          <span className="font-semibold">{rupees(r.rent)}</span><span className="text-muted-2">/month{r.deposit != null && ` · ${rupees(r.deposit)} deposit`}</span>
+          <span className="text-muted-2"> · </span>{freeText}
+        </p>
+        {tools && <div className="mt-3 flex flex-wrap items-center gap-1.5">{tools}</div>}
+      </li>
     );
   }
   return (
@@ -203,22 +269,12 @@ function RoomRow({ r, locked, onDone }: { r: FieldRoom; locked: boolean; onDone:
         <span className="font-semibold">{rupees(r.rent)}</span>
         {r.deposit != null && <span className="block text-xs text-muted-2">{rupees(r.deposit)} deposit</span>}
       </td>
-      <td className={`${td()} whitespace-nowrap tabular-nums`}>
-        {whole ? (r.freeBeds > 0 ? "Available" : <span className="text-muted-2">Not available</span>) : <>{r.freeBeds} <span className="text-muted-2">of {r.beds} free</span></>}
-      </td>
+      <td className={`${td()} whitespace-nowrap tabular-nums`}>{freeText}</td>
       <td className={`${td()} whitespace-nowrap`}>
-        {r.listing ? <ListingStatusPill status={r.listing.status} blocked={!!r.listing.adminBlockReason} /> : <Pill tone="gray">Offline</Pill>}
-        {r.listing?.status === "active" && r.listing.daysLeft != null && <span className={`mt-1 block text-xs ${r.listing.daysLeft <= 3 ? "font-semibold text-warn" : "text-muted-2"}`}>{r.listing.daysLeft === 1 ? "1 day left" : `${r.listing.daysLeft} days left`}</span>}
+        {online}
+        {left}
       </td>
-      <td className={td("last")}>
-        {!locked && (
-          <RowButtons>
-            <Button size="xs" variant="neutral" disabled={act.busy} onClick={open}><Pencil aria-hidden /> Edit</Button>
-            <ConfirmButton size="xs" confirmText="Yes, delete room" disabled={act.busy} onConfirm={() => void remove()}>Delete</ConfirmButton>
-            {act.error && <span role="alert" className="basis-full text-right text-xs font-semibold text-brand-dark">{act.error}</span>}
-          </RowButtons>
-        )}
-      </td>
+      <td className={td("last")}>{tools && <RowButtons>{tools}</RowButtons>}</td>
     </tr>
   );
 }
@@ -227,6 +283,8 @@ function Floor({ d, floor, rooms, onDone }: { d: FieldBuildingDetail; floor: num
   const act = useAction();
   const locked = d.building.handedOver;
   const free = rooms.reduce((n, r) => n + r.freeBeds, 0);
+  // A table needs 42rem; a phone has about 22. Below that the rooms are cards, not a table to scroll sideways.
+  const [box, wide] = useWide(42);
   return (
     <section className="admin-card mb-4 overflow-hidden rounded-2xl">
       <CardHead
@@ -249,11 +307,21 @@ function Floor({ d, floor, rooms, onDone }: { d: FieldBuildingDetail; floor: num
         }
       />
       {act.error && <p role="alert" className="px-5 pt-3 text-sm font-semibold text-brand-dark">{act.error}</p>}
-      <Table head={["Room", "Size", "Rent", "Free now", "Online", ""]} min="42rem">
-        {rooms.map((r) => (
-          <RoomRow key={r.id} r={r} locked={locked} onDone={onDone} />
-        ))}
-      </Table>
+      <div ref={box}>
+        {wide ? (
+          <Table head={["Room", "Size", "Rent", "Free now", "Online", ""]} min="42rem">
+            {rooms.map((r) => (
+              <RoomRow key={r.id} r={r} locked={locked} onDone={onDone} />
+            ))}
+          </Table>
+        ) : (
+          <ul className="divide-y divide-ink/[0.07]">
+            {rooms.map((r) => (
+              <RoomRow key={r.id} card r={r} locked={locked} onDone={onDone} />
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }
@@ -261,7 +329,7 @@ function Floor({ d, floor, rooms, onDone }: { d: FieldBuildingDetail; floor: num
 export default function FieldBuilding() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { data: loaded, error, loading } = useAdminGet<FieldBuildingDetail>(buildingApi(id));
+  const { data: loaded, error, loading, reload } = useAdminGet<FieldBuildingDetail>(buildingApi(id), { keepPrevious: false });
   // Every change answers with the property as it now is.
   const [changed, setChanged] = useState<FieldBuildingDetail | null>(null);
   const data = changed ?? loaded;
@@ -285,7 +353,7 @@ export default function FieldBuilding() {
         <ArrowLeft className="size-4" aria-hidden />
         {owner ? owner.name : "Add properties"}
       </Link>
-      {error && <ErrorCallout>Couldn’t open this property: {error}</ErrorCallout>}
+      {error && <ErrorCallout onRetry={() => void reload()}>Couldn’t open this property: {error}</ErrorCallout>}
       {loading && !data ? (
         <ListSkeleton rows={2} />
       ) : (
@@ -330,13 +398,12 @@ export default function FieldBuilding() {
                 {!data.link && !locked && <p className="mt-2 text-xs text-muted-2">The website link and To-Let board appear once a room with a free bed is online.</p>}
                 {b.rooms > 0 && b.onlineRooms + b.expiredRooms > 0 && (
                   <div className="mt-4 border-t border-ink/[0.07] pt-4">
-                    <label className="flex cursor-pointer gap-2.5 text-sm">
-                      <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={b.verified} disabled={act.busy} onChange={(e) => void call("/verified", "PUT", { verified: e.target.checked }, e.target.checked ? "Seekers now see the green tick." : "Tick removed.")} />
-                      <span>
-                        <span className="flex items-center gap-1 font-bold">Verified by EasyStay <BadgeCheck className="size-4 fill-ok text-white" aria-hidden /></span>
-                        <span className="block max-w-[60ch] text-muted-2">The green tick beside its name on easystay.in, for all its rooms.</span>
-                      </span>
-                    </label>
+                    {/* Giving the tick asks how the place was confirmed; taking it off is one step. */}
+                    <TickSwitch
+                      on={b.verified}
+                      about="The green tick beside its name on easystay.in, for all its rooms."
+                      save={async (body) => setChanged(await adminFetch<FieldBuildingDetail>(`${buildingApi(id)}/verified`, { method: "PUT", body }))}
+                    />
                   </div>
                 )}
                 <Note error={act.error} done={act.done} />

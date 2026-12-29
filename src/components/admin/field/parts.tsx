@@ -3,14 +3,15 @@
 import { BadgeCheck, Phone, Printer } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { ConfirmButton, Field, Note, Pill, field, useAction } from "@/components/admin/ui";
+import { TICK_NOTE_NEEDED, tickBody } from "@/components/admin/tick-note";
+import { ConfirmButton, Field, Note, Pill, announceAdminChange, field, useAction } from "@/components/admin/ui";
 import { ListingStatusPill } from "@/components/manage/listing-ui";
 import type { ListingFormBackend } from "@/components/manage/listing-form";
-import { KIND_LABEL, RowButtons, Table, rupees, td } from "@/components/manage/ui";
+import { KIND_LABEL, RowButtons, Table, rupees, td, useWide } from "@/components/manage/ui";
 import { CopyLinkButton } from "@/components/manage/website-link";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { PropertyImage } from "@/components/ui/property-image";
-import { AdminApiError, adminFetch, adminUploadPhoto } from "@/lib/client/admin-api";
+import { AdminApiError, adminFetch, adminUploadPhoto, count } from "@/lib/client/admin-api";
 import { formatPhone } from "@/lib/domain/format";
 import type { ListingAction } from "@/lib/domain/listing";
 import type { FieldBuildingDetail, FieldBuildingRow, FieldListingDetail, FieldListingRow, FieldOwnerRow } from "@/types/api";
@@ -27,15 +28,26 @@ export const newListingHref = (ownerId?: string, qr?: string | null) => {
 export const buildingHref = (id: string) => `${FIELD}/buildings/${encodeURIComponent(id)}`;
 export const buildingApi = (id: string) => `/field/buildings/${encodeURIComponent(id)}`;
 
+/**
+ * A save the listing form makes for the team. The form calls its backend directly, not through
+ * useAction, so the change is announced here: otherwise the console keeps the answers it had from
+ * before the save, and the next screen (or this form, opened again) shows the old values.
+ */
+async function saved<T>(call: Promise<T>): Promise<T> {
+  const result = await call;
+  announceAdminChange();
+  return result;
+}
+
 /** Where the form saves a property with rooms: its shared details only; rooms are added on its page. */
 export function buildingBackend(owner: FieldOwnerRow, kind: "PG" | "FLATS"): ListingFormBackend {
   return {
     listHref: ownerHref(owner.id),
     drafts: false,
-    create: async (input) => ({ id: (await adminFetch<FieldBuildingDetail>("/field/buildings", { method: "POST", body: { ownerId: owner.id, kind, input } })).building.id }),
-    update: (id, input) => adminFetch(buildingApi(id), { method: "PUT", body: { input } }),
+    create: async (input) => ({ id: (await saved(adminFetch<FieldBuildingDetail>("/field/buildings", { method: "POST", body: { ownerId: owner.id, kind, input } }))).building.id }),
+    update: (id, input) => saved(adminFetch(buildingApi(id), { method: "PUT", body: { input } })),
     publish: async () => {},
-    remove: (id) => adminFetch(buildingApi(id), { method: "DELETE" }),
+    remove: (id) => saved(adminFetch(buildingApi(id), { method: "DELETE" })),
     publishedHref: (id) => buildingHref(id),
     upload: (file) => adminUploadPhoto(owner.id, file),
     contactNote: (
@@ -47,11 +59,44 @@ export function buildingBackend(owner: FieldOwnerRow, kind: "PG" | "FLATS"): Lis
   };
 }
 
-const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-/** Properties with rooms the team registered, as a table. `owner` adds the owner column. */
+/** Properties with rooms the team registered, as a table (cards on a phone). `owner` adds the owner column. */
 export function BuildingsTable({ rows, owner = false }: { rows: FieldBuildingRow[]; owner?: boolean }) {
+  // The table needs 44rem; narrower than that (a phone), each property is a card with a full-height button.
+  const [box, wide] = useWide(44);
+  const online = (b: FieldBuildingRow) =>
+    b.handedOver ? <Pill tone="blue">With the owner</Pill> : b.onlineRooms > 0 ? <Pill tone="green">{count(b.onlineRooms, "room")}</Pill> : <Pill tone="gray">Not online</Pill>;
+  const open = (b: FieldBuildingRow) => (b.handedOver ? "Open" : b.rooms === 0 ? "Add rooms" : "Manage rooms");
+  if (!wide) {
+    return (
+      <ul ref={box} className="divide-y divide-ink/[0.07]">
+        {rows.map((b) => (
+          <li key={b.id} className="px-5 py-4">
+            <div className="flex items-start gap-3">
+              <PropertyImage src={b.coverUrl} alt="" seed={b.id} className="size-12 shrink-0 rounded-xl" iconSize={18} />
+              <div className="min-w-0 flex-1 text-sm">
+                <span className="inline-flex max-w-full items-center gap-1">
+                  <Link href={buildingHref(b.id)} className="truncate font-bold text-ink hover:text-brand-dark">{b.name}</Link>
+                  {b.verified && <BadgeCheck className="size-4 shrink-0 fill-ok text-white" aria-label="Verified by EasyStay" />}
+                </span>
+                <span className="block truncate text-muted-2">{KIND_LABEL[b.kind]} · {b.locality}, {b.city}</span>
+                {owner && <Link href={ownerHref(b.fieldOwnerId)} className="block truncate text-muted-2">For {b.ownerName}</Link>}
+              </div>
+              <span className="shrink-0">{online(b)}</span>
+            </div>
+            <p className="mt-2 text-sm text-muted-2 tabular-nums">
+              {b.rooms === 0 ? <span className="font-semibold text-warn">No rooms yet</span> : <>{count(b.rooms, "room")} · {count(b.beds, "bed")} · {b.freeBeds} free</>}
+              {!b.handedOver && b.expiredRooms > 0 && <> · <span className="font-semibold text-warn">{b.expiredRooms} expired</span></>}
+            </p>
+            <div className="mt-3">
+              <ButtonLink href={buildingHref(b.id)} size="sm" variant="neutral">{open(b)}</ButtonLink>
+            </div>
+          </li>
+        ))}
+      </ul>
+    );
+  }
   return (
+    <div ref={box}>
     <Table head={["Property", ...(owner ? ["Owner"] : []), "Rooms", "Free beds", "Online", ""]} min="44rem">
       {rows.map((b) => (
         <tr key={b.id}>
@@ -78,29 +123,40 @@ export function BuildingsTable({ rows, owner = false }: { rows: FieldBuildingRow
           </td>
           <td className={`${td()} tabular-nums`}>{b.freeBeds}</td>
           <td className={`${td()} whitespace-nowrap`}>
-            {b.handedOver ? <Pill tone="blue">With the owner</Pill> : b.onlineRooms > 0 ? <Pill tone="green">{count(b.onlineRooms, "room")}</Pill> : <Pill tone="gray">Not online</Pill>}
+            {online(b)}
             {!b.handedOver && b.expiredRooms > 0 && <span className="mt-1 block text-xs font-semibold text-warn">{b.expiredRooms} expired</span>}
           </td>
           <td className={td("last")}>
             <RowButtons>
-              <ButtonLink href={buildingHref(b.id)} size="xs" variant="neutral">{b.handedOver ? "Open" : b.rooms === 0 ? "Add rooms" : "Manage rooms"}</ButtonLink>
+              <ButtonLink href={buildingHref(b.id)} size="xs" variant="neutral">{open(b)}</ButtonLink>
             </RowButtons>
           </td>
         </tr>
       ))}
     </Table>
+    </div>
   );
 }
 
-/** Where the listing form saves when the team adds a listing for `owner`. */
-export function fieldBackend(owner: FieldOwnerRow, verified: boolean): ListingFormBackend {
+/**
+ * Where the listing form saves when the team adds a listing for `owner`.
+ * `tickNote`: how the place was confirmed, when the new listing is to carry the "Verified by
+ * EasyStay" tick; null adds it without the tick. A tick with no note is refused before anything is
+ * sent, in the words the server uses. `update` never sends `verified`: an edit leaves the tick as
+ * it is (it has its own switch on the listing's page), so it never needs the note.
+ */
+export function fieldBackend(owner: FieldOwnerRow, tickNote: string | null): ListingFormBackend {
   return {
     listHref: ownerHref(owner.id),
     drafts: false,
-    create: async (input) => (await adminFetch<FieldListingDetail>("/field/properties", { method: "POST", body: { ownerId: owner.id, input, verified } })).listing,
-    update: (id, input) => adminFetch(`/field/properties/${encodeURIComponent(id)}`, { method: "PUT", body: { input } }),
+    create: async (input) => {
+      if (tickNote !== null && !tickNote.trim()) throw new AdminApiError(400, TICK_NOTE_NEEDED, { verifiedNote: "required" }, "invalid_input");
+      const body = { ownerId: owner.id, input, ...tickBody(tickNote !== null, tickNote ?? "", "verifiedNote") };
+      return (await saved(adminFetch<FieldListingDetail>("/field/properties", { method: "POST", body }))).listing;
+    },
+    update: (id, input) => saved(adminFetch(`/field/properties/${encodeURIComponent(id)}`, { method: "PUT", body: { input } })),
     publish: async () => {},
-    remove: (id) => adminFetch(`/field/properties/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    remove: (id) => saved(adminFetch(`/field/properties/${encodeURIComponent(id)}`, { method: "DELETE" })),
     publishedHref: (id) => `${listingHref(id)}?added=1`,
     upload: (file) => adminUploadPhoto(owner.id, file),
     contactNote: (

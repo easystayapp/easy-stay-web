@@ -55,6 +55,11 @@ export interface EditOptions {
   endedId?: string;
   endReason?: EndReason | null;
   notice?: () => [string, MoveOutNotice | null];
+  /**
+   * The edit frees a bed because this tenant's record is said to be gone: the transaction reads
+   * tenancies/{id} and refuses while it is there with no move-out (see tenantStillThere).
+   */
+  missingTenancyId?: string;
 }
 
 const withBeds = (u: Unit, changes: Record<string, Bed>): Unit => ({ ...u, beds: { ...u.beds, ...changes } });
@@ -280,9 +285,21 @@ export const vacate = (t: Tenancy, toLet: boolean, reason?: EndReason | null): {
   },
 });
 
-/** A space marked occupied whose tenant record no longer exists becomes vacant again. */
+export const TENANT_STILL_THERE = "This tenant's record still exists. Reload the page.";
+
+/**
+ * Whether tenancies/{id} (`data`: the document as stored, null when there is none) is a tenant
+ * living there now: it exists and no move-out is recorded. A bed can't be freed past such a record.
+ */
+export const tenantStillThere = (data: Record<string, unknown> | null): boolean => data !== null && (data.leftAt ?? null) === null;
+
+/**
+ * A space marked occupied whose tenant record no longer exists becomes vacant again. The record is
+ * looked for inside the transaction (`missingTenancyId`): a page that failed to load its tenants
+ * shows every bed like this, and those tenants are still there.
+ */
 export const freeMissingSpace = (bedKey: string, tenancyId: string): { change: UnitChange; opts: EditOptions } => ({
-  opts: {},
+  opts: { missingTenancyId: tenancyId },
   change: (s) => {
     if (s.unit.beds[bedKey]?.tenancyId !== tenancyId) throw new ManageError("spaceVacant");
     return withBeds(s.unit, { [bedKey]: bed() });

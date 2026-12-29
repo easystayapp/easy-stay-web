@@ -1,4 +1,4 @@
-import { readJson, requireAuth, route } from "@/lib/server/http";
+import { requireAuth, route } from "@/lib/server/http";
 import { reviewQueue } from "@/lib/server/services/ops/verification";
 
 const q = (ctx: { req: Request }) => new URL(ctx.req.url).searchParams;

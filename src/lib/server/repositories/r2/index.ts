@@ -20,48 +20,35 @@ import {
   PutObjectCommand,
   S3Client,
   S3ServiceException,
+  type S3ClientConfig,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import type { FileStorage } from "../types";
+import { r2PublicUrl, r2Settings, type R2Options, type R2Settings } from "./config";
 
-const PUBLIC_CACHE_CONTROL = "public, max-age=31536000, immutable";
+export { r2Configured } from "./config";
+
 const PRESIGN_SECONDS = 300;
+/** A request to R2 that can't connect, or gets no answer, fails after this: it must not hold a function until it is killed. */
+export const R2_TIMEOUT_MS = 10_000;
 
-/** Bucket name; R2_BUCKET_NAME (Cloudflare's guide) is accepted as an alias. */
-const bucketName = () => process.env.R2_BUCKET || process.env.R2_BUCKET_NAME;
-
-function required(name: string): string {
-  const v = name === "R2_BUCKET" ? bucketName() : process.env[name];
-  if (!v) throw new Error(`${name} is not set. Configure Cloudflare R2 in .env.local (see .env.example).`);
-  return v;
-}
-
-export function r2Configured(): boolean {
-  return !!(bucketName() && process.env.R2_ACCESS_KEY_ID && process.env.R2_SECRET_ACCESS_KEY);
-}
-
-/**
- * `private: true` is for KYC / NOC documents (folder `owners-kyc-docs/` of the same
- * bucket): the app never builds a public URL for them, sends no-store caching, and
- * reads them only through short-lived signed URLs.
- */
-export function createR2FileStorage(opts: { private?: boolean } = {}): FileStorage {
-  const isPrivate = !!opts.private;
-  const bucket = required("R2_BUCKET");
-  const publicBase = isPrivate ? "" : required("R2_PUBLIC_URL").replace(/\/+$/, "");
-  const CACHE_CONTROL = isPrivate ? "private, no-store" : PUBLIC_CACHE_CONTROL;
-  const endpoint = process.env.R2_ENDPOINT || `https://${required("R2_ACCOUNT_ID")}.r2.cloudflarestorage.com`;
-  const client = new S3Client({
+export function r2ClientConfig(s: R2Settings): S3ClientConfig {
+  return {
     region: "auto",
-    endpoint,
-    forcePathStyle: !!process.env.R2_ENDPOINT,
-    credentials: {
-      accessKeyId: required("R2_ACCESS_KEY_ID"),
-      secretAccessKey: required("R2_SECRET_ACCESS_KEY"),
-    },
-  });
+    endpoint: s.endpoint,
+    forcePathStyle: s.forcePathStyle,
+    credentials: s.credentials,
+    requestHandler: { requestTimeout: R2_TIMEOUT_MS, connectionTimeout: R2_TIMEOUT_MS },
+  };
+}
 
-  const publicUrl = (path: string) => isPrivate ? "" : `${publicBase}/${path.split("/").map(encodeURIComponent).join("/")}`;
+/** `private: true` is for KYC / NOC documents: see `R2Options`. */
+export function createR2FileStorage(opts: R2Options = {}): FileStorage {
+  const settings = r2Settings(opts);
+  const { bucket, cacheControl: CACHE_CONTROL } = settings;
+  const client = new S3Client(r2ClientConfig(settings));
+
+  const publicUrl = (path: string) => r2PublicUrl(settings, path);
 
   return {
     publicUrl,
@@ -73,11 +60,15 @@ export function createR2FileStorage(opts: { private?: boolean } = {}): FileStora
       return { path, url: publicUrl(path) };
     },
 
-    async presignUpload(path, contentType) {
+    async presignUpload(path, contentType, size) {
+      // With a size, Content-Length is part of what is signed: R2 refuses a PUT of any other
+      // length, so the URL can't be used to store more than the server approved. The browser sets
+      // that header itself from the file (a script can't), so it is not among `headers` below.
+      const sized = typeof size === "number" && Number.isSafeInteger(size) && size > 0;
       const uploadUrl = await getSignedUrl(
         client,
-        new PutObjectCommand({ Bucket: bucket, Key: path, ContentType: contentType, CacheControl: CACHE_CONTROL }),
-        { expiresIn: PRESIGN_SECONDS, signableHeaders: new Set(["content-type", "cache-control"]) },
+        new PutObjectCommand({ Bucket: bucket, Key: path, ContentType: contentType, CacheControl: CACHE_CONTROL, ...(sized ? { ContentLength: size } : {}) }),
+        { expiresIn: PRESIGN_SECONDS, signableHeaders: new Set(["content-type", "cache-control", ...(sized ? ["content-length"] : [])]) },
       );
       return {
         uploadUrl,

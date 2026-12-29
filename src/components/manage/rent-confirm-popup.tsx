@@ -11,6 +11,7 @@ import type { RentMonth } from "@/lib/manage/extras";
 import { MAX_PAY_NOTE, monthLabel, spaceTitle } from "@/lib/manage/models";
 import { type Dashboard, findUnit } from "@/lib/manage/views";
 import { useManage, useManageAction } from "./manage-context";
+import { ReceivedStep } from "./rent-extras";
 import { Problem, dateIN, rupees } from "./ui";
 
 /** The reports already shown this session (sessionStorage), so "Later" holds until a new one comes in. */
@@ -33,8 +34,8 @@ function writeSeen(seen: Set<string>) {
 
 /**
  * Rent tenants reported paying by UPI, put in front of the owner (or caretaker) when the dashboard
- * opens: each one is answered here, Received (after a second look at the amount) or Reject with a
- * reason the tenant reads in My Stay. "Later" puts the popup away for this session, until another
+ * opens: each one is answered here, Received (after a second look at the amount) or Not received
+ * with a reason the tenant reads in My Stay. "Later" puts the popup away for this session, until another
  * report comes in. The same answers stay on the Rent page.
  */
 export function RentConfirmPopup({ d }: { d: Dashboard }) {
@@ -70,7 +71,7 @@ export function RentConfirmPopup({ d }: { d: Dashboard }) {
   );
 }
 
-/** One report: who, where, which month, how much and the proof; then Received or Reject. */
+/** One report: who, where, which month, how much and the proof; then Received or Not received, worded and confirmed as on the Rent page. */
 function Report({ r, d, onLeave, onAnswer }: { r: RentMonth; d: Dashboard; onLeave: () => void; onAnswer: () => void }) {
   const { repo } = useManage();
   const { busy, run } = useManageAction();
@@ -83,7 +84,6 @@ function Report({ r, d, onLeave, onAnswer }: { r: RentMonth; d: Dashboard; onLea
   };
   const t = d.tenancies.find((x) => x.id === r.tenancyId) ?? null;
   const u = t ? findUnit(d, t.unitId) : null;
-  const what = `${rupees(r.amount)} for ${monthLabel(r.month)}`;
 
   const reject = () => {
     setTried(true);
@@ -120,20 +120,12 @@ function Report({ r, d, onLeave, onAnswer }: { r: RentMonth; d: Dashboard; onLea
 
       {step === "ask" && (
         <div className="flex justify-end gap-2">
-          <Button size="sm" variant="destructive" className="max-sm:flex-1" disabled={busy} onClick={() => go("reject")}>Reject</Button>
+          <Button size="sm" variant="destructive" className="max-sm:flex-1" disabled={busy} onClick={() => go("reject")}>Not received</Button>
           <Button size="sm" className="max-sm:flex-1" disabled={busy} onClick={() => go("received")}>Received</Button>
         </div>
       )}
 
-      {step === "received" && (
-        <div className="admin-well flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2">
-          <span className="font-semibold">Mark {what} as received?</span>
-          <span className="flex gap-2 max-sm:w-full">
-            <Button size="sm" variant="ghost" className="max-sm:flex-1" disabled={busy} onClick={() => setStep("ask")}>Back</Button>
-            <Button size="sm" className="max-sm:flex-1" loading={busy} onClick={() => void run(() => repo.answerRent(r, true), `${what} marked received.`)}>Yes, received</Button>
-          </span>
-        </div>
-      )}
+      {step === "received" && <ReceivedStep r={r} onBack={() => setStep("ask")} />}
 
       {step === "reject" && (
         <form
@@ -159,7 +151,7 @@ function Report({ r, d, onLeave, onAnswer }: { r: RentMonth; d: Dashboard; onLea
           </Field>
           <span className="flex justify-end gap-2">
             <Button size="sm" variant="ghost" className="max-sm:flex-1" disabled={busy} onClick={() => setStep("ask")}>Back</Button>
-            <Button type="submit" size="sm" variant="destructive" className="max-sm:flex-1" loading={busy}>Reject payment</Button>
+            <Button type="submit" size="sm" variant="destructive" className="max-sm:flex-1" loading={busy}>Mark not received</Button>
           </span>
         </form>
       )}

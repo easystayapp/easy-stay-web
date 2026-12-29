@@ -96,8 +96,10 @@ export function useLoaded<T>(load: () => Promise<T>) {
 }
 
 /** What a loaded list shows before it has arrived: the error, or the loading cards. Null once loaded. */
-export function LoadNote({ loaded, what }: { loaded: { data: unknown; error: string | null }; what: string }) {
-  if (loaded.error && loaded.data === null) return <ErrorCallout>Couldn’t load {what}: {loaded.error}</ErrorCallout>;
+export function LoadNote({ loaded, what }: { loaded: { data: unknown; error: string | null; reload?: () => unknown }; what: string }) {
+  // Pass the whole of useLoaded's result and the error offers "Try again".
+  const retry = loaded.reload;
+  if (loaded.error && loaded.data === null) return <ErrorCallout onRetry={retry ? () => void retry() : undefined}>Couldn’t load {what}: {loaded.error}</ErrorCallout>;
   if (loaded.data === null) return <Loading />;
   return null;
 }

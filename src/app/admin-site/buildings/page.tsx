@@ -3,7 +3,8 @@
 import { Ban, Building, IndianRupee, MessageSquareWarning, UsersRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
+import { rememberList } from "@/components/admin/list-return";
 import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pager, Pill, field, useAdminGet, useNow, usePaged, useUrlState } from "@/components/admin/ui";
 import { KIND_LABEL, Occupancy, teamPaused } from "@/components/admin/team/building-parts";
 import { planText } from "@/components/admin/team/labels";
@@ -117,12 +118,14 @@ const BUILDING_FILTERS = { view: "all", f: "" };
 function Buildings() {
   const owner = useSearchParams().get("owner");
   const now = useNow();
-  const { data, error, loading } = useAdminGet<AdminCappedList<AdminBuildingRow>>(owner ? `/buildings?owner=${encodeURIComponent(owner)}` : "/buildings");
+  const { data, error, loading, reload } = useAdminGet<AdminCappedList<AdminBuildingRow>>(owner ? `/buildings?owner=${encodeURIComponent(owner)}` : "/buildings");
   // In the address, so Back from a property brings the same list.
   const [{ view: viewParam, f: filter }, setUrl] = useUrlState(BUILDING_FILTERS);
   const view: View = VIEWS.some((v) => v.id === viewParam) ? (viewParam as View) : "all";
   const setView = (v: View) => setUrl({ view: v });
   const setFilter = (f: string) => setUrl({ f });
+  // A property opened from here links back to this list as it is filtered now.
+  useEffect(() => rememberList("/buildings"), [owner, viewParam, filter]);
   const q = filter.trim().toLowerCase();
   const all = data?.items ?? [];
   const active = VIEWS.find((v) => v.id === view)!;
@@ -158,7 +161,8 @@ function Buildings() {
                 <span className="min-w-0">
                   <span className="block text-2xl leading-none font-bold tabular-nums">
                     {all.filter((b) => test(b, now)).length}
-                    {data.capped && id === "all" ? "+" : ""}
+                    {/* Every count here is of the properties that were loaded: when that list was cut short, each is a floor, not a total. */}
+                    {data.capped ? "+" : ""}
                   </span>
                   <span className={`mt-1 block truncate text-xs font-semibold ${on ? "text-brand-dark" : "text-muted-2"}`}>{label}</span>
                 </span>
@@ -182,7 +186,7 @@ function Buildings() {
       )}
 
       {error ? (
-        <ErrorCallout>Couldn’t load PGs and buildings: {error}</ErrorCallout>
+        <ErrorCallout onRetry={() => void reload()}>Couldn’t load PGs and buildings: {error}</ErrorCallout>
       ) : loading && !data ? (
         <ListSkeleton />
       ) : !all.length ? (
@@ -190,7 +194,10 @@ function Buildings() {
           Properties appear here once owners add them in the app or on owner.easystay.in.
         </EmptyState>
       ) : !rows.length ? (
-        <EmptyState title="No match">{q ? `No property here matches “${filter.trim()}”.` : "None right now."}</EmptyState>
+        <EmptyState title="No match">
+          {q ? `No property here matches “${filter.trim()}”.` : "None right now."}
+          {data?.capped && ` Only the first ${all.length} properties were searched. Open an owner’s properties to search all of theirs.`}
+        </EmptyState>
       ) : (
         <>
           <section className="admin-card overflow-hidden rounded-2xl">

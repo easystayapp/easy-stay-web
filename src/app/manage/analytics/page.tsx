@@ -3,11 +3,11 @@
 import { Building2, ChartNoAxesCombined, ChevronDown, LockKeyhole, Megaphone, Sparkles, TrendingDown, TrendingUp } from "lucide-react";
 import { useState } from "react";
 import { CardHead, EmptyState, Pill } from "@/components/admin/ui";
-import { useLive, useManage, useManageAction } from "@/components/manage/manage-context";
+import { useManage, useManageAction } from "@/components/manage/manage-context";
 import { MonthChart } from "@/components/manage/month-chart";
 import { PlanLocked, PremiumScreen } from "@/components/manage/plan-gate";
-import { BuildingSelect, LiveNote } from "@/components/manage/premium-ui";
-import { Table, Toolbar, dateIN, monthShort, rupees, td } from "@/components/manage/ui";
+import { BuildingSelect, LiveNote, useLiveRetry } from "@/components/manage/premium-ui";
+import { Table, Toolbar, dateIN, monthShort, rupees, td, TableOrCards } from "@/components/manage/ui";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { isActive, monthKey, monthLabel, unpaidMonths } from "@/lib/manage/models";
 import { type Change, type Expense, analytics, listingInsights, share } from "@/lib/manage/premium";
@@ -34,7 +34,7 @@ export default function Analytics() {
 
 function Body({ d }: { d: Dashboard }) {
   const { tools, scope, scopeKey, now } = useManage();
-  const live = useLive<Expense[]>((onData, onError) => tools.observeExpenses(scope, onData, onError), `expenses:${scopeKey}`);
+  const live = useLiveRetry<Expense[]>((onData, onError) => tools.observeExpenses(scope, onData, onError), `expenses:${scopeKey}`);
   const [building, setBuilding] = useState("");
   const a = analytics(d, live.data ?? [], now, building || null);
   const year = new Date(now).getFullYear();
@@ -76,67 +76,81 @@ function Body({ d }: { d: Dashboard }) {
             Month by month, in figures
             <ChevronDown className="size-4 text-muted-2 transition-transform group-open:rotate-180" aria-hidden />
           </summary>
-          <div className="hidden border-t border-ink/[0.07] @[40rem]:block">
-            <Table head={["Month", "Rent due", "Received", "Expenses", "Profit", "Occupied"]} min="40rem">
-              {[...months].reverse().map((m) => (
-                <tr key={m.month}>
-                  <td className={`${td("first")} font-semibold whitespace-nowrap`}>
-                    {monthShort(m.month)}
-                    {m.month === thisMonth && <span className="ml-1.5 text-xs font-normal text-muted-2">so far</span>}
-                  </td>
-                  <td className={`${td()} tabular-nums`}>{rupees(m.expected)}</td>
-                  <td className={`${td()} tabular-nums`}>{rupees(m.collected)}</td>
-                  <td className={`${td()} tabular-nums`}>{rupees(m.expenses)}</td>
-                  <td className={`${td()} font-semibold tabular-nums`}>{signed(m.profit)}</td>
-                  <td className={`${td("last")} tabular-nums`}>{m.occupied} of {m.spaces} ({percent(m.occupancy)})</td>
-                </tr>
-              ))}
-            </Table>
-          </div>
-          <ul className="divide-y divide-ink/[0.07] border-t border-ink/[0.07] text-sm @[40rem]:hidden">
-            {[...months].reverse().map((m) => (
-              <li key={m.month} className="px-5 py-3">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="font-semibold">
-                    {monthShort(m.month)}
-                    {m.month === thisMonth && <span className="ml-1.5 text-xs font-normal text-muted-2">so far</span>}
-                  </span>
-                  <span className="font-semibold tabular-nums">{m.profit < 0 ? "Loss" : "Profit"} {rupees(Math.abs(m.profit))}</span>
-                </div>
-                <p className="text-xs text-muted-2 tabular-nums">Received {rupees(m.collected)} of {rupees(m.expected)} due · expenses {rupees(m.expenses)}</p>
-                <p className="text-xs text-muted-2 tabular-nums">{m.occupied} of {m.spaces} occupied ({percent(m.occupancy)})</p>
-              </li>
-            ))}
-          </ul>
+          <TableOrCards
+            min={40}
+            table={() => (
+              <div className="border-t border-ink/[0.07]">
+                <Table head={["Month", "Rent due", "Received", "Expenses", "Profit", "Occupied"]} min="40rem">
+                  {[...months].reverse().map((m) => (
+                    <tr key={m.month}>
+                      <td className={`${td("first")} font-semibold whitespace-nowrap`}>
+                        {monthShort(m.month)}
+                        {m.month === thisMonth && <span className="ml-1.5 text-xs font-normal text-muted-2">so far</span>}
+                      </td>
+                      <td className={`${td()} tabular-nums`}>{rupees(m.expected)}</td>
+                      <td className={`${td()} tabular-nums`}>{rupees(m.collected)}</td>
+                      <td className={`${td()} tabular-nums`}>{rupees(m.expenses)}</td>
+                      <td className={`${td()} font-semibold tabular-nums`}>{signed(m.profit)}</td>
+                      <td className={`${td("last")} tabular-nums`}>{m.occupied} of {m.spaces} ({percent(m.occupancy)})</td>
+                    </tr>
+                  ))}
+                </Table>
+              </div>
+            )}
+            cards={() => (
+              <ul className="divide-y divide-ink/[0.07] border-t border-ink/[0.07] text-sm">
+                {[...months].reverse().map((m) => (
+                  <li key={m.month} className="px-5 py-3">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="font-semibold">
+                        {monthShort(m.month)}
+                        {m.month === thisMonth && <span className="ml-1.5 text-xs font-normal text-muted-2">so far</span>}
+                      </span>
+                      <span className="font-semibold tabular-nums">{m.profit < 0 ? "Loss" : "Profit"} {rupees(Math.abs(m.profit))}</span>
+                    </div>
+                    <p className="text-xs text-muted-2 tabular-nums">Received {rupees(m.collected)} of {rupees(m.expected)} due · expenses {rupees(m.expenses)}</p>
+                    <p className="text-xs text-muted-2 tabular-nums">{m.occupied} of {m.spaces} occupied ({percent(m.occupancy)})</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          />
         </details>
       </section>
 
       {a.perProperty.length > 1 && (
         <section className="admin-card @container mb-4 rounded-2xl">
           <CardHead title="By property" icon={Building2} right={<span className="text-xs text-muted-2">{range}</span>} />
-          <div className="hidden @[32rem]:block">
-            <Table head={["Property", "Received", "Expenses", "Profit"]} min="32rem">
-              {a.perProperty.map(({ building: b, summary }) => (
-                <tr key={b.id}>
-                  <td className={`${td("first")} font-semibold`}>{b.name}</td>
-                  <td className={`${td()} tabular-nums`}>{rupees(summary.income)}</td>
-                  <td className={`${td()} tabular-nums`}>{rupees(summary.spent)}</td>
-                  <td className={`${td("last")} font-semibold tabular-nums`}>{signed(summary.profit)}</td>
-                </tr>
-              ))}
-            </Table>
-          </div>
-          <ul className="divide-y divide-ink/[0.07] text-sm @[32rem]:hidden">
-            {a.perProperty.map(({ building: b, summary }) => (
-              <li key={b.id} className="px-5 py-3">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 font-semibold">{b.name}</span>
-                  <span className="shrink-0 font-semibold tabular-nums">{summary.profit < 0 ? "Loss" : "Profit"} {rupees(Math.abs(summary.profit))}</span>
-                </div>
-                <p className="text-xs text-muted-2 tabular-nums">Received {rupees(summary.income)} · expenses {rupees(summary.spent)}</p>
-              </li>
-            ))}
-          </ul>
+          <TableOrCards
+            min={32}
+            table={() => (
+              <div>
+                <Table head={["Property", "Received", "Expenses", "Profit"]} min="32rem">
+                  {a.perProperty.map(({ building: b, summary }) => (
+                    <tr key={b.id}>
+                      <td className={`${td("first")} font-semibold`}>{b.name}</td>
+                      <td className={`${td()} tabular-nums`}>{rupees(summary.income)}</td>
+                      <td className={`${td()} tabular-nums`}>{rupees(summary.spent)}</td>
+                      <td className={`${td("last")} font-semibold tabular-nums`}>{signed(summary.profit)}</td>
+                    </tr>
+                  ))}
+                </Table>
+              </div>
+            )}
+            cards={() => (
+              <ul className="divide-y divide-ink/[0.07] text-sm">
+                {a.perProperty.map(({ building: b, summary }) => (
+                  <li key={b.id} className="px-5 py-3">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="min-w-0 font-semibold">{b.name}</span>
+                      <span className="shrink-0 font-semibold tabular-nums">{summary.profit < 0 ? "Loss" : "Profit"} {rupees(Math.abs(summary.profit))}</span>
+                    </div>
+                    <p className="text-xs text-muted-2 tabular-nums">Received {rupees(summary.income)} · expenses {rupees(summary.spent)}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          />
         </section>
       )}
 

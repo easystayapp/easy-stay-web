@@ -7,7 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmButton, CopyId, EmptyState, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, Pill, Segmented, field, useAction, useAdminGet } from "@/components/admin/ui";
-import { adminFetch, ago, until } from "@/lib/client/admin-api";
+import { AdminApiError, adminFetch, ago, until } from "@/lib/client/admin-api";
 import { REPORT_REASON_LABEL, type Case, type CaseStatus } from "@/lib/domain/ops";
 
 type Row = Case & { overdue: boolean };
@@ -72,7 +72,7 @@ function CaseRow({ c, onDone }: { c: Row; onDone: () => void }) {
       ) : (
         <div className="mt-4">
           <Field label="Reply to the person who filed it" hint="Needed to resolve or reject. They see this reply.">
-            <input className={field} value={text} onChange={(e) => setText(e.target.value)} />
+            <textarea className={`${field} h-24 resize-y py-2`} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} />
           </Field>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {c.status === "open" && <Button size="sm" variant="neutral" disabled={busy} onClick={() => act("acknowledge")}>Acknowledge</Button>}
@@ -80,7 +80,7 @@ function CaseRow({ c, onDone }: { c: Row; onDone: () => void }) {
             {hide ? (
               <ConfirmButton confirmText="Yes, resolve and hide the listing" disabled={busy || !text.trim()} onConfirm={() => act("resolve")}>Resolve and hide</ConfirmButton>
             ) : (
-              <Button size="sm" disabled={busy || !text.trim()} onClick={() => act("resolve")}>Resolve</Button>
+              <ConfirmButton confirmText="Yes, resolve and send the reply" disabled={busy || !text.trim()} onConfirm={() => act("resolve")}>Resolve</ConfirmButton>
             )}
             <ConfirmButton confirmText="Yes, reject and send the reply" disabled={busy || !text.trim()} onConfirm={() => act("reject")}>Reject</ConfirmButton>
             {c.targetType === "property" && (
@@ -97,27 +97,76 @@ function CaseRow({ c, onDone }: { c: Row; onDone: () => void }) {
   );
 }
 
+/** The listing a typed id belongs to, as much of it as tells one listing from another. */
+type Found = { id: string; title: string; where: string; owner: string | null };
+
 function Takedown({ onDone, onClose, onStarted }: { onDone: () => void; onClose: () => void; onStarted: () => void }) {
   const [id, setId] = useState("");
   const [details, setDetails] = useState("");
   const { busy, error, done, run } = useAction();
+  // An id is 20 characters nobody can read back: the clock starts only on a listing that was looked up and named.
+  const [found, setFound] = useState<Found | null>(null);
+  const [finding, setFinding] = useState(false);
+  const [findError, setFindError] = useState<string | null>(null);
+  const listing = found?.id === id ? found : null;
+  const find = async () => {
+    if (!id || finding) return;
+    const asked = id;
+    setFinding(true);
+    setFindError(null);
+    try {
+      // A read: plain adminFetch, so nothing is told that the console's data changed.
+      const l = await adminFetch<{ title: string; locality: string; city: string; ownerName: string | null }>(`/properties/${encodeURIComponent(asked)}`);
+      setFound({ id: asked, title: l.title, where: [l.locality, l.city].filter(Boolean).join(", "), owner: l.ownerName });
+    } catch (e) {
+      setFound(null);
+      setFindError(e instanceof AdminApiError && e.status === 404 ? "No listing has this id. Copy it from the listing’s page." : `Couldn’t look the listing up: ${(e as Error).message}`);
+    } finally {
+      setFinding(false);
+    }
+  };
+  const start = async () => {
+    const ok = await run(async () => { await adminFetch("/cases", { method: "POST", body: { propertyId: id, details } }); onDone(); }, "Takedown started. It’s in the New list.");
+    if (ok) onStarted();
+    if (ok) { setId(""); setDetails(""); setFound(null); }
+  };
   return (
     <Panel icon={Gavel} title="Start a 36-hour takedown" right={<Button size="icon-sm" variant="ghost" onClick={onClose}><X aria-hidden /><span className="sr-only">Close</span></Button>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Listing id">
-          <input className={field} value={id} onChange={(e) => setId(e.target.value.trim())} autoFocus />
+        <Field label="Listing id" error={findError}>
+          {/* Enter looks the listing up; it never starts the clock. */}
+          <input
+            className={`${field} font-mono`}
+            value={id}
+            spellCheck={false}
+            autoFocus
+            onChange={(e) => { setId(e.target.value.trim()); setFindError(null); }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !listing) void find();
+            }}
+          />
         </Field>
         <Field label="Notice reference or details">
-          <input className={field} value={details} onChange={(e) => setDetails(e.target.value)} />
+          <input className={field} maxLength={1000} value={details} onChange={(e) => setDetails(e.target.value)} />
         </Field>
       </div>
-      <Button className="mt-3" size="sm" disabled={busy || !id} onClick={async () => {
-          const ok = await run(async () => { await adminFetch("/cases", { method: "POST", body: { propertyId: id, details } }); onDone(); }, "Takedown started. It’s in the New list.");
-          if (ok) onStarted();
-          if (ok) { setId(""); setDetails(""); }
-        }}>
-        Start takedown
-      </Button>
+      {listing ? (
+        <div className="mt-3">
+          <p className="max-w-[70ch] rounded-xl admin-well px-4 py-3 text-sm">
+            <span className="font-bold text-ink">{listing.title || "Untitled listing"}</span>
+            <span className="text-muted-2">{listing.where && `, ${listing.where}`}{listing.owner && ` · ${listing.owner}`}</span>
+          </p>
+          <div className="mt-3">
+            <ConfirmButton confirmText={`Yes, start the 36 hours for “${listing.title || "this listing"}”`} disabled={busy} onConfirm={() => void start()}>
+              Start takedown
+            </ConfirmButton>
+          </div>
+        </div>
+      ) : (
+        <Button className="mt-3" size="sm" variant="neutral" loading={finding} disabled={!id} onClick={() => void find()}>
+          Find the listing
+        </Button>
+      )}
       <Note error={error} done={done} />
     </Panel>
   );
@@ -151,10 +200,16 @@ function Cases() {
       const page = await adminFetch<{ items: Row[]; next: number | null }>(`/cases?${view}&after=${next}`);
       setMore({ view, items: [...(extra?.items ?? []), ...page.items], next: page.next });
     });
-  const refresh = () => {
-    setMore(null);
+  // Acting on a case moves it out of this list (its status changed, or it was deleted). Take it out of
+  // the later pages here and ask for the first page again: the pages already loaded stay open.
+  const refresh = (id: string) => {
+    setMore((m) => (m ? { ...m, items: m.items.filter((c) => c.id !== id) } : m));
     return reload();
   };
+  // The first page, asked for again, can now reach into what a later page already showed: list each case once.
+  const first = data?.items ?? [];
+  const firstIds = new Set(first.map((c) => c.id));
+  const rows = [...first, ...(extra?.items ?? []).filter((c) => !firstIds.has(c.id))];
 
   return (
     <>
@@ -194,7 +249,7 @@ function Cases() {
         </EmptyState>
       ) : (
         <>
-          {[...(data?.items ?? []), ...(extra?.items ?? [])].map((c) => <CaseRow key={c.id} c={c} onDone={refresh} />)}
+          {rows.map((c) => <CaseRow key={c.id} c={c} onDone={() => void refresh(c.id)} />)}
           {next !== null && (
             <div className="text-center">
               <Button size="sm" variant="neutral" loading={older.busy} onClick={() => void showMore()}>Show the next 50</Button>

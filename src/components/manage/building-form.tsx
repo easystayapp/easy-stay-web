@@ -29,6 +29,7 @@ import { cn } from "cn";
 import { useManage, useManageAction } from "./manage-context";
 import { Dictation } from "@/components/ui/voice-button";
 import { AMENITY_LABEL, ELECTRICITY_LABEL, FURNISHING_LABEL, GENDER_LABEL, KIND_LABEL, Problem, floorLabel } from "./ui";
+import { useUnsavedGuard } from "./use-unsaved-guard";
 
 const blank: BuildingInput = {
   name: "",
@@ -75,7 +76,7 @@ const ADDRESS_FIELDS = ["city", "locality", "houseNumber", "pinCode"] as const;
  */
 export function BuildingForm({ existing }: { existing: Building | null }) {
   const router = useRouter();
-  const { repo, isOwner, owns } = useManage();
+  const { repo, isOwner, owns, data } = useManage();
   const { busy, run } = useManageAction();
   const toast = useToast();
   const { cities } = useCatalog();
@@ -114,6 +115,15 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
     bad?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [attempt]);
 
+  /** The property was saved but its UPI ID wasn't: why, and the property's id (it may have been added just now). */
+  const [upiFailed, setUpiFailed] = useState<{ id: string; why: string } | null>(null);
+  // What the form held when it opened, or when it was last saved: anything else is unsaved.
+  const snapshot = JSON.stringify({ kind, d, photos: photos.map((p) => p.url), floors });
+  const [baseline, setBaseline] = useState(snapshot);
+  const [left, setLeft] = useState(false);
+  const dirty = !left && (snapshot !== baseline || (mine && savedUpi !== undefined && upi.trim() !== (savedUpi ?? "")));
+  const { confirmLeave } = useUnsavedGuard(dirty);
+
   const set = (patch: Partial<BuildingInput>) => setD((x) => ({ ...x, ...patch }));
   const setLoc = (patch: Partial<BuildingInput["location"]>) => setD((x) => ({ ...x, location: { ...x.location, ...patch } }));
   const needed = buildingInputErrors(d);
@@ -139,11 +149,14 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
       setAttempt((n) => n + 1);
       return;
     }
-    let id = existing?.id;
+    // A property added a moment ago (its UPI ID failed) is saved as an edit from here on, never added twice.
+    const saved = existing ?? (upiFailed ? (data?.buildings.find((b) => b.building.id === upiFailed.id)?.building ?? null) : null);
+    let id = saved?.id ?? upiFailed?.id;
     // Why the UPI ID wasn't saved; empty when it was, or when it didn't change.
     let upiProblem = "";
     const ok = await run(async () => {
-      id = await repo.saveBuilding(input, kind, existing, { floors });
+      // Added a moment ago and not in the live data yet: only the UPI ID is left to save.
+      if (saved || !id) id = await repo.saveBuilding(input, kind, saved, { floors });
       // The building is saved by now: a UPI ID that fails must not read as "nothing was saved".
       if (mine && savedUpi !== undefined && upiValue !== (savedUpi ?? "")) {
         await repo.saveUpiId(id, upiValue).catch((e: unknown) => {
@@ -152,13 +165,20 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
       }
     });
     if (!ok || !id) return;
-    if (upiProblem) toast(`The property was saved, but the UPI ID wasn’t. ${upiProblem} Add it under “For your tenants” on the property’s page.`, "error");
-    else toast(existing ? "Property saved." : "Property added. Now add its rooms.");
+    if (upiProblem) {
+      // Stay here with the reason beside the field: a toast would be gone before the next page had loaded.
+      setUpiFailed({ id, why: upiProblem });
+      setBaseline(JSON.stringify({ kind, d, photos: input.photoUrls, floors }));
+      setAttempt((n) => n + 1);
+      return;
+    }
+    setLeft(true);
+    toast(existing || upiFailed ? "Property saved." : "Property added. Now add its rooms.");
     router.push(`/manage/properties/${id}`);
   };
 
   const addressLeft = ADDRESS_FIELDS.filter((k) => needed[k]).length;
-  const left = (needed.name ? 1 : 0) + addressLeft;
+  const missing = (needed.name ? 1 : 0) + addressLeft;
   const included = (d.food ? 1 : 0) + d.amenities.length;
   const detailsDone = !!d.furnishing || !!d.electricity || included > 0 || d.description.trim() !== "";
   const roomCount = floors.reduce((n, f) => n + f.rooms, 0);
@@ -170,9 +190,23 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
     { id: "building-details", label: "Details", done: detailsDone, note: detailsDone ? "Added" : "Optional" },
     { id: "building-floors", label: flats ? "Floors and flats" : "Floors and rooms", done: floors.length > 0, note: floors.length > 0 ? `${floors.length} ${floors.length === 1 ? "floor" : "floors"}, ${roomCount} ${unit(roomCount)}` : "Optional" },
   ];
-  const cancelHref = existing ? `/manage/properties/${existing.id}` : "/manage/properties";
-  const saveLabel = existing ? "Save changes" : "Add property";
-  const fixNote = !checked || (left === 0 && !upiBad) ? null : left === 0 ? "Check the UPI ID to save." : needed.name && addressLeft > 0 ? "Fill in the name and the address to save." : needed.name ? "Give the property a name to save." : "Finish the address to save.";
+  const cancelHref = upiFailed ? `/manage/properties/${upiFailed.id}` : existing ? `/manage/properties/${existing.id}` : "/manage/properties";
+  const cancelLabel = upiFailed ? "Skip the UPI ID" : "Cancel";
+  // "Skip the UPI ID" already says what is given up; ask only when something else changed since the save.
+  const leaveClick = upiFailed && snapshot === baseline ? undefined : confirmLeave;
+  const saveLabel = upiFailed ? "Save UPI ID" : existing ? "Save changes" : "Add property";
+  const fixNote =
+    checked && (missing > 0 || upiBad)
+      ? missing === 0
+        ? "Check the UPI ID to save."
+        : needed.name && addressLeft > 0
+          ? "Fill in the name and the address to save."
+          : needed.name
+            ? "Give the property a name to save."
+            : "Finish the address to save."
+      : upiFailed
+        ? "The property is saved, but its UPI ID isn’t. Check it and save again, or skip it for now."
+        : null;
 
   return (
     <form
@@ -310,9 +344,9 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
               placeholder={savedUpi === undefined ? "Loading…" : "e.g. sunrisepg@okaxis"}
               value={upi}
               onChange={(e) => setUpi(e.target.value.trim())}
-              aria-invalid={(checked && upiBad) || undefined}
+              aria-invalid={(checked && upiBad) || !!upiFailed || undefined}
             />
-            <Problem>{checked && upiBad ? "A UPI ID looks like name@bank." : undefined}</Problem>
+            <Problem>{checked && upiBad ? "A UPI ID looks like name@bank." : upiFailed ? `The property is saved, but this UPI ID isn’t. ${upiFailed.why}` : undefined}</Problem>
           </Field>
         )}
       </FormCard>
@@ -359,7 +393,7 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
         <div className="space-y-2 border-t border-ink/[0.07] p-3">
           {fixNote && <p role="alert" className="text-xs font-semibold text-brand-dark">{fixNote}</p>}
           <Button type="submit" size="sm" block loading={busy}>{saveLabel}</Button>
-          <ButtonLink href={cancelHref} size="sm" variant="ghost" block>Cancel</ButtonLink>
+          <ButtonLink href={cancelHref} size="sm" variant="ghost" block onClick={leaveClick}>{cancelLabel}</ButtonLink>
           {!existing && <p className="text-xs text-muted-2">Only the name and address are needed now. The rest can be added later.</p>}
         </div>
       </aside>
@@ -370,10 +404,10 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
         <div className="admin-float flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl p-2">
           {/* On a phone there is room for the buttons only, so the line shows just when something is wrong. */}
           <p className={`min-w-0 px-2 text-xs font-semibold ${fixNote ? "w-full pt-1 text-brand-dark sm:w-auto sm:flex-1 sm:pt-0" : "hidden flex-1 text-muted-2 sm:block"}`} role={fixNote ? "alert" : undefined}>
-            {fixNote ?? (left === 0 ? "Ready to save." : "Name and address are needed. The rest can wait.")}
+            {fixNote ?? (missing === 0 ? "Ready to save." : "Name and address are needed. The rest can wait.")}
           </p>
           <span className="ml-auto flex items-center gap-2">
-            <ButtonLink href={cancelHref} size="sm" variant="ghost">Cancel</ButtonLink>
+            <ButtonLink href={cancelHref} size="sm" variant="ghost" onClick={leaveClick}>{cancelLabel}</ButtonLink>
             <Button type="submit" size="sm" loading={busy}>{saveLabel}</Button>
           </span>
         </div>

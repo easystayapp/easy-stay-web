@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarCheck, CalendarClock, CalendarPlus, Clock3, Info } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,48 +12,28 @@ import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { cx } from "@/lib/client/cx";
 import { formatPhone } from "@/lib/domain/format";
-import { VISIT_DAYS_AHEAD, type Visit, bookableSlots, slotLabel, visitEndsAt, visitIsOpen } from "@/lib/manage/community";
+import { onRadioGroupKeyDown, radioTabStop } from "@/hooks/roving-radio";
+import { type Visit, slotLabel, visitIsOpen } from "@/lib/manage/community";
 import { VISIT_SLOT_OPTIONS, offeredVisitSlots } from "@/lib/manage/models";
-import { type SeekerMove, VisitError, moveVisit, requestVisit, watchMyVisit } from "@/lib/visits/client";
+import { type SeekerMove, VisitError, moveVisit, requestVisit } from "@/lib/visits/client";
 import type { PropertyDetail } from "@/types/api";
 import { Dictation } from "@/components/ui/voice-button";
+import { InfoNote } from "@/components/stay/parts";
+import { visitDayMonth, visitDayText, visitDays, visitEndsAtIST, visitWeekday } from "./visit-days";
 
-/** "Tue, 16 Dec". */
-const dayText = (ms: number) => new Date(ms).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
-const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+/** Kept on this device until the connection is back: something to say, not a failure to try again. */
+const visitPending = (e: unknown): e is VisitError => e instanceof VisitError && e.kind === "pending";
 
-/** The signed-in seeker's visit to this listing, live. Null when signed out, for the owner, or never asked. */
-export function useMyVisit(p: Pick<PropertyDetail, "id" | "viewerIsOwner"> | null): Visit | null {
-  const { user } = useAuth();
-  const uid = user?.uid ?? null;
-  const [visit, setVisit] = useState<{ key: string; v: Visit | null } | null>(null);
-  const key = p && uid && !p.viewerIsOwner ? `${p.id}_${uid}` : null;
-  useEffect(() => {
-    if (!key || !p || !uid) return;
-    return watchMyVisit(
-      p.id,
-      uid,
-      (v) => setVisit({ key, v }),
-      // No access (e.g. signed out mid-way) reads as "no visit"; the button still works.
-      () => setVisit({ key, v: null }),
-    );
-  }, [key, p, uid]);
-  return visit && visit.key === key ? visit.v : null;
-}
-
-/** Whether this listing takes visit requests from the person looking at it. */
-export const takesVisits = (p: PropertyDetail) => p.status === "active" && !p.viewerIsOwner;
-
-/** The words on a visit button: what to do, or where their visit stands. */
-export function visitButtonLabel(v: Visit | null): string {
-  if (!v || !visitIsOpen(v)) return "Book a visit";
-  return v.status === "REQUESTED" ? "Visit requested" : v.status === "ACCEPTED" ? "Visit confirmed" : "New time suggested";
-}
+/*
+ * The sheets of visit booking. They write to Firestore, so the listing page loads this file on
+ * demand (next/dynamic); what it needs up front (the visit's state, the button's words) is in
+ * ./visit-state, and the days and times (India's, whatever the phone's zone) in ./visit-days.
+ */
 
 /* ------------------------------------------------------------ status card */
 
 const STATUS: Record<"REQUESTED" | "ACCEPTED" | "RESCHEDULED", { title: string; note: string; icon: typeof Clock3; tone: string }> = {
-  REQUESTED: { title: "Visit requested", note: "Waiting for the owner to confirm. You’ll hear in your inbox.", icon: Clock3, tone: "bg-warn-bg text-warn" },
+  REQUESTED: { title: "Visit requested", note: "Waiting for the owner to confirm. We’ll notify you, and your visit stays here on the listing.", icon: Clock3, tone: "bg-warn-bg text-warn" },
   ACCEPTED: { title: "Visit confirmed", note: "The owner expects you. Call or WhatsApp them if your plans change.", icon: CalendarCheck, tone: "bg-ok-bg text-ok" },
   RESCHEDULED: { title: "The owner suggested another time", note: "Take this time, or cancel and book another.", icon: CalendarClock, tone: "bg-info-bg text-info" },
 };
@@ -63,20 +43,26 @@ export function VisitStatus({ v, propertyId }: { v: Visit; propertyId: string })
   const toast = useToast();
   const [busy, setBusy] = useState<SeekerMove | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [pending, setPending] = useState<string | null>(null);
   const [now] = useState(() => Date.now());
   if (!visitIsOpen(v)) return null;
   const s = STATUS[v.status as keyof typeof STATUS];
   const Icon = s.icon;
-  const over = visitEndsAt(v) <= now;
+  const over = visitEndsAtIST(v) <= now;
 
   const move = async (m: SeekerMove) => {
+    if (busy) return;
     setBusy(m);
+    setPending(null);
     try {
       await moveVisit(propertyId, m);
       toast(m === "cancel" ? "Visit cancelled" : m === "accept" ? "Visit confirmed for the new time" : "Thanks. You can rate this place now");
       setCancelling(false);
     } catch (e) {
-      toast(e instanceof Error ? e.message : "Something went wrong. Try again.", "error");
+      if (visitPending(e)) {
+        setPending(e.message);
+        setCancelling(false);
+      } else toast(e instanceof Error ? e.message : "Something went wrong. Try again.", "error");
     } finally {
       setBusy(null);
     }
@@ -91,11 +77,12 @@ export function VisitStatus({ v, propertyId }: { v: Visit; propertyId: string })
         <div className="min-w-0">
           <p className="text-sm font-extrabold">{s.title}</p>
           <p className="text-sm font-bold text-ink">
-            {dayText(v.date)} · {slotLabel(v.slot)}
+            {visitDayText(v.date)} · {slotLabel(v.slot)}
           </p>
           <p className="mt-0.5 text-xs text-muted-foreground">{over && v.status === "ACCEPTED" ? "Did you go? Let the owner know." : s.note}</p>
         </div>
       </div>
+      {pending && <InfoNote className="bg-white">{pending}</InfoNote>}
       {cancelling ? (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-semibold">Cancel this visit?</span>
@@ -148,13 +135,8 @@ export function BookVisitDialog({ p, onClose }: { p: PropertyDetail; onClose: ()
   const [now] = useState(() => Date.now());
   // The listing's times, or any time 8 AM – 8 PM (also when an older server sent none).
   const offered = useMemo(() => offeredVisitSlots(p.visitSlots), [p.visitSlots]);
-  const days = useMemo(() => {
-    const today = new Date(now);
-    return Array.from({ length: VISIT_DAYS_AHEAD + 1 }, (_, i) => {
-      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
-      return { d, at: midnight(d), slots: bookableSlots(offered, d, now) };
-    });
-  }, [now, offered]);
+  // India's days and times, whatever zone the phone is set to: the owner reads the visit there.
+  const days = useMemo(() => visitDays(offered, now), [now, offered]);
   const slots = VISIT_SLOT_OPTIONS.filter((s) => offered.includes(s));
   const [day, setDay] = useState(() => days.find((x) => x.slots.length)?.at ?? null);
   const [slot, setSlot] = useState<string | null>(null);
@@ -163,9 +145,19 @@ export function BookVisitDialog({ p, onClose }: { p: PropertyDetail; onClose: ()
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The request is queued on this device: the form is done with, and this is said in its place.
+  const [pending, setPending] = useState<string | null>(null);
   const chosen = days.find((x) => x.at === day);
+  const pickDay = (x: (typeof days)[number]) => {
+    setDay(x.at);
+    if (slot && !x.slots.includes(slot)) setSlot(null);
+  };
+  // One tab stop per group; the arrow keys move between the options that can be chosen.
+  const dayStop = radioTabStop(days.map((x) => x.slots.length > 0), days.findIndex((x) => x.at === day));
+  const slotStop = radioTabStop(slots.map((s) => !!chosen?.slots.includes(s)), slots.findIndex((s) => s === slot));
 
   const send = async () => {
+    if (busy) return;
     setError(null);
     if (!chosen || !slot) return setError("Pick a day and a time.");
     if (!name.trim()) return setError("Add your name so the owner knows who’s coming.");
@@ -184,7 +176,8 @@ export function BookVisitDialog({ p, onClose }: { p: PropertyDetail; onClose: ()
       toast("Visit requested. The owner will confirm");
       onClose();
     } catch (e) {
-      setError(e instanceof VisitError ? e.message : "Couldn’t send your request. Try again.");
+      if (visitPending(e)) setPending(e.message);
+      else setError(e instanceof VisitError ? e.message : "Couldn’t send your request. Try again.");
     } finally {
       setBusy(false);
     }
@@ -193,13 +186,25 @@ export function BookVisitDialog({ p, onClose }: { p: PropertyDetail; onClose: ()
   const open = days.some((x) => x.slots.length);
   return (
     <AppDialog open onClose={onClose} title="Book a visit" description={p.title} wide>
-      {!open ? (
+      {pending ? (
+        <div className="mt-4 flex flex-col gap-4">
+          <InfoNote>{pending}</InfoNote>
+          <Button variant="neutral" block onClick={onClose}>
+            Done
+          </Button>
+        </div>
+      ) : !open ? (
         <p className="mt-4 text-sm text-muted-foreground">No visit times are free in the next two weeks. Call or WhatsApp the owner to find a time.</p>
       ) : (
         <div className="mt-4 flex flex-col gap-5">
           <div className="flex flex-col gap-2">
             <span className="text-sm font-extrabold">Which day?</span>
-            <div role="radiogroup" aria-label="Visit day" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+            <div
+              role="radiogroup"
+              aria-label="Visit day"
+              onKeyDown={(e) => onRadioGroupKeyDown(e, (i) => pickDay(days[i]))}
+              className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
+            >
               {days.map((x, i) => {
                 const on = x.at === day;
                 return (
@@ -208,18 +213,16 @@ export function BookVisitDialog({ p, onClose }: { p: PropertyDetail; onClose: ()
                     type="button"
                     role="radio"
                     aria-checked={on}
+                    tabIndex={i === dayStop ? 0 : -1}
                     disabled={!x.slots.length}
-                    onClick={() => {
-                      setDay(x.at);
-                      if (slot && !x.slots.includes(slot)) setSlot(null);
-                    }}
+                    onClick={() => pickDay(x)}
                     className={cx(
                       "flex h-14 w-[58px] shrink-0 flex-col items-center justify-center rounded-xl border-[1.5px] text-[13px] leading-tight transition-colors disabled:opacity-40",
                       on ? "border-brand bg-brand font-bold text-white" : "border-line bg-white font-semibold text-ink hover:border-input",
                     )}
                   >
-                    <span>{i === 0 ? "Today" : i === 1 ? "Tmrw" : x.d.toLocaleDateString("en-IN", { weekday: "short" })}</span>
-                    {i > 1 && <span className={cx("text-[11px]", on ? "text-white/85" : "text-muted-foreground")}>{x.d.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span>}
+                    <span>{i === 0 ? "Today" : i === 1 ? "Tmrw" : visitWeekday(x.at)}</span>
+                    {i > 1 && <span className={cx("text-[11px]", on ? "text-white/85" : "text-muted-foreground")}>{visitDayMonth(x.at)}</span>}
                   </button>
                 );
               })}
@@ -228,8 +231,13 @@ export function BookVisitDialog({ p, onClose }: { p: PropertyDetail; onClose: ()
 
           <div className="flex flex-col gap-2">
             <span className="text-sm font-extrabold">What time?</span>
-            <div role="radiogroup" aria-label="Visit time" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {slots.map((s) => {
+            <div
+              role="radiogroup"
+              aria-label="Visit time"
+              onKeyDown={(e) => onRadioGroupKeyDown(e, (i) => setSlot(slots[i]))}
+              className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+            >
+              {slots.map((s, i) => {
                 const ok = !!chosen?.slots.includes(s);
                 const on = slot === s;
                 return (
@@ -238,6 +246,7 @@ export function BookVisitDialog({ p, onClose }: { p: PropertyDetail; onClose: ()
                     type="button"
                     role="radio"
                     aria-checked={on}
+                    tabIndex={i === slotStop ? 0 : -1}
                     disabled={!ok}
                     onClick={() => setSlot(on ? null : s)}
                     className={cx(
@@ -253,7 +262,7 @@ export function BookVisitDialog({ p, onClose }: { p: PropertyDetail; onClose: ()
             {chosen && slot && (
               <span className="flex items-center gap-1.5 text-[13px] font-bold text-ok">
                 <CalendarCheck aria-hidden className="size-4" />
-                {dayText(chosen.at)}, {slotLabel(slot)} · the owner confirms or suggests another time
+                {visitDayText(chosen.at)}, {slotLabel(slot)} · the owner confirms or suggests another time
               </span>
             )}
           </div>

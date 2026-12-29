@@ -5,9 +5,15 @@
  *
  *   npm run seed:content                  # create missing documents
  *   npm run seed:content -- --dry-run     # show what would happen
- *   npm run seed:content -- --overwrite   # replace existing documents with the seed values
+ *   npm run seed:content -- --overwrite   # replace existing documents with the seed values (emulator)
+ *   npm run seed:content -- --overwrite --live   # the same on the live project: --live is required there
  *   npm run seed:content -- --overwrite --only=content/home   # limit to documents whose path starts with this
+ *
+ * `--overwrite` throws away edits the team made in Admin › Content, so against anything but an
+ * emulator it also needs `--live`. The project is printed first either way.
  */
+import { liveGuard } from "./lib/target";
+
 try {
   process.loadEnvFile(".env.local");
 } catch {
@@ -15,13 +21,21 @@ try {
 }
 
 async function main() {
+  const dryRun = process.argv.includes("--dry-run");
+  const overwrite = process.argv.includes("--overwrite");
+  // Said, and checked, before the database is even opened.
+  const guard = liveGuard({ env: process.env, emulatorVar: "FIRESTORE_EMULATOR_HOST", args: process.argv.slice(2), action: "replace existing content documents" });
+  const target = process.env.DATA_BACKEND === "memory" ? "in-memory backend (nothing is kept)" : guard.target;
+  console.log(`${dryRun ? "[dry run] " : ""}Content → ${target}${overwrite ? " (overwrite)" : ""}`);
+  // A dry run writes nothing, so it may look at the live project without --live.
+  if (overwrite && !dryRun && process.env.DATA_BACKEND !== "memory" && guard.refusal) {
+    console.error(`\n${guard.refusal}\nRun it with --dry-run first to see what would be replaced.`);
+    process.exit(1);
+  }
+
   const { getRepositories } = await import("@/lib/server/repositories");
   const seed = await import("@/lib/server/seed/content");
   const repos = await getRepositories();
-  const dryRun = process.argv.includes("--dry-run");
-  const overwrite = process.argv.includes("--overwrite");
-  const target = process.env.FIRESTORE_EMULATOR_HOST ? `emulator ${process.env.FIRESTORE_EMULATOR_HOST}` : `project ${process.env.FIREBASE_PROJECT_ID}`;
-  console.log(`${dryRun ? "[dry run] " : ""}Content → ${target}${overwrite ? " (overwrite)" : ""}`);
 
   let wrote = 0;
   const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7);

@@ -61,7 +61,7 @@ function FieldHome() {
           </Button>
         }
       />
-      {error && <ErrorCallout>Couldn’t load the team’s properties: {error}</ErrorCallout>}
+      {error && <ErrorCallout onRetry={() => void reload()}>Couldn’t load the team’s properties: {error}</ErrorCallout>}
 
       {adding && (
         <Panel icon={UserRoundPlus} title="Add an owner">

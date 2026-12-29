@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { addTenant, makeToLet, planUnitEdit, relist, stopToLet, updateUnit, vacate, type Editor } from "./edit";
-import { buildingFromFirestore, buildingToFirestore, listingFromFirestore, listingToFirestore, tenancyFromFirestore, tenancyToFirestore, unitFromFirestore, unitToFirestore } from "./mappers";
+import { TENANT_STILL_THERE, addTenant, freeMissingSpace, makeToLet, planUnitEdit, relist, stopToLet, tenantStillThere, updateUnit, vacate, type Editor } from "./edit";
+import { buildingFromFirestore, buildingToFirestore, listingFromFirestore, listingToFirestore, tenancyFromFirestore, tenancyOrNull, tenancyToFirestore, unitFromFirestore, unitToFirestore } from "./mappers";
 import {
   mobileDigits,
   type Building,
@@ -15,14 +15,22 @@ import {
   bed,
   bedKeys,
   cleanFloors,
+  daysOverdue,
+  electricityNotCollected,
+  owedForStay,
+  payState,
+  rentDueDate,
+  unpaidOfStay,
   moveOutDay,
+  nextMidnight,
+  rentDueDay,
   sequenceNumbers,
   tenancyMonths,
   tenantsInBuilding,
   unpaidMonths,
 } from "./models";
 import { entitlement, entitlementAt, nextPlanChange, premiumEnded } from "./plans";
-import { attention, buildingStats, joinDashboard, monthRent, oldestUnpaid, rentOverdue } from "./views";
+import { attention, buildingStats, joinDashboard, monthRent, oldestUnpaid, rentOverdue, rentSummary } from "./views";
 
 const NOW = new Date(2026, 11, 11, 10).getTime(); // 11 Dec 2026, local time
 const me: Editor = { id: "o1", ownerToolsOn: true, settings: { contact: { phone: "+91 98765 43210", whatsapp: null, method: "BOTH" }, visitSlots: ["10-12"] } };
@@ -286,6 +294,57 @@ describe("rent", () => {
   });
 });
 
+describe("when a month's rent is due, and what a stay still owes", () => {
+  const at = (y: number, m: number, d: number, h = 10) => new Date(y, m, d, h).getTime();
+  const stay = (over: Record<string, unknown>) =>
+    tenancyFromFirestore("t1", { ownerId: "o1", buildingId: "b1", unitId: "u1", bed: "A", rent: 7000, joinedAt: at(2026, 11, 20), createdAt: at(2026, 11, 20), ...over });
+
+  test("nobody is late for the month they moved in before the day they moved in", () => {
+    // Joined on the 20th with rent due on the 5th: December was never due on 5 December.
+    const t = stay({ dueDay: 5 });
+    expect(rentDueDate(t, "202612").getDate()).toBe(20);
+    expect(daysOverdue(t, "202612", at(2026, 11, 20))).toBe(0);
+    expect(daysOverdue(t, "202612", at(2026, 11, 23))).toBe(3);
+    expect(payState({ ...t, payments: { "202612": 7000 }, paidOn: { "202612": at(2026, 11, 20, 18) } }, "202612")).toBe("onTime");
+    // From the next month on, the 5th it is.
+    expect(rentDueDate(t, "202701").getDate()).toBe(5);
+    expect(daysOverdue(t, "202701", at(2027, 0, 7))).toBe(2);
+  });
+  test("joining on the 31st (due day 28) isn't three days late on arrival, and paying that day is on time", () => {
+    const t = stay({ joinedAt: at(2026, 11, 31), createdAt: at(2026, 11, 31) });
+    expect(rentDueDay(t)).toBe(28);
+    expect(daysOverdue(t, "202612", at(2026, 11, 31))).toBe(0);
+    expect(payState({ ...t, payments: { "202612": 7000 }, paidOn: { "202612": at(2026, 11, 31, 21) } }, "202612")).toBe("onTime");
+    expect(payState({ ...t, payments: { "202612": 7000 }, paidOn: { "202612": at(2027, 0, 2) } }, "202612")).toBe("late");
+  });
+  test("a due day after the move-in day is unchanged", () => {
+    const t = stay({ joinedAt: at(2026, 11, 3), createdAt: at(2026, 11, 3), dueDay: 10 });
+    expect(rentDueDate(t, "202612").getDate()).toBe(10);
+    expect(daysOverdue(t, "202612", at(2026, 11, 9))).toBe(-1);
+  });
+
+  test("the months a stay didn't pay are known after move-out too", () => {
+    const t = stay({ joinedAt: at(2026, 9, 5), createdAt: at(2026, 9, 5), payments: { "202610": 7000 }, leftAt: at(2026, 11, 8) });
+    expect(unpaidMonths(t, NOW)).toEqual([]); // not chased once they have left (as the app does)
+    expect(unpaidOfStay(t, NOW)).toEqual(["202612", "202611"]);
+    expect(owedForStay(t, NOW)).toBe(14000);
+    // A stay still running: the same months as unpaidMonths.
+    const here = { ...t, leftAt: null };
+    expect(unpaidOfStay(here, NOW)).toEqual(unpaidMonths(here, NOW));
+  });
+
+  test("an electricity share added after the month was marked paid shows as not collected", () => {
+    const paid = stay({ joinedAt: at(2026, 9, 5), createdAt: at(2026, 9, 5), payments: { "202611": 7000 }, electricity: { "202611": 500 } });
+    expect(electricityNotCollected(paid, "202611")).toBe(500);
+    // Paid with the share, not paid at all, or no share: nothing to collect separately.
+    expect(electricityNotCollected({ ...paid, payments: { "202611": 7500 } }, "202611")).toBe(0);
+    expect(electricityNotCollected({ ...paid, payments: {} }, "202611")).toBe(0);
+    expect(electricityNotCollected({ ...paid, electricity: {} }, "202611")).toBe(0);
+    // A gap bigger than the share is a rent change since the payment, not an unpaid share.
+    expect(electricityNotCollected({ ...paid, rent: 9000 }, "202611")).toBe(0);
+  });
+});
+
 describe("a plan that runs out while the page is open", () => {
   const trialEnd = NOW + 2 * DAY_MS;
 
@@ -332,5 +391,75 @@ describe("a mobile number typed or pasted into a 10-digit field", () => {
     expect(mobileDigits("98765 43210")).toBe("9876543210");
     expect(mobileDigits("98765432109")).toBe("9876543210");
     expect(mobileDigits("")).toBe("");
+  });
+});
+
+describe("a bed whose tenant record doesn't load", () => {
+  test("is freed only when the record is really gone, or the tenant has moved out", () => {
+    expect(tenantStillThere(null)).toBe(false);
+    expect(tenantStillThere({ name: "Asha", leftAt: NOW })).toBe(false);
+    expect(tenantStillThere({ name: "Asha", leftAt: null })).toBe(true);
+    expect(tenantStillThere({ name: "Asha" })).toBe(true); // no move-out written at all
+    expect(TENANT_STILL_THERE).toBe("This tenant's record still exists. Reload the page.");
+  });
+  test("Mark vacant names the record the transaction has to look for", () => {
+    const e = freeMissingSpace("A", "t1");
+    expect(e.opts.missingTenancyId).toBe("t1");
+    expect(run(snap(unit({ beds: { A: bed({ tenancyId: "t1" }), B: bed() } })), e).unit.beds.A).toEqual(bed());
+    expect(() => run(snap(unit({ beds: { A: bed({ tenancyId: "t2" }), B: bed() } })), e)).toThrowError(/already vacant/);
+  });
+});
+
+describe("the rent summary in the header", () => {
+  const at = (y: number, m: number, d: number) => new Date(y, m, d).getTime();
+  const stay = (id: string, over: Record<string, unknown>) =>
+    tenancyOrNull(id, { ownerId: "o1", buildingId: "b1", unitId: "u1", bed: "A", rent: 8000, joinedAt: at(2026, 9, 5), createdAt: at(2026, 9, 5), leftAt: null, payments: { "202610": 8000, "202611": 8000 }, ...over })!;
+
+  test("doesn't expect rent from someone who moves in next month", () => {
+    const early = stay("t1", { joinedAt: at(2027, 0, 3), createdAt: NOW, payments: {} });
+    expect(rentSummary([early], NOW)).toEqual({ expected: 0, collected: 0, pending: 0, overdue: 0 });
+  });
+  test("counts someone who paid this month and then left, so collected never passes expected", () => {
+    const left = stay("t1", { leftAt: at(2026, 11, 8), payments: { "202610": 8000, "202611": 8000, "202612": 8000 } });
+    const staying = stay("t2", {});
+    const r = rentSummary([left, staying], NOW);
+    expect(r).toEqual({ expected: 16000, collected: 8000, pending: 8000, overdue: 0 });
+    expect(r.collected).toBeLessThanOrEqual(r.expected);
+  });
+  test("agrees with the month view, and keeps earlier months as overdue", () => {
+    const all = [stay("t1", { payments: { "202610": 8000 }, electricity: { "202612": 350 } }), stay("t2", { leftAt: at(2026, 10, 20) }), stay("t3", { payments: { "202610": 8000, "202611": 8000, "202612": 8000 } })];
+    const m = monthRent(all, "202612", NOW);
+    expect(rentSummary(all, NOW)).toEqual({ expected: m.expected, collected: m.collected, pending: m.pendingAmount, overdue: 8000 });
+  });
+});
+
+describe("documents with missing fields", () => {
+  const base = { ownerId: "o1", buildingId: "b1", unitId: "u1", bed: "A", rent: 8000 };
+  test("a tenancy with neither a move-in nor a created date isn't read at all", () => {
+    expect(tenancyOrNull("t1", base)).toBeNull();
+    expect(tenancyOrNull("t1", { ...base, joinedAt: "soon" })).toBeNull();
+  });
+  test("one missing date is read from the other, never as 1970", () => {
+    const created = new Date(2026, 9, 20).getTime();
+    expect(tenancyOrNull("t1", { ...base, joinedAt: created })).toMatchObject({ joinedAt: created, createdAt: created });
+    const noMoveIn = tenancyOrNull("t1", { ...base, createdAt: created })!;
+    expect(noMoveIn).toMatchObject({ joinedAt: created, createdAt: created });
+    expect(tenancyMonths(noMoveIn, NOW)).toEqual(["202612", "202611", "202610"]);
+    // The app and the Worker read a missing move-in day as the 1st: rent stays due then.
+    expect(rentDueDay(noMoveIn)).toBe(1);
+    expect(rentDueDay(tenancyOrNull("t1", { ...base, createdAt: created, dueDay: 12 })!)).toBe(12);
+  });
+  test("a listing with a status this site doesn't know is offline, not online", () => {
+    const doc = { ...listingToFirestore(run(snap(unit()), makeToLet()).listing!), status: "SUSPENDED" };
+    expect(listingFromFirestore("L", doc, NOW)?.status).toBe("PAUSED");
+    expect(listingFromFirestore("L", { ...doc, status: undefined }, NOW)?.status).toBe("PAUSED");
+  });
+});
+
+describe("when today ends", () => {
+  test("is the next local midnight, also across a month and a year", () => {
+    expect(nextMidnight(NOW)).toBe(new Date(2026, 11, 12).getTime());
+    expect(nextMidnight(new Date(2026, 11, 31, 23, 59, 59).getTime())).toBe(new Date(2027, 0, 1).getTime());
+    expect(nextMidnight(new Date(2026, 11, 12).getTime())).toBe(new Date(2026, 11, 13).getTime()); // midnight itself is already today
   });
 });

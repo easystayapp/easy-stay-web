@@ -5,6 +5,7 @@ import { LandingPage } from "@/components/seo/landing-page";
 import { formatRupees } from "@/lib/domain/format";
 import { getRepositories } from "@/lib/server/repositories";
 import { cityLanding } from "@/lib/server/services/landing";
+import { pageOpenGraph } from "@/lib/seo";
 
 /** Rebuilt at most every 10 minutes, so new listings show up without a deploy. */
 export const revalidate = 600;
@@ -16,14 +17,16 @@ const load = cache(async (city: string) => cityLanding(await getRepositories(), 
 export async function generateMetadata({ params }: { params: Promise<{ city: string }> }): Promise<Metadata> {
   const l = await load((await params).city);
   if (!l) return { title: "Not found", robots: { index: false } };
+  // Places, one per property (a PG's rooms count once).
   const { count, minRent } = l.stats;
-  const title = `PG in ${l.city.label}: ${count ? `${count} ` : ""}${count === 1 ? "Place" : "PGs, Hostels & Rooms"} for Rent`;
-  const description = `${count ? `${count} ${count === 1 ? "PG, hostel, room or flat" : "PGs, hostels, rooms and flats"} in ${l.city.label}, ${l.city.state}${minRent ? ` from ${formatRupees(minRent)}/month` : ""}.` : `PGs, hostels, rooms and flats in ${l.city.label}.`} Contact owners directly on call or WhatsApp. No brokerage.`;
+  const n = String(count);
+  const title = `PG in ${l.city.label}: ${count ? `${n} ` : ""}${count === 1 ? "Place" : "PGs, Hostels & Rooms"} for Rent`;
+  const description = `${count ? `${n} ${count === 1 ? "PG, hostel, room or flat" : "PGs, hostels, rooms and flats"} in ${l.city.label}, ${l.city.state}${minRent ? ` from ${formatRupees(minRent)}/month` : ""}.` : `PGs, hostels, rooms and flats in ${l.city.label}.`} Contact owners directly on call or WhatsApp. No brokerage.`;
   return {
     title,
     description,
     alternates: { canonical: `/pg/${l.city.id}` },
-    openGraph: { title, description, url: `/pg/${l.city.id}`, images: l.listings[0]?.coverUrl ? [{ url: l.listings[0].coverUrl }] : undefined },
+    openGraph: pageOpenGraph({ title, description, url: `/pg/${l.city.id}`, images: l.listings[0]?.coverUrl ? [{ url: l.listings[0].coverUrl }] : undefined }),
     robots: count ? undefined : { index: false, follow: true },
   };
 }

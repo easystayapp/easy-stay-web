@@ -47,9 +47,11 @@ No Firebase at all? `DATA_BACKEND=memory` serves seeded demo data from memory (b
 | Script | |
 |---|---|
 | `npm run dev` / `build` / `start` | Next.js |
-| `npm run lint` / `typecheck` | ESLint 9 (flat config) / `tsc --noEmit` |
+| `npm run lint` / `typecheck` | ESLint 9 (flat config) / `next typegen && tsc --noEmit` (route types are generated first, so no build is needed) |
+| `npm test` | Unit tests (Vitest) on the in-memory backend: no Firebase needed |
+| `npm run test:rules` | `firestore.rules` and the owner dashboard's writes against the Auth + Firestore emulators (`src/**/*.emulator.ts`; needs Java) |
 | `npm run seed` | Demo listings through the repository layer (emulators only unless `--live`; `--force` to add again) |
-| `npm run seed:content` | Cities, home/welcome content, greetings and pages (creates missing; `--dry-run`, `--overwrite`) |
+| `npm run seed:content` | Cities, home/welcome content, greetings and pages (creates missing; `--dry-run`, `--overwrite`; `--overwrite` on a real project also needs `--live`) |
 | `npm run emulators` | Firebase Auth + Firestore emulators |
 | `npm run check:firebase` | Verifies the live Firebase setup: config, API key, sign-in providers, service account, Firestore read/write |
 | `npm run vercel:env` | Copies settings from `.env.local` + `service-account.json` to the linked Vercel project (`--dry-run`, `--target=preview`, `--site-url=…`, `--public-url=…`) |
@@ -63,7 +65,7 @@ No Firebase at all? `DATA_BACKEND=memory` serves seeded demo data from memory (b
 1. Create a Firebase project. **Authentication → Sign-in method**: enable **Google**. Add your domains under *Authorized domains*.
 2. Create a Firestore database (Native mode).
 3. **Project settings → Service accounts → Generate new private key**. Save the JSON as `service-account.json` in the project folder (git-ignored) and set `GOOGLE_APPLICATION_CREDENTIALS=./service-account.json` — or put `FIREBASE_CLIENT_EMAIL` and `FIREBASE_PRIVATE_KEY` (keep the `\n` escapes) in the env. Put the web app config in the `NEXT_PUBLIC_FIREBASE_*` vars.
-4. `npm run deploy:firestore` deploys the rules and the composite indexes search needs (indexes take a few minutes to build). The rules deny all direct client access — every read and write goes through the API.
+4. `npm run deploy:firestore` deploys the rules and the composite indexes search needs (indexes take a few minutes to build). The rules are the ones the Android app uses: the owner dashboard (`/manage`) and the tenants' My Stay read and write Firestore from the browser under them, while the public site and the admin console go through the API (Admin SDK). Server-only collections (`userMeta`, `propertySafety`, `cases`, `auditLog`, …) are denied to every client.
 5. `npm run check:firebase` should print “Firebase is configured correctly.”
 
 The `.env.local` template walks through every value. To go back to the emulators: `cp .env.emulators.local .env.local`.
@@ -107,23 +109,35 @@ Before real users: give R2 a custom domain (r2.dev is rate-limited), use an R2 t
 ```
 src/
   app/
-    (site)/            pages with the shared header, footer and phone bottom nav
+    (site)/            public site: seekers, and the tenants' My Stay
+    manage/            owner and caretaker dashboard (browser writes under firestore.rules)
+    admin-site/        team console, served only on admin.* hosts (see src/proxy.ts)
     api/               route handlers — thin wrappers over services
+      admin/           console API: every route passes requireAdmin (services/ops/guard.ts)
     login/ welcome/    full-screen pages
   components/
     ui/                shadcn/ui components (themed) + app primitives
-    auth/ layout/ owner/ property/ search/ providers/ content/
+    manage/ admin/     dashboard and console components
+    auth/ layout/ owner/ property/ search/ stay/ providers/ content/
   hooks/               useAuth, useCity, useSaved, useToast, useListingActions
   lib/
     domain/            entities, catalogs and business rules — no I/O
+    manage/ stay/ visits/   browser data layer for the dashboard and My Stay: a port of the
+                       Flutter repositories, so both apps write the same documents
     server/
       repositories/    storage ports (types.ts) + adapters: firestore/, memory/, r2/
       services/        use cases: properties, engagement, users, media
+        ops/           admin console use cases (moderation, plans, field work, privacy)
       auth.ts http.ts  bearer-token verification, route wrapper
-    client/            browser: Firebase Auth init, typed API client, prefs
+    client/            browser: Firebase init, typed API clients, prefs
+  proxy.ts             host routing: admin.* → /admin-site (Next 16's replacement for middleware)
   types/api.ts         JSON contract between API and UI
-scripts/               seed, check-r2
+functions/             Cloud Function that tells the site's cache when Firestore changes
+scripts/               seed, checks, deploys
+.github/workflows/     CI: lint, types, unit tests, rules suite on the emulators
 ```
+
+`architecture/current-state.html` is the diagram of this layout. `architecture/summary.md` and `architecture/diagram.html` describe the *target* (three apps in a monorepo), which is not built.
 
 ### Screens → routes
 
@@ -164,12 +178,13 @@ The database is **shared with the EasyStay Android app** (`easystayapp/easy-stay
 | `listingDrafts` | auto | web-only: unpublished listings (Android has no drafts and would show them) |
 | `propertyViews` | `{propertyId}_{viewer}_{day}` | web-only: one counted view per person per day |
 
-- **Rules** (`firestore.rules`) are the Android app's; keep both copies identical. The web server uses the Admin SDK, which the rules don't restrict. `npm run deploy:firestore -- --rules` deploys only the rules.
+- **Rules** (`firestore.rules`) are the Android app's; keep both copies identical (`~/easystay_flutter/backend/firestore.rules`), and deploy from one place. They govern every browser write from `/manage` and My Stay; the web server uses the Admin SDK, which the rules don't restrict. `npm run test:rules` must pass before a deploy. `npm run deploy:firestore -- --rules` deploys only the rules.
+- **Search reads one city at a time.** The public lists (home, search, landing pages) ask Firestore for live listings whose `city` is one of the catalog city's spellings (its `name` and `label`, as written, lower case and upper case), newest first. That needs the `properties` index on status, city, publishedAt; until it is built the older read of every city answers instead. A listing whose stored `city` is none of those spellings is on no city's list. The lists are cached per city (tags `listings:city:<slug>`, plus `listings` for all of them) for at most five minutes, and a change to a listing expires only its city's lists. When this changes, deploy in this order: indexes (`npm run deploy:firestore`), the site, then the `functions` folder. The site accepts the tags of an older function, and a newer function falls back to `listings` for an older site.
 - **Listings** are live 15 days. The Android Worker's daily cron marks expired ones `EXPIRED` and sends reminders; the web also derives `expired` from `expiresAt`.
 - **Ratings**: aggregates are computed from `reviews` on read, since both apps write them. Only users whose `contacted[]` includes the listing can rate.
 - **Contact numbers** live in `private/contact` and are only returned to a logged-in seeker, which adds the listing to their `contacted[]`.
 - **Photos**: uploaded to `properties/{ownerId}/…` in the shared R2 bucket (the Worker uses the same folder). The server checks each new key exists, is an image under 5 MB, and builds the public URL from the key.
-- **Content is data, not code.** Cities, localities, home sections, welcome cards, greetings and the help/about/terms/privacy pages are read from the collections above (cached ~1 minute; pages revalidate every minute). Edit them in the Firebase console. `npm run seed:content` creates any that are missing (`--dry-run`, `--overwrite`); its source is `src/lib/server/seed/content.ts`. Enum codes, labels and business rules (15-day listings, 3–5 photos, "New" until 3 ratings) stay in code: the Android app and its Worker hardcode the same values.
+- **Content is data, not code.** Cities, localities, home sections, welcome cards, greetings and the help/about/terms/privacy pages are read from the collections above (cached ~1 minute; pages revalidate every minute). Edit them in the Firebase console. `npm run seed:content` creates any that are missing (`--dry-run`; `--overwrite` replaces what is there and needs `--live` outside the emulators); its source is `src/lib/server/seed/content.ts`. Enum codes, labels and business rules (15-day listings, 3–5 photos, "New" until 3 ratings) stay in code: the Android app and its Worker hardcode the same values.
 - `npm run seed` only runs against the emulators unless you pass `--live`.
 
 ## Transactional layer (enquiries, chat, verification, moderation, privacy)
@@ -196,7 +211,7 @@ Same codebase and deployment, separate site. `src/proxy.ts` serves `src/app/admi
 
 - Sign-in: email + password, session ends when the tab closes. The API additionally requires the `admin` claim, a verified email and a sign-in within the last 12 hours.
 - Pages: dashboard, verification queue (private-file viewer), reports/grievances/takedowns with SLA timers, listing health score and hide/restore, user ban, audit log.
-- Setup: (1) point `admin.easystay.in` at the same deployment as the main site (add the domain on your host and create its DNS record); (2) Firebase → Authentication → enable **Email/Password** and add `admin.easystay.in` to Authorized domains; (3) `npm run admin:create -- you@easystay.in '<password>'`.
+- Setup: (1) point `admin.easystay.in` at the same deployment as the main site (add the domain on your host and create its DNS record); (2) Firebase → Authentication → enable **Email/Password** and add `admin.easystay.in` to Authorized domains; (3) `ADMIN_PASSWORD='<password>' npm run admin:create -- you@easystay.in --live` (the password in the environment stays out of shell history; `--live` is required outside the Auth emulator).
 - Local: open `http://admin.localhost:3000` (Chrome resolves `*.localhost`).
 
 ## Switching the database

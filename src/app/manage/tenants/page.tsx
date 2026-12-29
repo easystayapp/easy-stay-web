@@ -6,7 +6,7 @@ import { EmptyState, Segmented, field } from "@/components/admin/ui";
 import { useManage } from "@/components/manage/manage-context";
 import { PaidButton, StayPills, TenantCell, useView } from "@/components/manage/parts";
 import { InviteLink } from "@/components/manage/tenant-extras";
-import { RentPill, RoomLink, Screen, Table, Toolbar, buildingOptions, dateIN, ordinal, rupees, td } from "@/components/manage/ui";
+import { RentPill, RoomLink, Screen, Table, Toolbar, buildingOptions, dateIN, ordinal, rupees, td, useWide } from "@/components/manage/ui";
 import { ButtonLink } from "@/components/ui/button";
 import { type Tenancy, WHOLE_UNIT, digitsOf, isActive, rentDueDay, unitName, unpaidMonths } from "@/lib/manage/models";
 import { type Dashboard, type UnitView, findUnit, oldestUnpaid, rentOverdue } from "@/lib/manage/views";
@@ -36,6 +36,8 @@ function List({ d }: { d: Dashboard }) {
   const [view, setView] = useView(VIEWS, "all");
   const [building, setBuilding] = useState("");
   const [q, setQ] = useState("");
+  // A table from 56rem of room, cards below it: only the one in use is rendered.
+  const [box, wide] = useWide(56);
   const current = d.tenancies.filter(isActive);
 
   if (current.length === 0) {
@@ -77,8 +79,8 @@ function List({ d }: { d: Dashboard }) {
       {rows.length === 0 ? (
         <EmptyState title="No tenants match">{view === "due" ? "Everyone here is paid up." : view === "notice" ? "Nobody has a move-out date." : "Try a different search."}</EmptyState>
       ) : (
-        <section className="admin-card @container rounded-2xl">
-          <div className="hidden @[56rem]:block">
+        <section ref={box} className="admin-card @container rounded-2xl">
+          {wide ? (
             <Table head={["Tenant", "Where", "Rent", "Status", "Actions"]} min="56rem">
               {rows.map(({ t, u, month }) => (
                 <tr key={t.id}>
@@ -102,8 +104,8 @@ function List({ d }: { d: Dashboard }) {
                 </tr>
               ))}
             </Table>
-          </div>
-          <ul className="divide-y divide-ink/[0.07] @[56rem]:hidden">
+          ) : (
+          <ul className="divide-y divide-ink/[0.07]">
             {rows.map(({ t, u, month }) => (
               // A phone: the tenant and the rent on top, the room under them. A wider card puts the room between them.
               <li key={t.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 px-4 py-3 text-sm @[36rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] @[36rem]:px-5">
@@ -121,6 +123,7 @@ function List({ d }: { d: Dashboard }) {
               </li>
             ))}
           </ul>
+          )}
         </section>
       )}
     </>

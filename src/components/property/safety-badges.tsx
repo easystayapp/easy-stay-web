@@ -93,7 +93,8 @@ export function FreshnessLabel({ at, className }: { at: string | null; className
   const d = new Date(at);
   const stale = isStale(d);
   return (
-    <span className={cx("inline-flex items-center gap-1 text-xs font-semibold", stale ? "text-warn" : "text-muted-foreground", className)}>
+    // Worded from "now": a page rendered just before midnight may be read just after it.
+    <span suppressHydrationWarning className={cx("inline-flex items-center gap-1 text-xs font-semibold", stale ? "text-warn" : "text-muted-foreground", className)}>
       <Clock aria-hidden className="size-3.5" />
       {freshnessLabel(d)}
     </span>

@@ -203,7 +203,7 @@ export default function Plans() {
         description="What owners can buy, cheapest first. A plan’s access level decides what it unlocks; its features are what its card lists."
         actions={<Button size="sm" disabled={!data || full} title={full ? `At most ${PLANS_MAX} plans` : undefined} onClick={() => setEditing("new")}><Plus className="size-4" aria-hidden />New plan</Button>}
       />
-      {cat.error && <ErrorCallout>Couldn’t load the plans: {cat.error}</ErrorCallout>}
+      {cat.error && <ErrorCallout onRetry={cat.reload}>Couldn’t load the plans: {cat.error}</ErrorCallout>}
       {status && <p role={status.ok ? "status" : "alert"} className={`mb-4 text-sm font-semibold ${status.ok ? "text-ok" : "text-brand-dark"}`}>{status.text}</p>}
 
       {cat.loading && !data ? (

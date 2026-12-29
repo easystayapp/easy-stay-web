@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useEffect, useMemo, useState } from "react";
 import { api, errorMessage } from "@/lib/client/api";
-import { storeCity, storedCity } from "@/lib/client/prefs";
+import { cityFromCookie, storeCity, storedCity, syncCityCookie } from "@/lib/client/prefs";
 import type { Catalog } from "@/lib/domain/content";
 import { useCatalog } from "@/hooks/use-catalog";
 import { useAuth } from "@/hooks/use-auth";
@@ -13,25 +13,41 @@ import { ToastProvider } from "./toast-provider";
 
 /* ----------------------------------------------------------------- city */
 
-export const CityContext = createContext<{ city: string; setCity: (c: string) => void }>({
+export const CityContext = createContext<{
+  city: string;
+  setCity: (c: string) => void;
+  /**
+   * The city remembered on this device has been applied (always true after the first effects).
+   * Until then `city` is the default one the server rendered: fetches that depend on the city
+   * wait for this, so they go out once and not once per city.
+   */
+  ready: boolean;
+}>({
   city: "",
   setCity: () => {},
+  ready: true,
 });
 
 function CityProvider({ children }: { children: React.ReactNode }) {
   const { cities, defaultCity } = useCatalog();
-  const [city, setCityState] = useState(defaultCity);
+  // Starts from the default city, as the server rendered it, so the first render matches the HTML.
+  const [state, setState] = useState({ city: defaultCity, ready: false });
   useEffect(() => {
-    const stored = storedCity();
+    // The cookie stands in where this device's storage is empty or blocked: the server may have rendered from it.
+    const stored = storedCity() ?? cityFromCookie(document.cookie);
     // Ignore a remembered city that is no longer offered.
+    const known = stored && cities.some((c) => c.label === stored) ? stored : null;
+    // Remembered before the cookie existed: copy it, so the server knows it next time.
+    if (known) syncCityCookie(known);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate from localStorage after mount
-    if (stored && cities.some((c) => c.label === stored)) setCityState(stored);
+    setState((s) => (s.ready && !known ? s : { city: known ?? s.city, ready: true }));
   }, [cities]);
   const setCity = useCallback((c: string) => {
-    setCityState(c);
+    setState({ city: c, ready: true });
     storeCity(c);
   }, []);
-  return <CityContext.Provider value={{ city, setCity }}>{children}</CityContext.Provider>;
+  const value = useMemo(() => ({ city: state.city, setCity, ready: state.ready }), [state, setCity]);
+  return <CityContext.Provider value={value}>{children}</CityContext.Provider>;
 }
 
 /* ---------------------------------------------------------------- saved */

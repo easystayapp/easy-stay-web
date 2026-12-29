@@ -162,6 +162,13 @@ function Plan({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
   const paid = !!u.plan && ["PREMIUM", "MULTI"].includes(u.plan.tier);
   const t = useAction();
   const now = useNow();
+  // Ending free premium sooner than it now runs takes away days they were given: that takes a second click.
+  const sooner = !!trial && !!u.trialEndsAt && u.trialEndsAt > now && trial < toDateInput(u.trialEndsAt);
+  const saveTrial = () =>
+    t.run(async () => {
+      await adminFetch(`/users/${encodeURIComponent(u.id)}/trial`, { method: "PUT", body: { trialEndsAt: istDayStart(trial) } });
+      reload();
+    }, "Free premium date changed.");
   return (
     <Panel icon={CreditCard} title="Plan and free premium">
       {u.access === "superAdmin" && (
@@ -197,18 +204,22 @@ function Plan({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
         className="mt-4 flex flex-wrap items-end gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          void t.run(async () => {
-            await adminFetch(`/users/${encodeURIComponent(u.id)}/trial`, { method: "PUT", body: { trialEndsAt: istDayStart(trial) } });
-            reload();
-          }, "Free premium date changed.");
+          if (!sooner) void saveTrial();
         }}
       >
-        <Field label="Free premium until" className="w-48">
-          <DatePicker className={field} value={trial} required onChange={setTrial} />
+        <Field label="Free premium until" hint={sooner ? `Sooner than it runs now (${dateIN(u.trialEndsAt!)}).` : undefined} className="w-48">
+          {/* Today ends it now; a day already past is never what was meant. */}
+          <DatePicker className={field} value={trial} min={toDateInput(now)} required onChange={setTrial} />
         </Field>
-        <Button type="submit" size="sm" variant="neutral" disabled={t.busy || !trial}>
-          Change date
-        </Button>
+        {sooner ? (
+          <ConfirmButton confirmText={`Yes, end it on ${dateIN(istDayStart(trial))}`} disabled={t.busy} onConfirm={() => void saveTrial()}>
+            Change date
+          </ConfirmButton>
+        ) : (
+          <Button type="submit" size="sm" variant="neutral" disabled={t.busy || !trial}>
+            Change date
+          </Button>
+        )}
       </form>
       <Note error={t.error} done={t.done} />
 
@@ -337,7 +348,7 @@ function Listings({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
 /* ------------------------------------------------------------------ detail */
 
 function Detail({ uid }: { uid: string }) {
-  const { data: d, error, loading, reload } = useAdminGet<AdminUserDetail>(`/users/${encodeURIComponent(uid)}`);
+  const { data: d, error, loading, reload } = useAdminGet<AdminUserDetail>(`/users/${encodeURIComponent(uid)}`, { keepPrevious: false });
   if (loading && !d) return <ListSkeleton rows={2} />;
   // A failed refresh keeps the person on screen: only a first load that fails has nothing to show.
   if (!d) return error ? <ErrorCallout onRetry={() => void reload()}>Couldn’t open this person: {error}</ErrorCallout> : null;
@@ -419,14 +430,14 @@ function Detail({ uid }: { uid: string }) {
 /* ------------------------------------------------------------ exact lookup */
 
 function Results({ q, back }: { q: string; back: string }) {
-  const { data, error, loading } = useAdminGet<{ items: AdminUserWithAccess[] }>(`/users?q=${encodeURIComponent(q)}`);
+  const { data, error, loading, reload } = useAdminGet<{ items: AdminUserWithAccess[] }>(`/users?q=${encodeURIComponent(q)}`, { keepPrevious: false });
   const now = useNow();
   const again = (
     <p className="mt-3 text-sm">
       <Link href={back} className="font-semibold">Back to all users</Link>
     </p>
   );
-  if (error) return <><ErrorCallout>Couldn’t search: {error}</ErrorCallout>{again}</>;
+  if (error) return <><ErrorCallout onRetry={() => void reload()}>Couldn’t search: {error}</ErrorCallout>{again}</>;
   if (loading && !data) return <ListSkeleton rows={1} />;
   if (!data?.items.length)
     return (
@@ -650,19 +661,21 @@ function AllUsers() {
   const joined = pick(JOINED, sp.get("joined"));
   const sort = pick(SORTS, sp.get("sort"));
   const [filter, setFilter] = useState(sp.get("f") ?? "");
-  const { data, error, loading } = useAdminGet<AdminUserList>("/users");
+  const { data, error, loading, reload } = useAdminGet<AdminUserList>("/users");
   const now = useNow();
 
   /** Change some list params in the URL (defaults are left out), going back to page 1 unless the page is what changed. */
   const set = (next: Record<string, string>) => {
-    const p = new URLSearchParams(sp.toString());
+    // From the address as it is now: useSearchParams can be a keystroke behind the filter box.
+    const p = new URLSearchParams(window.location.search);
     if (!("page" in next)) p.delete("page");
     for (const [k, v] of Object.entries(next)) {
       if (!v || v === "all" || v === "any" || v === "new" || (k === "page" && v === "1")) p.delete(k);
       else p.set(k, v);
     }
     const s = p.toString();
-    router.replace(s ? `${path}?${s}` : path, { scroll: false });
+    // No navigation: Next keeps useSearchParams in step with replaceState, and typing asks nothing of the server.
+    window.history.replaceState(null, "", s ? `${path}?${s}` : path);
   };
 
   const q = filter.trim().toLowerCase();
@@ -733,7 +746,7 @@ function AllUsers() {
       </div>
 
       {error && !data ? (
-        <ErrorCallout>Couldn’t load users: {error}</ErrorCallout>
+        <ErrorCallout onRetry={() => void reload()}>Couldn’t load users: {error}</ErrorCallout>
       ) : loading && !data ? (
         <ListSkeleton />
       ) : !data?.items.length ? (

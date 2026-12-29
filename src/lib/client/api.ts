@@ -44,7 +44,7 @@ import type { ListingAction } from "@/lib/domain/listing";
 import { serializeFilters, type SearchFilters } from "@/lib/domain/search";
 import type { ContactChannel } from "@/lib/domain/types";
 import type { PropertyInput } from "@/lib/domain/validation";
-import { firebaseAuth, firebaseConfigured } from "./firebase";
+import { firebaseAuth, firebaseConfigured } from "./firebase-auth";
 
 export interface InboxNotification {
   id: string;

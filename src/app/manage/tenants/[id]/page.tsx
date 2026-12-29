@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { CardHead, EmptyState, Pill } from "@/components/admin/ui";
 import { useManage } from "@/components/manage/manage-context";
-import { PaidButton, StayPills } from "@/components/manage/parts";
+import { ElectricityOwed, PaidButton, StayPills } from "@/components/manage/parts";
 import { RentHistoryButton } from "@/components/manage/rent-history";
 import { TenantDocsCard } from "@/components/manage/tenant-docs";
 import { NoticeDialog, TenantDialog, VacateDialog } from "@/components/manage/tenant-dialogs";
@@ -95,10 +95,12 @@ function Detail({ t, u }: { t: Tenancy; u: UnitView | null }) {
                         {paid && paidByOther(t, m) && <span className="ml-2 text-xs text-muted-2">marked by {u?.building.caretakers[paidByOther(t, m)!] ? `${u.building.caretakers[paidByOther(t, m)!]} (caretaker)` : "a caretaker"}</span>}
                       </span>
                       <RentHistoryButton tenancy={t} month={m} caretakers={u?.building.caretakers ?? {}} />
+                      <ElectricityOwed t={t} month={m} size="xs" />
                     </span>
                     <span className="ml-auto flex items-center gap-2">
                       {staying || paid ? <Pill tone={state === "pending" ? "red" : state === "late" ? "amber" : "green"}>{state === "pending" ? "Unpaid" : state === "late" ? "Paid late" : state === "onTime" ? "Paid on time" : "Paid"}</Pill> : <Pill>Not paid</Pill>}
-                      {staying && <PaidButton t={t} month={m} paid={paid} size="xs" />}
+                      {/* A month never paid can still be marked paid after they have left (money that came in late); a paid one is undone only while they stay. */}
+                      {(staying || !paid) && <PaidButton t={t} month={m} paid={paid} size="xs" />}
                     </span>
                   </li>
                 );

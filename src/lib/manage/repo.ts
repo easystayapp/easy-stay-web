@@ -10,6 +10,8 @@ import {
   FieldPath,
   type Firestore,
   type Unsubscribe,
+  type WriteBatch,
+  arrayRemove,
   arrayUnion,
   collection,
   deleteDoc,
@@ -39,6 +41,8 @@ import {
   recordedNotice,
   relist,
   stopToLet,
+  TENANT_STILL_THERE,
+  tenantStillThere,
   updateUnit,
   vacate,
 } from "./edit";
@@ -74,7 +78,9 @@ import {
   noticeToFirestore,
   ownerSettingsFromFirestore,
   rentChangeToFirestore,
+  str,
   tenancyFromFirestore,
+  tenancyOrNull,
   tenancyToFirestore,
   unitFromFirestore,
   unitToFirestore,
@@ -102,6 +108,7 @@ import {
   bedKeys,
   cleanFloors,
   dueFor,
+  electricityNotCollected,
   isEmpty,
   isFull,
   TENANT_LIMIT_MESSAGE,
@@ -202,8 +209,14 @@ export function caretakerInvitesFrom(r: Record<string, unknown>): CaretakerInvit
 type Live<T> = (onData: (all: T[]) => void, onError: (e: Error) => void) => Unsubscribe;
 
 /**
- * Several live lists as one: calls back once every part has answered, then on each change. A part
- * that fails (a place whose owner's plan just lapsed) counts as empty, so the rest still shows.
+ * Several live lists as one: calls back once every part has answered, then on each change.
+ *
+ * A part that fails is always reported (`onError`), and what it last said stays in the list: real
+ * data is never swapped for an empty list, and a failure by itself announces nothing. Only a part
+ * that fails before its first answer (a place whose owner's plan just lapsed) has nothing to
+ * show: the others still do, after the error. When no part has anything, there is only the error.
+ * Firestore ends a listener that failed, so a failed part stays as it is until the caller
+ * subscribes again.
  */
 export function mergeLive<T>(parts: Live<T>[], onData: (all: T[]) => void, onError: (e: Error) => void): Unsubscribe {
   if (parts.length === 0) {
@@ -211,18 +224,23 @@ export function mergeLive<T>(parts: Live<T>[], onData: (all: T[]) => void, onErr
     return () => {};
   }
   const got: (T[] | undefined)[] = parts.map(() => undefined);
+  /** Parts that ended before ever answering. */
+  const lost = parts.map(() => false);
   const emit = () => {
-    if (got.every((g) => g !== undefined)) onData(got.flatMap((g) => g ?? []));
+    if (got.every((g, i) => g !== undefined || lost[i]) && got.some((g) => g !== undefined)) onData(got.flatMap((g) => g ?? []));
   };
   const stops = parts.map((part, i) =>
     part(
       (all) => {
         got[i] = all;
+        lost[i] = false;
         emit();
       },
       (e) => {
-        got[i] = [];
         onError(e);
+        if (got[i] !== undefined || lost[i]) return;
+        // The first load: nothing was announced yet, and the other parts shouldn't wait for ever.
+        lost[i] = true;
         emit();
       },
     ),
@@ -262,25 +280,105 @@ export class WorkerError extends Error {
 export type WorkerCall = (type: string, payload?: Record<string, unknown>) => Promise<Record<string, unknown>>;
 
 const NETWORK_CODES = new Set(["unavailable", "network-request-failed", "deadline-exceeded"]);
+const codeOf = (e: unknown) => {
+  const code = typeof e === "object" && e !== null ? (e as { code?: unknown }).code : undefined;
+  return typeof code === "string" ? code.replace(/^firestore\//, "") : undefined;
+};
 
-/** An unreachable backend shows an error instead of spinning forever. */
-export async function network<T>(work: Promise<T>): Promise<T> {
+const ACCESS_DENIED = "EasyStay refused this change. Your access to this property may have changed, or the plan it needs has ended.";
+/**
+ * Why the rules refuse a rent mark or a new meter reading from someone who does manage the place:
+ * the line carries this device's time and must be within 10 minutes of the server's
+ * (firestore.rules rentLineOk, meterReadings.createdAt), and a rent report is answered once.
+ */
+export const RENT_DENIED = "EasyStay refused this. The month may already be marked on another device, or this device's clock is wrong. Check the time and reload.";
+/**
+ * A rent mark or meter reading that is still waiting to be sent: it carries the time it was made,
+ * and the rules refuse it once that is more than 10 minutes old.
+ */
+export const RENT_PENDING = "Not sent yet: this device seems to be offline. Keep this page open. It goes through if you're back online within 10 minutes. After that, reload and check whether it was saved.";
+
+/** How long a request may take before the person is told something. */
+const NETWORK_WAIT_MS = 20_000;
+/** Writes sent together (Firestore's own limit for a batch is 500). */
+const BATCH_SIZE = 400;
+/** Rooms deleted in one transaction: each is read again inside it. */
+const DELETE_CHUNK = 100;
+
+export interface NetworkOptions {
+  /**
+   * A write (set, update, delete, a batch). Firestore keeps a write queued in this tab and sends it
+   * when the connection is back, so running out of time is "pending", never a failure to retry.
+   * Not for transactions: those need the server and are not queued.
+   */
+  write?: boolean;
+  /** What a refusal by the rules means for this request (default: access or the plan changed). */
+  denied?: string;
+  /** What to say when a write is still queued (default: PENDING_MESSAGE). */
+  pending?: string;
+}
+
+/** Firestore's error as something to tell the person. */
+function explain(e: unknown, denied = ACCESS_DENIED): unknown {
+  const code = codeOf(e);
+  if (code && NETWORK_CODES.has(code)) return new ManageError("network");
+  if (code === "permission-denied") return new ManageError("ownerToolsOff", denied);
+  return e;
+}
+
+type LateFailure = (e: Error) => void;
+const lateFailures = new Set<LateFailure>();
+/**
+ * Hears about a write that was reported as pending and was refused once it was sent (Firestore
+ * then takes it off the screen again). Returns the way to stop listening.
+ */
+export function onLateFailure(listener: LateFailure): () => void {
+  lateFailures.add(listener);
+  return () => void lateFailures.delete(listener);
+}
+
+/**
+ * An unreachable backend shows an error instead of spinning forever. A read (or a transaction)
+ * that gets no answer failed; a write that gets none is pending (see NetworkOptions.write).
+ */
+export async function network<T>(work: Promise<T>, opts: NetworkOptions = {}): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
       work,
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new ManageError("network")), 20_000);
+        timer = setTimeout(() => {
+          if (!opts.write) return reject(new ManageError("network"));
+          // Still queued: if the server refuses it later, say so then.
+          work.catch((e: unknown) => {
+            const why = explain(e, opts.denied);
+            const told = why instanceof Error ? why : new ManageError("network");
+            lateFailures.forEach((listener) => listener(told));
+          });
+          reject(new ManageError("pending", opts.pending));
+        }, NETWORK_WAIT_MS);
       }),
     ]);
   } catch (e) {
-    const code = (e as { code?: string }).code?.replace(/^firestore\//, "");
-    if (code && NETWORK_CODES.has(code)) throw new ManageError("network");
-    if (code === "permission-denied") throw new ManageError("ownerToolsOff", "EasyStay refused this change. Your access to this property may have changed, or the plan it needs has ended.");
-    throw e;
+    throw explain(e, opts.denied);
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** A write through `network`: pending when it gets no answer in time. */
+export const sent = <T,>(work: Promise<T>, opts: Omit<NetworkOptions, "write"> = {}) => network(work, { ...opts, write: true });
+/** For a rent mark, its undo or a meter reading: refused by the rules for its own reasons, and short-lived while queued. */
+export const RENT_WRITE: Omit<NetworkOptions, "write"> = { denied: RENT_DENIED, pending: RENT_PENDING };
+
+/** Why a live list stopped, in words for the screen: never Firebase's own text. */
+export function loadErrorText(e: unknown): string {
+  if (e instanceof ManageError) return e.message;
+  const code = codeOf(e);
+  if (code === "permission-denied" || code === "unauthenticated") return "EasyStay stopped showing some of this: your access may have changed, or you were signed out. Try again, or reload the page.";
+  if (code && NETWORK_CODES.has(code)) return "Couldn't reach EasyStay. Check your connection and try again.";
+  if (code === "resource-exhausted") return "EasyStay is busy right now. Wait a minute and try again.";
+  return "Something went wrong while loading. Try again, or reload the page.";
 }
 
 export type ManageRepo = ReturnType<typeof createManageRepo>;
@@ -361,7 +459,7 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
     const stops = [
       keep("buildings", owner ? [live("buildings", "ownerId", owner, buildingFromFirestore)] : []),
       keep("units", scoped(scope, "units", unitFromFirestore)),
-      keep("tenancies", scoped(scope, "tenancies", tenancyFromFirestore)),
+      keep("tenancies", scoped(scope, "tenancies", tenancyOrNull)),
       keep("listings", owners.map((o) => live("properties", "ownerId", o, listing))),
     ];
     return () => stops.forEach((stop) => stop());
@@ -408,7 +506,7 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
   function observeLivingAsTenant(uid: string, onData: (living: boolean) => void): Unsubscribe {
     return onSnapshot(
       query(col("tenancies"), where("linkedUid", "==", uid)),
-      (s) => onData(s.docs.some((x) => tenancyFromFirestore(x.id, x.data()).leftAt === null)),
+      (s) => onData(s.docs.some((x) => (x.data().leftAt ?? null) === null)),
       () => onData(false),
     );
   }
@@ -448,7 +546,7 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
     return {
       buildings: b.docs.flatMap((x) => buildingFromFirestore(x.id, x.data()) ?? []),
       units: u.docs.flatMap((x) => unitFromFirestore(x.id, x.data()) ?? []),
-      tenancies: t.docs.map((x) => tenancyFromFirestore(x.id, x.data())),
+      tenancies: t.docs.flatMap((x) => tenancyOrNull(x.id, x.data()) ?? []),
       listings: p.docs.flatMap((x) => listingFromFirestore(x.id, x.data(), now()) ?? []),
     };
   }
@@ -466,38 +564,41 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
 
   // ───────────── Listings that follow a unit ─────────────
 
-  /** Details only: never overwrites counters or lifecycle fields. */
-  async function updateListingDetails(p: Listing): Promise<void> {
+  /** A listing's details as an update: never its counters or lifecycle fields. */
+  function listingDetails(p: Listing): Doc {
     const kept = new Set(["totalViews", "periodViews", "status", "publishedAt", "expiresAt", "ownerId", "unitId", "availableBeds"]);
-    const data = Object.fromEntries(Object.entries(listingToFirestore(p)).filter(([k]) => !kept.has(k)));
-    await network(updateDoc(ref("properties", p.id), data));
-    listingChanged({ id: p.id, city: p.location.city });
+    return Object.fromEntries(Object.entries(listingToFirestore(p)).filter(([k]) => !kept.has(k)));
   }
 
-  async function setListingStatus(p: Listing, status: Listing["status"]): Promise<void> {
-    await network(updateDoc(ref("properties", p.id), { status }));
-    listingChanged({ id: p.id, city: p.location.city });
+  /** One write of a larger change; `then` runs once it has reached the server (telling the Worker). */
+  interface Write {
+    apply: (batch: WriteBatch) => void;
+    then?: () => void;
   }
 
-  async function deleteListing(p: Listing): Promise<void> {
-    const batch = writeBatch(db);
-    batch.delete(contact(p.id));
-    batch.delete(ref("properties", p.id));
-    await network(batch.commit());
-    listingChanged({ id: p.id, city: p.location.city });
+  /** Sends the writes together, 400 to a batch (a batch takes 500): each batch lands whole or not at all. */
+  async function commitAll(writes: Write[]): Promise<void> {
+    for (let i = 0; i < writes.length; i += BATCH_SIZE) {
+      const chunk = writes.slice(i, i + BATCH_SIZE);
+      const batch = writeBatch(db);
+      for (const w of chunk) w.apply(batch);
+      await sent(batch.commit().then(() => chunk.forEach((w) => w.then?.())));
+    }
   }
 
   // ───────────── Buildings ─────────────
 
   /**
    * Creates (`existing` null) or updates a building and returns its id. Listings of its units
-   * pick up the new details. `floors` and `showWhenFull` undefined keep what is saved.
+   * pick up the new details. `floors` and `showWhenFull` undefined keep what is saved. `id` (from
+   * `newId()`, kept by the form while it shows a new building) makes saving it again the same
+   * building, not a second one.
    */
   async function saveBuilding(
     d: BuildingInput,
     kind: BuildingKind,
     existing: Building | null,
-    extra: { floors?: Building["floors"]; showWhenFull?: boolean } = {},
+    extra: { floors?: Building["floors"]; showWhenFull?: boolean; id?: string } = {},
   ): Promise<string> {
     const owner = await ownerId();
     if (Object.keys(buildingInputErrors(d)).length > 0) throw new ManageError("invalid");
@@ -508,7 +609,7 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
       throw new ManageError("photosNeeded", "Rooms of this property are online, so it needs at least 3 photos.");
     }
     const building: Building = {
-      id: existing?.id ?? newId(),
+      id: existing?.id ?? extra.id ?? newId(),
       ownerId: owner,
       name: d.name.trim(),
       kind: existing?.kind ?? kind,
@@ -533,44 +634,68 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
       electricityRate: existing?.electricityRate ?? 0,
     };
     // Merge: tenantUids belongs to the Worker and must survive an edit.
-    await network(setDoc(ref("buildings", building.id), buildingToFirestore(building), { merge: true }));
+    const writes: Write[] = [{ apply: (batch) => batch.set(ref("buildings", building.id), buildingToFirestore(building), { merge: true }) }];
+    // The building and its rooms' listings change together, so a listing never shows old details.
     for (const u of units) {
       const p = u.listingId ? listings.get(u.listingId) : undefined;
       if (!p) continue;
-      await updateListingDetails(describeListing(p, u, building));
       // "Keep showing when full" switched off: full rooms go offline.
-      if (!building.showWhenFull && p.status === "ACTIVE" && toLetCount(u) === 0) {
-        await setListingStatus(p, isFull(u) ? "RENTED" : "PAUSED");
-      }
+      const offline = !building.showWhenFull && p.status === "ACTIVE" && toLetCount(u) === 0;
+      const data: Doc = { ...listingDetails(describeListing(p, u, building)), ...(offline ? { status: isFull(u) ? "RENTED" : "PAUSED" } : {}) };
+      writes.push({
+        apply: (batch) => batch.update(ref("properties", p.id), data),
+        // The Worker puts one listing into its city's feed per event, so each is told.
+        then: () => listingChanged({ id: p.id, city: building.location.city }),
+      });
     }
+    await commitAll(writes);
     return building.id;
   }
 
-  /** Former tenants are kept, so collected rent stays correct. */
-  async function deleteUnits(which: (u: Unit) => boolean): Promise<void> {
+  /**
+   * Deletes empty rooms with their listings, and with the last of them `buildingId` (when given)
+   * and its private documents. Former tenants are kept, so collected rent stays correct.
+   *
+   * Each room is read again inside the transaction that deletes it, so a tenant added on another
+   * device in the meantime stops the delete instead of being left without a room. Only documents
+   * that exist are deleted: the rules refuse deleting one that isn't there. A transaction can't
+   * run a query, so a room added to the building after the list was read is not seen here.
+   */
+  async function deleteUnits(which: (u: Unit) => boolean, buildingId?: string): Promise<void> {
     const owner = await ownerId();
     const units = (await ownerUnits(owner)).filter(which);
+    // Before anything is deleted: a building with one occupied room loses none of its rooms.
     if (units.some((u) => !isEmpty(u))) throw new ManageError("spaceOccupied");
-    const listings = await ownerListings(owner);
-    for (const u of units) {
-      const p = u.listingId ? listings.get(u.listingId) : undefined;
-      if (p) await deleteListing(p);
-      await network(deleteDoc(ref("units", u.id)));
+    const chunks: Unit[][] = [];
+    for (let i = 0; i < units.length; i += DELETE_CHUNK) chunks.push(units.slice(i, i + DELETE_CHUNK));
+    if (chunks.length === 0 && buildingId) chunks.push([]);
+    for (const [n, chunk] of chunks.entries()) {
+      const last = n === chunks.length - 1;
+      const gone = await network(
+        runTransaction(db, async (tx) => {
+          const rooms = (await Promise.all(chunk.map((u) => tx.get(ref("units", u.id))))).flatMap((x) => {
+            const u = x.exists() ? unitFromFirestore(x.id, x.data()) : null;
+            return u ? [u] : [];
+          });
+          if (rooms.some((u) => !isEmpty(u))) throw new ManageError("spaceOccupied");
+          const listed = (await Promise.all(rooms.flatMap((u) => (u.listingId ? [tx.get(ref("properties", u.listingId))] : [])))).filter((x) => x.exists());
+          // Its private documents (UPI ID, house info) go with it: subcollections outlive their document.
+          const withIt = last && buildingId ? [payment(buildingId), house(buildingId), ref("buildings", buildingId)] : [];
+          const rest = (await Promise.all(withIt.map((r) => tx.get(r)))).filter((x) => x.exists());
+          for (const p of listed) {
+            tx.delete(contact(p.id));
+            tx.delete(p.ref);
+          }
+          for (const u of rooms) tx.delete(ref("units", u.id));
+          for (const x of rest) tx.delete(x.ref);
+          return listed.map((p) => ({ id: p.id, city: str(p.data()?.city) }));
+        }),
+      );
+      for (const l of gone) listingChanged(l);
     }
   }
 
-  /**
-   * Its private documents (UPI ID, house info) go first: subcollections outlive their document.
-   * Only the ones that exist: the rules refuse deleting a document that isn't there (the app
-   * deletes both blindly, so it can't delete a building that never had a UPI ID or house info).
-   */
-  async function deleteBuilding(id: string): Promise<void> {
-    await deleteUnits((u) => u.buildingId === id);
-    for (const priv of [payment(id), house(id)]) {
-      if ((await network(getDoc(priv))).exists()) await network(deleteDoc(priv));
-    }
-    await network(deleteDoc(ref("buildings", id)));
-  }
+  const deleteBuilding = (id: string) => deleteUnits((u) => u.buildingId === id, id);
 
   // ───────────── Units ─────────────
 
@@ -604,7 +729,7 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
       };
       batch.set(ref("units", unit.id), unitToFirestore(unit));
     }
-    await network(batch.commit());
+    await sent(batch.commit());
   }
 
   /**
@@ -623,6 +748,12 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
         if (!unit || !building) throw new ManageError("notFound");
         const listingSnap = unit.listingId ? await tx.get(ref("properties", unit.listingId)) : null;
         const listing = unit.listingId && listingSnap?.exists() ? listingFromFirestore(unit.listingId, listingSnap.data(), now()) : null;
+        // "Mark vacant" is for a bed whose tenant record is gone. A record that is there (the page
+        // only failed to load it) still has rent and a deposit on it: the bed stays theirs.
+        if (opts.missingTenancyId) {
+          const t = await tx.get(ref("tenancies", opts.missingTenancyId));
+          if (tenantStillThere(t.exists() ? t.data() : null)) throw new ManageError("spaceOccupied", TENANT_STILL_THERE);
+        }
 
         const e = planUnitEdit({ unit, building, listing }, change, who, now(), newListingId, opts);
         tx.set(ref("units", unitId), unitToFirestore(e.unit));
@@ -681,17 +812,19 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
     delete data.payments;
     delete data.leftAt;
     delete data.ownerId;
-    await network(updateDoc(ref("tenancies", t.id), data));
+    await sent(updateDoc(ref("tenancies", t.id), data));
   }
 
   /**
    * A rent payment the tenant reported by UPI ("I've paid" + UTR) that waits for an answer:
-   * rentMonths/{tenancyId}_{yyyymm} with status SENT. Null when there is none.
+   * rentMonths/{tenancyId}_{yyyymm} with status SENT. Null when there is none. With `status` PAID
+   * it is the report the owner answered "Paid" instead. Asked as a query, not by its id: the rules
+   * refuse reading a document that isn't there.
    */
-  async function reportedRent(t: Tenancy, month: string): Promise<{ id: string; amount: number } | null> {
+  async function reportedRent(t: Tenancy, month: string, status: "SENT" | "PAID" = "SENT"): Promise<{ id: string; amount: number } | null> {
     const s = await network(
       // The building is named so that a caretaker may ask too (the rules need it to tell whose it is).
-      getDocs(query(col("rentMonths"), where("ownerId", "==", t.ownerId), where("buildingId", "==", t.buildingId), where("tenancyId", "==", t.id), where("status", "==", "SENT"))),
+      getDocs(query(col("rentMonths"), where("ownerId", "==", t.ownerId), where("buildingId", "==", t.buildingId), where("tenancyId", "==", t.id), where("status", "==", status))),
     );
     const hit = s.docs.find((x) => x.data().month === month);
     return hit ? { id: hit.id, amount: typeof hit.data().amount === "number" ? hit.data().amount : dueFor(t, month) } : null;
@@ -699,12 +832,29 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
 
   /**
    * Marks a month paid (the amount due) or undoes it. Either way a line is added to the rent
-   * history. Marking paid a month the tenant reported by UPI answers that report too.
+   * history. Marking paid a month the tenant reported by UPI answers that report too, and undoing
+   * such a month takes the answer back: the report becomes "Not received", so the tenant can
+   * report the month again (left at PAID, they never could).
    */
   async function setPaid(t: Tenancy, month: string, paid: boolean): Promise<void> {
     const who = me();
     const at = now();
-    const reported = paid ? await reportedRent(t, month) : null;
+    const reported = await reportedRent(t, month, paid ? "SENT" : "PAID");
+    if (reported && !paid) {
+      const batch = writeBatch(db);
+      batch.update(ref("rentMonths", reported.id), { status: "NOT_RECEIVED", markedAt: at, markedBy: who });
+      // The same change to the tenancy as an undo of a month marked by hand (below).
+      batch.update(ref("tenancies", t.id), {
+        [`payments.${month}`]: deleteField(),
+        [`paidOn.${month}`]: deleteField(),
+        [`paidBy.${month}`]: deleteField(),
+        rentLog: arrayUnion(rentChangeToFirestore({ month, paid: false, amount: null, by: who, at })),
+        ...by(),
+      });
+      // The Worker frees the UTR and tells the tenant, as for any "Not received".
+      await sent(batch.commit().then(() => event({ type: "rent_marked", id: reported.id })), RENT_WRITE);
+      return;
+    }
     if (reported) {
       const batch = writeBatch(db);
       batch.update(ref("rentMonths", reported.id), { status: "PAID", markedAt: at, markedBy: who });
@@ -717,12 +867,12 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
         [`payNotes.${month}`]: deleteField(),
         updatedBy: who,
       });
-      await network(batch.commit());
-      event({ type: "rent_marked", id: reported.id });
+      // The tenant is told once the answer has reached the server, also when that takes a while.
+      await sent(batch.commit().then(() => event({ type: "rent_marked", id: reported.id })), RENT_WRITE);
       return;
     }
     const amount = paid ? dueFor(t, month) : null;
-    await network(
+    await sent(
       updateDoc(ref("tenancies", t.id), {
         [`payments.${month}`]: amount ?? deleteField(),
         [`paidOn.${month}`]: amount === null ? deleteField() : at,
@@ -733,13 +883,56 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
         ...(paid ? { [`payNotes.${month}`]: deleteField() } : {}),
         ...by(),
       }),
+      RENT_WRITE,
+    );
+  }
+
+  /**
+   * The electricity share of a month that was already marked paid when the share was added
+   * (the usual order: rent at the start of the month, the meter at its end). Records that the
+   * share has been collected too: the payment becomes the full amount due and the rent history
+   * gets a line. When the month was paid, and by whom, stay as they were, so a tenant who paid on
+   * time doesn't turn into one who paid late.
+   */
+  async function collectElectricity(t: Tenancy, month: string): Promise<void> {
+    const who = me();
+    if (electricityNotCollected(t, month) <= 0) return;
+    const at = now();
+    const amount = dueFor(t, month);
+    await sent(
+      updateDoc(ref("tenancies", t.id), {
+        [`payments.${month}`]: amount,
+        rentLog: arrayUnion(rentChangeToFirestore({ month, paid: true, amount, by: who, at })),
+        ...by(),
+      }),
+      RENT_WRITE,
     );
   }
 
   // ───────────── Move-out notice ─────────────
 
   const setNotice = (tenancyId: string, notice: MoveOutNotice | null) =>
-    network(updateDoc(ref("tenancies", tenancyId), { notice: noticeToFirestore(notice), ...by() }));
+    sent(updateDoc(ref("tenancies", tenancyId), { notice: noticeToFirestore(notice), ...by() }));
+
+  /**
+   * The owner agrees to the date the tenant gave: only `notice.confirmed` is written, and only
+   * while the notice read just now is the one on the page. A copy from before the tenant withdrew
+   * or moved the date never brings the old notice back.
+   */
+  async function confirmNotice(t: Tenancy): Promise<void> {
+    const seen = t.notice;
+    if (!seen || t.leftAt !== null) throw new ManageError("notFound");
+    const who = me();
+    await network(
+      runTransaction(db, async (tx) => {
+        const snap = await tx.get(ref("tenancies", t.id));
+        const fresh = snap.exists() ? tenancyFromFirestore(t.id, snap.data()) : null;
+        if (!fresh?.notice || fresh.leftAt !== null) throw new ManageError("notFound", "This move-out date was withdrawn. Reload the page.");
+        if (fresh.notice.date !== seen.date) throw new ManageError("invalid", "The tenant changed the move-out date. Reload the page and check the new one.");
+        tx.update(ref("tenancies", t.id), { "notice.confirmed": true, updatedBy: who });
+      }),
+    );
+  }
 
   /** Writes the notice; through the unit (and its listing) only when the space is listed ahead. */
   async function editNotice(t: Tenancy, notice: MoveOutNotice | null, next: (b: Bed) => Bed): Promise<void> {
@@ -803,7 +996,7 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
     me();
     const clean = cleanHouseInfo(info);
     if (!houseInfoValid(clean)) throw new ManageError("invalid", `Check the house info: each number needs a name and at least 10 digits, and up to ${MAX_HOUSE_WIFIS} Wi-Fi networks.`);
-    await network(setDoc(house(b.id), houseInfoToFirestore(clean, b.ownerId)));
+    await sent(setDoc(house(b.id), houseInfoToFirestore(clean, b.ownerId)));
   }
 
   /** The owner's UPI ID for a building; null when none. */
@@ -817,20 +1010,27 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
     const owner = await ownerId();
     const v = value.trim();
     if (v !== "" && !UPI_ID_PATTERN.test(v)) throw new ManageError("invalid", "A UPI ID looks like name@bank.");
-    if (v !== "") return network(setDoc(payment(buildingId), { ownerId: owner, upiId: v }));
-    if ((await network(getDoc(payment(buildingId)))).exists()) await network(deleteDoc(payment(buildingId)));
+    if (v !== "") return sent(setDoc(payment(buildingId), { ownerId: owner, upiId: v }));
+    if ((await network(getDoc(payment(buildingId)))).exists()) await sent(deleteDoc(payment(buildingId)));
   }
 
-  /** The building's weekly menu; the listings of its rooms show it too. */
+  /**
+   * The building's weekly menu; the listings of its rooms show it too. Only `foodMenu` is written,
+   * to the building and to each listing in one batch: the name, photos and description on the
+   * caller's copy of the building may be old, and are not this screen's to write.
+   */
   async function saveFoodMenu(b: Building, menu: FoodMenuDoc): Promise<void> {
     me();
-    await network(updateDoc(ref("buildings", b.id), { foodMenu: foodMenuToFirestore(menu) }));
-    const updated: Building = { ...b, foodMenu: menu };
     const listings = await ownerListings(b.ownerId);
-    for (const u of await ownerUnits(b.ownerId, b.id)) {
+    const units = await ownerUnits(b.ownerId, b.id);
+    const shown = foodMenuToFirestore(b.food ? menu : {});
+    const writes: Write[] = [{ apply: (batch) => batch.update(ref("buildings", b.id), { foodMenu: foodMenuToFirestore(menu) }) }];
+    for (const u of units) {
       const p = u.listingId ? listings.get(u.listingId) : undefined;
-      if (p) await updateListingDetails(describeListing(p, u, updated));
+      if (!p) continue;
+      writes.push({ apply: (batch) => batch.update(ref("properties", p.id), { foodMenu: shown }), then: () => listingChanged({ id: p.id, city: p.location.city }) });
     }
+    await commitAll(writes);
   }
 
   /**
@@ -839,7 +1039,7 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
    */
   async function saveFoodPhotos(b: Building, photos: FoodPhotos): Promise<void> {
     me();
-    await network(updateDoc(ref("buildings", b.id), { foodPhotos: foodPhotosToFirestore(photos) }));
+    await sent(updateDoc(ref("buildings", b.id), { foodPhotos: foodPhotosToFirestore(photos) }));
   }
 
   /** Invites `email` to manage `b`. They sign in to the app with that email and accept there. */
@@ -852,21 +1052,33 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
     if (b.caretakerEmails.length >= MAX_CARETAKER_INVITES) throw new ManageError("invalid", `Up to ${MAX_CARETAKER_INVITES} invites can wait at a time.`);
     // Caretakers come with Pro (or the free trial).
     if (!(await teamOn())) throw new ManageError("planRequired", "Caretakers come with the Pro plan.");
-    await network(updateDoc(ref("buildings", b.id), { memberEmails: [...b.caretakerEmails, e] }));
-    // So the caretaker can put rooms online with the owner's numbers.
+    // The email is added to whatever is invited now (not to this page's copy of the list), with the
+    // owner's numbers in the same write, so the caretaker can put rooms online with them.
     const c = who.settings.contact;
-    await network(updateDoc(ref("buildings", b.id), { ownerContact: { phone: c.phone, whatsapp: c.whatsapp, method: c.method } }));
+    await sent(updateDoc(ref("buildings", b.id), { memberEmails: arrayUnion(e), ownerContact: { phone: c.phone, whatsapp: c.whatsapp, method: c.method } }));
   }
 
   async function cancelCaretakerInvite(b: Building, email: string): Promise<void> {
     await ownerId();
-    await network(updateDoc(ref("buildings", b.id), { memberEmails: b.caretakerEmails.filter((x) => x !== email) }));
+    await sent(updateDoc(ref("buildings", b.id), { memberEmails: arrayRemove(email) }));
   }
 
   /** Their access ends at once. */
   async function removeCaretaker(b: Building, caretakerUid: string): Promise<void> {
     await ownerId();
-    await network(updateDoc(ref("buildings", b.id), { [`members.${caretakerUid}`]: deleteField() }));
+    await sent(updateDoc(ref("buildings", b.id), { [`members.${caretakerUid}`]: deleteField() }));
+  }
+
+  /**
+   * The signed-in caretaker stops looking after a place (also one that is paused): they take
+   * themselves, and their name, off the building, which is all the rules let a caretaker change
+   * there. The same write the app makes when a caretaker deletes their account.
+   */
+  async function leaveCaretaking(buildingId: string): Promise<void> {
+    const who = me();
+    await sent(updateDoc(ref("buildings", buildingId), { [`members.${who}`]: deleteField(), [`memberNames.${who}`]: deleteField() }), {
+      denied: "Couldn’t take you off this place. You may have been removed already: reload the page.",
+    });
   }
 
   // ───────────── Invite codes ─────────────
@@ -887,17 +1099,18 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
     for (let attempt = 0; attempt < 4; attempt++) {
       const invite: Invite = { code: newInviteCode(), ownerId: t.ownerId, tenancyId: t.id, buildingId: t.buildingId, createdAt: at, expiresAt: at + INVITE_MS, usedBy: null };
       try {
-        await network(setDoc(ref("invites", invite.code), inviteToFirestore(invite)));
+        await sent(setDoc(ref("invites", invite.code), inviteToFirestore(invite)));
         return invite;
       } catch (e) {
-        if (e instanceof ManageError && e.kind === "network") throw e;
+        // Pending: this code is already on its way, so another one is never made on top of it.
+        if (e instanceof ManageError && (e.kind === "network" || e.kind === "pending")) throw e;
         last = e;
       }
     }
     throw last;
   }
 
-  const deleteInvite = (code: string) => network(deleteDoc(ref("invites", code)));
+  const deleteInvite = (code: string) => sent(deleteDoc(ref("invites", code)));
 
   // ───────────── Reminders ─────────────
 
@@ -905,10 +1118,10 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
   async function pauseReminders(t: Tenancy, reason: string, until: Date): Promise<void> {
     const day = pauseDay(until, now());
     if (day === null) throw new ManageError("invalid", "Choose a day from tomorrow up to 60 days ahead.");
-    await network(updateDoc(ref("tenancies", t.id), { reminderPause: { reason: reason.trim(), until: day }, ...by() }));
+    await sent(updateDoc(ref("tenancies", t.id), { reminderPause: { reason: reason.trim(), until: day }, ...by() }));
   }
 
-  const resumeReminders = (t: Tenancy) => network(updateDoc(ref("tenancies", t.id), { reminderPause: null, ...by() }));
+  const resumeReminders = (t: Tenancy) => sent(updateDoc(ref("tenancies", t.id), { reminderPause: null, ...by() }));
 
   /**
    * An in-app rent reminder to one linked tenant (`tenancyId`) or to everyone with rent pending
@@ -935,7 +1148,7 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
   async function setDeposit(t: Tenancy, record: DepositRecord): Promise<void> {
     me();
     if (!depositRecordValid(t, record)) throw new ManageError("invalid", "Deductions and the amount returned can’t be more than the deposit, and every deduction needs a reason.");
-    await network(updateDoc(ref("tenancies", t.id), { depositRecord: depositRecordToFirestore(record), ...by() }));
+    await sent(updateDoc(ref("tenancies", t.id), { depositRecord: depositRecordToFirestore(record), ...by() }));
   }
 
   // ───────────── Rent reported by UPI ─────────────
@@ -973,8 +1186,8 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
         updatedBy: who,
       });
     }
-    await network(batch.commit());
-    event({ type: "rent_marked", id: rent.id });
+    // "Paid" adds a rent-history line, which the rules time; "Not received" has no such limit.
+    await sent(batch.commit().then(() => event({ type: "rent_marked", id: rent.id })), received ? RENT_WRITE : { denied: RENT_DENIED });
   }
 
   return {
@@ -983,7 +1196,7 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
     observeAccount,
     observePlanRequest,
     requestPlan,
-    withdrawPlanRequest: () => network(deleteDoc(ref("planRequests", me()))),
+    withdrawPlanRequest: () => sent(deleteDoc(ref("planRequests", me()))),
     houseInfo,
     saveHouseInfo,
     upiId,
@@ -993,6 +1206,7 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
     inviteCaretaker,
     cancelCaretakerInvite,
     removeCaretaker,
+    leaveCaretaking,
     observeInvites,
     inviteTenant,
     deleteInvite,
@@ -1024,16 +1238,14 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
     vacate: (t: Tenancy, opts: { toLet: boolean; reason?: EndReason | null }) => run(t.unitId, vacate(t, opts.toLet, opts.reason)),
     freeMissingSpace: (unitId: string, bedKey: string, tenancyId: string) => run(unitId, freeMissingSpace(bedKey, tenancyId)),
     setPaid,
+    collectElectricity,
     /** The owner records (or changes) the day `t` moves out; it counts as confirmed. */
     recordNotice: (t: Tenancy, day: Date) => {
       const notice = recordedNotice(t, day, now());
       return editNotice(t, notice, (b) => (b.toLet ? bed({ tenancyId: t.id, toLet: true, from: notice.date }) : b));
     },
     /** The owner agrees to the date the tenant gave. */
-    confirmNotice: (t: Tenancy) => {
-      if (!t.notice || t.leftAt !== null) throw new ManageError("notFound");
-      return setNotice(t.id, { ...t.notice, confirmed: true });
-    },
+    confirmNotice,
     /** The tenant is staying after all: the notice goes, and so does a listing made for their space. */
     cancelNotice: (t: Tenancy) => editNotice(t, null, () => bed({ tenancyId: t.id })),
     listFromMoveOut: (t: Tenancy) => run(t.unitId, listFromMoveOut(t)),

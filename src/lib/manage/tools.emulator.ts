@@ -413,17 +413,20 @@ describe("premium tools", () => {
     let s = await tools.saveStaff(b, { name: " Ravi ", role: "COOK", phone: "", salary: 12000, joinedAt: new Date(Date.now() - 40 * DAY_MS) });
     expect(await read(`staff/${s.id}`)).toMatchObject({ name: "Ravi", role: "COOK", salary: 12000, leftAt: null, advances: [], paid: {}, createdBy: owner, updatedBy: owner });
     await expect(tools.saveStaff(b, { name: "", role: "COOK", phone: "", salary: 1, joinedAt: new Date() })).rejects.toThrow(/name/);
-    const staff = async () => (await first<Staff[]>((onData, onError) => tools.observeStaff(ownerScope(owner), onData, onError))).find((x) => x.id === s.id)!;
+    // Pay and unpay are transactions: they go to the server, not through this device's copy, so the
+    // list is read until it shows the change (in the dashboard the open listener brings it).
+    const staff = async (until: (x: Staff) => boolean = () => true) =>
+      (await first<Staff[]>((onData, onError) => tools.observeStaff(ownerScope(owner), onData, onError), (all) => all.some((x) => x.id === s.id && until(x)))).find((x) => x.id === s.id)!;
 
     await tools.addAdvance(s, 5000, "Festival");
     s = await staff();
     expect(s.advances).toMatchObject([{ amount: 5000, note: "Festival" }]);
     await tools.paySalary(s, month);
-    s = await staff();
+    s = await staff((x) => !!x.paid[month]);
     expect(s.paid[month]).toMatchObject({ amount: 7000, recovered: 5000 });
     expect(await read(`expenses/staff_${s.id}_${month}`)).toMatchObject({ category: "SALARIES", amount: 7000, buildingId });
     await tools.unpaySalary(s, month);
-    s = await staff();
+    s = await staff((x) => !x.paid[month]);
     expect(s.paid).toEqual({});
     expect(await read(`expenses/staff_${s.id}_${month}`)).toBeUndefined();
 

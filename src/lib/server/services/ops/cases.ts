@@ -7,12 +7,14 @@ import {
   type AppReportReason, type AuditEntry, type Case, type CaseKind, type CaseTarget, type ReportReason,
 } from "@/lib/domain/ops";
 import type { AuthUser } from "../../auth";
-import { PATHS, dataBackend, type Repositories } from "../../repositories";
+import { PATHS, dataBackend, type BatchOp, type Repositories } from "../../repositories";
 import { getAdminApp } from "../../firebase-admin";
-import { assertActive, audit, notify, patchMeta, requireAdmin } from "./guard";
+import { isSuperAdmin } from "./admin-team";
+import { assertActive, audit, freshMeta, notify, patchMeta, requireAdmin } from "./guard";
 import { memoized } from "./memo";
 import { moderateListing } from "./verification";
 import { sendEvent } from "../events";
+import { docId, isDocId, str, usersRaw, type Raw } from "./team-shared";
 
 const store = (r: Repositories) => r.docs<Case>(PATHS.cases);
 
@@ -42,8 +44,8 @@ export async function fileCase(
   const targetType: CaseTarget =
     body.targetType === "user" ? "user" : body.targetType === "message" ? "message" : body.targetType === "platform" ? "platform" : "property";
   // A grievance may be about EasyStay itself rather than one listing or person.
-  const targetId = targetType === "platform" ? "platform" : typeof body.targetId === "string" ? body.targetId.slice(0, 128) : "";
-  if (!targetId) throw new DomainError("invalid_input", "Missing target.");
+  // It becomes part of this case's id and is looked up as a listing: only a real id may pass.
+  const targetId = targetType === "platform" ? "platform" : docId(body.targetId, "Missing target.");
   if (targetType === "platform" && kind !== "grievance") throw new DomainError("invalid_input", "Choose a listing to report.");
   const listing = targetType === "property" ? await repos.properties.get(targetId) : null;
   if (targetType === "property" && !listing) throw new DomainError("not_found", "Listing not found.");
@@ -143,10 +145,19 @@ export async function updateCase(
     if (action === "resolve" && body.hide === true && c.targetType === "property") {
       await moderateListing(repos, auth, c.targetId, { hide: true, reason: resolution });
     }
-    await store(repos).merge(id, {
-      status: action === "resolve" ? "resolved" : "rejected", resolution, resolvedAt: now,
-      acknowledgedAt: c.acknowledgedAt ?? now, assigneeId: c.assigneeId ?? auth.uid, updatedAt: now,
-    });
+    const ops: BatchOp[] = [{
+      op: "merge", path: PATHS.cases, id,
+      data: {
+        status: action === "resolve" ? "resolved" : "rejected", resolution, resolvedAt: now,
+        acknowledgedAt: c.acknowledgedAt ?? now, assigneeId: c.assigneeId ?? auth.uid, updatedAt: now,
+      },
+    }];
+    // A report made on the website is also the app's reports/{same id} (see fileCase). Both are
+    // closed in one write, so the Reports page never keeps showing what was settled here.
+    if (c.kind === "report" && c.targetType === "property" && (await repos.docs<Raw>("reports").get(id))?.status === "OPEN") {
+      ops.push({ op: "merge", path: "reports", id, data: { status: "DONE", handledBy: auth.uid, handledAt: now, note: resolution.slice(0, 300) } });
+    }
+    await repos.batch(ops);
     await notify(repos, { userId: c.reporterId, type: "case_update", title: "Your report was reviewed", body: resolution.slice(0, 100), href: "/profile/reports" });
   } else {
     throw new DomainError("invalid_input", "Unknown action.");
@@ -158,8 +169,11 @@ export async function updateCase(
 /** Starts the 36-hour takedown clock for a listing (e.g. on a legal notice). */
 export async function startTakedown(repos: Repositories, auth: AuthUser, body: { propertyId?: unknown; reason?: unknown; details?: unknown }) {
   await requireAdmin(repos, auth);
-  const targetId = typeof body.propertyId === "string" ? body.propertyId : "";
-  if (!targetId || !(await repos.properties.get(targetId))) throw new DomainError("not_found", "Listing not found.");
+  const targetId = docId(body.propertyId, "Choose the listing.");
+  if (!(await repos.properties.get(targetId))) throw new DomainError("not_found", "Listing not found.");
+  // One clock per listing: a second takedown would start another 36 hours for the same notice.
+  const running = (await store(repos).query({ where: [["targetId", "==", targetId], ["kind", "==", "takedown"]], limit: 100 })).some((c) => c.status === "open" || c.status === "acknowledged");
+  if (running) throw new DomainError("conflict", "A takedown is already open for this listing. Resolve or reject that one first.");
   const now = Date.now();
   const id = `t_${targetId}_${now}`;
   await store(repos).set(id, {
@@ -173,25 +187,49 @@ export async function startTakedown(repos: Repositories, auth: AuthUser, body: {
   return { id, hideBy: now + 36 * 3_600_000 };
 }
 
-/** Ban or unban. Also disables the Firebase Auth user and revokes sessions. */
+/**
+ * Ban or unban. Also disables the Firebase Auth user and revokes sessions.
+ *
+ * Never a super admin (the flag, or the `admin` claim): they are set outside the console and
+ * undone there. An admin added from the console only by a super admin, so one added admin can't
+ * lock out another. The sign-in is disabled before anything is written here: if that fails,
+ * nothing says "banned" about an account that can still sign in.
+ */
 export async function setBan(repos: Repositories, auth: AuthUser, uid: string, body: { banned?: unknown; reason?: unknown }) {
   await requireAdmin(repos, auth);
   if (uid === auth.uid) throw new DomainError("forbidden", "You can't ban yourself.");
+  docId(uid, "User not found.");
   const banned = body.banned === true;
   const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 300) : "";
   if (banned && !reason) throw new DomainError("invalid_input", "Give a reason.", { reason: "required" });
-  await patchMeta(repos, uid, { banned, bannedReason: banned ? reason : null });
-  if (dataBackend() === "firestore") {
+
+  const live = dataBackend() === "firestore";
+  const profile = await usersRaw(repos).get(uid);
+  // Whether the account exists is Auth's to say: a profile is a document its owner can delete.
+  const record = live
+    ? await getAuth(getAdminApp()).getUser(uid).catch((e: { code?: string }) => {
+        if (e?.code === "auth/user-not-found") return null;
+        throw e;
+      })
+    : null;
+  if (live ? !record : !profile && !(await repos.users.get(uid))) throw new DomainError("not_found", "User not found.");
+  const superTarget = profile?.superAdmin === true || record?.customClaims?.admin === true;
+  if (superTarget && banned) throw new DomainError("forbidden", "A super admin can’t be banned. Their access is removed in the Firebase console.");
+  const meta = await freshMeta(repos, uid);
+  if ((superTarget || meta.admin) && !(await isSuperAdmin(repos, auth))) throw new DomainError("forbidden", "Only a super admin can ban or restore an admin.");
+
+  if (live) {
     const a = getAuth(getAdminApp());
     await a.updateUser(uid, { disabled: banned });
     if (banned) await a.revokeRefreshTokens(uid);
   }
+  await patchMeta(repos, uid, { banned, bannedReason: banned ? reason : null });
   if (banned) {
     for (const p of await repos.properties.listByOwner(uid)) {
       if (p.status === "active") await repos.properties.update(p.id, { status: "paused", updatedAt: new Date() });
     }
   }
-  await audit(repos, { actorId: auth.uid, action: banned ? "user.ban" : "user.unban", targetType: "user", targetId: uid, before: null, after: banned, note: reason || null });
+  await audit(repos, { actorId: auth.uid, action: banned ? "user.ban" : "user.unban", targetType: "user", targetId: uid, before: meta.banned === true, after: banned, note: reason || null });
   return { ok: true };
 }
 
@@ -202,7 +240,36 @@ export async function listAudit(repos: Repositories, auth: AuthUser, opts: { tar
     where: typeof opts.targetId === "string" ? [["targetId", "==", opts.targetId]] : [],
     orderBy: ["at", "desc"], limit: 50, after: after > 0 ? after : undefined,
   });
-  return { items: rows, next: rows.length === 50 ? rows[rows.length - 1].at : null };
+  const names = await actorNames(repos, [...new Set(rows.map((r) => r.actorId).filter(isDocId))]);
+  return { items: rows.map((r) => ({ ...r, actorName: names.get(r.actorId) ?? null })), next: rows.length === 50 ? rows[rows.length - 1].at : null };
+}
+
+/**
+ * Who the actors of one page of the audit log are: the name on their profile, else its email,
+ * from one batched read. People with neither (or no profile) are looked up in Firebase Auth in a
+ * single call for all of them. Nobody found: left out, shown as unknown. Never stored.
+ */
+async function actorNames(repos: Repositories, uids: string[]): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  if (!uids.length) return names;
+  for (const u of await usersRaw(repos).getMany(uids)) {
+    const name = str(u.name)?.trim() || str(u.email)?.trim();
+    if (name) names.set(u.id, name);
+  }
+  const unknown = uids.filter((uid) => !names.has(uid));
+  if (unknown.length && dataBackend() === "firestore") {
+    try {
+      // getUsers takes up to 100 ids; a page holds 50 entries.
+      const found = await getAuth(getAdminApp()).getUsers(unknown.slice(0, 100).map((uid) => ({ uid })));
+      for (const u of found.users) {
+        const name = u.displayName?.trim() || u.email?.trim();
+        if (name) names.set(u.uid, name);
+      }
+    } catch (err) {
+      console.error("audit: actor names could not be read from Auth", err);
+    }
+  }
+  return names;
 }
 
 /** How long the queue counters are reused: the sidebar polls them, and every admin page shares one answer. */

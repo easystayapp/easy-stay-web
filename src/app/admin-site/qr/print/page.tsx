@@ -30,10 +30,10 @@ function Body() {
   const batch = sp.get("batch");
   const code = sp.get("code");
   const set = useAdminGet<QrList>(batch ? `/qr?batch=${encodeURIComponent(batch)}` : null);
-  const one = useAdminGet<QrDetail>(!batch && code ? `/qr/${encodeURIComponent(code)}` : null);
+  const one = useAdminGet<QrDetail>(!batch && code ? `/qr/${encodeURIComponent(code)}` : null, { keepPrevious: false });
   const error = set.error ?? one.error;
   const rows = set.data?.items ?? (one.data ? [one.data] : null);
-  if (error) return <ErrorCallout>Couldn’t load the QR codes: {error}</ErrorCallout>;
+  if (error) return <ErrorCallout onRetry={() => void (batch ? set : one).reload()}>Couldn’t load the QR codes: {error}</ErrorCallout>;
   if (!batch && !code) return <EmptyState title="Nothing to print">Choose a set of codes from the QR codes page.</EmptyState>;
   if (!rows) return <ListSkeleton rows={2} />;
   if (rows.length === 0) return <EmptyState title="Nothing to print">This set has no codes.</EmptyState>;

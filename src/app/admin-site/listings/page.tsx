@@ -9,6 +9,8 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { Suspense, useId, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Select } from "@/components/admin/select";
+import { tickNoteProblem } from "@/components/admin/tick-note";
+import { TickNoteField } from "@/components/admin/tick-note-field";
 import {
   CardHead,
   CopyId,
@@ -26,7 +28,7 @@ import {
   useAdminGet,
   usePaged,
 } from "@/components/admin/ui";
-import { adminFetch } from "@/lib/client/admin-api";
+import { adminFetch, dateIN, rupees } from "@/lib/client/admin-api";
 import { PROPERTY_TYPE_LABEL } from "@/lib/domain/catalog";
 import type { PropertyType } from "@/lib/domain/types";
 import { WOMEN_FIRST_CHECKS, WOMEN_FIRST_LABEL, WOMEN_FIRST_VALID_DAYS, womenFirstUntil, type PropertySafety, type WomenFirstChecks } from "@/lib/domain/ops";
@@ -54,8 +56,6 @@ interface Listing {
 }
 
 const isPast = (ms: number, now = Date.now()) => now > ms;
-const rupees = new Intl.NumberFormat("en-IN");
-const dateIN = (ms: number) => new Date(ms).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase().replaceAll("_", " ");
 
 function WomenFirstPanel({ l, reload }: { l: Listing; reload: () => void }) {
@@ -112,8 +112,13 @@ function WomenFirstPanel({ l, reload }: { l: Listing; reload: () => void }) {
 /** The green "Verified by EasyStay" tick seekers see beside the listing's name. */
 function VerifiedPanel({ l, reload }: { l: Listing; reload: () => void }) {
   const [note, setNote] = useState("");
+  // The server's refusal for a missing note, shown under the note's own box.
+  const [noteProblem, setNoteProblem] = useState<string | null>(null);
   const act = useAction();
   const on = l.safety.verified === true;
+  // The tick tells seekers the team checked the place: giving it needs a word on how, and the button
+  // stays off until there is one. Taking it away does not.
+  const needsNote = !on && !note.trim();
   return (
     <Panel
       icon={BadgeCheck}
@@ -123,24 +128,43 @@ function VerifiedPanel({ l, reload }: { l: Listing; reload: () => void }) {
       <p className="mb-3 text-sm text-muted-2">
         A green tick beside the listing’s name on easystay.in. Give it only once the team has visited the place or confirmed it with the owner on a call.
       </p>
-      <Field label="How it was confirmed" hint="Kept in the audit log.">
-        <input className={field} value={note} onChange={(e) => setNote(e.target.value)} />
-      </Field>
+      {on ? (
+        <Field label="Why it is being removed" optional hint="Kept in the audit log.">
+          <input className={field} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+        </Field>
+      ) : (
+        <TickNoteField
+          value={note}
+          onChange={(v) => {
+            setNote(v);
+            setNoteProblem(null);
+          }}
+          error={noteProblem}
+        />
+      )}
       <Button
         className="mt-3"
         size="sm"
         variant={on ? "neutral" : "primary"}
-        disabled={act.busy}
+        disabled={act.busy || needsNote}
         onClick={() =>
           act.run(async () => {
-            await adminFetch(`/properties/${l.id}/verified`, { method: "PUT", body: { verified: !on, note } });
+            setNoteProblem(null);
+            try {
+              await adminFetch(`/properties/${l.id}/verified`, { method: "PUT", body: { verified: !on, note: note.trim() } });
+            } catch (e) {
+              if (!on) setNoteProblem(tickNoteProblem(e));
+              throw e;
+            }
+            setNote("");
             reload();
           }, on ? "Tick removed." : "Seekers now see the green tick.")
         }
       >
         {on ? "Remove the tick" : "Give the green tick"}
       </Button>
-      <Note error={act.error} done={act.done} />
+      {needsNote && <p className="mt-2 text-xs text-muted-2">Fill in how it was confirmed to give the tick.</p>}
+      <Note error={noteProblem ? null : act.error} done={act.done} />
     </Panel>
   );
 }
@@ -171,7 +195,7 @@ function Detail({ l, reload }: { l: Listing; reload: () => void }) {
               {PROPERTY_TYPE_LABEL[l.type.toLowerCase() as PropertyType] ?? sentence(l.type)} in {l.locality}, {l.city}
             </p>
             <p className="mt-0.5 font-bold tabular-nums">
-              ₹{rupees.format(l.rent)}
+              {rupees(l.rent)}
               <span className="font-normal text-muted-2"> a month</span>
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
@@ -343,7 +367,7 @@ function Results() {
     router.replace(`/listings?${next}`, { scroll: false });
   };
   const qs = new URLSearchParams(Object.entries(filters).filter(([, v]) => v));
-  const { data, error, loading } = useAdminGet<{ items: AdminListingRow[] }>(`/properties?${qs}`);
+  const { data, error, loading, reload } = useAdminGet<{ items: AdminListingRow[] }>(`/properties?${qs}`);
   const cityLabel = (name: string) => cities.find((c) => c.name === name)?.label ?? name;
   const paged = usePaged(data?.items ?? [], qs.toString());
 
@@ -380,7 +404,7 @@ function Results() {
           </label>
         </div>
       </section>
-      {error && <ErrorCallout>Couldn’t search listings: {error}</ErrorCallout>}
+      {error && <ErrorCallout onRetry={() => void reload()}>Couldn’t search listings: {error}</ErrorCallout>}
       {loading && !data ? (
         <ListSkeleton rows={2} />
       ) : data?.items.length === 0 ? (
@@ -441,7 +465,7 @@ function Results() {
                     <td className="px-4 py-2.5">
                       <Pill tone={listingStatusTone(l.status)}>{LISTING_STATUS[l.status] ?? l.status}</Pill>
                     </td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">{l.rent != null ? `₹${rupees.format(l.rent)}` : "—"}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">{l.rent != null ? rupees(l.rent) : "—"}</td>
                     <td className="px-4 py-2.5 tabular-nums text-muted-2">{l.publishedAt ? dateIN(l.publishedAt) : "—"}</td>
                   </tr>
                 ))}
@@ -461,7 +485,8 @@ function Results() {
 function Listings() {
   const sp = useSearchParams();
   const id = sp.get("id");
-  const { data, error, loading, reload } = useAdminGet<Listing>(id ? `/properties/${encodeURIComponent(id)}` : null);
+  // One listing by its id: while another loads, show that it is loading, not the last one's panel and buttons.
+  const { data, error, loading, reload } = useAdminGet<Listing>(id ? `/properties/${encodeURIComponent(id)}` : null, { keepPrevious: false });
   // The list's filters ride along in the address, so going back shows the same list.
   const list = new URLSearchParams(sp);
   list.delete("id");

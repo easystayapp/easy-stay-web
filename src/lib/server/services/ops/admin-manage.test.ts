@@ -104,7 +104,9 @@ test("deleting an account needs a reason and is refused for an admin, a running 
 
   expect(await deleteAccount(repos, admin, "o1", { reason: "Asked by phone" })).toMatchObject({ ok: true, listings: 1 });
   expect(await repos.properties.get("p1")).toBeNull();
-  expect((await repos.users.get("o1"))!).toMatchObject({ displayName: "Deleted user", email: null, phone: null, owner: null });
+  // The whole profile goes, not just four fields of it.
+  expect(await repos.users.get("o1")).toBeNull();
+  expect(await getFileStorage().stat("properties/o1/l1.jpg")).toBeNull();
   expect(await audits()).toContain("user.delete");
 });
 
@@ -210,4 +212,23 @@ test("the Help and About pages and the WhatsApp messages can be edited; legal pa
   const g = await saveGreetings(repos, admin, { greetings: { pg: "Hi, is this {noun} free?", room: "Room?", flat: "Flat?", hotel: "Hotel?" } });
   expect(g.greetings.pg).toBe("Hi, is this {noun} free?");
   expect((await repos.content.getDoc("app"))!.defaultCityId).toBe((await repos.content.getDoc("app"))!.defaultCityId || "");
+});
+
+test("an edit by the team keeps a listing in a city EasyStay offers, or in the one it is already in", async () => {
+  const base = makeProperty({ id: "p0", ownerId: "o1" });
+  const p = await listing({ location: { ...base.location, city: "Mysuru" } });
+  await updateAdminListing(repos, admin, "p1", { input: { ...toInput(p), title: "Corrected name" } });
+  expect((await repos.properties.get("p1"))!).toMatchObject({ title: "Corrected name", location: { city: "Mysuru" } });
+  await expect(updateAdminListing(repos, admin, "p1", { input: { ...toInput(p), city: "Atlantis" } })).rejects.toMatchObject({ code: "invalid_input", details: { city: expect.any(String) } });
+  await updateAdminListing(repos, admin, "p1", { input: { ...toInput(p), city: "hyderabad" } });
+  expect((await repos.properties.get("p1"))!.location.city).toBe("Hyderabad");
+});
+
+test("a locked listing's refusal says which kind of lock it is", async () => {
+  seed({
+    users: [makeUser("o1", true)],
+    properties: [makeProperty({ id: "pt", ownerId: "fo_abc" }), makeProperty({ id: "pr", ownerId: "o1", unitId: "u1" })],
+  });
+  await expect(updateAdminListing(repos, admin, "pt", { input: {} })).rejects.toMatchObject({ code: "conflict", message: expect.stringContaining("The team added this listing."), details: { reason: "team_added" } });
+  await expect(updateAdminListing(repos, admin, "pr", { input: {} })).rejects.toMatchObject({ code: "conflict", message: expect.stringContaining("room of a property"), details: { reason: "room_of_property" } });
 });

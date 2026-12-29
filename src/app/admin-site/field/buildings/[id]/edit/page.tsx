@@ -12,7 +12,9 @@ import type { FieldBuildingDetail } from "@/types/api";
 /** Changes what all the rooms of a property share: name, place, photos, what's included. */
 export default function EditBuilding() {
   const { id } = useParams<{ id: string }>();
-  const { data, error, loading } = useAdminGet<FieldBuildingDetail>(buildingApi(id));
+  // `fresh`: the form copies the details into its own state once, so it starts only from an answer
+  // asked for after this page opened, never from one kept from before the last save.
+  const { data, error, loading, reload } = useAdminGet<FieldBuildingDetail>(buildingApi(id), { fresh: true });
   const owner = data?.owner;
   const kind = data?.building.kind;
   const backend = useMemo(() => (owner && kind ? { ...buildingBackend(owner, kind), listHref: buildingHref(id) } : null), [owner, kind, id]);
@@ -23,7 +25,7 @@ export default function EditBuilding() {
         <ArrowLeft className="size-4" aria-hidden />
         {data?.building.name ?? "Back to the property"}
       </Link>
-      {error && <ErrorCallout>Couldn’t open this property: {error}</ErrorCallout>}
+      {error && <ErrorCallout onRetry={() => void reload()}>Couldn’t open this property: {error}</ErrorCallout>}
       {loading && !data ? (
         <ListSkeleton rows={2} />
       ) : (

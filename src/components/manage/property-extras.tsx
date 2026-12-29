@@ -118,11 +118,18 @@ function UpiDialog({ building, current, onClose, onSaved }: { building: Building
 
 const NEW_WIFI: HouseWifi = { floor: null, name: "", password: "" };
 
+/** An id for one editable row, made when the row is: the row keeps its inputs (and the cursor) when a row above it is removed. */
+let rowSeq = 0;
+const rowId = () => ++rowSeq;
+
 function HouseDialog({ building, current, onClose, onSaved }: { building: Building; current: HouseInfo; onClose: () => void; onSaved: (v: HouseInfo) => void }) {
   const { repo } = useManage();
   const { busy, run } = useManageAction();
   // A blank Wi-Fi row to fill in; blank rows are dropped on save.
   const [h, setH] = useState<HouseInfo>(current.wifis.length > 0 ? current : { ...current, wifis: [NEW_WIFI] });
+  // One id a row, in step with h.wifis and h.contacts.
+  const [wifiIds, setWifiIds] = useState(() => h.wifis.map(rowId));
+  const [contactIds, setContactIds] = useState(() => h.contacts.map(rowId));
   const set = (patch: Partial<HouseInfo>) => setH((x) => ({ ...x, ...patch }));
   const clean = cleanHouseInfo(h);
   const valid = houseInfoValid(clean);
@@ -152,18 +159,24 @@ function HouseDialog({ building, current, onClose, onSaved }: { building: Buildi
           <legend className="mb-1 text-xs font-bold text-ink">Wi-Fi</legend>
           <ul className="space-y-2">
             {h.wifis.map((w, i) => (
-              <li key={i} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+              <li key={wifiIds[i] ?? `new-${i}`} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                 {floors.length > 0 && (
                   <Select aria-label={`Floor of Wi-Fi ${i + 1}`} className="w-full sm:w-36 sm:shrink-0" value={w.floor === null ? "" : String(w.floor)} options={floorOptions} onChange={(v) => setWifi(i, { floor: v === "" ? null : Number(v) })} />
                 )}
                 <input className={`${field} min-w-0 flex-1`} aria-label={`Wi-Fi ${i + 1} name`} placeholder="Wi-Fi name" maxLength={MAX_WIFI_TEXT} autoComplete="off" value={w.name} onChange={(e) => setWifi(i, { name: e.target.value })} />
                 <input className={`${field} min-w-0 flex-1`} aria-label={`Wi-Fi ${i + 1} password`} placeholder="Password" maxLength={MAX_WIFI_TEXT} autoComplete="off" spellCheck={false} value={w.password} onChange={(e) => setWifi(i, { password: e.target.value })} />
-                <Button size="icon-sm" variant="ghost" aria-label={`Remove Wi-Fi ${i + 1}`} onClick={() => set({ wifis: h.wifis.filter((_, j) => j !== i) })}><Trash2 aria-hidden /></Button>
+                <Button size="icon-sm" variant="ghost" aria-label={`Remove Wi-Fi ${i + 1}`} onClick={() => {
+                  set({ wifis: h.wifis.filter((_, j) => j !== i) });
+                  setWifiIds((ids) => ids.filter((_, j) => j !== i));
+                }}><Trash2 aria-hidden /></Button>
               </li>
             ))}
           </ul>
           {h.wifis.length < MAX_HOUSE_WIFIS && (
-            <Button size="xs" variant="ghost" className="mt-2" onClick={() => set({ wifis: [...h.wifis, NEW_WIFI] })}><Plus aria-hidden /> Add Wi-Fi</Button>
+            <Button size="xs" variant="ghost" className="mt-2" onClick={() => {
+              set({ wifis: [...h.wifis, NEW_WIFI] });
+              setWifiIds((ids) => [...ids, rowId()]);
+            }}><Plus aria-hidden /> Add Wi-Fi</Button>
           )}
           <span className="mt-1 block text-xs text-muted-2">
             {floors.length > 0 ? "One per floor if each has its own: tenants see their floor’s first. " : ""}The EasyStay app shows only the first network.
@@ -184,15 +197,21 @@ function HouseDialog({ building, current, onClose, onSaved }: { building: Buildi
           <legend className="mb-1 text-xs font-bold text-ink">Important numbers</legend>
           <ul className="space-y-2">
             {h.contacts.map((c, i) => (
-              <li key={i} className="flex items-center gap-2">
+              <li key={contactIds[i] ?? `new-${i}`} className="flex items-center gap-2">
                 <input className={field} aria-label={`Who number ${i + 1} is`} placeholder="Warden, cook, plumber…" maxLength={40} value={c.label} onChange={(e) => setContact(i, { label: e.target.value })} />
                 <input className={`${field} tabular-nums`} aria-label={`Phone number ${i + 1}`} placeholder="Phone" inputMode="tel" maxLength={20} value={c.phone} onChange={(e) => setContact(i, { phone: e.target.value })} />
-                <Button size="icon-sm" variant="ghost" aria-label={`Remove number ${i + 1}`} onClick={() => set({ contacts: h.contacts.filter((_, j) => j !== i) })}><Trash2 aria-hidden /></Button>
+                <Button size="icon-sm" variant="ghost" aria-label={`Remove number ${i + 1}`} onClick={() => {
+                  set({ contacts: h.contacts.filter((_, j) => j !== i) });
+                  setContactIds((ids) => ids.filter((_, j) => j !== i));
+                }}><Trash2 aria-hidden /></Button>
               </li>
             ))}
           </ul>
           {h.contacts.length < MAX_HOUSE_CONTACTS && (
-            <Button size="xs" variant="ghost" className="mt-2" onClick={() => set({ contacts: [...h.contacts, { label: "", phone: "" }] })}><Plus aria-hidden /> Add a number</Button>
+            <Button size="xs" variant="ghost" className="mt-2" onClick={() => {
+              set({ contacts: [...h.contacts, { label: "", phone: "" }] });
+              setContactIds((ids) => [...ids, rowId()]);
+            }}><Plus aria-hidden /> Add a number</Button>
           )}
           {!valid && <p className="mt-2 text-xs font-semibold text-brand-dark">Each number needs a name and at least 10 digits.</p>}
         </fieldset>

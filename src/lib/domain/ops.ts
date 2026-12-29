@@ -34,6 +34,12 @@ export interface UserMeta {
    */
   requestsStopped: boolean;
   requestsStoppedReason: string | null;
+  /**
+   * The team set users.role to "blocked" (an owner blocked, or someone stopped from asking) and
+   * hasn't undone it. That role sits on a document its owner can delete and write again, so the
+   * block is also remembered here, where no client can reach. Missing on older records: false.
+   */
+  ownerBlocked: boolean;
   consents: Consents;
   kyc: KycStatus;
   updatedAt: Ms;
@@ -56,6 +62,7 @@ export const defaultMeta = (now: Ms): UserMeta => ({
   caretakerOf: null,
   requestsStopped: false,
   requestsStoppedReason: null,
+  ownerBlocked: false,
   consents: { ...DEFAULT_CONSENTS, updatedAt: now },
   kyc: "none",
   updatedAt: now,

@@ -9,6 +9,11 @@
 export interface AdminGetState<T = unknown> {
   data: T | null;
   error: string | null;
+  /**
+   * What the server sent with a refusal, by field or as a machine-readable `reason`
+   * ("team_added"); null with no error, or one that carried none. Pages branch on this, never on the words of `error`.
+   */
+  errorDetails: Record<string, string> | null;
   /** A request for this path is in flight. */
   loading: boolean;
 }
@@ -20,6 +25,8 @@ interface Entry {
   /** The last request started, and the newest one whose answer was applied. */
   seq: number;
   applied: number;
+  /** The newest request that came back with data (0: none yet). */
+  good: number;
   pending: number;
   inflight: Promise<void> | null;
   subs: Set<() => void>;
@@ -31,8 +38,14 @@ export const ADMIN_FRESH_MS = 15_000;
 const MAX_ENTRIES = 100;
 
 /** Before anything for a path has loaded: the same object every time, as useSyncExternalStore needs. */
-export const ADMIN_LOADING: AdminGetState<never> = Object.freeze({ data: null, error: null, loading: true });
-export const ADMIN_IDLE: AdminGetState<never> = Object.freeze({ data: null, error: null, loading: false });
+export const ADMIN_LOADING: AdminGetState<never> = Object.freeze({ data: null, error: null, errorDetails: null, loading: true });
+export const ADMIN_IDLE: AdminGetState<never> = Object.freeze({ data: null, error: null, errorDetails: null, loading: false });
+
+/** The `details` an error carries (AdminApiError does), when they are a plain object. */
+function detailsOf(err: unknown): Record<string, string> | null {
+  const d = (err as { details?: unknown } | null)?.details;
+  return d && typeof d === "object" ? (d as Record<string, string>) : null;
+}
 
 export function createAdminCache(fetcher: (path: string) => Promise<unknown>, clock: () => number = Date.now) {
   const entries = new Map<string, Entry>();
@@ -40,7 +53,7 @@ export function createAdminCache(fetcher: (path: string) => Promise<unknown>, cl
   const entry = (path: string): Entry => {
     let e = entries.get(path);
     if (!e) {
-      e = { state: ADMIN_LOADING, at: -Infinity, seq: 0, applied: 0, pending: 0, inflight: null, subs: new Set() };
+      e = { state: ADMIN_LOADING, at: -Infinity, seq: 0, applied: 0, good: 0, pending: 0, inflight: null, subs: new Set() };
       entries.set(path, e);
       prune();
     }
@@ -77,14 +90,15 @@ export function createAdminCache(fetcher: (path: string) => Promise<unknown>, cl
       (data) => {
         if (seq < e.applied) return;
         e.applied = seq;
+        e.good = seq;
         e.at = clock();
-        set(e, { data, error: null });
+        set(e, { data, error: null, errorDetails: null });
       },
       (err: unknown) => {
         // A failure keeps what was there: a page with data stays readable and shows the error.
         if (seq < e.applied) return;
         e.applied = seq;
-        set(e, { error: err instanceof Error ? err.message : String(err) });
+        set(e, { error: err instanceof Error ? err.message : String(err), errorDetails: detailsOf(err) });
       },
     ).finally(() => {
       e.pending--;
@@ -109,6 +123,17 @@ export function createAdminCache(fetcher: (path: string) => Promise<unknown>, cl
     },
 
     revalidate,
+
+    /**
+     * Always fetches, and resolves true when the path then holds an answer asked for no earlier than
+     * this call. An edit form starts from that and never from what was kept: a kept answer can be
+     * older than the last save, and saving it again would undo that save.
+     */
+    refetch(path: string): Promise<boolean> {
+      const e = entry(path);
+      const mine = e.seq + 1;
+      return revalidate(path, { force: true }).then(() => e.good >= mine);
+    },
 
     /** After an action: everything kept may be out of date, so the next page opened asks again (and still shows the old data meanwhile). */
     markAllStale() {

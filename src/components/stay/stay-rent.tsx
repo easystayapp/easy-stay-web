@@ -10,12 +10,12 @@ import { ErrorNote } from "@/components/ui/primitives";
 import { useToast } from "@/hooks/use-toast";
 import { formatRupees } from "@/lib/domain/format";
 import { deducted, depositHeld } from "@/lib/manage/extras";
-import { daysOverdue, dueFor, isPaid, monthLabel, rentDueDay, tenancyMonths } from "@/lib/manage/models";
+import { daysOverdue, dueFor, isPaid, monthLabel, rentDueDate, rentDueDay, tenancyMonths } from "@/lib/manage/models";
 import { type MeterReading, meterCost, meterUnits } from "@/lib/manage/premium";
 import { everUndone, historyLabel, rentChangeLine, rentChangesOf } from "@/lib/manage/rent-history";
 import type { StayRepo } from "@/lib/stay/repo";
-import { type MyStay, UTR_PATTERN, nextToPay, payRentUri, rentStateOf, reopenedByOwner, stayEnded } from "@/lib/stay/stay";
-import { Fact, Panel, RentStatePill, SectionTitle, dateLabel, ordinal } from "./parts";
+import { type MyStay, UTR_PATTERN, nextToPay, payRentUri, rentStateOf, reopenedByOwner, stayEnded, stayPending } from "@/lib/stay/stay";
+import { Fact, InfoNote, Panel, RentStatePill, SectionTitle, dateLabel, ordinal } from "./parts";
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Please try again.");
 
@@ -62,6 +62,8 @@ function PayBox({ stay, repo, month, now }: { stay: MyStay; repo: StayRepo; mont
   // The month a dialog was opened for: a live update can move "next to pay" on while it is open.
   const [paying, setPaying] = useState<string | null>(null);
   const [reporting, setReporting] = useState<string | null>(null);
+  // "I've paid" kept on this device until the connection is back: said here once its form has closed.
+  const [pending, setPending] = useState<string | null>(null);
   const reopened = reopenedByOwner(stay, month);
   const t = stay.tenancy;
   const amount = dueFor(t, month);
@@ -82,7 +84,7 @@ function PayBox({ stay, repo, month, now }: { stay: MyStay; repo: StayRepo; mont
       ) : (
         late > 0 && (
           <p className="text-xs font-semibold text-brand-dark">
-            {late === 1 ? "Due since yesterday." : `Overdue by ${late} days.`} It was due on the {ordinal(rentDueDay(t))}.
+            {late === 1 ? "Due since yesterday." : `Overdue by ${late} days.`} It was due on the {ordinal(rentDueDate(t, month).getDate())}.
           </p>
         )
       )}
@@ -92,7 +94,13 @@ function PayBox({ stay, repo, month, now }: { stay: MyStay; repo: StayRepo; mont
         </p>
       ) : stay.upiId ? (
         <div className="grid grid-cols-2 gap-2.5">
-          <Button variant="outline" onClick={() => setReporting(month)}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setPending(null);
+              setReporting(month);
+            }}
+          >
             I’ve paid
           </Button>
           <Button onClick={() => setPaying(month)}>Pay rent</Button>
@@ -113,7 +121,8 @@ function PayBox({ stay, repo, month, now }: { stay: MyStay; repo: StayRepo; mont
           }}
         />
       )}
-      {reporting && <PaidDialog stay={stay} repo={repo} month={reporting} onClose={() => setReporting(null)} />}
+      {pending && <InfoNote className="bg-white">{pending}</InfoNote>}
+      {reporting && <PaidDialog stay={stay} repo={repo} month={reporting} onClose={() => setReporting(null)} onPending={setPending} />}
     </Panel>
   );
 }
@@ -172,7 +181,7 @@ function PayDialog({ stay, month, onClose, onPaid }: { stay: MyStay; month: stri
 }
 
 /** The 12-digit UTR from the UPI app and/or a screenshot, sent to the owner through EasyStay (a UTR works once). */
-function PaidDialog({ stay, repo, month, onClose }: { stay: MyStay; repo: StayRepo; month: string; onClose: () => void }) {
+function PaidDialog({ stay, repo, month, onClose, onPending }: { stay: MyStay; repo: StayRepo; month: string; onClose: () => void; onPending: (message: string) => void }) {
   const toast = useToast();
   const [utr, setUtr] = useState("");
   const [shot, setShot] = useState<File | null>(null);
@@ -195,6 +204,7 @@ function PaidDialog({ stay, repo, month, onClose }: { stay: MyStay; repo: StayRe
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     if (!ready) {
       setError("Enter the 12-digit UTR from your UPI app, or attach a screenshot of the payment.");
       return;
@@ -208,7 +218,11 @@ function PaidDialog({ stay, repo, month, onClose }: { stay: MyStay; repo: StayRe
       toast("Sent. Your owner will confirm the payment.");
       onClose();
     } catch (err) {
-      setError(errorText(err));
+      // Still queued on this device: it is sent as far as the tenant goes, and a UTR works once.
+      if (stayPending(err)) {
+        onPending(err.message);
+        onClose();
+      } else setError(errorText(err));
     } finally {
       setBusy(false);
     }
@@ -280,9 +294,14 @@ function PaidDialog({ stay, repo, month, onClose }: { stay: MyStay; repo: StayRe
           )}
         </div>
         {error && <ErrorNote>{error}</ErrorNote>}
-        <Button type="submit" block loading={busy}>
-          Send to owner
-        </Button>
+        <div className="flex flex-col gap-2.5 sm:flex-row-reverse">
+          <Button type="submit" className="sm:flex-1" loading={busy}>
+            Send to owner
+          </Button>
+          <Button type="button" variant="neutral" className="sm:flex-1" disabled={busy} onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
       </form>
     </AppDialog>
   );
@@ -400,7 +419,7 @@ function ReadingDialog({ stay, repo, month, onClose }: { stay: MyStay; repo: Sta
             {r.photo && (
               <a href={r.photo} target="_blank" rel="noreferrer" className="mt-1 block overflow-hidden rounded-[14px] border border-line">
                 {/* eslint-disable-next-line @next/next/no-img-element -- a remote photo from the owner's upload folder */}
-                <img src={r.photo} alt="Photo of the meter" className="max-h-64 w-full object-cover" />
+                <img src={r.photo} alt="Photo of the meter" loading="lazy" decoding="async" className="max-h-64 w-full object-cover" />
               </a>
             )}
           </>

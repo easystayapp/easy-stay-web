@@ -173,7 +173,8 @@ function LegalDetails({ legal, missing, onSaved }: { legal: Legal; missing: stri
 
 /** The Help and About pages, the legal pages' details and the WhatsApp opening messages. */
 export default function SiteContent() {
-  const { data: loaded, error, loading, reload } = useAdminGet<AdminSiteContent>("/content");
+  // `fresh`: nothing kept from an earlier visit, which may be older than a save made on another screen.
+  const { data: loaded, error, loading, reload } = useAdminGet<AdminSiteContent>("/content", { fresh: true });
   // The forms start from the first fresh answer and then keep what is typed in them: saving one
   // must not reset another that is half edited. `latest` only feeds what is shown beside them.
   const [first, setFirst] = useState<AdminSiteContent | null>(null);

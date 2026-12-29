@@ -230,13 +230,22 @@ function availableByDate(v: string, now: Date): Date | null {
   return d ? addDays(d, 1) : null;
 }
 
+/** Whether a listing is in `city` (letter case and outer spaces ignored). No city asked for: every listing is. */
+export function inCity(p: Pick<Property, "location">, city: string): boolean {
+  const want = city.trim().toLowerCase();
+  return !want || p.location.city.trim().toLowerCase() === want;
+}
+
 export function matchesFilters(p: Property, f: SearchFilters, now = new Date()): boolean {
   if (!isPubliclyVisible(p, now)) return false;
-  if (f.city && p.location.city.toLowerCase() !== f.city.toLowerCase()) return false;
+  if (!inCity(p, f.city)) return false;
   if (f.q) {
+    const tokens = normalizeText(f.q);
+    // Text with no word in it once normalised (another script, only punctuation) can match no
+    // listing. Without this check it had no tokens to fail on, and matched them all.
+    if (!tokens.length) return false;
     const words = searchableWords(p);
-    const ok = normalizeText(f.q).every((t) => words.some((w) => w.startsWith(t)));
-    if (!ok) return false;
+    if (!tokens.every((t) => words.some((w) => w.startsWith(t)))) return false;
   }
   if (f.types.length && !f.types.includes(p.type)) return false;
   if (f.sharing.length && !f.sharing.includes(p.sharing)) return false;
@@ -253,6 +262,9 @@ export function matchesFilters(p: Property, f: SearchFilters, now = new Date()):
     if (by && p.availableFrom.getTime() >= by.getTime()) return false;
   }
   const s = p.ratingSummary;
+  // A score is shown from MIN_RATINGS_TO_SHOW ratings on. With fewer the card says "New", so the
+  // listing passes no filter on its score: one 5★ rating is not "4★ & above".
+  if ((f.minRating || f.ownerRated4 || f.areaRated4) && s.count < MIN_RATINGS_TO_SHOW) return false;
   if (f.minRating && (s.average ?? 0) < f.minRating) return false;
   if (f.ownerRated4 && (factorAverage(s, "owner") ?? 0) < 4) return false;
   if (f.areaRated4 && (factorAverage(s, "environment") ?? 0) < 4) return false;
@@ -282,8 +294,11 @@ export function sortProperties(
     const km = (p: Property) => (p.location.geo ? distanceKm(from, p.location.geo) : Infinity);
     by.sort((a, b) => km(a) - km(b) || newest(a, b));
   } else if (sort === "rent_asc") by.sort((a, b) => a.rent - b.rent || newest(a, b));
-  else if (sort === "top_rated")
-    by.sort((a, b) => (b.ratingSummary.average ?? 0) - (a.ratingSummary.average ?? 0) || newest(a, b));
+  else if (sort === "top_rated") {
+    // By the score the card shows: a listing still "New" (too few ratings) has none.
+    const shown = (p: Property) => (p.ratingSummary.count >= MIN_RATINGS_TO_SHOW ? (p.ratingSummary.average ?? 0) : 0);
+    by.sort((a, b) => shown(b) - shown(a) || newest(a, b));
+  }
   else by.sort(newest);
   // Featured listings first, keeping the chosen order inside each group (guide §6).
   return [...by.filter((p) => isFeatured(p, now)), ...by.filter((p) => !isFeatured(p, now))];

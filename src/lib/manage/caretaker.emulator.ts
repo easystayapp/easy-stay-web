@@ -7,7 +7,7 @@ import { initializeApp as initAdmin } from "firebase-admin/app";
 import { getFirestore as adminFirestore } from "firebase-admin/firestore";
 import { initializeApp } from "firebase/app";
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth, signInWithEmailAndPassword } from "firebase/auth";
-import { connectFirestoreEmulator, getFirestore } from "firebase/firestore";
+import { connectFirestoreEmulator, doc, getFirestore, updateDoc } from "firebase/firestore";
 import { beforeAll, describe, expect, test } from "vitest";
 import type { BoardNotice, Complaint } from "./community";
 import type { RentMonth } from "./extras";
@@ -373,6 +373,25 @@ describe("caretaker invites", () => {
     await expect(repo.acceptCaretaker("b9")).rejects.toThrow(/your own property/);
     delete worker.caretaker_accept;
     await expect(repo.acceptCaretaker("b9")).rejects.toThrow(/Couldn't reach EasyStay/);
+  });
+});
+
+describe("a caretaker who stops looking after a place", () => {
+  test("takes themselves off the building, also while it is paused, and touches nothing else", async () => {
+    await teamUntil(Date.now() - 1000); // paused: the rules still let them leave
+    await expect(updateDoc(doc(db, "buildings", cared), { name: "Mine now" })).rejects.toMatchObject({ code: "permission-denied" });
+    await repo.leaveCaretaking(cared);
+    const b = await read(`buildings/${cared}`);
+    // Only their own entry goes: the other caretaker (added in a test above) stays.
+    expect(Object.keys(b?.members ?? {})).not.toContain(ravi);
+    expect(Object.keys(b?.memberNames ?? {})).not.toContain(ravi);
+    expect(Object.values(b?.members ?? {})).toEqual(["caretaker"]);
+    expect(b?.name).toBe("Lake View PG");
+    expect(await first<Caretaking>((onData, onError) => repo.observeCaretaking(ravi, onData, onError), (x) => x.working.length + x.paused.length === 0)).toEqual({ working: [], paused: [] });
+    // Already off it: the rules refuse, and the message says what to do.
+    await expect(repo.leaveCaretaking(cared)).rejects.toThrow(/removed already/);
+    // The Worker's part again, for the scenarios below.
+    await admin.doc(`buildings/${cared}`).update({ members: { [ravi]: "caretaker" }, memberNames: { [ravi]: "Ravi" }, teamUntil: Date.now() + 30 * DAY_MS });
   });
 });
 

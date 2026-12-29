@@ -1,14 +1,18 @@
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { makeAuth, makeProperty, makeUser, seed } from "@/test/factories";
 import { createMemoryRepositories, memoryStore } from "@/lib/server/repositories/memory";
-import type { Repositories } from "@/lib/server/repositories/types";
+import { PATHS, type Repositories } from "@/lib/server/repositories/types";
 import { emptySummary } from "@/lib/domain/rating";
-import { contactOwner, getMyRating, listRatings, listSaved, upsertRating } from "./engagement";
+import { CONTACTS_PER_DAY, contactOwner, getMyRating, listRatings, listSaved, saveProperty, upsertRating } from "./engagement";
+import { sendEvent } from "./events";
+
+vi.mock("./events", async (original) => ({ ...(await original<typeof import("./events")>()), sendEvent: vi.fn() }));
 
 let repos: Repositories;
 const photo = { url: "https://cdn.test/p.jpg", path: "properties/o1/p.jpg" };
 
 beforeEach(async () => {
+  vi.mocked(sendEvent).mockClear();
   seed({
     users: [makeUser("o1", true), makeUser("s1")],
     properties: [
@@ -115,4 +119,67 @@ test("the Worker's summary wins once it has caught up (it weighs verified tenant
   await upsertRating(repos, makeAuth("t1"), "room", input);
   memoryStore().properties.get("room")!.ratingSummary = { ...emptySummary(), count: 1, average: 4.5 };
   expect((await listRatings(repos, "room")).average).toBe(4.5);
+});
+
+/* ------------------------------------------------------------ contact reveal */
+
+test("the listing's number is used when the owner's settings hold an empty one", async () => {
+  const owner = makeUser("o3", true);
+  owner.owner!.contactPhone = "";
+  seed({ users: [owner], properties: [makeProperty({ id: "blank", ownerId: "o3", contact: { phone: "+919000000001", whatsapp: null, method: "both" } })] });
+  const info = await contactOwner(repos, makeAuth("s1"), "blank", "call");
+  expect([info.phone, info.telUrl, info.whatsapp]).toEqual(["+919000000001", "tel:+919000000001", "+919000000001"]);
+});
+
+test("a suspended account can't reveal a number", async () => {
+  seed({ users: [makeUser("banned1")] });
+  await repos.docs(PATHS.userMeta).set("banned1", { banned: true });
+  await expect(contactOwner(repos, makeAuth("banned1"), "ok", "call")).rejects.toMatchObject({ code: "forbidden" });
+  expect(await repos.contacts.get("ok", "banned1")).toBeNull();
+});
+
+test("a listing EasyStay hid gives no number, and can't be newly contacted", async () => {
+  await repos.docs(PATHS.safety).set("ok", { hidden: true });
+  await expect(contactOwner(repos, makeAuth("s1"), "ok", "call")).rejects.toMatchObject({ code: "not_found" });
+  expect(await repos.contacts.get("ok", "s1")).toBeNull();
+  expect(sendEvent).not.toHaveBeenCalled();
+});
+
+test("the owner hears of an enquiry once per person, however often the number is opened", async () => {
+  const auth = makeAuth("s1");
+  await contactOwner(repos, auth, "ok", "call");
+  await contactOwner(repos, auth, "ok", "whatsapp");
+  await contactOwner(repos, auth, "ok", "call");
+  expect(vi.mocked(sendEvent).mock.calls.map((c) => c[1])).toEqual([{ type: "contact", id: "ok" }]);
+  // The owner opening their own listing's number is no enquiry.
+  await contactOwner(repos, makeAuth("o1"), "ok", "call");
+  expect(sendEvent).toHaveBeenCalledTimes(1);
+});
+
+test("a person may contact a set number of new owners a day; ones already contacted stay open", async () => {
+  const auth = makeAuth("s1");
+  seed({ properties: Array.from({ length: CONTACTS_PER_DAY + 1 }, (_, i) => makeProperty({ id: `n${i}`, ownerId: "o1" })) });
+  for (let i = 0; i < CONTACTS_PER_DAY; i++) await contactOwner(repos, auth, `n${i}`, "call");
+  await expect(contactOwner(repos, auth, `n${CONTACTS_PER_DAY}`, "call")).rejects.toMatchObject({
+    code: "not_eligible",
+    message: "You've contacted a lot of owners today. Try again tomorrow.",
+  });
+  expect(await repos.contacts.get(`n${CONTACTS_PER_DAY}`, "s1")).toBeNull();
+  expect(sendEvent).toHaveBeenCalledTimes(CONTACTS_PER_DAY);
+  // A number already revealed today is no new contact.
+  await expect(contactOwner(repos, auth, "n0", "whatsapp")).resolves.toMatchObject({ channel: "whatsapp" });
+  // Someone else has their own count.
+  seed({ users: [makeUser("s5")] });
+  await expect(contactOwner(repos, makeAuth("s5"), `n${CONTACTS_PER_DAY}`, "call")).resolves.toBeTruthy();
+});
+
+/* ------------------------------------------------- reads without the contact */
+
+test("saving, rating reads and the ratings list never load the listing's private contact", async () => {
+  const get = vi.spyOn(repos.properties, "get");
+  await saveProperty(repos, makeAuth("s1"), "ok");
+  await getMyRating(repos, makeAuth("s1"), "ok");
+  await listRatings(repos, "ok");
+  expect(get).not.toHaveBeenCalled();
+  await expect(saveProperty(repos, makeAuth("s1"), "nope")).rejects.toMatchObject({ code: "not_found" });
 });

@@ -122,8 +122,9 @@ function ResetForm({ catalog, cat, onClose }: { catalog: PlanCatalog; cat: Catal
       )}
       {problem && <p role="alert" className="font-semibold text-brand-dark">{problem}</p>}
       <div className="flex justify-end gap-2 border-t border-ink/[0.07] pt-4">
-        <Button type="button" variant="ghost" size="sm" onClick={() => onClose(null)}>Cancel</Button>
-        <Button size="sm" variant="destructive" loading={busy} autoFocus onClick={() => void reset()}>Use the suggested list</Button>
+        {/* The keyboard starts on Cancel: Enter, held or pressed twice, must not be what deletes features. */}
+        <Button type="button" variant="ghost" size="sm" autoFocus onClick={() => onClose(null)}>Cancel</Button>
+        <Button size="sm" variant="destructive" loading={busy} onClick={() => void reset()}>Use the suggested list</Button>
       </div>
     </div>
   );
@@ -175,7 +176,7 @@ export default function PlanFeatures() {
           </span>
         }
       />
-      {cat.error && <ErrorCallout>Couldn’t load the features: {cat.error}</ErrorCallout>}
+      {cat.error && <ErrorCallout onRetry={cat.reload}>Couldn’t load the features: {cat.error}</ErrorCallout>}
       {status && <p role={status.ok ? "status" : "alert"} className={`mb-4 text-sm font-semibold ${status.ok ? "text-ok" : "text-brand-dark"}`}>{status.text}</p>}
 
       {cat.loading && !c ? (

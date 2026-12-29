@@ -8,9 +8,10 @@
  * Who really did it is in the audit log.
  */
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { DomainError } from "@/lib/domain/errors";
-import { addTenant, describeListing, makeToLet, planUnitEdit, relist, stopToLet, updateUnit, vacate, type EditOptions, type Editor, type UnitChange } from "@/lib/manage/edit";
-import { buildingFromFirestore, buildingToFirestore, contactToFirestore, listingFromFirestore, listingToFirestore, noticeToFirestore, ownerSettingsFromFirestore, tenancyFromFirestore, tenancyToFirestore, unitFromFirestore, unitToFirestore } from "@/lib/manage/mappers";
+import { TENANT_STILL_THERE, addTenant, describeListing, makeToLet, planUnitEdit, relist, stopToLet, tenantStillThere, updateUnit, vacate, type EditOptions, type Editor, type UnitChange } from "@/lib/manage/edit";
+import { buildingFromFirestore, buildingToFirestore, contactToFirestore, listingFromFirestore, listingToFirestore, noticeToFirestore, ownerSettingsFromFirestore, tenancyFromFirestore, tenancyOrNull, tenancyToFirestore, unitFromFirestore, unitToFirestore } from "@/lib/manage/mappers";
 import {
   AMENITY_CODES,
   ELECTRICITY_CODES,
@@ -46,11 +47,11 @@ import {
 } from "@/lib/manage/models";
 import type { OwnerBuildingEdit, OwnerRoomEdit } from "@/types/api";
 import type { AuthUser } from "../../auth";
-import type { BatchOp, Repositories } from "../../repositories/types";
+import { PATHS, type BatchOp, type Repositories } from "../../repositories/types";
 import { sendEvent } from "../events";
 import { isSuperAdmin, requireSuperAdmin } from "./admin-team";
 import { audit, requireAdmin } from "./guard";
-import { str, text, usersRaw, type Raw } from "./team-shared";
+import { str, text, usersRaw, without, withoutId, type Raw } from "./team-shared";
 
 const buildings = (r: Repositories) => r.docs<Raw>("buildings");
 const units = (r: Repositories) => r.docs<Raw>("units");
@@ -75,7 +76,8 @@ async function loadBuilding(repos: Repositories, id: string): Promise<Building> 
   const d = await buildings(repos).get(id);
   const b = d ? buildingFromFirestore(id, d) : null;
   if (!b) throw new DomainError("not_found", "Property not found.");
-  if (b.ownerId.startsWith("fo_")) throw new DomainError("conflict", "The team added this property. Change it under Properties › Add properties.");
+  // `reason` is for the console, which sends the admin to the Field team's screen for it.
+  if (b.ownerId.startsWith("fo_")) throw new DomainError("conflict", "The team added this property. Change it under Properties › Add properties.", { reason: "team_added" });
   return b;
 }
 
@@ -85,7 +87,8 @@ async function unitsOf(repos: Repositories, buildingId: string): Promise<Unit[]>
 }
 
 async function tenanciesOf(repos: Repositories, buildingId: string): Promise<Tenancy[]> {
-  return (await tenancies(repos).query({ where: [["buildingId", "==", buildingId]], limit: 2000 })).map((d) => tenancyFromFirestore(d.id, d));
+  // A record with neither a move-in nor a created date is left out, as in the owner's own Manage.
+  return (await tenancies(repos).query({ where: [["buildingId", "==", buildingId]], limit: 2000 })).flatMap((d) => tenancyOrNull(d.id, d) ?? []);
 }
 
 async function listingOf(repos: Repositories, u: Unit, now: number): Promise<Listing | null> {
@@ -147,6 +150,16 @@ export async function getOwnerBuilding(repos: Repositories, auth: AuthUser, id: 
 
 /* -------------------------------------------------- one atomic room edit */
 
+/**
+ * "Mark vacant" frees a bed whose tenant record is said to be gone (`EditOptions.missingTenancyId`).
+ * A record that is there with no move-out (a page only failed to load it) still has rent and a
+ * deposit on it, so the bed stays theirs: the same refusal as the owner's own Manage.
+ */
+export async function assertTenantGone(repos: Repositories, tenancyId: string): Promise<void> {
+  const d = await tenancies(repos).get(tenancyId);
+  if (tenantStillThere(d ? withoutId(d) : null)) throw new DomainError("conflict", TENANT_STILL_THERE);
+}
+
 /** The owner as the planner knows them: their id, and the numbers a listing goes online with. */
 async function ownerEditor(repos: Repositories, ownerId: string): Promise<Editor> {
   const u = await usersRaw(repos).get(ownerId);
@@ -159,7 +172,7 @@ async function ownerEditor(repos: Repositories, ownerId: string): Promise<Editor
  * Applies `change` to a room and writes everything that follows from it: the room, its listing
  * (and the contact numbers of a listing that goes online), and the tenant who starts or ends.
  */
-async function editRoom(repos: Repositories, auth: AuthUser, unitId: string, e: { change: UnitChange; opts: EditOptions }): Promise<Unit> {
+async function editRoom(repos: Repositories, auth: AuthUser, unitId: string, e: { change: UnitChange; opts: EditOptions }): Promise<{ unit: Unit; listingWas: Listing["status"] | null }> {
   const now = Date.now();
   const raw = await units(repos).get(unitId);
   const unit = raw ? unitFromFirestore(unitId, raw) : null;
@@ -168,6 +181,10 @@ async function editRoom(repos: Repositories, auth: AuthUser, unitId: string, e: 
   const listing = await listingOf(repos, unit, now);
   if (e.opts.publish) {
     if (listing?.adminBlocked) throw new DomainError("conflict", "This room’s listing is blocked. Unblock it under Listings before putting it online.");
+    // Hidden by the team (propertySafety.hidden): only showing it again brings it back, never an edit here.
+    if (listing && (await repos.docs<{ id: string; hidden?: unknown }>(PATHS.safety).get(listing.id))?.hidden === true) {
+      throw new DomainError("conflict", "This room’s listing is hidden on the website. Show it again under Listings before putting it online.");
+    }
     if (building.photoUrls.length < 3) throw new DomainError("conflict", "The property needs at least 3 photos before a room can go online. The owner adds them in Manage.");
   }
   const who = await ownerEditor(repos, building.ownerId);
@@ -190,9 +207,25 @@ async function editRoom(repos: Repositories, auth: AuthUser, unitId: string, e: 
     }
     if (plan.contact) ops.push({ op: "set", path: contactPath(plan.listing.id), id: "contact", data: contactToFirestore(plan.contact, plan.listing.ownerId) });
   }
-  await repos.batch(ops);
+  // The plan replaces the whole room, so it may only be written over the room it was made from:
+  // the owner or a caretaker may have added a tenant in the app since it was read.
+  // Read as late as the store allows (it has no transaction across documents), right before the write.
+  if (e.opts.missingTenancyId) await assertTenantGone(repos, e.opts.missingTenancyId);
+  const unchanged = (cur: Raw | null) => !!cur && isDeepStrictEqual(withoutId(cur), withoutId(raw!));
+  const stale = () => new DomainError("conflict", "This room changed while you were editing. Reload and try again.");
+  if (ops.length === 1) {
+    // Only the room changes: compared and saved in one transaction, so nothing can slip in between.
+    const saved = await units(repos).update<boolean>(unitId, (cur) => (unchanged(cur) ? { next: unitToFirestore(plan.unit), result: true } : { result: false }));
+    if (!saved) throw stale();
+  } else {
+    // A listing or a tenant goes with the room, all in one batch. The store has no transaction
+    // across documents, so the room is read once more right before: a change in the instant
+    // between that read and the write can still be missed.
+    if (!unchanged(await units(repos).get(unitId))) throw stale();
+    await repos.batch(ops);
+  }
   if (plan.listing) sendEvent(auth, { type: "listing", id: plan.listing.id, city: plan.listing.location.city });
-  return plan.unit;
+  return { unit: plan.unit, listingWas: listing?.status ?? null };
 }
 
 /* ------------------------------------------------------------ the property */
@@ -367,8 +400,8 @@ export async function setOwnerRoomOnline(repos: Repositories, auth: AuthUser, un
   const bedKey = typeof body.bed === "string" && body.bed in u.beds ? body.bed : undefined;
   const e = body.action === "offer" ? makeToLet(bedKey) : body.action === "withdraw" ? stopToLet(bedKey) : body.action === "repost" ? relist() : null;
   if (!e) throw new DomainError("invalid_input", "Unknown action.");
-  await guarded(() => editRoom(repos, auth, unitId, e));
-  await audit(repos, { actorId: auth.uid, action: `owner_room.${String(body.action)}`, targetType: "unit", targetId: unitId, before: null, after: bedKey ?? "all" });
+  const done = await guarded(() => editRoom(repos, auth, unitId, e));
+  await audit(repos, { actorId: auth.uid, action: `owner_room.${String(body.action)}`, targetType: "unit", targetId: unitId, before: { toLet: toLetCount(u), listing: done.listingWas }, after: bedKey ?? "all" });
   return getOwnerBuilding(repos, auth, u.buildingId);
 }
 
@@ -392,12 +425,17 @@ function tenantInput(body: Record<string, unknown>, current?: Tenancy): TenantIn
   return { name, phone, rent, deposit, joinedAt, dueDay: due };
 }
 
-async function loadTenancy(repos: Repositories, id: string): Promise<Tenancy> {
+/**
+ * One tenant's record. `undated` marks one with neither a move-in nor a created date: the lists
+ * leave those out (their dates would read as 1970), but it still loads here, so the team can end
+ * it or give it its joining date.
+ */
+async function loadTenancy(repos: Repositories, id: string): Promise<{ t: Tenancy; undated: boolean }> {
   const d = await tenancies(repos).get(id);
   if (!d) throw new DomainError("not_found", "Tenant not found.");
   const t = tenancyFromFirestore(id, d);
   await loadBuilding(repos, t.buildingId);
-  return t;
+  return { t, undated: tenancyOrNull(id, d) === null };
 }
 
 /** Body: { bed, name, phone, rent, deposit?, joinedAt?, dueDay? }. The bed goes offline in the same write. */
@@ -416,21 +454,33 @@ export async function addOwnerTenant(repos: Repositories, auth: AuthUser, unitId
 /** Body: any of { name, phone, rent, deposit, joinedAt, dueDay }. Rent already marked paid is left alone. */
 export async function updateOwnerTenant(repos: Repositories, auth: AuthUser, id: string, body: Record<string, unknown>): Promise<OwnerBuildingEdit> {
   await requireSuperAdmin(repos, auth);
-  const t = await loadTenancy(repos, id);
+  const { t, undated } = await loadTenancy(repos, id);
+  // Never saved with the 1970 a missing date reads as: the edit has to say when they joined.
+  if (undated && !(typeof body.joinedAt === "number" && body.joinedAt > 0)) {
+    throw new DomainError("invalid_input", "This tenant’s record has no joining date. Enter it to save the record.", { joinedAt: "required" });
+  }
   const input = tenantInput(body, t);
-  await tenancies(repos).merge(id, {
-    name: input.name, phone: appPhone(input.phone), rent: input.rent, deposit: input.deposit, joinedAt: input.joinedAt,
-    ...(input.dueDay === null ? {} : { dueDay: input.dueDay }),
-    updatedBy: t.ownerId,
+  const changes = { name: input.name, phone: appPhone(input.phone), rent: input.rent, deposit: input.deposit, joinedAt: input.joinedAt, updatedBy: t.ownerId };
+  if (input.dueDay !== null) {
+    await tenancies(repos).merge(id, { ...changes, dueDay: input.dueDay });
+  } else {
+    // "The day they joined" is stored as no `dueDay` at all (tenancyToFirestore). A merge can't
+    // take a field away, so the record is written back without it, in a transaction on the
+    // record as it is then: a payment marked meanwhile is kept.
+    await tenancies(repos).update(id, (cur) => (cur ? { next: { ...without(cur, "id", "dueDay"), ...changes }, result: null } : { result: null }));
+  }
+  await audit(repos, {
+    actorId: auth.uid, action: "owner_tenant.edit", targetType: "tenancy", targetId: id,
+    before: { name: t.name, phone: t.phone, rent: t.rent, deposit: t.deposit, dueDay: t.dueDay },
+    after: { name: input.name, phone: appPhone(input.phone), rent: input.rent, deposit: input.deposit, dueDay: input.dueDay },
   });
-  await audit(repos, { actorId: auth.uid, action: "owner_tenant.edit", targetType: "tenancy", targetId: id, before: { name: t.name, phone: t.phone, rent: t.rent, deposit: t.deposit }, after: { name: input.name, phone: appPhone(input.phone), rent: input.rent, deposit: input.deposit } });
   return getOwnerBuilding(repos, auth, t.buildingId);
 }
 
 /** Records a move-out today. Body: { toLet, reason? }: `toLet` puts the bed online again for 15 days. */
 export async function vacateOwnerTenant(repos: Repositories, auth: AuthUser, id: string, body: Record<string, unknown>): Promise<OwnerBuildingEdit> {
   await requireSuperAdmin(repos, auth);
-  const t = await loadTenancy(repos, id);
+  const { t } = await loadTenancy(repos, id);
   if (t.leftAt !== null) throw new DomainError("conflict", "This tenant has already moved out.");
   const reason: EndReason | null = oneOf(END_REASONS, body.reason);
   await guarded(() => editRoom(repos, auth, t.unitId, vacate(t, body.toLet === true, reason)));
@@ -446,7 +496,7 @@ export async function deleteOwnerTenant(repos: Repositories, auth: AuthUser, id:
   await requireSuperAdmin(repos, auth);
   const reason = text(body.reason, 300);
   if (!reason) throw new DomainError("invalid_input", "Say why this tenant record is being deleted.", { reason: "required" });
-  const t = await loadTenancy(repos, id);
+  const { t } = await loadTenancy(repos, id);
   if (t.leftAt === null) throw new DomainError("conflict", "This tenant still lives here. Record their move-out first.");
   const months = await repos.docs<Raw>("rentMonths").query({ where: [["tenancyId", "==", id]], limit: 200 });
   await repos.batch([...months.map((m): BatchOp => ({ op: "delete", path: "rentMonths", id: m.id })), { op: "delete", path: "tenancies", id }]);

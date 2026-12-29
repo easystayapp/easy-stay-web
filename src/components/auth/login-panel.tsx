@@ -2,15 +2,19 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ErrorNote } from "@/components/ui/primitives";
 import { api, errorMessage } from "@/lib/client/api";
-import { APPLE_SIGN_IN_ENABLED } from "@/lib/client/firebase";
+import { APPLE_SIGN_IN_ENABLED } from "@/lib/client/firebase-auth";
+import { inAppBrowser } from "@/lib/client/in-app-browser";
 import type { LoginCopy } from "./login-dialog";
+
+/** The user agent never changes while the page is open. */
+const noSubscription = () => () => {};
 
 export function GoogleMark() {
   return (
@@ -32,6 +36,9 @@ function AppleMark() {
   );
 }
 
+/** The ways to sign in that exist, in words, for "log in to continue" prompts. */
+export const SIGN_IN_WITH = APPLE_SIGN_IN_ENABLED ? "Sign in with Google or Apple." : "Sign in with Google.";
+
 /** Google or Apple sign-in, then a name prompt if the account has no name yet. */
 export function LoginPanel({
   copy,
@@ -50,6 +57,10 @@ export function LoginPanel({
   const [busy, setBusy] = useState<"google" | "apple" | "name" | false>(false);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
+  // Opened from Instagram, Facebook…: their built-in browser can't do Google sign-in (null on the server and in a real browser).
+  const embedded = useSyncExternalStore(noSubscription, () => inAppBrowser(navigator.userAgent), () => null);
+  const [copied, setCopied] = useState(false);
+  const copyLink = () => void navigator.clipboard?.writeText(window.location.href).then(() => setCopied(true), () => {});
 
   const finish = async () => {
     const me = await refreshMe();
@@ -114,11 +125,20 @@ export function LoginPanel({
       </div>
 
       {!configured ? (
-        <ErrorNote>
-          Sign-in isn&apos;t configured yet. Add your Firebase keys to <code>.env.local</code> (see .env.example).
-        </ErrorNote>
+        <ErrorNote>Sign-in isn&apos;t available right now. Please try again in a little while.</ErrorNote>
       ) : (
         <>
+          {embedded && (
+            <div role="note" className="rounded-xl border border-line-2 bg-secondary/60 p-3 text-sm">
+              <p className="font-semibold">Open this page in Chrome or Safari to sign in.</p>
+              <p className="mt-1 text-muted-foreground">
+                Google doesn&apos;t allow sign-in inside {embedded === "this app" ? "an app" : embedded}&apos;s built-in browser. Use the menu (⋮ or ···) and choose “Open in browser”, or copy the link.
+              </p>
+              <Button variant="neutral" size="sm" className="mt-2 border-line-2" onClick={copyLink}>
+                {copied ? "Link copied" : "Copy link"}
+              </Button>
+            </div>
+          )}
           <Button variant="neutral" size="lg" block onClick={() => signIn("google")} loading={busy === "google"} disabled={!!busy} className="border-line-2">
             {busy !== "google" && <GoogleMark />}
             Continue with Google

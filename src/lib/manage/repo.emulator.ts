@@ -4,7 +4,7 @@
  * (emulator) user, so a field the rules refuse fails here instead of in production.
  */
 import { initializeApp as initAdmin } from "firebase-admin/app";
-import { getFirestore as adminFirestore } from "firebase-admin/firestore";
+import { FieldValue, getFirestore as adminFirestore } from "firebase-admin/firestore";
 import { initializeApp } from "firebase/app";
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { connectFirestoreEmulator, doc, getDoc, getFirestore, setDoc } from "firebase/firestore";
@@ -166,6 +166,33 @@ describe("an owner's property, start to finish", () => {
     ]);
   });
 
+  test("an electricity share added after the month was paid is collected without changing when it was paid", async () => {
+    const month = monthKey(clock);
+    let t = (await load(owner)).tenancies.find((x) => x.bed === "A")!;
+    clock += 1_000; // a rent-history line is told apart by its time
+    await repo.setPaid(t, month, true);
+    t = (await load(owner)).tenancies.find((x) => x.id === t.id)!;
+    const paidOn = t.paidOn[month];
+    // The meter reading arrives later (the tools write the share; here the server stands in).
+    await admin.doc(`tenancies/${t.id}`).update({ [`electricity.${month}`]: 500 });
+    t = (await load(owner)).tenancies.find((x) => x.id === t.id)!;
+    expect(t.payments[month]).toBe(8000);
+    clock += 1_000; // a rent-history line is told apart by its time
+    await repo.collectElectricity(t, month);
+    t = (await load(owner)).tenancies.find((x) => x.id === t.id)!;
+    expect(t.payments[month]).toBe(8500);
+    expect(t.paidOn[month]).toBe(paidOn);
+    expect(t.rentLog.at(-1)).toMatchObject({ month, paid: true, amount: 8500, by: owner });
+    // Nothing left to collect: a second call writes nothing.
+    const lines = t.rentLog.length;
+    await repo.collectElectricity(t, month);
+    expect((await load(owner)).tenancies.find((x) => x.id === t.id)!.rentLog).toHaveLength(lines);
+    // Leave the month as the tests below expect it.
+    await admin.doc(`tenancies/${t.id}`).update({ [`electricity.${month}`]: FieldValue.delete() });
+    clock += 1_000; // a rent-history line is told apart by its time
+    await repo.setPaid((await load(owner)).tenancies.find((x) => x.id === t.id)!, month, false);
+  });
+
   test("marking paid a month the tenant reported by UPI answers the report", async () => {
     const month = monthKey(clock);
     const t = (await load(owner)).tenancies.find((x) => x.bed === "B")!;
@@ -178,10 +205,74 @@ describe("an owner's property, start to finish", () => {
     expect(events).toEqual([{ type: "rent_marked", id: `${t.id}_${month}` }]);
   });
 
+  test("undoing a month confirmed from a UPI report takes the answer back, so the tenant can report again", async () => {
+    const month = monthKey(clock);
+    const t = (await load(owner)).tenancies.find((x) => x.bed === "B")!;
+    expect(await read(`rentMonths/${t.id}_${month}`)).toMatchObject({ status: "PAID" });
+    const lines = t.rentLog.length;
+    events.length = 0;
+    clock += 1_000; // a rent-history line is told apart by its time
+    await repo.setPaid(t, month, false);
+    // Both in one write: the report is "Not received" and the payment is off the tenancy.
+    expect(await read(`rentMonths/${t.id}_${month}`)).toMatchObject({ status: "NOT_RECEIVED", markedBy: owner, amount: 8000, utr: "123456789012" });
+    const after = (await load(owner)).tenancies.find((x) => x.id === t.id)!;
+    expect(after.payments).toEqual({});
+    expect(after.paidOn).toEqual({});
+    expect(after.rentLog.slice(lines).map((l) => [l.month, l.paid, l.amount])).toEqual([[month, false, null]]);
+    // The Worker hears of it: it frees the UTR and tells the tenant.
+    expect(events).toEqual([{ type: "rent_marked", id: `${t.id}_${month}` }]);
+
+    // A month marked by hand has no answered report: its undo touches the tenancy only, as before.
+    events.length = 0;
+    clock += 1_000;
+    await repo.setPaid(after, month, true);
+    expect((await read(`tenancies/${t.id}`))?.payments).toEqual({ [month]: 8000 });
+    clock += 1_000;
+    await repo.setPaid((await load(owner)).tenancies.find((x) => x.id === t.id)!, month, false);
+    expect((await read(`tenancies/${t.id}`))?.payments).toEqual({});
+    expect(await read(`rentMonths/${t.id}_${month}`)).toMatchObject({ status: "NOT_RECEIVED" });
+    expect(events).toEqual([]);
+    // As the suite left it before: paid.
+    clock += 1_000;
+    await repo.setPaid((await load(owner)).tenancies.find((x) => x.id === t.id)!, month, true);
+  });
+
   test("editing a tenant keeps payments", async () => {
     const t = (await load(owner)).tenancies.find((x) => x.bed === "B")!;
     await repo.updateTenant(t, { ...tenant, name: "Meera K", rent: 8500, dueDay: 10 });
     expect(await read(`tenancies/${t.id}`)).toMatchObject({ name: "Meera K", rent: 8500, dueDay: 10, payments: t.payments });
+  });
+
+  test("a tenant's move-out date is confirmed as it stands now, never brought back from an old copy", async () => {
+    const t = (await load(owner)).tenancies.find((x) => x.bed === "B")!;
+    const day = new Date(clock + 20 * DAY_MS);
+    const date = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
+    // The Worker writes the tenant's notice.
+    const given = { date, givenAt: clock, by: "TENANT", confirmed: false };
+    await admin.doc(`tenancies/${t.id}`).update({ notice: given });
+    const seen = (await load(owner)).tenancies.find((x) => x.id === t.id)!;
+    // The tenant withdraws it while the owner's page still shows it.
+    await admin.doc(`tenancies/${t.id}`).update({ notice: null });
+    await expect(repo.confirmNotice(seen)).rejects.toThrow(/withdrawn/);
+    expect((await read(`tenancies/${t.id}`))?.notice).toBeNull();
+    // ...or moves it to another day.
+    await admin.doc(`tenancies/${t.id}`).update({ notice: { ...given, date: date + DAY_MS } });
+    await expect(repo.confirmNotice(seen)).rejects.toThrow(/changed the move-out date/);
+    await admin.doc(`tenancies/${t.id}`).update({ notice: given });
+    await repo.confirmNotice(seen);
+    expect((await read(`tenancies/${t.id}`))?.notice).toEqual({ ...given, confirmed: true });
+    await admin.doc(`tenancies/${t.id}`).update({ notice: null });
+  });
+
+  test("Mark vacant is refused while the tenant's record is there, and frees a bed whose record is gone", async () => {
+    const t = (await load(owner)).tenancies.find((x) => x.bed === "B")!;
+    await expect(repo.freeMissingSpace(t.unitId, "B", t.id)).rejects.toThrow("This tenant's record still exists. Reload the page.");
+    expect((await read(`units/${t.unitId}`))?.beds.B.tenancyId).toBe(t.id);
+    // A bed left pointing at a record that no longer exists.
+    await admin.doc(`units/${t.unitId}`).update({ "beds.B.tenancyId": "gone" });
+    await repo.freeMissingSpace(t.unitId, "B", "gone");
+    expect((await read(`units/${t.unitId}`))?.beds.B.tenancyId).toBeNull();
+    await admin.doc(`units/${t.unitId}`).update({ "beds.B.tenancyId": t.id });
   });
 
   test("a move-out date can be recorded, listed ahead and cancelled", async () => {
@@ -228,6 +319,21 @@ describe("an owner's property, start to finish", () => {
     await signInAs("owner");
   });
 
+  test("a room with a tenant is never deleted; an empty one is, and deleting it twice is harmless", async () => {
+    const d = await load(owner);
+    await repo.addUnits(d.buildings[0], { floor: 2, numbers: ["201"], type: "PG_HOSTEL", size: "SHARING_2", rent: 8000, deposit: null });
+    const room = (await load(owner)).units.find((u) => u.number === "201")!;
+    await repo.addTenant(room.id, "A", { ...tenant, name: "Late Arrival" });
+    await expect(repo.deleteUnit(room.id)).rejects.toThrow(/tenant is staying/);
+    expect(await read(`units/${room.id}`)).toBeDefined();
+    const late = (await load(owner)).tenancies.find((x) => x.name === "Late Arrival")!;
+    await repo.vacate(late, { toLet: false });
+    await repo.deleteUnit(room.id);
+    expect(await read(`units/${room.id}`)).toBeUndefined();
+    // Deleting it again (it is gone on this device's copy too) is not an error.
+    await repo.deleteUnit(room.id);
+  });
+
   test("an empty room and then the building can be deleted; former tenants are kept", async () => {
     const d = await load(owner);
     const b = d.tenancies.find((x) => x.bed === "B" && x.leftAt === null)!;
@@ -238,7 +344,7 @@ describe("an owner's property, start to finish", () => {
     expect(after.buildings).toHaveLength(0);
     expect(after.units).toHaveLength(0);
     expect(after.listings).toHaveLength(0);
-    expect(after.tenancies).toHaveLength(2);
+    expect(after.tenancies).toHaveLength(3);
     expect(await read(`properties/${unit101.listingId}/private/contact`)).toBeUndefined();
     await signOut(auth);
   });

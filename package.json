@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "seed": "tsx scripts/seed.ts",
     "emulators": "npx -y firebase-tools@latest emulators:start --only auth,firestore --project demo-easystay",
     "emulators:sync": "npm --prefix functions run build && npx -y firebase-tools@latest emulators:start --only auth,firestore,functions --project demo-easystay",
@@ -21,7 +21,7 @@
     "admin:create": "tsx scripts/make-admin.ts",
     "report:tenant-caretakers": "tsx scripts/report-tenant-caretakers.ts",
     "test": "vitest run",
-    "test:rules": "npx -y firebase-tools@latest emulators:exec --only auth,firestore --project demo-easystay \"vitest run --config vitest.emulator.config.ts\""
+    "test:rules": "npx -y firebase-tools@14 emulators:exec --only auth,firestore --project demo-easystay \"vitest run --config vitest.emulator.config.ts\""
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1164.0",

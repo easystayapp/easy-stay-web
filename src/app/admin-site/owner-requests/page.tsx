@@ -42,7 +42,17 @@ function Request({ r, onDone }: { r: AdminOwnerRequest; onDone: (what: string) =
         </dd>
       </dl>
       <div className="mt-4 border-t border-ink/[0.07] pt-4">
-        <OwnerRequestActions uid={r.uid} onDone={(decision) => onDone(`${decision === "approve" ? "Approved" : "Rejected"} ${who}. They are told within 15 minutes.`)} />
+        <OwnerRequestActions uid={r.uid} onDone={(decision) =>
+            onDone(
+              decision === "approve"
+                ? `Approved ${who}. They are told within 15 minutes.`
+                : decision === "stop"
+                  ? `Stopped ${who} asking. They can’t ask to be an owner again until you let them.`
+                  : decision === "allow"
+                    ? `${who} can ask again.`
+                    : `Rejected ${who}. They are told within 15 minutes.`,
+            )
+          } />
       </div>
       <SuperDelete path={`/owner-requests/${encodeURIComponent(r.uid)}`} what="this request" onDone={() => onDone(`Deleted the request from ${who}.`)} />
     </Panel>

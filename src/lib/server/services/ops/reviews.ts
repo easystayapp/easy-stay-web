@@ -18,8 +18,7 @@ const LIMIT = 200;
 
 async function rows(repos: Repositories, list: Rating[]): Promise<AdminReview[]> {
   const ids = [...new Set(list.map((r) => r.propertyId))];
-  const found = await Promise.all(ids.map((id) => repos.properties.get(id)));
-  const listings = new Map(found.flatMap((p) => (p ? [[p.id, p] as const] : [])));
+  const listings = new Map((ids.length ? await repos.properties.getMany(ids) : []).map((p) => [p.id, p] as const));
   return list
     .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
     .map((r) => {

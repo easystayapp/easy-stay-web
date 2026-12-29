@@ -13,6 +13,8 @@ type Raw = { id: string } & Record<string, unknown>;
 const admin = { ...makeAuth("a1"), admin: true };
 const stranger = makeAuth("x1");
 const DAY = 86_400_000;
+/** A paid date the activation form could send: earlier today. */
+const PAID = Date.now() - 3_600_000;
 let repos: Repositories;
 const users = () => repos.docs<Raw>("users");
 const props = () => repos.docs<Raw>("properties");
@@ -120,6 +122,71 @@ test("allow never unblocks a blocked owner, and stop never touches an owner or a
   await expect(decideOwnerRequest(repos, admin, "p1", { decision: "ban" })).rejects.toThrow("Choose approve, reject, stop or allow.");
 });
 
+/** The store with one kind of write failing, as when the database drops a request. */
+function failing(path: string, method: "merge" | "update"): Repositories {
+  const real = repos.docs.bind(repos);
+  return {
+    ...repos,
+    docs: <T extends { id: string }>(p: string) => (p === path ? { ...real<T>(p), [method]: async () => { throw new Error("write failed"); } } : real<T>(p)),
+  };
+}
+
+test("a stop never leaves someone blocked without the server's own note of it", async () => {
+  // The note can't be saved: the role must not be blocked either.
+  await expect(decideOwnerRequest(failing("userMeta", "merge"), admin, "p1", { decision: "stop", reason: "Fake documents" })).rejects.toThrow("write failed");
+  expect((await users().get("p1"))?.role).toBe("pending");
+  // The role can't be saved: the note is taken back, so nothing says "stopped" about a waiting request.
+  await expect(decideOwnerRequest(failing("users", "update"), admin, "p1", { decision: "stop", reason: "Fake documents" })).rejects.toThrow("write failed");
+  expect((await users().get("p1"))?.role).toBe("pending");
+  expect(await repos.docs<Raw>("userMeta").get("p1")).toMatchObject({ requestsStopped: false, ownerBlocked: false });
+  expect(await audits()).not.toContain("owner_request.stop");
+  // Someone who can't be stopped gets no note at all.
+  await expect(decideOwnerRequest(repos, admin, "s1", { decision: "stop", reason: "x" })).rejects.toThrow("Only someone waiting");
+  expect(await repos.docs<Raw>("userMeta").get("s1")).toBeNull();
+});
+
+test("someone stopped from asking who makes their profile again isn't approved until they are allowed to ask", async () => {
+  await decideOwnerRequest(repos, admin, "p2", { decision: "stop", reason: "Fake documents, three times" });
+  expect(await repos.docs<Raw>("userMeta").get("p2")).toMatchObject({ requestsStopped: true, ownerBlocked: true });
+  // They delete their own profile, sign in again and send a new request: nothing on it says "blocked".
+  await users().set("p2", { name: "Ravi", role: "pending", ownerRequestedAt: Date.now(), ownerRequest: { name: "Ravi K", phone: "+919000000001", address: "", mapLink: "" } });
+  await expect(decideOwnerRequest(repos, admin, "p2", { decision: "approve" })).rejects.toMatchObject({ code: "conflict", message: expect.stringContaining("Fake documents, three times") });
+  expect((await users().get("p2"))?.role).toBe("pending");
+
+  // Allowing them clears the note; the new request stays where it is, to be decided.
+  await decideOwnerRequest(repos, admin, "p2", { decision: "allow" });
+  expect(await repos.docs<Raw>("userMeta").get("p2")).toMatchObject({ requestsStopped: false, ownerBlocked: false });
+  expect((await users().get("p2"))?.role).toBe("pending");
+  await decideOwnerRequest(repos, admin, "p2", { decision: "approve" });
+  expect((await users().get("p2"))?.role).toBe("owner");
+});
+
+test("a blocked owner who makes their profile again isn't approved until unblocked", async () => {
+  await put("users", { o7: { name: "Kiran", role: "owner" } });
+  await setUserRole(repos, admin, "o7", { role: "blocked" });
+  expect(await repos.docs<Raw>("userMeta").get("o7")).toMatchObject({ ownerBlocked: true });
+  await users().set("o7", { name: "Kiran", role: "pending", ownerRequestedAt: Date.now(), ownerRequest: { name: "Kiran", phone: "+919000000002", address: "", mapLink: "" } });
+  await expect(decideOwnerRequest(repos, admin, "o7", { decision: "approve" })).rejects.toThrow("blocked as an owner earlier");
+  expect((await users().get("o7"))?.role).toBe("pending");
+
+  // Unblocking from their page lifts the block the server remembers; the request is then decided as usual.
+  await setUserRole(repos, admin, "o7", { role: "pending" });
+  expect(await repos.docs<Raw>("userMeta").get("o7")).toMatchObject({ ownerBlocked: false });
+  await decideOwnerRequest(repos, admin, "o7", { decision: "approve" });
+  expect((await users().get("o7"))?.role).toBe("owner");
+});
+
+test("blocking an owner is noted on the server before the role changes, and unblocking clears it", async () => {
+  await put("users", { o8: { name: "Divya", role: "owner" } });
+  await expect(setUserRole(failing("userMeta", "merge"), admin, "o8", { role: "blocked" })).rejects.toThrow("write failed");
+  expect((await users().get("o8"))?.role).toBe("owner");
+  await setUserRole(repos, admin, "o8", { role: "blocked" });
+  expect(await repos.docs<Raw>("userMeta").get("o8")).toMatchObject({ ownerBlocked: true });
+  await setUserRole(repos, admin, "o8", { role: "owner" });
+  expect(await repos.docs<Raw>("userMeta").get("o8")).toMatchObject({ ownerBlocked: false });
+  expect((await users().get("o8"))?.role).toBe("owner");
+});
+
 /* ------------------------------------------------------------------ users */
 
 test("find people by email (any case), phone in any format, name or id", async () => {
@@ -181,8 +248,24 @@ test("only an owner can be blocked: seekers and people with an owner request can
 
 test("free premium end can be changed, and nothing else on the user moves", async () => {
   const before = await users().get("o1");
-  await setTrialEnd(repos, admin, "o1", { trialEndsAt: 1_900_000_000_000 });
-  expect(await users().get("o1")).toEqual({ ...before, trialEndsAt: 1_900_000_000_000 });
+  const end = Date.now() + 200 * DAY;
+  await setTrialEnd(repos, admin, "o1", { trialEndsAt: end });
+  expect(await users().get("o1")).toEqual({ ...before, trialEndsAt: end });
+});
+
+test("free premium ends on a real date, and only an owner has it", async () => {
+  const t = Date.now();
+  // Seconds instead of milliseconds, a date long past, one too far ahead, and text.
+  for (const trialEndsAt of [Math.floor(t / 1000), t - 3 * DAY, t + 3 * 365 * DAY, "soon", null]) {
+    await expect(setTrialEnd(repos, admin, "o1", { trialEndsAt })).rejects.toMatchObject({ code: "invalid_input", details: { trialEndsAt: "invalid" } });
+  }
+  for (const uid of ["s1", "p1"]) await expect(setTrialEnd(repos, admin, uid, { trialEndsAt: t + 30 * DAY })).rejects.toMatchObject({ code: "not_eligible" });
+  expect((await users().get("s1"))?.trialEndsAt).toBeUndefined();
+  // Ending it now (the form sends today's date) and the far edge are both fine.
+  await setTrialEnd(repos, admin, "o1", { trialEndsAt: t - DAY / 2 });
+  await setTrialEnd(repos, admin, "o1", { trialEndsAt: t + 729 * DAY });
+  const log = (await repos.docs<Raw>("auditLog").query({ limit: 50 })).filter((a) => a.action === "trial.set");
+  expect(log).toHaveLength(2);
 });
 
 /* ------------------------------------------------------------------ plans */
@@ -215,43 +298,43 @@ test("activate by plan: the plan's access becomes the tier, and the plan is kept
   expect(u?.plan).toMatchObject({ tier: "MULTI", planId: "pro", planName: "Pro", activeUntil: r.activeUntil });
   const pays = await repos.docs<Raw>("planPayments").query({ where: [["uid", "==", "o1"]] });
   expect(pays.at(-1)).toMatchObject({ tier: "MULTI", planId: "pro", planName: "Pro" });
-  await expect(activatePlan(repos, admin, "o1", { planId: "free", months: 1, amount: 0, paidOn: 1 })).rejects.toMatchObject({ code: "invalid_input" });
-  await expect(activatePlan(repos, admin, "o1", { planId: "gone", months: 1, amount: 0, paidOn: 1 })).rejects.toMatchObject({ code: "invalid_input" });
+  await expect(activatePlan(repos, admin, "o1", { planId: "free", months: 1, amount: 0, paidOn: PAID })).rejects.toMatchObject({ code: "invalid_input" });
+  await expect(activatePlan(repos, admin, "o1", { planId: "gone", months: 1, amount: 0, paidOn: PAID })).rejects.toMatchObject({ code: "invalid_input" });
 });
 
 test("activate checks its input", async () => {
-  await expect(activatePlan(repos, admin, "o1", { tier: "GOLD", months: 1, amount: 1, paidOn: 1 })).rejects.toThrow();
-  await expect(activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 0, amount: 1, paidOn: 1 })).rejects.toThrow();
-  await expect(activatePlan(repos, admin, "nobody", { tier: "PREMIUM", months: 1, amount: 499, paidOn: 1 })).rejects.toThrow("not found");
+  await expect(activatePlan(repos, admin, "o1", { tier: "GOLD", months: 1, amount: 1, paidOn: PAID })).rejects.toThrow();
+  await expect(activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 0, amount: 1, paidOn: PAID })).rejects.toThrow();
+  await expect(activatePlan(repos, admin, "nobody", { tier: "PREMIUM", months: 1, amount: 499, paidOn: PAID })).rejects.toThrow("not found");
 });
 
 test("paid months start when the free premium ends, and a renewal goes on top", async () => {
   const trialEnd = (await users().get("o1"))!.trialEndsAt as number; // 30 days from now; Premium runs for 10
-  const first = await activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 1, amount: 499, paidOn: 1 });
+  const first = await activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 1, amount: 499, paidOn: PAID });
   expect(first.activeUntil).toBe(planActiveUntil({ current: null, tier: "PREMIUM", months: 1, now: trialEnd, trialEnd }));
   expect(first.activeUntil).toBeGreaterThan(trialEnd + 27 * DAY);
-  const again = await activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 2, amount: 998, paidOn: 1 });
+  const again = await activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 2, amount: 998, paidOn: PAID });
   expect(again.activeUntil).toBe(planActiveUntil({ current: { tier: "PREMIUM", activeUntil: first.activeUntil }, tier: "PREMIUM", months: 2, now: Date.now(), trialEnd }));
   expect(again.activeUntil).toBeGreaterThan(first.activeUntil + 58 * DAY);
 });
 
 test("once the free premium is over, a new plan runs from today", async () => {
   await users().merge("o1", { trialEndsAt: Date.now() - DAY, plan: null });
-  const r = await activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 1, amount: 499, paidOn: 1 });
+  const r = await activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 1, amount: 499, paidOn: PAID });
   expect(r.activeUntil).toBeGreaterThan(Date.now() + 27 * DAY);
   expect(r.activeUntil).toBeLessThan(Date.now() + 32 * DAY);
 });
 
 test("only a verified owner can be given a plan", async () => {
-  for (const uid of ["s1", "p1"]) await expect(activatePlan(repos, admin, uid, { tier: "PREMIUM", months: 1, amount: 499, paidOn: 1 })).rejects.toThrow("verified owner");
+  for (const uid of ["s1", "p1"]) await expect(activatePlan(repos, admin, uid, { tier: "PREMIUM", months: 1, amount: 499, paidOn: PAID })).rejects.toThrow("verified owner");
   await setUserRole(repos, admin, "o1", { role: "blocked" });
-  await expect(activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 1, amount: 499, paidOn: 1 })).rejects.toThrow("verified owner");
+  await expect(activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 1, amount: 499, paidOn: PAID })).rejects.toThrow("verified owner");
   expect((await users().get("s1"))?.plan).toBeUndefined();
   expect(await repos.docs<Raw>("planPayments").query({})).toHaveLength(0);
 });
 
 test("the same activation twice in a row is refused, unless it is another payment", async () => {
-  const body = { tier: "MULTI", months: 1, amount: 999, utr: "U1", paidOn: 1 };
+  const body = { tier: "MULTI", months: 1, amount: 999, utr: "U1", paidOn: PAID };
   const first = await activatePlan(repos, admin, "o1", body);
   await expect(activatePlan(repos, admin, "o1", body)).rejects.toThrow("a moment ago");
   await expect(activatePlan(repos, makeAuth("boss"), "o1", body)).rejects.toThrow("a moment ago");
@@ -271,30 +354,84 @@ test("the same activation twice in a row is refused, unless it is another paymen
 });
 
 test("a refused repeat saves the payment record if the first try didn't get to", async () => {
-  const body = { tier: "MULTI", months: 1, amount: 999, utr: "U1", paidOn: 5 };
+  const body = { tier: "MULTI", months: 1, amount: 999, utr: "U1", paidOn: PAID };
   const first = await activatePlan(repos, admin, "o1", body);
   const [saved] = await repos.docs<Raw>("planPayments").query({ where: [["uid", "==", "o1"]] });
   await repos.docs<Raw>("planPayments").delete(saved.id);
   await expect(activatePlan(repos, admin, "o1", body)).rejects.toThrow("a moment ago");
   const pays = await repos.docs<Raw>("planPayments").query({ where: [["uid", "==", "o1"]] });
   expect(pays).toHaveLength(1);
-  expect(pays[0]).toMatchObject({ id: saved.id, tier: "MULTI", months: 1, amount: 999, utr: "U1", paidOn: 5, activeUntil: first.activeUntil });
+  expect(pays[0]).toMatchObject({ id: saved.id, tier: "MULTI", months: 1, amount: 999, utr: "U1", paidOn: PAID, activeUntil: first.activeUntil });
+});
+
+test("a refused repeat also restores the audit entry, and keeps which plan was bought", async () => {
+  await repos.docs("config").delete("plans");
+  const body = { planId: "pro", months: 1, amount: 999, utr: "U1", paidOn: PAID };
+  const first = await activatePlan(repos, admin, "o1", body);
+  const logged = async () => (await repos.docs<Raw>("auditLog").query({ limit: 100 })).filter((a) => a.action === "plan.activate");
+  // As when the write after the plan failed: neither the record nor its audit entry was saved.
+  const [saved] = await repos.docs<Raw>("planPayments").query({ where: [["uid", "==", "o1"]] });
+  await repos.docs<Raw>("planPayments").delete(saved.id);
+  for (const a of await logged()) await repos.docs<Raw>("auditLog").delete(a.id);
+
+  await expect(activatePlan(repos, admin, "o1", body)).rejects.toThrow("a moment ago");
+  expect(await repos.docs<Raw>("planPayments").get(saved.id)).toMatchObject({ tier: "MULTI", planId: "pro", planName: "Pro", amount: 999, activeUntil: first.activeUntil });
+  expect(await logged()).toMatchObject([{ targetId: "o1", after: { tier: "MULTI", planId: "pro", activeUntil: first.activeUntil } }]);
+  // Once more changes nothing: one record, one entry.
+  await expect(activatePlan(repos, admin, "o1", body)).rejects.toThrow("a moment ago");
+  expect(await repos.docs<Raw>("planPayments").query({ where: [["uid", "==", "o1"]] })).toHaveLength(1);
+  expect(await logged()).toHaveLength(1);
+});
+
+test("more months whose payment record didn't get saved: sending them again saves the record, and adds nothing twice", async () => {
+  await repos.docs("config").delete("plans");
+  const first = await activatePlan(repos, admin, "o1", { planId: "pro", months: 1, amount: 999, utr: "U1", paidOn: PAID });
+  const seenActivatedAt = ((await users().get("o1"))!.plan as Raw).activatedAt as number;
+  const body = { planId: "pro", months: 2, amount: 1998, utr: "U2", paidOn: PAID, renewal: true, seenUntil: first.activeUntil, seenActivatedAt };
+  const more = await activatePlan(repos, admin, "o1", body);
+  const at = ((await users().get("o1"))!.plan as Raw).activatedAt as number;
+  const logged = async () => (await repos.docs<Raw>("auditLog").query({ limit: 100 })).filter((a) => a.action === "plan.activate");
+  // The plan was written; the record and audit entry of these months were not.
+  await repos.docs<Raw>("planPayments").delete(`${at}_o1`);
+  for (const a of await logged()) if ((a.after as Raw).activeUntil === more.activeUntil) await repos.docs<Raw>("auditLog").delete(a.id);
+  expect(await logged()).toHaveLength(1);
+
+  await expect(activatePlan(repos, admin, "o1", body)).rejects.toMatchObject({ code: "conflict", message: expect.stringContaining("already recorded") });
+  expect((await users().get("o1"))!.plan).toMatchObject({ activeUntil: more.activeUntil, activatedAt: at });
+  expect(await repos.docs<Raw>("planPayments").get(`${at}_o1`)).toMatchObject({ uid: "o1", tier: "MULTI", planId: "pro", planName: "Pro", months: 2, amount: 1998, utr: "U2", paidOn: PAID, activeUntil: more.activeUntil, by: "a1", at });
+  expect(await logged()).toHaveLength(2);
+
+  // With the record in place it is an ordinary double click again: refused, nothing written.
+  await expect(activatePlan(repos, admin, "o1", body)).rejects.toThrow("changed while the form was open");
+  expect(await repos.docs<Raw>("planPayments").query({ where: [["uid", "==", "o1"]] })).toHaveLength(2);
+  expect(await logged()).toHaveLength(2);
+});
+
+test("the paid date is a real one: not in the future, not more than two years back", async () => {
+  const body = { tier: "MULTI", months: 1, amount: 999 };
+  await expect(activatePlan(repos, admin, "o1", { ...body, paidOn: Date.now() + 2 * DAY })).rejects.toMatchObject({ code: "invalid_input", details: { paidOn: "future" } });
+  await expect(activatePlan(repos, admin, "o1", { ...body, paidOn: Date.now() - 731 * DAY })).rejects.toMatchObject({ code: "invalid_input", details: { paidOn: "old" } });
+  await expect(activatePlan(repos, admin, "o1", { ...body, paidOn: 1 })).rejects.toMatchObject({ code: "invalid_input" });
+  expect(await repos.docs<Raw>("planPayments").query({})).toHaveLength(0);
+  // Later today in India can be tomorrow's date on the server's clock; a year and a half back is a late entry.
+  await expect(activatePlan(repos, admin, "o1", { ...body, paidOn: Date.now() + DAY / 2 })).resolves.toMatchObject({ ok: true });
+  await expect(activatePlan(repos, admin, "o1", { ...body, months: 2, paidOn: Date.now() - 540 * DAY })).resolves.toMatchObject({ ok: true });
 });
 
 test("a form that showed an older plan is refused", async () => {
   const seen = ((await users().get("o1"))!.plan as Raw).activeUntil as number;
-  await activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 1, amount: 499, paidOn: 1, seenUntil: seen });
-  await expect(activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 2, amount: 998, paidOn: 1, seenUntil: seen })).rejects.toThrow("changed while the form was open");
-  await expect(activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 2, amount: 998, paidOn: 1, seenUntil: 0 })).rejects.toThrow("changed while the form was open");
+  await activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 1, amount: 499, paidOn: PAID, seenUntil: seen });
+  await expect(activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 2, amount: 998, paidOn: PAID, seenUntil: seen })).rejects.toThrow("changed while the form was open");
+  await expect(activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 2, amount: 998, paidOn: PAID, seenUntil: 0 })).rejects.toThrow("changed while the form was open");
 });
 
 test("a switch of plan that keeps the end date still counts as a change", async () => {
   const before = (await users().get("o1"))!.plan as Raw;
   const seen = { seenUntil: before.activeUntil as number, seenActivatedAt: 0 };
-  const premium = await activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 1, amount: 499, paidOn: 1, ...seen });
-  const multi = await activatePlan(repos, admin, "o1", { tier: "MULTI", months: 1, amount: 999, paidOn: 1, seenUntil: premium.activeUntil, seenActivatedAt: ((await users().get("o1"))!.plan as Raw).activatedAt as number });
+  const premium = await activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 1, amount: 499, paidOn: PAID, ...seen });
+  const multi = await activatePlan(repos, admin, "o1", { tier: "MULTI", months: 1, amount: 999, paidOn: PAID, seenUntil: premium.activeUntil, seenActivatedAt: ((await users().get("o1"))!.plan as Raw).activatedAt as number });
   // A form still showing the Premium activation can't replace the Pro one unseen, even with the same end.
-  await expect(activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 1, amount: 499, paidOn: 1, seenUntil: multi.activeUntil, seenActivatedAt: 0 })).rejects.toThrow("changed while the form was open");
+  await expect(activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 1, amount: 499, paidOn: PAID, seenUntil: multi.activeUntil, seenActivatedAt: 0 })).rejects.toThrow("changed while the form was open");
 });
 
 test("the form reads the owner's role, free premium end and plan before anyone confirms", async () => {
@@ -308,10 +445,23 @@ test("an activated request says so until the Worker clears it", async () => {
   const state = async () => (await listPlanRequests(repos, admin)).items[0];
   expect(await state()).toMatchObject({ state: "waiting", activatedAt: null, trialEndsAt: expect.any(Number) });
   // Premium doesn't cover the Pro they asked for.
-  await activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 1, amount: 499, paidOn: 1 });
+  await activatePlan(repos, admin, "o1", { tier: "PREMIUM", months: 1, amount: 499, paidOn: PAID });
   expect((await state()).state).toBe("waiting");
-  await activatePlan(repos, admin, "o1", { tier: "MULTI", months: 1, amount: 999, paidOn: 1 });
+  await activatePlan(repos, admin, "o1", { tier: "MULTI", months: 1, amount: 999, paidOn: PAID });
   expect(await state()).toMatchObject({ state: "clearing", activatedAt: expect.any(Number), current: { tier: "MULTI" } });
+});
+
+test("a user's page shows their newest payments, however many older ones there are", async () => {
+  const t = Date.now();
+  // Stored oldest first, as their ids sort: an unordered read of 50 would return only the oldest.
+  for (let i = 0; i < 60; i++) {
+    const at = t - (60 - i) * DAY;
+    await repos.docs<Raw>("planPayments").set(`${at}_o1`, { uid: "o1", tier: "PREMIUM", months: 1, amount: 499 + i, paidOn: at, activeUntil: at + 30 * DAY, by: "a1", at });
+  }
+  const { payments } = await userDetail(repos, admin, "o1");
+  expect(payments).toHaveLength(50);
+  expect(payments[0]).toMatchObject({ amount: 499 + 59, paidOn: t - DAY });
+  expect(payments.map((p) => p.paidOn)).toEqual([...payments.map((p) => p.paidOn)].sort((a, b) => b - a));
 });
 
 /* ---------------------------------------------------------------- reports */
@@ -398,4 +548,12 @@ test("the newest listings can be asked for a few at a time, newest first", async
   expect((await searchListings(repos, admin, { limit: "2" })).items.map((l) => l.id)).toEqual(["l1", "l3"]);
   expect((await searchListings(repos, admin, { limit: "0" })).items).toHaveLength(1);
   expect((await searchListings(repos, admin, { limit: "500" })).items).toHaveLength(3);
+});
+
+test("an open report is found behind any number of closed ones", async () => {
+  // Closed reports written first: a read of "any 200, then keep the open ones" would stop before the open one.
+  for (let i = 0; i < 205; i++) await repos.docs<Raw>("reports").set(`l9_old${i}`, { propertyId: "l9", ownerId: "o1", reporterUid: `old${i}`, reason: "OTHER", text: "", createdAt: i, status: "DONE" });
+  await repos.docs<Raw>("reports").set("l9_s1", { propertyId: "l9", ownerId: "o1", reporterUid: "s1", reason: "FAKE", text: "", createdAt: 999, status: "OPEN" });
+  expect(await closeReports(repos, admin, "l9", {})).toMatchObject({ closed: 1 });
+  expect(await repos.docs<Raw>("reports").get("l9_s1")).toMatchObject({ status: "DONE" });
 });

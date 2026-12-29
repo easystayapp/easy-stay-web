@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ConfirmButton, ErrorCallout, Field, Note, Panel, field, useAction, useAdminGet } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
-import { AdminApiError, adminFetch } from "@/lib/client/admin-api";
+import { AdminApiError, adminFetch, fieldProblem } from "@/lib/client/admin-api";
 import { formatPhone } from "@/lib/domain/format";
 import type { AdminAccountEdit } from "@/types/api";
 
@@ -20,8 +20,8 @@ function Form({ a, onSaved }: { a: AdminAccountEdit; onSaved: () => void }) {
   const [problems, setProblems] = useState<Record<string, string>>({});
   const act = useAction();
   const bad = (k: string) => (problems[k] ? true : undefined);
-  // The server names the field it refused; its message goes under that field.
-  const why = (k: string) => (problems[k] ? act.error : null);
+  // The server names each field it refused; that field's own problem goes under it.
+  const why = (k: string) => fieldProblem(problems, k, act.error);
   const placed = Object.keys(problems).some((k) => ["name", "phone", "contactPhone", "whatsappPhone"].includes(k));
   const save = () =>
     act.run(async () => {
@@ -80,11 +80,12 @@ function Form({ a, onSaved }: { a: AdminAccountEdit; onSaved: () => void }) {
 
 /** Corrects a person's name and numbers; for an owner, the number on their listings and owner tools. */
 export function AccountEdit({ uid, onSaved }: { uid: string; onSaved: () => void }) {
-  const { data, error, reload } = useAdminGet<AdminAccountEdit>(`/users/${encodeURIComponent(uid)}/account`);
+  // `fresh`: the form writes back what it opened with, so it opens only on an answer asked for after this panel did.
+  const { data, error, reload } = useAdminGet<AdminAccountEdit>(`/users/${encodeURIComponent(uid)}/account`, { fresh: true });
   return (
     <>
       <Panel icon={UserRoundPen} title="Edit details">
-        {error && <ErrorCallout>Couldn’t load these details: {error}</ErrorCallout>}
+        {error && <ErrorCallout onRetry={() => void reload()}>Couldn’t load these details: {error}</ErrorCallout>}
         {data && (
           <Form
             key={data.id}

@@ -16,6 +16,9 @@ export function landingFaqs(l: Landing): { q: string; a: string }[] {
   const place = placeOf(l);
   const s = l.stats;
   if (!s.count) return [];
+  const some = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  // The counts are of places (one per property), not of listings (one per room).
+  const [isOne, areMany] = ["place is", "places are"];
   const faqs = [
     {
       q: `What is the rent for a PG in ${place}?`,
@@ -27,15 +30,15 @@ export function landingFaqs(l: Landing): { q: string; a: string }[] {
     {
       q: `Are there PGs for women in ${place}?`,
       a: s.female
-        ? `Yes. ${s.female} ${s.female === 1 ? "listing is" : "listings are"} for women${s.anyone ? ` and ${s.anyone} ${s.anyone === 1 ? "is" : "are"} open to anyone` : ""}.`
+        ? `Yes. ${some(s.female, isOne, areMany)} for women${s.anyone ? ` and ${s.anyone} ${s.anyone === 1 ? "is" : "are"} open to anyone` : ""}.`
         : s.anyone
-          ? `${s.anyone} ${s.anyone === 1 ? "listing is" : "listings are"} open to anyone. Use the gender filter to see new women-only places as they're listed.`
+          ? `${some(s.anyone, isOne, areMany)} open to anyone. Use the gender filter to see new women-only places as they're listed.`
           : `Not right now. Save your search and check back, as new places are listed every day.`,
     },
     {
       q: `Do PGs in ${place} include food?`,
       a: s.withFood
-        ? `${s.withFood} of ${s.count} ${s.count === 1 ? "place includes" : "places include"} meals. Filter by "Food available" to see them.`
+        ? `${s.withFood} of ${some(s.count, "place includes", "places include")} meals. Filter by "Food available" to see them.`
         : `None of the current listings include meals; many are close to messes and tiffin services.`,
     },
     {

@@ -50,9 +50,9 @@ export interface BuildingView {
 }
 
 export interface RentSummary {
-  /** Monthly rent of everyone currently staying. */
+  /** This month's rent of everyone whose rent is tracked this month (also tenants who left during it). */
   expected: number;
-  /** Received for this month (including from tenants who have since left). */
+  /** Received for this month from the same people, so it never passes `expected`. */
   collected: number;
   /** Still due for this month. */
   pending: number;
@@ -60,18 +60,13 @@ export interface RentSummary {
   overdue: number;
 }
 
+/** The header's totals: this month exactly as the month view counts it (`monthRent`), plus what earlier months still owe. */
 export function rentSummary(tenancies: Tenancy[], now: number): RentSummary {
   const month = monthKey(now);
-  const r: RentSummary = { expected: 0, collected: 0, pending: 0, overdue: 0 };
-  for (const t of tenancies) {
-    if (isActive(t)) r.expected += dueFor(t, month);
-    r.collected += t.payments[month] ?? 0;
-    for (const m of unpaidMonths(t, now)) {
-      if (m === month) r.pending += dueFor(t, m);
-      else r.overdue += dueFor(t, m);
-    }
-  }
-  return r;
+  const m = monthRent(tenancies, month, now);
+  let overdue = 0;
+  for (const t of tenancies) for (const unpaid of unpaidMonths(t, now)) if (unpaid !== month) overdue += dueFor(t, unpaid);
+  return { expected: m.expected, collected: m.collected, pending: m.pendingAmount, overdue };
 }
 
 /** The rent dashboard for one month, for all properties or one. */

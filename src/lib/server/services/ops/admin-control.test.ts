@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { makeAuth, makeProperty, makeUser, seed } from "@/test/factories";
 import { createMemoryRepositories } from "@/lib/server/repositories/memory";
 import type { NewRating, Repositories } from "@/lib/server/repositories/types";
@@ -54,6 +54,18 @@ test("the team reads reviews newest first; only a super admin removes one, with 
   expect((await listAdminReviews(repos, admin, "p1")).items.map((r) => r.userId)).toEqual(["t1"]);
   expect((await repos.properties.get("p1"))!.ratingSummary).toMatchObject({ count: 1, average: 5 });
   expect(await audits()).toEqual(["review.delete"]);
+});
+
+test("the reviews list reads its listings in one batch, not one read each", async () => {
+  seed({ users: [makeUser("o1", true)], properties: [makeProperty({ id: "p1", ownerId: "o1", title: "Sunrise PG" }), makeProperty({ id: "p2", ownerId: "o1", title: "Lake View" })] });
+  await repos.ratings.upsert(rating("t1", 5, 1000));
+  await repos.ratings.upsert({ ...rating("t2", 4, 2000), propertyId: "p2" });
+  const one = vi.spyOn(repos.properties, "get");
+  const many = vi.spyOn(repos.properties, "getMany");
+  const { items } = await listAdminReviews(repos, admin, null);
+  expect(items.map((r) => r.listingName)).toEqual(["Lake View", "Sunrise PG"]);
+  expect(one).not.toHaveBeenCalled();
+  expect(many).toHaveBeenCalledTimes(1);
 });
 
 test("each home page section is saved on its own and reaches the website; bad rows are refused", async () => {
@@ -115,9 +127,43 @@ test("a super admin features a live listing for a while and can stop it", async 
   expect(featuredUntil).toBeGreaterThanOrEqual(before + 14 * 86_400_000);
   expect((await repos.docs<Raw>("properties").get("p1"))?.featuredUntil).toBe(featuredUntil);
 
+  expect((await repos.docs<Raw>("properties").get("p1"))?.featuredBy).toBe("team");
+
   expect(await setAdminFeatured(repos, admin, "p1", { days: 0 })).toEqual({ featuredUntil: null });
-  expect((await repos.docs<Raw>("properties").get("p1"))?.featuredUntil).toBe(0);
+  expect(await repos.docs<Raw>("properties").get("p1")).toMatchObject({ featuredUntil: 0, featuredBy: null });
   expect(await audits()).toEqual(expect.arrayContaining(["listing.feature", "listing.unfeature"]));
+});
+
+test("featuring never cuts short the time an owner paid for, and only the team's own featuring is ended", async () => {
+  const DAY = 86_400_000;
+  const paid = Date.now() + 20 * DAY;
+  seed({ users: [makeUser("o1", true)], properties: [makeProperty({ id: "p1", ownerId: "o1", status: "active", featuredUntil: new Date(paid) })] });
+  const raw = () => repos.docs<Raw>("properties").get("p1");
+
+  // Seven days from now would end 13 days before the owner's own time does.
+  await expect(setAdminFeatured(repos, admin, "p1", { days: 7 })).rejects.toMatchObject({ code: "conflict", message: expect.stringContaining("already featured until") });
+  await expect(setAdminFeatured(repos, admin, "p1", { days: 0 })).rejects.toThrow("This listing's featured time was bought by the owner");
+  expect((await raw())?.featuredUntil ?? paid).toBe(paid);
+  expect(await audits()).toEqual([]);
+
+  // Longer is fine, and ending the team's part gives the owner's own time back.
+  const { featuredUntil } = await setAdminFeatured(repos, admin, "p1", { days: 30 });
+  expect(featuredUntil).toBeGreaterThan(paid);
+  expect(await raw()).toMatchObject({ featuredUntil, featuredBy: "team" });
+  expect(await setAdminFeatured(repos, admin, "p1", { days: 0 })).toEqual({ featuredUntil: paid });
+  expect(await raw()).toMatchObject({ featuredUntil: paid, featuredBy: null });
+  await expect(setAdminFeatured(repos, admin, "p1", { days: 0 })).rejects.toThrow("bought by the owner");
+});
+
+test("a team mark left on a listing doesn't let the team end a purchase the owner made later", async () => {
+  const DAY = 86_400_000;
+  seed({ users: [makeUser("o1", true)], properties: [makeProperty({ id: "p1", ownerId: "o1", status: "active" })] });
+  await setAdminFeatured(repos, admin, "p1", { days: 7 });
+  // The owner then buys 30 days: the Worker writes the time and knows nothing of the mark.
+  const bought = Date.now() + 30 * DAY;
+  await repos.docs<Raw>("properties").merge("p1", { featuredUntil: bought });
+  await expect(setAdminFeatured(repos, admin, "p1", { days: 0 })).rejects.toThrow("bought by the owner");
+  expect(await repos.docs<Raw>("properties").get("p1")).toMatchObject({ featuredUntil: bought });
 });
 
 test("the legal pages keep the app's wording; a super admin fills their blanks", async () => {

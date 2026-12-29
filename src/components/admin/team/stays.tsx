@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Select, type SelectOption } from "@/components/admin/select";
 import { Button } from "@/components/ui/button";
 import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pager, Pill, field, useAdminGet, usePaged, useUrlState } from "@/components/admin/ui";
-import { dateIN, rupees } from "@/lib/client/admin-api";
+import { dateIN, monthName, ordinal, rupees } from "@/lib/client/admin-api";
 import { formatPhone } from "@/lib/domain/format";
 import type { AdminCappedList, AdminTenancyRow } from "@/types/api";
 
@@ -19,11 +19,6 @@ const END_REASON: Record<string, string> = {
   OTHER: "Other reason",
 };
 
-const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
-
-/** "202611" → "Nov 2026". */
-const monthName = (key: string) =>
-  new Date(Date.UTC(Number(key.slice(0, 4)), Number(key.slice(4)) - 1, 1)).toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
 
 const room = (t: AdminTenancyRow) => [t.unit && `Room ${t.unit}`, t.bed && t.bed !== "UNIT" && `Bed ${t.bed}`].filter(Boolean).join(", ");
 
@@ -189,7 +184,7 @@ const STAY_FILTERS = { view: "all", f: "", owner: "", building: "", reason: "" }
 
 /** Tenants as owners recorded them in the app. The website only reads stays; owners change them in the app. */
 export function Stays({ status }: { status: "current" | "past" }) {
-  const { data, error, loading } = useAdminGet<AdminCappedList<AdminTenancyRow>>(`/tenancies?status=${status}`);
+  const { data, error, loading, reload } = useAdminGet<AdminCappedList<AdminTenancyRow>>(`/tenancies?status=${status}`);
   // In the address, so Back from a property or an owner brings the same list.
   const [{ view: viewParam, f: filter, owner, building, reason }, setUrl] = useUrlState(STAY_FILTERS);
   const view: View = VIEWS.some((v) => v.id === viewParam) ? (viewParam as View) : "all";
@@ -245,7 +240,8 @@ export function Stays({ status }: { status: "current" | "past" }) {
                 <span className="min-w-0">
                   <span className="block text-2xl leading-none font-bold tabular-nums">
                     {scoped.filter(test).length}
-                    {data.capped && id === "all" ? "+" : ""}
+                    {/* Every count here is of the stays that were loaded: when that list was cut short, each is a floor, not a total. */}
+                    {data.capped ? "+" : ""}
                   </span>
                   <span className={`mt-1 block truncate text-xs font-semibold ${on ? "text-brand-dark" : "text-muted-2"}`}>{label}</span>
                 </span>
@@ -286,7 +282,7 @@ export function Stays({ status }: { status: "current" | "past" }) {
       )}
 
       {error ? (
-        <ErrorCallout>Couldn’t load stays: {error}</ErrorCallout>
+        <ErrorCallout onRetry={() => void reload()}>Couldn’t load stays: {error}</ErrorCallout>
       ) : loading && !data ? (
         <ListSkeleton />
       ) : !all.length ? (
@@ -296,6 +292,7 @@ export function Stays({ status }: { status: "current" | "past" }) {
       ) : !rows.length ? (
         <EmptyState title="No match">
           {filtered ? "No stay matches these filters." : "None right now."}
+          {data?.capped && ` Only the first ${all.length} stays were searched: there are more than this page loads.`}
           {filtered && (
             <span className="mt-3 block">
               <Button size="sm" variant="neutral" onClick={clear}>Clear filters</Button>

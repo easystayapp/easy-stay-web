@@ -16,7 +16,7 @@ import type { QrDetail, QrProperty, QrPropertyList } from "@/types/api";
 /** One QR code: where a scan of a blank code lands the team, to assign it on the spot. */
 export default function QrCodePage() {
   const { code } = useParams<{ code: string }>();
-  const { data, error, loading, reload } = useAdminGet<QrDetail>(qrHref(code));
+  const { data, error, loading, reload } = useAdminGet<QrDetail>(qrHref(code), { keepPrevious: false });
   return (
     <>
       <PageHeader title={`QR code ${data?.code ?? code}`} description="A scan opens the property this code is assigned to." />
@@ -101,9 +101,13 @@ function Assign({ code, onDone }: { code: string; onDone: () => void }) {
   const act = useAction();
   const [find, setFind] = useState("");
   const [newOwner, setNewOwner] = useState(false);
+  /** The row whose Assign was tapped: it is assigned only after a second tap that names it. */
+  const [picked, setPicked] = useState<string | null>(null);
+  const superAdmin = useSuperAdmin();
+  const keyOf = (p: QrProperty) => `${p.kind}:${p.id}`;
   const typed = find.trim();
   const lookup = isLink(typed);
-  const { data, error, loading } = useAdminGet<QrPropertyList>(`/qr/properties${lookup ? `?find=${encodeURIComponent(typed)}` : ""}`);
+  const { data, error, loading, reload } = useAdminGet<QrPropertyList>(`/qr/properties${lookup ? `?find=${encodeURIComponent(typed)}` : ""}`);
   const q = typed.toLowerCase();
   const rows = (data?.items ?? []).filter((p) => lookup || !q || [p.name, p.ownerName, p.place].some((s) => s?.toLowerCase().includes(q)));
   const paged = usePaged(rows, q, 10);
@@ -121,21 +125,45 @@ function Assign({ code, onDone }: { code: string; onDone: () => void }) {
           placeholder="Name, owner or area, or paste its website link"
           className={field}
           value={find}
-          onChange={(e) => setFind(e.target.value)}
+          onChange={(e) => {
+            setFind(e.target.value);
+            setPicked(null);
+          }}
         />
         <Note error={act.error} />
-        {error && <p role="alert" className="mt-3 text-sm font-semibold text-brand-dark">Couldn’t load the properties: {error}</p>}
+        {error && (
+          <p role="alert" className="mt-3 text-sm font-semibold text-brand-dark">
+            Couldn’t load the properties: {error}
+            <button type="button" onClick={() => void reload()} className="ml-2 font-bold underline underline-offset-2">Try again</button>
+          </p>
+        )}
         {loading && !data && <p className="mt-3 text-sm text-muted-2">Loading properties…</p>}
         {data && rows.length === 0 && !loading && <p className="mt-3 text-sm text-muted-2">No property matches. {data.capped && "Paste its website link to find it. "}If it is new, add it below.</p>}
         <ul className="mt-2 divide-y divide-ink/[0.07]">
           {paged.rows.map((p) => (
-            <li key={`${p.kind}:${p.id}`} className="flex items-center gap-3 py-2.5 text-sm">
-              {p.kind === "building" ? <Building2 className="size-4 shrink-0 text-muted-2" aria-hidden /> : <House className="size-4 shrink-0 text-muted-2" aria-hidden />}
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-bold">{p.name}</span>
-                <span className="block truncate text-muted-2">{[p.ownerName, p.place].filter(Boolean).join(" · ")}</span>
-              </span>
-              <Button size="sm" variant="soft" disabled={act.busy} aria-label={`Assign to ${p.name}`} onClick={() => void assign(p)}>Assign</Button>
+            <li key={keyOf(p)} className="py-2.5 text-sm">
+              <div className="flex items-center gap-3">
+                {p.kind === "building" ? <Building2 className="size-4 shrink-0 text-muted-2" aria-hidden /> : <House className="size-4 shrink-0 text-muted-2" aria-hidden />}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-bold">{p.name}</span>
+                  <span className="block truncate text-muted-2">{[p.ownerName, p.place].filter(Boolean).join(" · ")}</span>
+                </span>
+                <Button size="sm" variant="soft" disabled={act.busy || picked === keyOf(p)} aria-label={`Assign to ${p.name}`} onClick={() => setPicked(keyOf(p))}>Assign</Button>
+              </div>
+              {/* A second tap, under the row and not where the first one was: two rows can look alike, and the board is printed from this. */}
+              {picked === keyOf(p) && (
+                <div className="mt-2 rounded-xl admin-well px-4 py-3">
+                  <p className="max-w-[60ch]">
+                    Assign code <span className="font-mono font-semibold">{code}</span> to <span className="font-bold">{p.name}</span>
+                    {[p.ownerName, p.place].filter(Boolean).length > 0 && <span className="text-muted-2"> ({[p.ownerName, p.place].filter(Boolean).join(" · ")})</span>}? Every scan opens this property from then on.{" "}
+                    {superAdmin ? "You can unassign it afterwards." : "Only a super admin can unassign it afterwards."}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Button size="sm" loading={act.busy} onClick={() => void assign(p)}>Yes, assign it</Button>
+                    <Button size="sm" variant="ghost" disabled={act.busy} onClick={() => setPicked(null)}>Cancel</Button>
+                  </div>
+                </div>
+              )}
             </li>
           ))}
         </ul>

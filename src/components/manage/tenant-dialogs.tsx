@@ -19,7 +19,10 @@ import {
   type TenantInput,
   isActive,
   lastTenDigits,
-  mobileDigits,
+  monthKey,
+  monthLabel,
+  owedForStay,
+  unpaidOfStay,
   moveOutDay,
   spaceTitle,
   tenantInputValid,
@@ -29,7 +32,7 @@ import type { UnitView } from "@/lib/manage/views";
 import { DialogActions, useFormCheck } from "./dialog-form";
 import { useManage, useManageAction } from "./manage-context";
 import { InviteBody } from "./tenant-extras";
-import { END_REASON_LABEL, Problem, RupeeField, dateIN, fromDateInput, ordinal, rupees, toDateInput } from "./ui";
+import { END_REASON_LABEL, PhoneField, Problem, RupeeField, dateIN, fromDateInput, ordinal, rupees, toDateInput } from "./ui";
 import { DatePicker } from "@/components/ui/date-picker";
 
 const EARLIEST_MOVE_IN = "1990-01-01";
@@ -52,6 +55,8 @@ export function TenantDialog({ view, bedKey, tenancy, onClose }: { view: UnitVie
     dueDay: tenancy?.dueDay ?? (null as number | null),
   }));
   const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
+  // One rent is kept per tenant, so a new amount applies to every month not yet paid: say which, oldest first.
+  const repriced = tenancy && isActive(tenancy) && (f.rent ?? 0) > 0 && f.rent !== tenancy.rent ? [...unpaidOfStay(tenancy, now)].reverse().filter((m) => m < monthKey(now)) : [];
 
   const joinedAt = fromDateInput(f.joined)?.getTime() ?? null;
   const joinDay = joinedAt === null ? 1 : Math.min(28, new Date(joinedAt).getDate());
@@ -124,10 +129,8 @@ export function TenantDialog({ view, bedKey, tenancy, onClose }: { view: UnitVie
             <Problem>{errors.name}</Problem>
           </Field>
           <Field label="Mobile number">
-            <span className="relative block">
-              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm font-semibold text-muted-2" aria-hidden>+91</span>
-              <input className={`${field} pl-11 tabular-nums`} type="tel" inputMode="numeric" autoComplete="off" placeholder="10 digits" value={f.phone} onChange={(e) => set({ phone: mobileDigits(e.target.value) })} aria-invalid={!!errors.phone || undefined} />
-            </span>
+            {/* The tenant's number, not the owner's: the browser shouldn't offer the one it knows. */}
+            <PhoneField value={f.phone} onChange={(phone) => set({ phone })} invalid={!!errors.phone} autoComplete="off" />
             <Problem>{errors.phone}</Problem>
           </Field>
         </div>
@@ -141,6 +144,11 @@ export function TenantDialog({ view, bedKey, tenancy, onClose }: { view: UnitVie
             <Problem>{errors.deposit}</Problem>
           </Field>
         </div>
+        {repriced.length > 0 && (
+          <p role="note" className="-mt-2 rounded-xl border border-star/40 bg-star/10 p-3 text-sm text-muted-2">
+            <strong className="text-ink">{repriced.map((m) => monthLabel(m).split(" ")[0]).join(", ")} {repriced.length === 1 ? "is" : "are"} still unpaid</strong> and will show at the new rent too. If {repriced.length === 1 ? "it was" : "they were"} at {rupees(tenancy!.rent)}, mark {repriced.length === 1 ? "it" : "them"} paid before changing the rent.
+          </p>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Moved in on">
             <DatePicker className={field} value={f.joined} min={EARLIEST_MOVE_IN} max={latest} aria-invalid={!!errors.joined || undefined} onChange={(v) => set({ joined: v })} />
@@ -162,11 +170,13 @@ export function TenantDialog({ view, bedKey, tenancy, onClose }: { view: UnitVie
 
 /** Records that a tenant has left: the space is free again, and can go straight online. */
 export function VacateDialog({ view, tenancy, onClose }: { view: UnitView; tenancy: Tenancy; onClose: () => void }) {
-  const { repo } = useManage();
+  const { repo, now } = useManage();
   const { busy, run } = useManageAction();
   const [reason, setReason] = useState<EndReason | "">(tenancy.notice ? "NOTICE" : "");
   const [toLet, setToLet] = useState(false);
   const canList = view.building.photoUrls.length >= 3 && !view.listing?.adminBlocked;
+  // Rent stops being chased at move-out, so say what is still unpaid before it leaves the Rent page.
+  const unpaid = unpaidOfStay(tenancy, now);
 
   const save = async () => {
     const ok = await run(() => repo.vacate(tenancy, { toLet, reason: reason || null }), toLet ? `${tenancy.name} moved out. The space is online for 15 days.` : `${tenancy.name} moved out.`);
@@ -182,6 +192,16 @@ export function VacateDialog({ view, tenancy, onClose }: { view: UnitView; tenan
           void save();
         }}
       >
+        {unpaid.length > 0 && (
+          <div role="note" className="rounded-xl border border-star/40 bg-star/10 p-3 text-sm">
+            <p className="font-semibold text-ink">
+              {tenancy.name || "This tenant"} hasn’t paid {rupees(owedForStay(tenancy, now))} ({[...unpaid].reverse().map((m) => monthLabel(m).split(" ")[0]).join(", ")}).
+            </p>
+            <p className="mt-1 text-muted-2">
+              After the move-out this is no longer shown as due or reminded. Collect it or take it from the deposit first; you can still mark those months paid later, on the tenant’s page under Moved out.
+            </p>
+          </div>
+        )}
         <Field label="Why they left" optional hint="Only you see this.">
           <Select value={reason} onChange={setReason} options={[["", "Not recorded"], ...END_REASONS.map((r) => [r, END_REASON_LABEL[r]] as const)]} />
         </Field>

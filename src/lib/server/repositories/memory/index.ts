@@ -7,6 +7,7 @@
  */
 import { roleAfterRequest } from "@/lib/domain/owner";
 import { summarize } from "@/lib/domain/rating";
+import { utcDayKey } from "@/lib/domain/time";
 import { memoryBatch, memoryDocStore } from "../docstore";
 import { randomUUID } from "node:crypto";
 import type { City, Page } from "@/lib/domain/content";
@@ -97,6 +98,9 @@ export function createMemoryRepositories(): Repositories {
         const cur = s.users.get(id);
         if (cur) s.users.set(id, { ...cur, ...clone(patch) });
       },
+      async delete(id) {
+        s.users.delete(id);
+      },
       async saveOwnerRequest(id, { request, owner, at }) {
         const cur = s.users.get(id);
         if (!cur) return null;
@@ -119,6 +123,11 @@ export function createMemoryRepositories(): Repositories {
         const p = s.properties.get(id);
         return p ? clone(p) : null;
       },
+      async getPublic(id) {
+        const p = s.properties.get(id);
+        // As in Firestore, where the contact is a document of its own that this never reads.
+        return p ? { ...clone(p), contact: { phone: "", whatsapp: null, method: "both" } } : null;
+      },
       async getMany(ids) {
         return ids.map((id) => s.properties.get(id)).filter((p): p is Property => !!p).map(clone);
       },
@@ -131,6 +140,12 @@ export function createMemoryRepositories(): Repositories {
         const cur = s.properties.get(id);
         if (!cur) throw new Error(`Property ${id} not found`);
         s.properties.set(id, { ...cur, ...clone(patch) });
+      },
+      async expireIfDue(id, now) {
+        const cur = s.properties.get(id);
+        if (!cur || cur.unitId || cur.status !== "active" || !cur.expiresAt || cur.expiresAt.getTime() > now.getTime()) return false;
+        cur.status = "expired";
+        return true;
       },
       async delete(id) {
         s.properties.delete(id);
@@ -151,10 +166,12 @@ export function createMemoryRepositories(): Repositories {
         for (const p of moved) p.ownerId = toOwnerId;
         return moved.map((p) => p.id);
       },
-      async findCandidates(f, limit) {
-        const city = f.city.trim().toLowerCase();
+      async findCandidates(_f, limit, citySpellings = []) {
+        // As the Firestore adapter: the live listings whose city is exactly one of the spellings
+        // (every city's when none are given), whatever the filters. Services filter (city
+        // included), so a service that forgets to fails its tests here too.
         return [...s.properties.values()]
-          .filter((p) => p.status === "active" && (!city || p.location.city.toLowerCase() === city))
+          .filter((p) => p.status === "active" && (!citySpellings.length || citySpellings.includes(p.location.city)))
           .sort((a, b) => (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0))
           .slice(0, limit)
           .map(clone);
@@ -177,7 +194,11 @@ export function createMemoryRepositories(): Repositories {
         return clone(r);
       },
       async listByProperty(propertyId) {
-        return [...s.ratings.values()].filter((r) => r.propertyId === propertyId).map(clone);
+        return [...s.ratings.values()]
+          .filter((r) => r.propertyId === propertyId)
+          .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+          .slice(0, 100)
+          .map(clone);
       },
       async listByUser(userId) {
         return [...s.ratings.values()].filter((r) => r.userId === userId).map(clone);
@@ -232,12 +253,14 @@ export function createMemoryRepositories(): Repositories {
     },
 
     views: {
-      async recordUnique(propertyId, viewerKey, day) {
+      async recordUnique(propertyId, viewerKey, day, at) {
         const key = `${propertyId}_${viewerKey}_${day}`;
         if (s.views.has(key)) return false;
         s.views.add(key);
-        const dk = `${propertyId}_${day}`;
-        const d = s.dailyViews.get(dk) ?? { propertyId, date: day, count: 0 };
+        // Counted under the UTC day of the view, as Firestore's `dailyViews` is.
+        const utcDay = utcDayKey(at);
+        const dk = `${propertyId}_${utcDay}`;
+        const d = s.dailyViews.get(dk) ?? { propertyId, date: utcDay, count: 0 };
         d.count += 1;
         s.dailyViews.set(dk, d);
         const p = s.properties.get(propertyId);

@@ -74,6 +74,9 @@ const r2: Var[] = [
 const optional: Var[] = [
   ["NEXT_PUBLIC_SITE_URL", args.get("site-url") ?? env.NEXT_PUBLIC_SITE_URL, false],
   ["REQUIRE_EMAIL_VERIFICATION", env.REQUIRE_EMAIL_VERIFICATION, false],
+  // Shared with the cacheSync Cloud Function: without it POST /api/cache/invalidate answers 503
+  // and the site only notices the app's writes when a cache entry's fallback lifetime runs out.
+  ["CACHE_SYNC_SECRET", env.CACHE_SYNC_SECRET, true],
 ];
 
 const missing = required.filter(([, v]) => !v?.trim()).map(([n]) => n);
@@ -86,6 +89,9 @@ if (r2Missing.length) {
   console.warn(`! Cloudflare R2 is not configured (${r2Missing.join(", ")}). Skipping it: photo and document uploads won't work in production until it is.`);
 }
 const vars: Var[] = [...required, ...(r2Missing.length ? [] : r2), ...optional.filter(([, v]) => v?.trim())];
+if (!vars.some(([n]) => n === "CACHE_SYNC_SECRET")) {
+  console.warn("! CACHE_SYNC_SECRET not set: the cacheSync Cloud Function can't tell this deployment about changes made in the app.");
+}
 if (!vars.some(([n]) => n === "NEXT_PUBLIC_SITE_URL")) {
   console.warn("! NEXT_PUBLIC_SITE_URL not set: canonical links and the sitemap will use the Vercel production URL. Pass --site-url=https://… to set it.");
 }

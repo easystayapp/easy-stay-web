@@ -88,7 +88,7 @@ export default function PlanRequests() {
         title="Plan requests"
         description="Owners asking for a paid plan. Activate once they’ve paid."
       />
-      {error && <ErrorCallout>Couldn’t load plan requests: {error}</ErrorCallout>}
+      {error && <ErrorCallout onRetry={() => void reload()}>Couldn’t load plan requests: {error}</ErrorCallout>}
       {loading && !data ? (
         <ListSkeleton />
       ) : data?.items.length === 0 ? (

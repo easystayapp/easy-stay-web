@@ -23,10 +23,17 @@ async function main() {
   const path = `healthchecks/${Date.now()}.png`;
   ok(s.publicUrl(path) === `${process.env.R2_PUBLIC_URL?.replace(/\/+$/, "")}/${path}`, "public URL derived from key");
 
-  const t = (await s.presignUpload(path, "image/png"))!;
+  // Signed for the file's exact size, as the app does it (the server approves a size, R2 holds the upload to it).
+  const t = (await s.presignUpload(path, "image/png", PNG.length))!;
   ok(!!t && t.uploadUrl.includes("X-Amz-Signature"), "presigned PUT URL issued");
   const put = await fetch(t.uploadUrl, { method: "PUT", headers: t.headers, body: PNG });
-  ok(put.ok, `browser-style direct PUT → ${put.status}`);
+  ok(put.ok, `browser-style direct PUT of the approved size → ${put.status}`);
+
+  const wrongPath = `${path}.wrong-size.png`;
+  const wrong = (await s.presignUpload(wrongPath, "image/png", PNG.length + 1))!;
+  const refused = await fetch(wrong.uploadUrl, { method: "PUT", headers: wrong.headers, body: PNG });
+  ok(!refused.ok, `a PUT of any other size is refused → ${refused.status}`);
+  if (refused.ok) await s.delete(wrongPath);
 
   const pub = await fetch(s.publicUrl(path)).catch(() => null);
   ok(

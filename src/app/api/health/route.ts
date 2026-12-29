@@ -1,11 +1,27 @@
 /**
- * Temporary deployment diagnostics. Publicly it reports only booleans, the
- * credential "shape", and a Firestore status/error code with a hint; never values,
- * the project id or raw error text. The full error message is returned only with
- * ?token=<HEALTH_TOKEN> (if that env var is set) and is always logged server-side.
- * Remove once production is healthy.
+ * Deployment diagnostics. To anyone, it says only that the server answers: `{ ok: true }`.
+ * With the right token (header `x-health-token: <HEALTH_TOKEN>`, or `?token=` for a browser) it
+ * gives the full report: which settings are present (never their values), the credential
+ * "shape", the commit, region and Node version, and one Firestore read with its error code,
+ * a hint and the error text. Without HEALTH_TOKEN set, nobody gets the full report. Failures are
+ * always logged server-side.
  */
+import { createHash, timingSafeEqual } from "node:crypto";
+
 export const dynamic = "force-dynamic";
+
+const HEADERS = { "cache-control": "no-store", "x-robots-tag": "noindex" };
+
+/** Whether the caller sent HEALTH_TOKEN. Compared in constant time, on digests, so neither a byte nor the length leaks. */
+function tokenMatches(req: Request): boolean {
+  const want = process.env.HEALTH_TOKEN?.trim();
+  if (!want) return false;
+  // A header keeps the token out of access logs and browser history; the query still works.
+  const got = (req.headers.get("x-health-token") ?? new URL(req.url).searchParams.get("token") ?? "").trim();
+  if (!got) return false;
+  const digest = (v: string) => createHash("sha256").update(v).digest();
+  return timingSafeEqual(digest(got), digest(want));
+}
 
 const has = (k: string) => !!process.env[k]?.trim();
 
@@ -39,9 +55,10 @@ const HINT: Record<string, string> = {
 };
 
 export async function GET(req: Request) {
-  const token = process.env.HEALTH_TOKEN;
-  const verbose = !!token && new URL(req.url).searchParams.get("token") === token;
+  // Everything below tells an attacker about the deployment, and costs a database read: token only.
+  if (!tokenMatches(req)) return Response.json({ ok: true }, { headers: HEADERS });
   const report: Record<string, unknown> = {
+    ok: true,
     commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null,
     region: process.env.VERCEL_REGION ?? null,
     node: process.version,
@@ -62,7 +79,7 @@ export async function GET(req: Request) {
   } catch (err) {
     console.error("[health] firebase-admin/auth failed to load", err);
     const e = err as Error & { code?: unknown };
-    report.authModule = { status: "FAILED", code: e.code == null ? null : String(e.code), ...(verbose ? { message: String(e.message).slice(0, 400) } : {}) };
+    report.authModule = { status: "FAILED", code: e.code == null ? null : String(e.code), message: String(e.message).slice(0, 400) };
   }
   try {
     const { adminDb } = await import("@/lib/server/firebase-admin");
@@ -71,14 +88,14 @@ export async function GET(req: Request) {
   } catch (err) {
     const e = err as Error & { code?: unknown };
     report.firestore = "FAILED";
-    console.error("[health] Firestore check failed", err); // full detail in Vercel logs only
+    console.error("[health] Firestore check failed", err);
     const code = e.code == null ? null : String(e.code);
     report.error = {
       name: e.name,
       code,
       hint: (code && HINT[code]) || (/credential|private key|PEM|DECODER/i.test(String(e.message)) ? "Credential could not be parsed or loaded." : "See the server log."),
-      ...(verbose ? { message: String(e.message).slice(0, 400) } : {}),
+      message: String(e.message).slice(0, 400),
     };
   }
-  return Response.json(report, { headers: { "cache-control": "no-store", "x-robots-tag": "noindex" } });
+  return Response.json(report, { headers: HEADERS });
 }

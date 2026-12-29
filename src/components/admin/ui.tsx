@@ -1,8 +1,8 @@
 "use client";
 
 import { Check, ChevronLeft, ChevronRight, Copy, type LucideIcon } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useSearchParams } from "next/navigation";
+import { cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { adminFetch } from "@/lib/client/admin-api";
@@ -80,17 +80,42 @@ export function PageHeader({
   );
 }
 
+const FieldNoteCtx = createContext<{ id: string; invalid: boolean } | null>(null);
+/**
+ * Inside a Field that shows a hint or an error: the id of that text and whether it is an error, for
+ * a control that is not a plain input (the Select) to put in its own aria-describedby / aria-invalid.
+ */
+export const useFieldNote = () => useContext(FieldNoteCtx);
+
+type Describable = { "aria-describedby"?: string; "aria-invalid"?: React.AriaAttributes["aria-invalid"] };
+const NATIVE_CONTROLS = new Set(["input", "select", "textarea"]);
+
 /**
  * A labelled form control. The label wraps the control, so clicking it focuses the input.
  * `error`: what is wrong with this field, shown under it in place of the hint.
+ * The hint or error sits outside the label, so it is the control's description and not part of its
+ * name. A single input, select or textarea is tied to it here; a child that already says what
+ * describes it, or anything else (several controls, a custom one), is left as the caller wrote it.
  */
-export const Field = ({ label, hint, optional, error, children, className = "" }: { label: string; hint?: string; optional?: boolean; error?: string | null | false; children: React.ReactNode; className?: string }) => (
-  <label className={`block ${className}`}>
-    <span className="mb-1 block text-xs font-bold text-ink">{label}{optional && <span className="font-medium text-muted-2"> (optional)</span>}</span>
-    {children}
-    {error ? <span role="alert" className="mt-1 block text-xs font-semibold text-brand-dark">{error}</span> : hint && <span className="mt-1 block text-xs text-muted-2">{hint}</span>}
-  </label>
-);
+export function Field({ label, hint, optional, error, children, className = "" }: { label: string; hint?: string; optional?: boolean; error?: string | null | false; children: React.ReactNode; className?: string }) {
+  const noteId = useId();
+  const invalid = !!error;
+  const has = invalid || !!hint;
+  const note = useMemo(() => (has ? { id: noteId, invalid } : null), [has, noteId, invalid]);
+  let control = children;
+  if (has && isValidElement<Describable>(children) && typeof children.type === "string" && NATIVE_CONTROLS.has(children.type) && children.props["aria-describedby"] === undefined) {
+    control = cloneElement(children, { "aria-describedby": noteId, ...(invalid && children.props["aria-invalid"] === undefined ? { "aria-invalid": true } : {}) });
+  }
+  return (
+    <div className={`block ${className}`}>
+      <label className="block">
+        <span className="mb-1 block text-xs font-bold text-ink">{label}{optional && <span className="font-medium text-muted-2"> (optional)</span>}</span>
+        <FieldNoteCtx.Provider value={note}>{control}</FieldNoteCtx.Provider>
+      </label>
+      {error ? <span id={noteId} role="alert" className="mt-1 block text-xs font-semibold text-brand-dark">{error}</span> : hint && <span id={noteId} className="mt-1 block text-xs text-muted-2">{hint}</span>}
+    </div>
+  );
+}
 
 /** A load failure: what happened, in the interface's voice. */
 export const ErrorCallout = ({ children, onRetry }: { children: React.ReactNode; onRetry?: () => void }) => (
@@ -156,14 +181,33 @@ export function CopyId({ id }: { id: string }) {
   );
 }
 
+/** After arming, the confirm takes no click for this long: a double-click is one decision, not two. */
+const CONFIRM_GUARD_MS = 600;
+/** A key held down repeats: it must not press whatever takes the focus next. */
+const noKeyRepeat = (e: React.KeyboardEvent) => {
+  if (e.repeat) e.preventDefault();
+};
+
 /**
  * A destructive action that takes two clicks: the first arms it, the second does it.
- * It disarms itself after five seconds, or on Cancel.
+ * It disarms itself after five seconds, or on Cancel. The confirm appears where the first button
+ * was, so it ignores clicks for a moment after arming (a double-click, Enter pressed twice), and
+ * the keyboard lands on Cancel, not on it.
  */
 export function ConfirmButton({ children, confirmText, onConfirm, disabled, size = "sm" }: { children: React.ReactNode; confirmText: string; onConfirm: () => void; disabled?: boolean; size?: "sm" | "xs" }) {
   const [armed, setArmed] = useState(false);
   const wrap = useRef<HTMLSpanElement>(null);
   const wasArmed = useRef(false);
+  const armedAt = useRef(0);
+  const arm = () => {
+    armedAt.current = performance.now();
+    setArmed(true);
+  };
+  const confirm = () => {
+    if (performance.now() - armedAt.current < CONFIRM_GUARD_MS) return;
+    setArmed(false);
+    onConfirm();
+  };
   useEffect(() => {
     // Disarming swaps the buttons: put the keyboard back on the one that is left, not on <body>.
     if (!armed && wasArmed.current && document.activeElement === document.body) wrap.current?.querySelector("button")?.focus();
@@ -177,16 +221,16 @@ export function ConfirmButton({ children, confirmText, onConfirm, disabled, size
       {!armed ? (
         // In a table row the delete sits beside the row's main action, which is tinted: keep it an outline so the two don't read alike.
         size === "xs" ? (
-          <Button size="xs" variant="neutral" className="text-destructive hover:border-destructive/40 hover:text-destructive" disabled={disabled} onClick={() => setArmed(true)}>{children}</Button>
+          <Button size="xs" variant="neutral" className="text-destructive hover:border-destructive/40 hover:text-destructive" disabled={disabled} onKeyDown={noKeyRepeat} onClick={arm}>{children}</Button>
         ) : (
-          <Button size={size} variant="destructive" disabled={disabled} onClick={() => setArmed(true)}>{children}</Button>
+          <Button size={size} variant="destructive" disabled={disabled} onKeyDown={noKeyRepeat} onClick={arm}>{children}</Button>
         )
       ) : (
         <>
-          <Button size={size} className="bg-destructive text-white hover:bg-destructive/90 hover:text-white" disabled={disabled} autoFocus onClick={() => { setArmed(false); onConfirm(); }}>
+          <Button size={size} className="bg-destructive text-white hover:bg-destructive/90 hover:text-white" disabled={disabled} onKeyDown={noKeyRepeat} onClick={confirm}>
             {confirmText}
           </Button>
-          <Button size={size} variant="ghost" onClick={() => setArmed(false)}>Cancel</Button>
+          <Button size={size} variant="ghost" autoFocus onKeyDown={noKeyRepeat} onClick={() => setArmed(false)}>Cancel</Button>
         </>
       )}
     </span>
@@ -284,26 +328,48 @@ function wireAdminCache() {
  * Loads GET /api/admin<path> and exposes reload + error. Answers are kept in memory for the tab:
  * a page opened again shows its last data at once while it is fetched again in the background, two
  * components asking for one path share one request, and `reload` (after an action) always fetches.
- * While a new path loads, the previous path's data stays on screen, as it always has.
+ *
+ * `keepPrevious` (on unless said otherwise): while a new path loads, the previous path's data stays
+ * on screen. Right for a list whose filters changed; wrong for one record opened by its id, where it
+ * would show the last record, and its buttons, under the new one's address: pass false there.
+ *
+ * `fresh`: for a form that edits what it loads. `data` stays null until an answer asked for after the
+ * component mounted has arrived: a kept answer may be older than the last save, and a form that
+ * started from it would write the old values back.
+ *
+ * `errorDetails`: what the server sent with a refusal (a `reason` such as "team_added"). Branch on
+ * that, not on the words of `error`, which are for reading and may be reworded.
  */
-export function useAdminGet<T>(path: string | null) {
+export function useAdminGet<T>(path: string | null, { keepPrevious = true, fresh = false }: { keepPrevious?: boolean; fresh?: boolean } = {}) {
   const subscribe = useCallback((cb: () => void) => (path ? adminCache.subscribe(path, cb) : () => {}), [path]);
   const snap = useSyncExternalStore(
     subscribe,
     () => (path ? adminCache.snapshot<T>(path) : ADMIN_IDLE),
     () => (path ? ADMIN_LOADING : ADMIN_IDLE),
   );
+  /** The path whose data is known to have been asked for after this component mounted. */
+  const [freshPath, setFreshPath] = useState<string | null>(null);
+  const refetch = useCallback(async () => {
+    if (path && (await adminCache.refetch(path))) setFreshPath(path);
+  }, [path]);
   useEffect(() => {
     wireAdminCache();
-    if (path) void adminCache.revalidate(path);
-  }, [path]);
-  const reload = useCallback(() => (path ? adminCache.revalidate(path, { force: true }) : Promise.resolve()), [path]);
+    if (!path) return;
+    if (fresh) {
+      void adminCache.refetch(path).then((ok) => {
+        if (ok) setFreshPath(path);
+      });
+    } else void adminCache.revalidate(path);
+  }, [path, fresh]);
+  const revalidate = useCallback(() => (path ? adminCache.revalidate(path, { force: true }) : Promise.resolve()), [path]);
+  const reload = fresh ? refetch : revalidate;
 
   // Keep the last data shown while another path loads (set during render, like usePaged, so nothing flashes).
   const [shown, setShown] = useState<T | null>(null);
   if (snap.data != null && snap.data !== shown) setShown(snap.data);
-  const data = snap.data ?? (path && snap.loading && !snap.error ? shown : null);
-  return { data, error: snap.error, loading: snap.loading, reload };
+  const waiting = fresh && path !== null && freshPath !== path;
+  const data = waiting ? null : snap.data ?? (keepPrevious && path && snap.loading && !snap.error ? shown : null);
+  return { data, error: snap.error, errorDetails: snap.errorDetails, loading: snap.loading || (waiting && !snap.error), reload };
 }
 
 /** The time when the component first rendered: a pure stand-in for Date.now() during render. */
@@ -314,6 +380,14 @@ export function useNow() {
 
 /** Fired on window after any admin action succeeds, so the sidebar's queue counts can refresh. */
 export const ADMIN_CHANGED = "easystay-admin:changed";
+
+/**
+ * Says that something was just saved: every kept answer goes stale and the sidebar's counts refresh.
+ * useAction does this itself; a save made without it (the listing form's backends) calls this.
+ */
+export const announceAdminChange = () => {
+  window.dispatchEvent(new Event(ADMIN_CHANGED));
+};
 
 /** Runs a mutation with busy + error state. */
 export function useAction() {
@@ -327,7 +401,7 @@ export function useAction() {
     try {
       await fn();
       setDone(okMsg);
-      window.dispatchEvent(new Event(ADMIN_CHANGED));
+      announceAdminChange();
       return true;
     } catch (e) {
       setError((e as Error).message);
@@ -399,41 +473,69 @@ export function Pager({ page, pages, size, total, setPage }: { page: number; pag
 }
 
 /**
+ * Writes query values into the address ("" removes a key) without a navigation. Next keeps
+ * useSearchParams in step with history.replaceState, and nothing is asked of the server.
+ * It starts from the address as it is now, not from useSearchParams, which can be a keystroke behind.
+ */
+function replaceQuery(patch: Record<string, string>) {
+  const { pathname, search, hash } = window.location;
+  const next = new URLSearchParams(search);
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === "") next.delete(k);
+    else next.set(k, v);
+  }
+  const qs = next.toString();
+  window.history.replaceState(null, "", `${pathname}${qs ? `?${qs}` : ""}${hash}`);
+}
+
+/**
  * A filter kept in the address (?key=value), so Back and a shared link bring the same view back.
  * `fallback` is the value that leaves the address clean.
+ *
+ * The value lives here and is copied to the address, not read back from it: a search box bound to
+ * useSearchParams runs a render behind the keys, drops characters and moves the caret. The address
+ * only sets the value when it changed some other way (Back, Forward, a link to this page).
  */
 export function useUrlParam<T extends string = string>(key: string, fallback: T): [T, (v: T) => void] {
   const sp = useSearchParams();
-  const router = useRouter();
-  const path = usePathname();
-  const value = (sp.get(key) as T | null) ?? fallback;
+  const fromUrl = (sp.get(key) as T | null) ?? fallback;
+  const [value, setValue] = useState(fromUrl);
+  useEffect(() => {
+    // The router has caught up with some address. If it is not the one showing now, it is an older
+    // write of ours still on its way: what was typed since stands.
+    const actual = new URLSearchParams(window.location.search).get(key) ?? fallback;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address is the outside system this value follows
+    if (actual === fromUrl) setValue(fromUrl);
+  }, [fromUrl, key, fallback]);
   const set = (v: T) => {
-    const next = new URLSearchParams(sp);
-    if (v === fallback || v === "") next.delete(key);
-    else next.set(key, v);
-    const qs = next.toString();
-    router.replace(qs ? `${path}?${qs}` : path, { scroll: false });
+    setValue(v);
+    replaceQuery({ [key]: v === fallback ? "" : v });
   };
   return [value, set];
 }
 
+const readQuery = <T extends Record<string, string>>(defaults: T, from: URLSearchParams) =>
+  Object.fromEntries(Object.keys(defaults).map((k) => [k, from.get(k) ?? defaults[k]])) as T;
+
 /**
  * Several filters kept in the address at once: `set` takes a patch, so two filters can change in
  * one go. `defaults` gives each key's value when it is absent; pass the same object every render.
+ * Like useUrlParam, the values live here and the address follows.
  */
 export function useUrlState<T extends Record<string, string>>(defaults: T): [T, (patch: Partial<T>) => void] {
   const sp = useSearchParams();
-  const router = useRouter();
-  const path = usePathname();
-  const values = Object.fromEntries(Object.keys(defaults).map((k) => [k, sp.get(k) ?? defaults[k]])) as T;
+  // What the router says the address holds, as one string an effect can watch.
+  const fromUrl = JSON.stringify(readQuery(defaults, sp));
+  const [values, setValues] = useState<T>(() => readQuery(defaults, sp));
+  useEffect(() => {
+    const actual = readQuery(defaults, new URLSearchParams(window.location.search));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address is the outside system these values follow
+    if (JSON.stringify(actual) === fromUrl) setValues((cur) => (JSON.stringify(cur) === fromUrl ? cur : actual));
+  }, [fromUrl, defaults]);
   const set = (patch: Partial<T>) => {
-    const next = new URLSearchParams(sp);
-    for (const [k, v] of Object.entries(patch) as [string, string][]) {
-      if (v === defaults[k] || v === "") next.delete(k);
-      else next.set(k, v);
-    }
-    const qs = next.toString();
-    router.replace(qs ? `${path}?${qs}` : path, { scroll: false });
+    const entries = (Object.entries(patch) as [string, string | undefined][]).filter((e): e is [string, string] => e[1] !== undefined);
+    setValues((cur) => ({ ...cur, ...Object.fromEntries(entries) }));
+    replaceQuery(Object.fromEntries(entries.map(([k, v]) => [k, v === defaults[k] ? "" : v])));
   };
   return [values, set];
 }

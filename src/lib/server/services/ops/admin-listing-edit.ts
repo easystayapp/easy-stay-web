@@ -7,7 +7,7 @@
  * Field team). Both can still be blocked or hidden from the Listings page.
  */
 import { DomainError } from "@/lib/domain/errors";
-import { normalizeIndianMobile } from "@/lib/domain/format";
+import { formatDate, normalizeIndianMobile } from "@/lib/domain/format";
 import { parseDayKey } from "@/lib/domain/time";
 import { applyListingAction, type ListingAction } from "@/lib/domain/listing";
 import type { PropertySafety } from "@/lib/domain/ops";
@@ -22,8 +22,8 @@ import { deleteMedia, verifyPhotos } from "../media";
 import { ensureSlug } from "../slugs";
 import { effectiveStatus } from "@/lib/domain/listing";
 import { isSuperAdmin, requireSuperAdmin } from "./admin-team";
-import { audit, requireAdmin } from "./guard";
-import { propertiesRaw, text } from "./team-shared";
+import { audit, auditOp, requireAdmin } from "./guard";
+import { offeredCities, propertiesRaw, text } from "./team-shared";
 
 const ACTIONS: readonly ListingAction[] = ["pause", "resume", "mark_rented", "repost"];
 const REVIVING: readonly ListingAction[] = ["resume", "repost"];
@@ -51,7 +51,8 @@ async function load(repos: Repositories, id: string): Promise<Property> {
 async function loadChangeable(repos: Repositories, id: string): Promise<Property> {
   const p = await load(repos, id);
   const lock = lockOf(p);
-  if (lock) throw new DomainError("conflict", lock);
+  // `reason` is for the console: it says which screen the listing is changed on instead.
+  if (lock) throw new DomainError("conflict", lock, { reason: lock === TEAM ? "team_added" : "room_of_property" });
   return p;
 }
 
@@ -75,7 +76,7 @@ export async function getAdminListingEdit(repos: Repositories, auth: AuthUser, i
 export async function updateAdminListing(repos: Repositories, auth: AuthUser, id: string, body: Record<string, unknown>): Promise<AdminListingEdit> {
   await requireAdmin(repos, auth);
   const p = await loadChangeable(repos, id);
-  const input = assertPropertyInput(body.input, p.status === "draft" ? "draft" : "publish");
+  const input = assertPropertyInput(body.input, p.status === "draft" ? "draft" : "publish", { cities: await offeredCities(repos, p.location.city) });
   input.photos = await verifyPhotos(p.ownerId, input.photos, p.photos);
   const fields = {
     type: input.type,
@@ -143,13 +144,30 @@ export async function deleteAdminListing(repos: Repositories, auth: AuthUser, id
 const FEATURE_DAYS = [7, 14, 30];
 const DAY_MS = 86_400_000;
 
+type FeatureLog = { id: string; before?: unknown; after?: unknown };
+
+/**
+ * Every time the team featured this listing: the end time it set, and the one it replaced. Read
+ * from the audit log, which only the server writes. The listing's own `featuredBy` mark is not
+ * enough to go by: its owner can write the listing, and the Worker, which records an owner's
+ * purchase, leaves an older mark where it is.
+ */
+async function teamFeatureTimes(repos: Repositories, id: string): Promise<Map<number, number>> {
+  const rows = await repos.docs<FeatureLog>(PATHS.audit).query({ where: [["targetId", "==", id], ["action", "==", "listing.feature"]], limit: 200 });
+  const times = new Map<number, number>();
+  for (const r of rows) if (typeof r.after === "number") times.set(r.after, typeof r.before === "number" ? r.before : 0);
+  return times;
+}
+
 /**
  * Body: { days: 7 | 14 | 30 | 0, note? }. Shows a live listing first in its locality with a
  * Featured tag for that long, whatever the owner's plan; 0 ends it now. Rooms of a property and
  * team-added listings can be featured too. Super admin only: owners pay for this with Premium.
  *
  * `featuredUntil` is otherwise the Worker's field (an owner's own "Feature a listing" goes
- * through it), so it is written straight to the document, as a block is.
+ * through it), so it is written straight to the document, as a block is. Time an owner paid for
+ * is never taken away: featuring can only run later than what is there, and 0 ends only what the
+ * team set, giving back any of the owner's own time that is still left under it.
  */
 export async function setAdminFeatured(repos: Repositories, auth: AuthUser, id: string, body: Record<string, unknown>): Promise<{ featuredUntil: number | null }> {
   await requireSuperAdmin(repos, auth);
@@ -157,12 +175,30 @@ export async function setAdminFeatured(repos: Repositories, auth: AuthUser, id: 
   const days = Number(body.days);
   if (days !== 0 && !FEATURE_DAYS.includes(days)) throw new DomainError("invalid_input", "Choose 7, 14 or 30 days.", { days: "invalid" });
   const now = Date.now();
+  const stored = (await propertiesRaw(repos).get(id))?.featuredUntil;
+  const current = Math.max(typeof stored === "number" ? stored : 0, p.featuredUntil?.getTime() ?? 0);
+
+  let until: number;
   if (days > 0) {
     if (p.adminBlocked) throw new DomainError("conflict", "This listing is blocked. Unblock it first.");
     if (effectiveStatus(p, new Date(now)) !== "active") throw new DomainError("conflict", "Only a listing that is online can be featured.");
+    until = now + days * DAY_MS;
+    if (current > until) {
+      throw new DomainError("conflict", `This listing is already featured until ${formatDate(new Date(current))}, longer than ${days} days from now. Choose a longer time or leave it as it is.`);
+    }
+  } else {
+    const team = await teamFeatureTimes(repos, id);
+    if (current > now && !team.has(current)) {
+      throw new DomainError("conflict", "This listing's featured time was bought by the owner, so the team can't end it. Block or hide the listing if it has to come down.");
+    }
+    // What the team's featuring replaced, back to a time that wasn't the team's (the owner's own).
+    let under = current > now ? (team.get(current) ?? 0) : 0;
+    for (let i = 0; i < team.size && team.has(under); i++) under = team.get(under) ?? 0;
+    until = under > now && !team.has(under) ? under : 0;
   }
-  const until = days > 0 ? now + days * DAY_MS : 0;
-  await propertiesRaw(repos).merge(id, { featuredUntil: until });
-  await audit(repos, { actorId: auth.uid, action: days > 0 ? "listing.feature" : "listing.unfeature", targetType: "property", targetId: id, before: p.featuredUntil?.getTime() ?? null, after: until || null, note: text(body.note, 300) || null });
+  await repos.batch([
+    { op: "merge", path: "properties", id, data: { featuredUntil: until, featuredBy: days > 0 ? "team" : null } },
+    auditOp({ actorId: auth.uid, action: days > 0 ? "listing.feature" : "listing.unfeature", targetType: "property", targetId: id, before: current || null, after: until || null, note: text(body.note, 300) || null }),
+  ]);
   return { featuredUntil: until || null };
 }

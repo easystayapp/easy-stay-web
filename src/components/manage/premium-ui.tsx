@@ -1,10 +1,13 @@
 "use client";
 
+import type { Unsubscribe } from "firebase/firestore";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useState } from "react";
 import { Select } from "@/components/admin/select";
 import { type ExpenseCategory, type ItemKind, type StaffRole } from "@/lib/manage/premium";
 import { monthLabel, nextMonth, previousMonth } from "@/lib/manage/models";
 import type { Dashboard } from "@/lib/manage/views";
+import { useLive } from "./manage-context";
 import { buildingOptions } from "./ui";
 
 export const EXPENSE_LABEL: Record<ExpenseCategory, string> = { MAINTENANCE: "Maintenance", SALARIES: "Salaries", ELECTRICITY: "Electricity", WATER: "Water", INTERNET: "Internet", REPAIRS: "Repairs", OTHER: "Other" };
@@ -40,10 +43,38 @@ export function MonthStepper({ month, onChange, min, max, className = "" }: { mo
   );
 }
 
-/** What a live list says before it has rows: the error, or that it is loading. Null once loaded. */
-export function LiveNote({ live, what }: { live: { data: unknown; error: string | null }; what: string }) {
-  if (live.error) return <p role="alert" className="mb-4 text-sm font-semibold text-brand-dark">Couldn’t load {what}: {live.error}</p>;
-  if (live.data === null) return <p className="mb-4 text-sm text-muted-2">Loading {what}…</p>;
+/**
+ * useLive, with `reload` to try again after the list failed to load. A live list stops listening
+ * when it fails, and starts again only for a page that opens it afresh. If useLive hands back its
+ * own way to start again (`retry` or `reload`), that is used; otherwise `reload` asks for the list
+ * under a new key, which is that fresh start without leaving the page.
+ */
+export function useLiveRetry<T>(subscribe: (onData: (v: T) => void, onError: (e: Error) => void) => Unsubscribe, key: string) {
+  const [tries, setTries] = useState(0);
+  const live: { data: T | null; error: string | null; retry?: () => unknown; reload?: () => unknown } = useLive<T>(subscribe, tries === 0 ? key : `${key}#retry${tries}`);
+  const own = live.retry ?? live.reload;
+  return { data: live.data, error: live.error, reload: own ? () => void own() : () => setTries((n) => n + 1) };
+}
+
+/**
+ * What a live list says before it has rows: the error, or that it is loading. Null once loaded.
+ * With `reload` on the list (useLiveRetry gives one), the error offers "Try again".
+ */
+export function LiveNote({ live, what }: { live: { data: unknown; error: string | null; reload?: () => void }; what: string }) {
+  if (live.error) {
+    return (
+      <p role="alert" className="mb-4 text-sm font-semibold text-brand-dark">
+        Couldn’t load {what}: {live.error}
+        {live.reload && (
+          <>
+            {" "}
+            <button type="button" className="font-bold underline underline-offset-2" onClick={live.reload}>Try again</button>
+          </>
+        )}
+      </p>
+    );
+  }
+  if (live.data === null) return <p aria-busy className="mb-4 text-sm text-muted-2">Loading {what}…</p>;
   return null;
 }
 

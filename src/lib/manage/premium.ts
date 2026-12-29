@@ -814,10 +814,16 @@ export function agreementProblems(a: AgreementInput): AgreementProblem[] {
   return out;
 }
 
-/** The end of the agreement: `months` after the start, the day before. */
+/**
+ * The end of the agreement: `months` after the start, the day before. When that month is too short
+ * to have the start's day (11 months from 31 March end in February), it ends on that month's last
+ * day and never runs over into the next month.
+ */
 export function agreementEnd(a: Pick<AgreementInput, "startDate" | "months">): number {
   const s = new Date(a.startDate);
-  return new Date(s.getFullYear(), s.getMonth() + a.months, s.getDate() - 1).getTime();
+  const lastDay = new Date(s.getFullYear(), s.getMonth() + a.months + 1, 0).getDate();
+  // Day 0 (a start on the 1st) is the last day of the month before.
+  return new Date(s.getFullYear(), s.getMonth() + a.months, Math.min(s.getDate() - 1, lastDay)).getTime();
 }
 
 const ordinalSuffix = (n: number) => (n >= 11 && n <= 13 ? "th" : n % 10 === 1 ? "st" : n % 10 === 2 ? "nd" : n % 10 === 3 ? "rd" : "th");

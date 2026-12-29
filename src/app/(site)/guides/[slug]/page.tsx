@@ -6,7 +6,7 @@ import { GUIDES, guideBySlug } from "@/content/guides";
 import { formatRupees } from "@/lib/domain/format";
 import { getRepositories } from "@/lib/server/repositories";
 import { areaLanding } from "@/lib/server/services/landing";
-import { absoluteUrl, jsonLd, SITE_NAME } from "@/lib/seo";
+import { absoluteUrl, jsonLd, pageOpenGraph, SITE_NAME } from "@/lib/seo";
 
 /** Static guides; the live numbers block refreshes every 10 minutes. */
 export const revalidate = 600;
@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     title: g.title,
     description: g.description,
     alternates: { canonical: `/guides/${g.slug}` },
-    openGraph: { type: "article", title: g.title, description: g.description, url: `/guides/${g.slug}`, modifiedTime: g.updated },
+    openGraph: pageOpenGraph({ type: "article", title: g.title, description: g.description, url: `/guides/${g.slug}`, modifiedTime: g.updated }),
   };
 }
 

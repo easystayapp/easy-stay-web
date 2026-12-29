@@ -11,7 +11,7 @@ import type { FieldBuildingDetail } from "@/types/api";
 /** The To-Let board for a property with rooms: its QR code opens the property's page, which lists every room. */
 export default function BuildingBoard() {
   const { id } = useParams<{ id: string }>();
-  const { data, error, loading } = useAdminGet<FieldBuildingDetail>(buildingApi(id));
+  const { data, error, loading, reload } = useAdminGet<FieldBuildingDetail>(buildingApi(id), { keepPrevious: false });
   return (
     <>
       <PageHeader title="To-Let board" description="An A4 board for the gate. Its QR code opens this property on easystay.in, with all its rooms." />
@@ -19,7 +19,7 @@ export default function BuildingBoard() {
         <ArrowLeft className="size-4" aria-hidden />
         {data?.building.name ?? "Back to the property"}
       </Link>
-      {error && <ErrorCallout>Couldn’t open this property: {error}</ErrorCallout>}
+      {error && <ErrorCallout onRetry={() => void reload()}>Couldn’t open this property: {error}</ErrorCallout>}
       {loading && !data?.link ? (
         <ListSkeleton rows={2} />
       ) : (

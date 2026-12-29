@@ -26,22 +26,28 @@ function Item({ v, onDone }: { v: Verification; onDone: (what: string) => void }
       });
       onDone(`${decision === "approve" ? "Approved" : "Rejected"}: ${LABEL[v.kind] ?? v.kind}.`);
     });
-  // The links to the documents last five minutes, so each click asks for a fresh one.
-  const openFile = (i: number) => {
+  const [opening, setOpening] = useState(false);
+  const [openError, setOpenError] = useState<string | null>(null);
+  // The links to the documents last five minutes, so each click asks for a fresh one. That is a
+  // read, not a save: it keeps its own state and stays out of useAction, which would mark every
+  // kept answer stale and reload the queue under whoever is reading a document.
+  const openFile = async (i: number) => {
     const tab = window.open("", "_blank");
     if (tab) tab.opener = null;
-    void run(async () => {
-      try {
-        const fresh = await adminFetch<{ items: Verification[] }>("/verifications");
-        const url = fresh.items.find((x) => x.id === v.id)?.files[i];
-        if (!url) throw new Error("This document is no longer in the queue. Refresh the page.");
-        if (tab) tab.location.href = url;
-        else window.location.assign(url);
-      } catch (e) {
-        tab?.close();
-        throw e;
-      }
-    });
+    setOpening(true);
+    setOpenError(null);
+    try {
+      const fresh = await adminFetch<{ items: Verification[] }>("/verifications");
+      const url = fresh.items.find((x) => x.id === v.id)?.files[i];
+      if (!url) throw new Error("This document is no longer in the queue. Refresh the page.");
+      if (tab) tab.location.href = url;
+      else window.location.assign(url);
+    } catch (e) {
+      tab?.close();
+      setOpenError((e as Error).message);
+    } finally {
+      setOpening(false);
+    }
   };
   return (
     <Panel
@@ -69,7 +75,7 @@ function Item({ v, onDone }: { v: Verification; onDone: (what: string) => void }
       <ul className="my-4 flex flex-wrap gap-2">
         {v.files.map((_, i) => (
           <li key={i}>
-            <button type="button" disabled={busy} onClick={() => openFile(i)} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold text-ink hover:border-input hover:bg-white/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+            <button type="button" disabled={busy || opening} onClick={() => void openFile(i)} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold text-ink hover:border-input hover:bg-white/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
               <FileText className="size-4 text-muted-2" aria-hidden />
               Document {i + 1}
               <ExternalLink className="size-3.5 text-muted-2" aria-hidden />
@@ -78,6 +84,7 @@ function Item({ v, onDone }: { v: Verification; onDone: (what: string) => void }
           </li>
         ))}
       </ul>
+      {openError && <p role="alert" className="-mt-2 mb-4 text-sm font-semibold text-brand-dark">Couldn’t open the document: {openError}</p>}
 
       <div className={`grid gap-3 ${isNoc ? "sm:grid-cols-[180px_1fr]" : ""}`}>
         {isNoc && (

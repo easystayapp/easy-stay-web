@@ -3,12 +3,12 @@
 /* eslint-disable @next/next/no-img-element -- complaint photos live on the Worker's storage host */
 import { Armchair, CircleHelp, Droplets, type LucideIcon, MessageSquareWarning, Sparkles, UtensilsCrossed, Wifi, Zap } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CardHead, EmptyState, Pill, Segmented, field } from "@/components/admin/ui";
 import { DialogActions, useFormCheck } from "@/components/manage/dialog-form";
 import { useLive, useManage, useManageAction } from "@/components/manage/manage-context";
 import { useView } from "@/components/manage/parts";
-import { Problem, Screen, Table, Toolbar, dateIN, td } from "@/components/manage/ui";
+import { Problem, Screen, Table, Toolbar, dateIN, td, TableOrCards } from "@/components/manage/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button } from "@/components/ui/button";
 import { COMPLAINT_STATUSES, type Complaint, type ComplaintCategory, type ComplaintMessage, type ComplaintStatus, MAX_COMPLAINT_TEXT, complaintIsOpen, complaintWaiting, complaintsNewestFirst, replyValid } from "@/lib/manage/community";
@@ -99,34 +99,45 @@ function List({ d }: { d: Dashboard }) {
         ) : (
           <div className="@container">
             {/* A table where there is room for the text; on a phone or a narrow column, a list where a tap opens the complaint. */}
-            <div className="hidden @[56rem]:block">
-              <Table head={["Complaint", "Tenant", "Status", "Last update", "Actions"]} min="56rem">
-                {shown.map((c) => <Row key={c.id} c={c} {...who(c)} onOpen={() => setOpenId(c.id)} />)}
-              </Table>
-            </div>
-            <ul className="divide-y divide-ink/[0.07] @[56rem]:hidden">
-              {shown.map((c) => {
-                const { t, place } = who(c);
-                return (
-                  <li key={c.id}>
-                    <button type="button" onClick={() => setOpenId(c.id)} className="flex w-full items-start gap-3 px-4 py-3.5 text-left text-sm hover:bg-white/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
-                      <KindIcon c={c} />
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-start justify-between gap-3">
-                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-bold">
-                            {CATEGORY[c.category]}
-                            <StatusPills c={c} />
+            <TableOrCards
+              min={56}
+              table={() => (
+                <div>
+                  <Table head={["Complaint", "Tenant", "Status", "Last update", "Actions"]} min="56rem">
+                    {shown.map((c) => <Row key={c.id} c={c} {...who(c)} onOpen={() => setOpenId(c.id)} />)}
+                  </Table>
+                </div>
+              )}
+              cards={() => (
+                <ul className="divide-y divide-ink/[0.07]">
+                  {shown.map((c) => {
+                    const { t, place } = who(c);
+                    return (
+                      <li key={c.id}>
+                        <button type="button" onClick={() => setOpenId(c.id)} className="flex w-full items-start gap-3 px-4 py-3.5 text-left text-sm hover:bg-white/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
+                          <KindIcon c={c} />
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-start justify-between gap-3">
+                              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-bold">
+                                {CATEGORY[c.category]}
+                                <StatusPills c={c} />
+                              </span>
+                              <span className="pt-0.5 text-xs whitespace-nowrap text-muted-2">{ago(c.updatedAt || c.createdAt, now)}</span>
+                            </span>
+                            <span className="mt-1 line-clamp-2 block text-ink/80">{c.text}</span>
+                            <span className="mt-1 block text-xs text-muted-2">{t?.name || "A tenant"} · {place}</span>
                           </span>
-                          <span className="pt-0.5 text-xs whitespace-nowrap text-muted-2">{ago(c.updatedAt || c.createdAt, now)}</span>
-                        </span>
-                        <span className="mt-1 line-clamp-2 block text-ink/80">{c.text}</span>
-                        <span className="mt-1 block text-xs text-muted-2">{t?.name || "A tenant"} · {place}</span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+                        </button>
+                        {/* Outside the row's own button (a button can't hold another): the same step the table offers. */}
+                        <div className="flex justify-end px-4 pb-3">
+                          <ResolveButton c={c} size="sm" />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            />
           </div>
         )}
       </section>
@@ -135,9 +146,20 @@ function List({ d }: { d: Dashboard }) {
   );
 }
 
-function Row({ c, t, place, onOpen }: { c: Complaint; t: { id: string; name: string } | null; place: string; onOpen: () => void }) {
-  const { tools, now } = useManage();
+/** Marks a complaint resolved, or opens it again, without opening it: in the table row and on the phone card. */
+function ResolveButton({ c, size }: { c: Complaint; size: "xs" | "sm" }) {
+  const { tools } = useManage();
   const { busy, run } = useManageAction();
+  const isOpen = complaintIsOpen(c);
+  return (
+    <Button size={size} variant="neutral" loading={busy} onClick={() => void run(() => tools.setComplaintStatus(c, isOpen ? "RESOLVED" : "OPEN"), isOpen ? "Marked resolved." : "Opened again.")}>
+      {isOpen ? "Mark resolved" : "Open again"}
+    </Button>
+  );
+}
+
+function Row({ c, t, place, onOpen }: { c: Complaint; t: { id: string; name: string } | null; place: string; onOpen: () => void }) {
+  const { now } = useManage();
   const isOpen = complaintIsOpen(c);
   return (
     <tr>
@@ -166,9 +188,7 @@ function Row({ c, t, place, onOpen }: { c: Complaint; t: { id: string; name: str
       <td className={td("last")}>
         <span className="flex items-center justify-end gap-1.5 whitespace-nowrap">
           <Button size="xs" variant={isOpen ? "soft" : "neutral"} onClick={onOpen}>{isOpen ? "Reply" : "Open"}</Button>
-          <Button size="xs" variant="neutral" disabled={busy} onClick={() => void run(() => tools.setComplaintStatus(c, isOpen ? "RESOLVED" : "OPEN"), isOpen ? "Marked resolved." : "Opened again.")}>
-            {isOpen ? "Mark resolved" : "Open again"}
-          </Button>
+          <ResolveButton c={c} size="xs" />
         </span>
       </td>
     </tr>
@@ -184,6 +204,12 @@ function Thread({ c, tenantId, tenantName, place, onClose }: { c: Complaint; ten
   // The message is only shown after a refused send, and goes as soon as something is typed.
   const [sentEmpty, setSentEmpty] = useState(false);
   const problem = sentEmpty && text.trim() === "" ? "Write your reply." : undefined;
+  // The newest message is what the owner came for: bring it into view when the thread opens, and each time one is added.
+  const latest = useRef<HTMLLIElement>(null);
+  const count = messages.data?.length ?? 0;
+  useEffect(() => {
+    if (count > 0) latest.current?.scrollIntoView({ block: "nearest" });
+  }, [count]);
   const send = async () => {
     if (!replyValid(text)) {
       setSentEmpty(true);
@@ -223,8 +249,8 @@ function Thread({ c, tenantId, tenantName, place, onClose }: { c: Complaint; ten
           <p role="alert" className="font-semibold text-brand-dark">Couldn’t load the replies: {messages.error}</p>
         ) : (messages.data ?? []).length > 0 ? (
           <ol className="space-y-2">
-            {messages.data!.map((m) => (
-              <li key={m.id} className={`flex ${m.fromOwner ? "justify-end" : "justify-start"}`}>
+            {messages.data!.map((m, i) => (
+              <li key={m.id} ref={i === count - 1 ? latest : undefined} className={`flex scroll-mb-4 ${m.fromOwner ? "justify-end" : "justify-start"}`}>
                 <span className={`max-w-[85%] rounded-2xl px-3 py-2 ${m.fromOwner ? "bg-brand text-white" : "bg-ink/[0.06] text-ink"}`}>
                   <span className="block whitespace-pre-wrap">{m.text}</span>
                   <span className={`mt-0.5 block text-[11px] ${m.fromOwner ? "text-white/80" : "text-muted-2"}`}>{m.fromOwner ? "Your side" : tenantName} · {time(m.at)}</span>

@@ -3,11 +3,12 @@
 import { Check, Clock, LocateFixed, MapPin, PhoneCall, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { ProfileLoadError } from "@/components/auth/guards";
 import { GoogleMark } from "@/components/auth/login-panel";
 import { useAuth } from "@/hooks/use-auth";
 import { useOwnerApprovalWatch } from "@/hooks/use-owner-approval";
 import { useToast } from "@/hooks/use-toast";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
@@ -36,7 +37,7 @@ const national = (e164: string | null | undefined) => {
 export default function OwnerSetupPage() {
   const router = useRouter();
   const toast = useToast();
-  const { ready, configured, user, me, signInWithGoogle } = useAuth();
+  const { ready, configured, user, me, meError, signInWithGoogle } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -69,6 +70,8 @@ export default function OwnerSetupPage() {
     }
   };
 
+  // Signed in but the profile didn't load: say so and retry, instead of spinning for ever.
+  if (ready && user && !me && meError) return <ProfileLoadError />;
   if (!ready || (user && !me) || me?.ownerToolsOn) return <PageSpinner />;
 
   const approvedOff = status === "approved";
@@ -89,7 +92,7 @@ export default function OwnerSetupPage() {
       )}
 
       {!configured ? (
-        <ErrorNote>Sign-in isn&apos;t configured yet. Add your Firebase keys to .env.local.</ErrorNote>
+        <ErrorNote>Sign-in is unavailable right now. Please try again in a little while.</ErrorNote>
       ) : !user || !me ? (
         <>
           <Intro step={1} title="Sign in to continue" body="Owner tools live on your regular EasyStay account." />
@@ -105,7 +108,8 @@ export default function OwnerSetupPage() {
         <EmptyState
           icon={<ShieldAlert className="size-7" />}
           title="Owner access is stopped"
-          body="EasyStay has stopped owner tools on this account. You can still browse and contact owners. Write to support if you think this is a mistake."
+          body="EasyStay has stopped owner tools on this account. You can still browse and contact owners. If you think this is a mistake, reach us from Help & support."
+          action={<ButtonLink href="/help" size="sm" variant="neutral">Help &amp; support</ButtonLink>}
         />
       ) : showForm ? (
         <>

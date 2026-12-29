@@ -1,9 +1,11 @@
 /** The website's side of cache sync, checked against the Cloud Function's own code (functions/src). */
 import { describe, expect, it } from "vitest";
 import { signCacheSync as functionSigns } from "../../../functions/src/sign";
-import { tagsFor, TAG_PATTERN as FUNCTION_TAG_PATTERN, type Data, type Write } from "../../../functions/src/tags";
-import { isCacheTag, TAG_PATTERN } from "./cache";
+import { cityTagSlug as functionCitySlug, forOlderSite, tagsFor, TAG_PATTERN as FUNCTION_TAG_PATTERN, type Data, type Write } from "../../../functions/src/tags";
+import { citySpellings, type City } from "@/lib/domain/content";
+import { cityTagSlug, isCacheTag, TAG_PATTERN, TAGS } from "./cache";
 import { checkCacheSync, MAX_AGE_MS, MAX_BODY } from "./cache-sync";
+import { candidatesEntry } from "./repositories/firestore/candidates";
 
 const SECRET = "test-secret";
 const NOW = 1_800_000_000_000;
@@ -45,6 +47,13 @@ describe("checkCacheSync", () => {
     }
   });
 
+  it("accepts the city tags, and still the one tag that empties every list (an older function sends only that)", () => {
+    for (const tags of [["listings:any", "listings:city:pune", "listing:abc"], ["listings"]]) {
+      const r = signed(JSON.stringify({ tags }));
+      expect(checkCacheSync(SECRET, r.at, r.signature, r.body, NOW)).toEqual({ ok: true, tags });
+    }
+  });
+
   it("refuses a large body before checking anything", () => {
     const r = signed("x".repeat(MAX_BODY + 1));
     expect(checkCacheSync(SECRET, r.at, r.signature, r.body, NOW)).toMatchObject({ ok: false, status: 413 });
@@ -52,7 +61,7 @@ describe("checkCacheSync", () => {
 });
 
 describe("tagsFor (the Cloud Function)", () => {
-  const prop = { title: "Room", ownerId: "u1", status: "Active", totalViews: 3, periodViews: 1, dailyViews: { "20261213": 1 } };
+  const prop = { title: "Room", ownerId: "u1", status: "ACTIVE", city: "Pune", totalViews: 3, periodViews: 1, dailyViews: { "20261213": 1 } };
   const t = (w: Write, before: Data, after: Data) => tagsFor(w, before, after);
 
   it("uses the website's tag pattern", () => {
@@ -64,8 +73,8 @@ describe("tagsFor (the Cloud Function)", () => {
     expect(t({ kind: "property", id: "p1" }, prop, after)).toEqual([]);
   });
 
-  it("expires lists, the page and the owner when a listing changes, is created or deleted", () => {
-    const want = ["listings", "listing:p1", "owner:u1"];
+  it("expires its city's lists, the page and the owner when a listing changes, is created or deleted", () => {
+    const want = ["listings:any", "listings:city:pune", "listing:p1", "owner:u1"];
     expect(t({ kind: "property", id: "p1" }, prop, { ...prop, title: "Big room" })).toEqual(want);
     expect(t({ kind: "property", id: "p1" }, undefined, prop)).toEqual(want);
     expect(t({ kind: "property", id: "p1" }, prop, undefined)).toEqual(want);
@@ -73,8 +82,87 @@ describe("tagsFor (the Cloud Function)", () => {
     expect(t({ kind: "property", id: "p1" }, prop, { ...prop, rating: { average: 4 } })).toEqual(want);
   });
 
+  it("ignores a listing past its date being marked expired: it was already off every page", () => {
+    const now = 1_800_000_000_000;
+    const live = { ...prop, status: "ACTIVE", expiresAt: now - 60_000, updatedAt: 5 };
+    const settle = (before: Data, after: Data) => tagsFor({ kind: "property", id: "p1" }, before, after, now);
+    expect(settle(live, { ...live, status: "EXPIRED" })).toEqual([]);
+    expect(settle(live, { ...live, status: "EXPIRED", updatedAt: 6, totalViews: 9 })).toEqual([]);
+    // Anything else is a change people can see.
+    const want = ["listings:any", "listings:city:pune", "listing:p1", "owner:u1"];
+    expect(settle({ ...live, expiresAt: now + 60_000 }, { ...live, expiresAt: now + 60_000, status: "EXPIRED" })).toEqual(want);
+    expect(settle(live, { ...live, status: "EXPIRED", title: "Other" })).toEqual(want);
+    expect(settle(live, { ...live, status: "PAUSED" })).toEqual(want);
+    // Paused, then marked expired: its page changes, but it was on no list.
+    expect(settle({ ...live, status: "PAUSED" }, { ...live, status: "EXPIRED" })).toEqual(["listing:p1", "owner:u1"]);
+    expect(settle({ ...live, expiresAt: 0 }, { ...live, expiresAt: 0, status: "EXPIRED" })).toEqual(want);
+  });
+
   it("expires both owners when a listing moves", () => {
-    expect(t({ kind: "property", id: "p1" }, prop, { ...prop, ownerId: "u2" })).toEqual(["listings", "listing:p1", "owner:u1", "owner:u2"]);
+    expect(t({ kind: "property", id: "p1" }, prop, { ...prop, ownerId: "u2" })).toEqual(["listings:any", "listings:city:pune", "listing:p1", "owner:u1", "owner:u2"]);
+  });
+
+  /* What the website keeps, as its Firestore adapter tags it (repositories/firestore/candidates.ts). */
+  const catalog = [
+    { name: "Pune", label: "Pune" },
+    { name: "Hyderabad", label: "Hyderabad" },
+    { name: "Mumbai Metropolitan Region (MMR)", label: "Mumbai" },
+  ] as City[];
+  const cached = {
+    pune: candidatesEntry(500, citySpellings("Pune", catalog)).tags,
+    hyderabad: candidatesEntry(500, citySpellings("Hyderabad", catalog)).tags,
+    mumbai: candidatesEntry(1000, citySpellings("Mumbai", catalog)).tags,
+    everyCity: candidatesEntry(1000, []).tags,
+  };
+  /** The cached lists a set of expired tags empties. */
+  const emptied = (tags: string[]) => Object.entries(cached).filter(([, own]) => own.some((x) => tags.includes(x))).map(([name]) => name);
+
+  it("makes a city's tag exactly as the website does", () => {
+    for (const city of ["Pune", " pune ", "PUNE", "Mumbai Metropolitan Region (MMR)", "Delhi-NCR (Gurugram & Noida)", "पुणे", "", "x".repeat(300), undefined, 7]) {
+      expect(functionCitySlug(city)).toBe(cityTagSlug(city));
+    }
+  });
+
+  it("a change in Pune leaves Hyderabad's cached list in place", () => {
+    expect(emptied(t({ kind: "property", id: "p1" }, prop, { ...prop, rent: 9000 }))).toEqual(["pune", "everyCity"]);
+    // Whichever way the city is written on the listing.
+    expect(emptied(t({ kind: "property", id: "p1" }, undefined, { ...prop, city: "pune" }))).toEqual(["pune", "everyCity"]);
+    expect(emptied(t({ kind: "property", id: "p1" }, { ...prop, city: "Mumbai Metropolitan Region (MMR)" }, undefined))).toEqual(["mumbai", "everyCity"]);
+    expect(emptied(t({ kind: "property", id: "p1" }, undefined, { ...prop, city: "Mumbai" }))).toEqual(["mumbai", "everyCity"]);
+  });
+
+  it("a listing that moves to another city expires both cities' lists", () => {
+    const tags = t({ kind: "property", id: "p1" }, prop, { ...prop, city: "Hyderabad" });
+    expect(tags).toEqual(["listings:any", "listings:city:pune", "listings:city:hyderabad", "listing:p1", "owner:u1"]);
+    expect(emptied(tags)).toEqual(["pune", "hyderabad", "everyCity"]);
+  });
+
+  it("a listing that is live neither before nor after is on no list: only its page and owner are expired", () => {
+    const paused = { ...prop, status: "PAUSED" };
+    expect(t({ kind: "property", id: "p1" }, paused, { ...paused, title: "Big room" })).toEqual(["listing:p1", "owner:u1"]);
+    expect(t({ kind: "property", id: "p1" }, paused, { ...paused, status: "RENTED" })).toEqual(["listing:p1", "owner:u1"]);
+    expect(t({ kind: "property", id: "p1" }, paused, undefined)).toEqual(["listing:p1", "owner:u1"]);
+    // Going live or leaving is a change to its city's lists.
+    expect(emptied(t({ kind: "property", id: "p1" }, paused, prop))).toEqual(["pune", "everyCity"]);
+    expect(emptied(t({ kind: "property", id: "p1" }, prop, paused))).toEqual(["pune", "everyCity"]);
+  });
+
+  it("a live listing with no city, or a city no tag can carry, empties every list", () => {
+    expect(emptied(t({ kind: "property", id: "p1" }, undefined, { ...prop, city: "पुणे" }))).toEqual(["pune", "hyderabad", "mumbai", "everyCity"]);
+    expect(t({ kind: "property", id: "p1" }, undefined, { ...prop, city: undefined })).toEqual(["listings:any", "listings", "listing:p1", "owner:u1"]);
+  });
+
+  it("the tag for every list still empties them all", () => {
+    expect(emptied([TAGS.listings])).toEqual(["pune", "hyderabad", "mumbai", "everyCity"]);
+    // A city renamed changes the name on every listing read.
+    expect(emptied(t({ kind: "city", id: "hyd" }, { name: "Hyderabad" }, { name: "Hyderabad (HYD)" }))).toEqual(["pune", "hyderabad", "mumbai", "everyCity"]);
+  });
+
+  it("for a website older than the city tags, the same notice is sent with the one tag it knows", () => {
+    expect(forOlderSite(["listings:any", "listings:city:pune", "listing:p1", "owner:u1"])).toEqual(["listings", "listing:p1", "owner:u1"]);
+    // Nothing to change: nothing to send again.
+    expect(forOlderSite(["listing:p1", "owner:u1"])).toBeNull();
+    expect(forOlderSite(["catalog", "listings"])).toBeNull();
   });
 
   it("does not care how Firestore orders a map", () => {
@@ -120,6 +208,6 @@ describe("tagsFor (the Cloud Function)", () => {
       expect(tags.length).toBeGreaterThan(0);
       expect(tags.every(isCacheTag)).toBe(true);
     }
-    expect(t({ kind: "property", id: "weird id/1" }, undefined, prop)).toEqual(["listings", "owner:u1"]);
+    expect(t({ kind: "property", id: "weird id/1" }, undefined, prop)).toEqual(["listings:any", "listings:city:pune", "owner:u1"]);
   });
 });

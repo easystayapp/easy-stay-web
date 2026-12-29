@@ -5,10 +5,10 @@ import { Fragment, useState } from "react";
 import { Select } from "@/components/admin/select";
 import { CardHead, ConfirmButton, EmptyState, Field, Pill, field } from "@/components/admin/ui";
 import { DialogActions, Stepper, useFormCheck } from "@/components/manage/dialog-form";
-import { useLive, useManage, useManageAction } from "@/components/manage/manage-context";
+import { useManage, useManageAction } from "@/components/manage/manage-context";
 import { PremiumScreen } from "@/components/manage/plan-gate";
-import { BuildingSelect, ITEM_LABEL, LiveNote } from "@/components/manage/premium-ui";
-import { Problem, RupeeField, Table, Toolbar, buildingOptions, dateIN, fromDateInput, rupees, td, toDateInput } from "@/components/manage/ui";
+import { BuildingSelect, ITEM_LABEL, LiveNote, useLiveRetry } from "@/components/manage/premium-ui";
+import { Problem, RupeeField, Table, Toolbar, buildingOptions, dateIN, fromDateInput, rupees, td, toDateInput, useWide } from "@/components/manage/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { DAY_MS, unitName } from "@/lib/manage/models";
@@ -73,10 +73,12 @@ export default function Inventory() {
 
 function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
   const { tools, scope, scopeKey, now } = useManage();
-  const live = useLive<InventoryItem[]>((onData, onError) => tools.observeInventory(scope, onData, onError), `inventory:${scopeKey}`);
+  const live = useLiveRetry<InventoryItem[]>((onData, onError) => tools.observeInventory(scope, onData, onError), `inventory:${scopeKey}`);
   const [building, setBuilding] = useState("");
   const [editing, setEditing] = useState<InventoryItem | "new" | null>(null);
   const [servicing, setServicing] = useState<InventoryItem | null>(null);
+  // Only the layout in use is built (table from 42rem of room, cards below it).
+  const [box, wide] = useWide(42);
   const all = (live.data ?? []).filter((i) => !building || i.buildingId === building);
   const due = all.filter((i) => serviceDueWithin(i, now, 14)).sort((a, b) => (nextServiceAt(a) ?? 0) - (nextServiceAt(b) ?? 0));
   const shown = d.buildings.filter((b) => !building || b.building.id === building);
@@ -109,71 +111,75 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
       {live.data !== null && all.length === 0 && <EmptyState title="Nothing listed yet">Add the beds, ACs, geysers and purifiers. EasyStay reminds you when a service is due.</EmptyState>}
 
       {/* Tables where there is room for them; the grouped lists on a phone or a narrow column. */}
-      <div className="@container">
-      <div className="hidden space-y-4 @[42rem]:block">
-        {due.length > 0 && (
-          <section className="admin-card overflow-hidden rounded-2xl border-star/30">
-            <CardHead title="Service due" icon={Wrench} tint="#b45309" right={<span className="text-xs text-muted-2">in the next two weeks</span>} />
-            <Table head={["Item", "Next service", "Actions"]} min="36rem">
-              {due.map((i) => <ItemRow key={i.id} i={i} place={placeOf(i)} locked={locked} onEdit={() => setEditing(i)} onService={() => setServicing(i)} />)}
-            </Table>
-          </section>
-        )}
-        {all.length > 0 && (
-          <section className="admin-card overflow-hidden rounded-2xl">
-            <CardHead title="Everything listed" icon={Armchair} right={<span className="text-xs text-muted-2">{all.length} {all.length === 1 ? "entry" : "entries"}</span>} />
-            {/* Property by property, room by room, under a heading row each, as on a phone. */}
-            <Table head={["Item", "Next service", "Actions"]} min="36rem">
-              {sorted.map((i, n) => (
-                <Fragment key={i.id}>
-                  {(n === 0 || placeOf(sorted[n - 1]) !== placeOf(i)) && (
-                    <tr>
-                      <th colSpan={3} scope="colgroup" className="bg-ink/[0.025] py-1.5 pr-5 pl-5 text-left text-xs font-bold text-muted-2">{placeOf(i)}</th>
-                    </tr>
-                  )}
-                  <ItemRow i={i} locked={locked} onEdit={() => setEditing(i)} onService={() => setServicing(i)} />
-                </Fragment>
-              ))}
-            </Table>
-          </section>
-        )}
-      </div>
-
-      <div className="@[42rem]:hidden">
-      {due.length > 0 && (
-        <section className="admin-card mb-4 rounded-2xl border-star/30">
-          <CardHead title="Service due" icon={Wrench} tint="#b45309" right={<span className="text-xs text-muted-2">in the next two weeks</span>} />
-          <ul className="divide-y divide-ink/[0.07] text-sm">
-            {due.map((i) => <Row key={i.id} i={i} d={d} locked={locked} showPlace onEdit={() => setEditing(i)} onService={() => setServicing(i)} />)}
-          </ul>
-        </section>
+      <div ref={box} className="@container">
+      {wide && (
+        <div className="space-y-4">
+          {due.length > 0 && (
+            <section className="admin-card overflow-hidden rounded-2xl border-star/30">
+              <CardHead title="Service due" icon={Wrench} tint="#b45309" right={<span className="text-xs text-muted-2">in the next two weeks</span>} />
+              <Table head={["Item", "Next service", "Actions"]} min="36rem">
+                {due.map((i) => <ItemRow key={i.id} i={i} place={placeOf(i)} locked={locked} onEdit={() => setEditing(i)} onService={() => setServicing(i)} />)}
+              </Table>
+            </section>
+          )}
+          {all.length > 0 && (
+            <section className="admin-card overflow-hidden rounded-2xl">
+              <CardHead title="Everything listed" icon={Armchair} right={<span className="text-xs text-muted-2">{all.length} {all.length === 1 ? "entry" : "entries"}</span>} />
+              {/* Property by property, room by room, under a heading row each, as on a phone. */}
+              <Table head={["Item", "Next service", "Actions"]} min="36rem">
+                {sorted.map((i, n) => (
+                  <Fragment key={i.id}>
+                    {(n === 0 || placeOf(sorted[n - 1]) !== placeOf(i)) && (
+                      <tr>
+                        <th colSpan={3} scope="colgroup" className="bg-ink/[0.025] py-1.5 pr-5 pl-5 text-left text-xs font-bold text-muted-2">{placeOf(i)}</th>
+                      </tr>
+                    )}
+                    <ItemRow i={i} locked={locked} onEdit={() => setEditing(i)} onService={() => setServicing(i)} />
+                  </Fragment>
+                ))}
+              </Table>
+            </section>
+          )}
+        </div>
       )}
 
-      <div className="space-y-4">
-        {shown.map((b) => {
-          const items = all.filter((i) => i.buildingId === b.building.id);
-          if (items.length === 0) return null;
-          const groups = [{ id: null as string | null, title: "Whole property" }, ...b.units.map((u) => ({ id: u.unit.id as string | null, title: unitName(u.unit) }))];
-          const known = new Set(b.units.map((u) => u.unit.id));
-          return (
-            <section key={b.building.id} className="admin-card rounded-2xl">
-              <CardHead title={b.building.name} icon={Armchair} right={<span className="text-xs text-muted-2">{items.reduce((n, i) => n + i.count, 0)} things</span>} />
-              {groups.map((g) => {
-                const mine = items.filter((i) => (g.id === null ? i.unitId === null || !known.has(i.unitId) : i.unitId === g.id));
-                return mine.length === 0 ? null : (
-                  <div key={g.id ?? "all"}>
-                    <h3 className="border-y border-ink/[0.07] bg-ink/[0.025] px-4 py-1.5 text-xs font-bold text-muted-2">{g.title}</h3>
-                    <ul className="divide-y divide-ink/[0.07] text-sm">
-                      {mine.map((i) => <Row key={i.id} i={i} d={d} locked={locked} onEdit={() => setEditing(i)} onService={() => setServicing(i)} />)}
-                    </ul>
-                  </div>
-                );
-              })}
-            </section>
-          );
-        })}
-      </div>
-      </div>
+      {!wide && (
+        <div>
+        {due.length > 0 && (
+          <section className="admin-card mb-4 rounded-2xl border-star/30">
+            <CardHead title="Service due" icon={Wrench} tint="#b45309" right={<span className="text-xs text-muted-2">in the next two weeks</span>} />
+            <ul className="divide-y divide-ink/[0.07] text-sm">
+              {due.map((i) => <Row key={i.id} i={i} d={d} locked={locked} showPlace onEdit={() => setEditing(i)} onService={() => setServicing(i)} />)}
+            </ul>
+          </section>
+        )}
+
+        <div className="space-y-4">
+          {shown.map((b) => {
+            const items = all.filter((i) => i.buildingId === b.building.id);
+            if (items.length === 0) return null;
+            const groups = [{ id: null as string | null, title: "Whole property" }, ...b.units.map((u) => ({ id: u.unit.id as string | null, title: unitName(u.unit) }))];
+            const known = new Set(b.units.map((u) => u.unit.id));
+            return (
+              <section key={b.building.id} className="admin-card rounded-2xl">
+                <CardHead title={b.building.name} icon={Armchair} right={<span className="text-xs text-muted-2">{items.reduce((n, i) => n + i.count, 0)} things</span>} />
+                {groups.map((g) => {
+                  const mine = items.filter((i) => (g.id === null ? i.unitId === null || !known.has(i.unitId) : i.unitId === g.id));
+                  return mine.length === 0 ? null : (
+                    <div key={g.id ?? "all"}>
+                      <h3 className="border-y border-ink/[0.07] bg-ink/[0.025] px-4 py-1.5 text-xs font-bold text-muted-2">{g.title}</h3>
+                      <ul className="divide-y divide-ink/[0.07] text-sm">
+                        {mine.map((i) => <Row key={i.id} i={i} d={d} locked={locked} onEdit={() => setEditing(i)} onService={() => setServicing(i)} />)}
+                      </ul>
+                    </div>
+                  );
+                })}
+              </section>
+            );
+          })}
+        </div>
+        </div>
+      )}
       </div>
 
       {editing && <ItemDialog d={d} existing={editing === "new" ? null : editing} startBuilding={building} onClose={() => setEditing(null)} />}

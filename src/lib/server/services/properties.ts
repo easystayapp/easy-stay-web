@@ -11,7 +11,9 @@ import type {
   SearchResponse,
   Suggestion,
 } from "@/types/api";
+import { createHash } from "node:crypto";
 import { DomainError } from "@/lib/domain/errors";
+import { DAY_MS, limit } from "../rate-limit";
 import { assertActive, requireVerifiedEmail } from "./ops/guard";
 import { assertNotHidden, cardsWithSafety, womenFirstIds } from "./ops/verification";
 import { normalizeIndianMobile } from "@/lib/domain/format";
@@ -29,6 +31,7 @@ import {
 import { emptySummary } from "@/lib/domain/rating";
 import {
   emptyFilters,
+  inCity,
   matchesFilters,
   normalizeText,
   PAGE_SIZE,
@@ -39,7 +42,7 @@ import {
 } from "@/lib/domain/search";
 import { PROPERTY_TYPE_LABEL } from "@/lib/domain/catalog";
 import { firstName, formatRupees } from "@/lib/domain/format";
-import { dayKey, dayKeysBetween, lastDayKeys, parseDayKey } from "@/lib/domain/time";
+import { dayKey, dayKeysBetween, lastDayKeys, parseDayKey, utcDayKey } from "@/lib/domain/time";
 import type { ListingStatus, Property, PropertyType, User } from "@/lib/domain/types";
 import { assertPropertyInput, type PropertyInput } from "@/lib/domain/validation";
 import type { AuthUser } from "../auth";
@@ -47,7 +50,7 @@ import { PATHS, type Repositories } from "../repositories";
 import { safetyBadge, type PropertySafety } from "@/lib/domain/ops";
 import { cachedRead, TAGS } from "../cache";
 import { deleteMedia, verifyPhotos } from "./media";
-import { popularIn } from "./content";
+import { getCatalog, popularIn, spellingsOf } from "./content";
 import { sendListingEvent } from "./events";
 import { collapseRooms, propertyKey, propertyName, roomOf } from "@/lib/domain/rooms";
 import { listingPath } from "@/lib/domain/slug";
@@ -55,14 +58,16 @@ import { ensureSlug, withSlugs } from "./slugs";
 import { blockReason, factorAverages, toDetail, toEditable, toInput, toOwnerListing } from "./mappers";
 import { requireOwner } from "./users";
 
-const CANDIDATE_LIMIT = 500;
+/** How many of a city's newest live listings search, featured, suggestions and top owners pick from. */
+export const CANDIDATE_LIMIT = 500;
 
 /* -------------------------------------------------------------- public */
 
 export async function searchProperties(repos: Repositories, filters: SearchFilters): Promise<SearchResponse> {
   const now = new Date();
   const [candidates, womenFirst] = await Promise.all([
-    repos.properties.findCandidates(filters, CANDIDATE_LIMIT),
+    // The city's own newest listings: other cities' newer ones don't count against the limit.
+    spellingsOf(repos, filters.city).then((spellings) => repos.properties.findCandidates(filters, CANDIDATE_LIMIT, spellings)),
     filters.womenFirst ? womenFirstIds(repos) : null,
   ]);
   const from = filters.userLat != null && filters.userLng != null ? { lat: filters.userLat, lng: filters.userLng } : null;
@@ -84,10 +89,19 @@ export async function searchProperties(repos: Repositories, filters: SearchFilte
   };
 }
 
+/**
+ * The live listings of one city, read by the city's spellings. The city is matched here as well:
+ * an adapter may still return every city's listings (see `findCandidates`).
+ */
+async function liveInCity(repos: Repositories, city: string, now: Date, q = ""): Promise<Property[]> {
+  const candidates = await repos.properties.findCandidates({ ...emptyFilters(city), q }, CANDIDATE_LIMIT, await spellingsOf(repos, city));
+  return candidates.filter((p) => isPubliclyVisible(p, now) && inCity(p, city));
+}
+
 /** Top-rated stays in a city, mixed across PG / room / flat (home carousel). */
 export async function featuredProperties(repos: Repositories, city: string, n = 5): Promise<FeaturedStay[]> {
   const now = new Date();
-  const visible = (await repos.properties.findCandidates(emptyFilters(city), CANDIDATE_LIMIT)).filter((p) => isPubliclyVisible(p, now));
+  const visible = await liveInCity(repos, city, now);
   // A property appears once, however many of its rooms are online.
   const { items, rooms } = collapseRooms(sortProperties(visible, "top_rated"));
   return cardsWithSafety(repos, pickFeatured(items, n), rooms);
@@ -101,9 +115,7 @@ export async function searchSuggestions(repos: Repositories, q: string, city: st
     return tokens.every((t) => words.some((w) => w.startsWith(t)));
   };
 
-  const candidates = await repos.properties.findCandidates({ ...emptyFilters(city), q }, CANDIDATE_LIMIT);
-  const now = new Date();
-  const visible = candidates.filter((p) => isPubliclyVisible(p, now) && p.location.city === city);
+  const visible = await liveInCity(repos, city, new Date(), q);
   const counts = new Map<string, Set<PropertyType>>();
   for (const p of visible) {
     if (!matchesQ(p.location.locality)) continue;
@@ -138,6 +150,11 @@ export async function searchSuggestions(repos: Repositories, q: string, city: st
     }
   }
   return out.slice(0, 9);
+}
+
+/** Whether EasyStay hid this listing (`propertySafety.hidden`): then only its owner may see or use it. */
+export async function isHiddenListing(repos: Repositories, id: string): Promise<boolean> {
+  return (await repos.docs<PropertySafety>(PATHS.safety).get(id))?.hidden === true;
 }
 
 async function loadProperty(repos: Repositories, id: string): Promise<Property> {
@@ -274,7 +291,8 @@ export async function getPropertyDetail(
   if (!isOwner && (p.adminBlocked || (!isPubliclyVisible(p, now) && p.status !== "rented"))) {
     throw new DomainError("not_found", "This property is no longer available. It may have been rented or expired.");
   }
-  if (!isOwner && p.status === "rented" && rawSafety?.hidden) {
+  // Nor is a listing EasyStay hid, whatever its status (hiding pauses it, but the app can change that).
+  if (!isOwner && rawSafety?.hidden) {
     throw new DomainError("not_found", "This property is no longer available.");
   }
   const { owner, listings } = isOwner ? await readOwnerPart(repos, p.ownerId) : await cachedOwnerPart(repos, p.ownerId);
@@ -288,21 +306,51 @@ export async function getPropertyDetail(
   return { ...detail, floors: await cachedFloors(repos, p) };
 }
 
-/** One view per person (or device) per day; owners viewing their own listing don't count. */
+/**
+ * How many views of one listing a day are counted from one network address when the viewers
+ * aren't signed in. The device id comes from the browser, so a script can send a new one each
+ * time; the address is the one thing it can't make up. Well above what a shared mobile network
+ * or an office sends to a single listing in a day.
+ */
+export const ANON_VIEWS_PER_ADDRESS = 20;
+
+/**
+ * One view per person (or device) per day; owners viewing their own listing don't count.
+ * `address` is the caller's network address, when the server knows it: it caps views counted for
+ * people who aren't signed in (see ANON_VIEWS_PER_ADDRESS), and only a hash of it is kept.
+ */
 export async function recordView(
   repos: Repositories,
   id: string,
   auth: AuthUser | null,
   deviceId: unknown,
+  address: string | null = null,
 ): Promise<{ counted: boolean }> {
-  const p = await loadProperty(repos, id);
-  if (!isPubliclyVisible(p) || auth?.uid === p.ownerId) return { counted: false };
   let viewer: string;
   if (auth) viewer = `u:${auth.uid}`;
   else if (typeof deviceId === "string" && /^[A-Za-z0-9-]{8,64}$/.test(deviceId)) viewer = `d:${deviceId}`;
   else return { counted: false };
+  // The number isn't needed to count a view: no read of the private contact.
+  const p = await repos.properties.getPublic(id);
+  if (!p) throw new DomainError("not_found", "This property no longer exists.");
+  if (!isPubliclyVisible(p) || auth?.uid === p.ownerId) return { counted: false };
+  if (await isHiddenListing(repos, p.id)) return { counted: false };
+  if (!auth && address && !(await anonViewAllowed(repos, p.id, address))) return { counted: false };
   const now = new Date();
+  // One view a person a day (their day, IST); the count itself goes under the UTC day, as the app's does.
   return { counted: await repos.views.recordUnique(p.id, viewer, dayKey(now), now) };
+}
+
+/** Counts one anonymous view of `propertyId` from `address` today; false once the day's cap is reached. */
+async function anonViewAllowed(repos: Repositories, propertyId: string, address: string): Promise<boolean> {
+  const from = createHash("sha256").update(address).digest("hex").slice(0, 24);
+  try {
+    return (await limit(repos, `views:${propertyId}:${from}`, ANON_VIEWS_PER_ADDRESS, DAY_MS)).ok;
+  } catch (err) {
+    // A counter problem must not stop real views being counted.
+    console.error("[views] could not check the address cap:", err);
+    return true;
+  }
 }
 
 /* --------------------------------------------------------------- owner */
@@ -356,6 +404,17 @@ function buildFields(input: PropertyInput, owner: User & { owner: NonNullable<Us
   } satisfies Partial<Property>;
 }
 
+/**
+ * The cities a listing may be in: the catalog's active ones, by label. Read through the shared
+ * cache (no database read on a hit); if it can't be read, the list is empty and the city is
+ * simply not checked. `keep`: the city a listing is in now, which it may keep after that city is
+ * taken off the list. The owner's form and the team's forms (services/ops) share this rule.
+ */
+export async function offeredCities(repos: Repositories, keep?: string | null): Promise<string[]> {
+  const catalog = await getCatalog(repos).catch(() => null);
+  const offered = catalog?.cities.map((c) => c.label) ?? [];
+  return offered.length && keep ? [...offered, keep] : offered;
+}
 
 export async function createProperty(
   repos: Repositories,
@@ -366,7 +425,7 @@ export async function createProperty(
   const owner = await requireOwner(repos, auth);
   await assertActive(repos, auth);
   requireVerifiedEmail(auth);
-  const input = assertPropertyInput(body, publish ? "publish" : "draft");
+  const input = assertPropertyInput(body, publish ? "publish" : "draft", { cities: await offeredCities(repos) });
   input.photos = await verifyPhotos(auth.uid, input.photos);
   const now = new Date();
   const p = await repos.properties.create({
@@ -401,7 +460,9 @@ export async function updateProperty(
   body: unknown,
 ): Promise<EditableProperty> {
   const { owner, p } = await loadChangeable(repos, auth, id);
-  const input = assertPropertyInput(body, p.status === "draft" ? "draft" : "publish");
+  // A listing keeps its current city even when that city is no longer offered.
+  const cities = await offeredCities(repos, p.location.city);
+  const input = assertPropertyInput(body, p.status === "draft" ? "draft" : "publish", { cities });
   input.photos = await verifyPhotos(auth.uid, input.photos, p.photos);
   const fields = buildFields(input, owner);
   const now = new Date();
@@ -447,10 +508,16 @@ export async function applyAction(
   return toEditable(next, now);
 }
 
-/** Persists the derived `expired` status so stored data stays truthful (app-managed listings are left to the app). */
+/**
+ * Persists the derived `expired` status so stored data stays truthful (app-managed listings are
+ * left to the app). `items` may be a moment old, and this runs on a read: the adapter checks
+ * again on what is stored, in one transaction, so a repost made meanwhile is never undone. Best
+ * effort: the list is shown the same whether or not the write goes through.
+ */
 async function settleExpired(repos: Repositories, items: Property[], now: Date) {
   const stale = items.filter((p) => !p.unitId && p.status === "active" && effectiveStatus(p, now) === "expired");
-  await Promise.all(stale.map((p) => repos.properties.update(p.id, { status: "expired" })));
+  const done = await Promise.allSettled(stale.map((p) => repos.properties.expireIfDue(p.id, now)));
+  for (const [i, r] of done.entries()) if (r.status === "rejected") console.error("[listings] could not mark expired", stale[i].id, r.reason);
 }
 
 export async function listOwnerListings(repos: Repositories, auth: AuthUser): Promise<OwnerListingsResponse> {
@@ -513,8 +580,10 @@ export async function listNotifications(repos: Repositories, auth: AuthUser): Pr
 export async function getPropertyStats(repos: Repositories, auth: AuthUser, id: string): Promise<PropertyStats> {
   const { p } = await loadOwned(repos, auth, id);
   const now = new Date();
-  const last7Keys = lastDayKeys(7, now);
-  const periodKeys = p.publishedAt ? dayKeysBetween(p.publishedAt, p.expiresAt && p.expiresAt < now ? p.expiresAt : now, 30) : [];
+  // Views are counted per UTC day (by the app and by `recordUnique`), so they are read, and each
+  // day is named, by the same UTC keys: an IST key would look a day ahead until 05:30.
+  const last7Keys = lastDayKeys(7, now, utcDayKey);
+  const periodKeys = p.publishedAt ? dayKeysBetween(p.publishedAt, p.expiresAt && p.expiresAt < now ? p.expiresAt : now, 30, utcDayKey) : [];
   const keys = [...new Set([...last7Keys, ...periodKeys])];
   const counts = new Map((await repos.views.dailyCounts(p.id, keys)).map((d) => [d.date, d.count]));
   return {
@@ -554,8 +623,7 @@ function ownerScore(list: Pick<Property, "ratingSummary">[]) {
  * listing. Only owners with at least one real rating appear, best first.
  */
 export async function topOwners(repos: Repositories, city: string, n = 6): Promise<TopOwner[]> {
-  const now = new Date();
-  const visible = (await repos.properties.findCandidates(emptyFilters(city), CANDIDATE_LIMIT)).filter((p) => isPubliclyVisible(p, now));
+  const visible = await liveInCity(repos, city, new Date());
   const byOwner = new Map<string, Property[]>();
   for (const p of visible) byOwner.set(p.ownerId, [...(byOwner.get(p.ownerId) ?? []), p]);
 

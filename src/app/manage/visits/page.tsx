@@ -7,7 +7,7 @@ import { OwnerOnly } from "@/components/manage/caretaking";
 import { DialogActions, useFormCheck } from "@/components/manage/dialog-form";
 import { useLive, useManage, useManageAction } from "@/components/manage/manage-context";
 import { useView } from "@/components/manage/parts";
-import { Problem, Screen, Table, Toolbar, dateIN, fromDateInput, phoneHref, td, toDateInput } from "@/components/manage/ui";
+import { Problem, Screen, Table, Toolbar, dateIN, fromDateInput, phoneHref, td, toDateInput, TableOrCards } from "@/components/manage/ui";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { formatPhone } from "@/lib/domain/format";
@@ -85,14 +85,21 @@ function Body({ d }: { d: Dashboard }) {
         ) : (
           <div className="@container">
             {/* A table where the buttons fit on one line; a list below that. */}
-            <div className="hidden @[60rem]:block">
-              <Table head={["When", "Seeker", "Listing", "Status", ...(view === "upcoming" ? ["Actions"] : [])]} min="60rem">
-                {shown.map((v) => <TableRow key={v.id} v={v} open={view === "upcoming"} onSuggest={() => setSuggest(v)} />)}
-              </Table>
-            </div>
-            <ul className="divide-y divide-ink/[0.07] text-sm @[60rem]:hidden">
-              {shown.map((v) => <Row key={v.id} v={v} open={view === "upcoming"} onSuggest={() => setSuggest(v)} />)}
-            </ul>
+            <TableOrCards
+              min={60}
+              table={() => (
+                <div>
+                  <Table head={["When", "Seeker", "Listing", "Status", ...(view === "upcoming" ? ["Actions"] : [])]} min="60rem">
+                    {shown.map((v) => <TableRow key={v.id} v={v} open={view === "upcoming"} onSuggest={() => setSuggest(v)} />)}
+                  </Table>
+                </div>
+              )}
+              cards={() => (
+                <ul className="divide-y divide-ink/[0.07] text-sm">
+                  {shown.map((v) => <Row key={v.id} v={v} open={view === "upcoming"} onSuggest={() => setSuggest(v)} />)}
+                </ul>
+              )}
+            />
           </div>
         )}
       </section>

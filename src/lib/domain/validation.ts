@@ -77,19 +77,48 @@ const oneOf = <T extends string>(v: unknown, allowed: readonly T[]): v is T =>
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
+/**
+ * A rupee amount: a number, or a string of plain digits ("8000", "8,000", "8000.50"), rounded to
+ * whole rupees. Nothing given is null. Anything else is NaN and is refused: stripping what isn't
+ * a digit would read "1e5" as 15 and "8k" as 8, and save that.
+ */
 const money = (v: unknown): number | null => {
-  if (v === null || v === undefined || v === "") return null;
-  const n = typeof v === "number" ? v : Number(String(v).replace(/[^\d.]/g, ""));
-  return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
+  if (v === null || v === undefined) return null;
+  if (typeof v === "number") return Number.isFinite(v) && v >= 0 ? Math.round(v) : NaN;
+  if (typeof v !== "string") return NaN;
+  const s = v.trim().replace(/,/g, "");
+  if (s === "") return null;
+  return /^\d+(\.\d+)?$/.test(s) ? Math.round(Number(s)) : NaN;
 };
+
+export interface ValidationOptions {
+  /**
+   * The cities a listing may be in (catalog labels), when the caller knows them. A city among
+   * them is stored as the catalog spells it; any other is an error. Left out or empty: not checked.
+   */
+  cities?: readonly string[];
+}
 
 /** Coerces untrusted JSON into a PropertyInput and reports field errors. */
 export function checkPropertyInput(
   raw: unknown,
   mode: ValidationMode,
+  opts: ValidationOptions = {},
 ): { value: PropertyInput; errors: FieldErrors } {
   const r = (raw ?? {}) as Record<string, unknown>;
   const errors: FieldErrors = {};
+
+  const rent = money(r.rent);
+  const deposit = money(r.deposit);
+  if (Number.isNaN(rent)) errors.rent = "Enter the rent in digits only.";
+  if (Number.isNaN(deposit)) errors.deposit = "Enter the deposit in digits only.";
+
+  let city = str(r.city, 60);
+  if (city && opts.cities?.length) {
+    const offered = opts.cities.find((c) => c.trim().toLowerCase() === city.toLowerCase());
+    if (offered) city = offered;
+    else errors.city = "Choose a city from the list.";
+  }
 
   const type: PropertyType = oneOf(r.type, PROPERTY_TYPES) ? r.type : "pg";
   if (!oneOf(r.type, PROPERTY_TYPES)) errors.type = "Choose a property type.";
@@ -120,9 +149,9 @@ export function checkPropertyInput(
     type,
     sharing,
     title: str(r.title, 80),
-    rent: money(r.rent),
-    deposit: money(r.deposit),
-    city: str(r.city, 60),
+    rent: Number.isNaN(rent) ? null : rent,
+    deposit: Number.isNaN(deposit) ? null : deposit,
+    city,
     locality: str(r.locality, 60),
     address: str(r.address, 200),
     geo,
@@ -139,7 +168,9 @@ export function checkPropertyInput(
 
   if (value.title.length < 3) errors.title = "Give the property a name.";
   if (mode === "publish") {
-    if (!value.rent || value.rent < 500) errors.rent = "Enter the monthly rent.";
+    if (errors.rent) {
+      // already refused above: keep that message
+    } else if (!value.rent || value.rent < 500) errors.rent = "Enter the monthly rent.";
     else if (value.rent > 1_000_000) errors.rent = "That rent looks too high.";
     if (!value.city) errors.city = "Enter the city.";
     if (!value.locality) errors.locality = "Enter the locality.";
@@ -153,8 +184,8 @@ export function checkPropertyInput(
   return { value, errors };
 }
 
-export function assertPropertyInput(raw: unknown, mode: ValidationMode): PropertyInput {
-  const { value, errors } = checkPropertyInput(raw, mode);
+export function assertPropertyInput(raw: unknown, mode: ValidationMode, opts: ValidationOptions = {}): PropertyInput {
+  const { value, errors } = checkPropertyInput(raw, mode, opts);
   const keys = Object.keys(errors) as (keyof PropertyInput)[];
   if (keys.length) {
     throw new DomainError("invalid_input", errors[keys[0]]!, errors as Record<string, string>);

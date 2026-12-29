@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { GENDER_LABEL, PROPERTY_TYPE_SHORT, SHARING_LABEL } from "@/lib/domain/catalog";
+import { GENDER_LABEL, MIN_RATINGS_TO_SHOW, PROPERTY_TYPE_SHORT, SHARING_LABEL } from "@/lib/domain/catalog";
 import { getRepositories } from "@/lib/server/repositories";
 import { getPropertyDetail } from "@/lib/server/services/properties";
 import { resolveListing } from "@/lib/server/services/slugs";
@@ -44,7 +44,7 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ id:
 
   const cover = p.photos[0] ? (p.photos[0].startsWith("http") ? p.photos[0] : absoluteUrl(p.photos[0])) : null;
   const facts = [PROPERTY_TYPE_SHORT[p.type], SHARING_LABEL[p.sharing], GENDER_LABEL[p.availableFor], p.food ? "Food included" : null].filter(Boolean) as string[];
-  const rating = p.rating.count > 0 && p.rating.average != null ? `★ ${p.rating.average.toFixed(1)} · ${p.rating.count} ${p.rating.count === 1 ? "rating" : "ratings"}` : null;
+  const rating = p.rating.count >= MIN_RATINGS_TO_SHOW && p.rating.average != null ? `★ ${p.rating.average.toFixed(1)} · ${p.rating.count} ${p.rating.count === 1 ? "rating" : "ratings"}` : null;
 
   return new ImageResponse(
     (

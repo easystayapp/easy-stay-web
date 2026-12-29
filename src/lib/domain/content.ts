@@ -124,7 +124,27 @@ export interface Catalog {
 
 /* --------------------------------------------------------------- helpers */
 
-export const cityByLabel = (cities: City[], label: string) => cities.find((c) => c.label === label) ?? null;
+/** The city with this label, whatever its letter case or outer spaces (as listings are matched to a city). */
+export const cityByLabel = (cities: City[], label: string) => {
+  const want = label.trim().toLowerCase();
+  return cities.find((c) => c.label.trim().toLowerCase() === want) ?? null;
+};
+
+/**
+ * How a catalog city may be written on a stored listing: its stored `name` and its `label`, each
+ * as written, in lower case and in upper case (a listing saved before the city was checked against
+ * the catalog can differ in letter case). Found by label or name, case and outer spaces ignored.
+ * Empty for no city and for one the catalog doesn't have: the caller then reads every city and
+ * matches in memory, as a made-up city name must not get a database query of its own.
+ */
+export function citySpellings(city: string, cities: Pick<City, "name" | "label">[]): string[] {
+  const want = city.trim().toLowerCase();
+  if (!want) return [];
+  const known = cities.find((c) => c.label.trim().toLowerCase() === want) ?? cities.find((c) => c.name.trim().toLowerCase() === want);
+  if (!known) return [];
+  const names = [known.name.trim(), known.label.trim()].filter(Boolean);
+  return [...new Set(names.flatMap((n) => [n, n.toLowerCase(), n.toUpperCase()]))];
+}
 
 export const popularLocalities = (cities: City[], label: string) => cityByLabel(cities, label)?.popular ?? [];
 

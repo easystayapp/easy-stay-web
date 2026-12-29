@@ -14,8 +14,8 @@ import { type HouseWifi, MEALS, MENU_DAYS, houseIsEmpty, menuDayOf, wifisFor } f
 import { MAX_NOTICE_DAYS_AHEAD, monthLabel, moveOutDay, rentDueDay } from "@/lib/manage/models";
 import { foodDayKey, foodDayStart, recentFoodDays } from "@/lib/stay/food";
 import type { StayRepo } from "@/lib/stay/repo";
-import { type MyStay, nextToPay, stayEnded, totalDue, unpaidCount } from "@/lib/stay/stay";
-import { Fact, Panel, SectionTitle, dateLabel, ordinal } from "./parts";
+import { type MyStay, nextToPay, stayEnded, stayPending, totalDue, unpaidCount } from "@/lib/stay/stay";
+import { Fact, InfoNote, Panel, SectionTitle, dateLabel, ordinal } from "./parts";
 import { StayComplaints } from "./stay-complaints";
 import { DatePicker } from "@/components/ui/date-picker";
 
@@ -418,6 +418,8 @@ function MoveOut({ stay, repo, now }: { stay: MyStay; repo: StayRepo; now: numbe
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [withdrawing, setWithdrawing] = useState(false);
+  // Kept on this device until the connection is back: said once, with the form put away.
+  const [pending, setPending] = useState<string | null>(null);
   const t = stay.tenancy;
   const notice = t.notice;
 
@@ -435,12 +437,16 @@ function MoveOut({ stay, repo, now }: { stay: MyStay; repo: StayRepo; now: numbe
     }
     setBusy(true);
     setError(null);
+    setPending(null);
     try {
       await repo.giveNotice(t.id, date);
       toast("Notice sent. Your owner will confirm the date.");
       setAsking(false);
     } catch (err) {
-      setError(errorText(err));
+      if (stayPending(err)) {
+        setPending(err.message);
+        setAsking(false);
+      } else setError(errorText(err));
     } finally {
       setBusy(false);
     }
@@ -449,12 +455,16 @@ function MoveOut({ stay, repo, now }: { stay: MyStay; repo: StayRepo; now: numbe
   const withdraw = async () => {
     setBusy(true);
     setError(null);
+    setPending(null);
     try {
       await repo.withdrawNotice(t.id);
       setWithdrawing(false);
       toast("Notice withdrawn.");
     } catch (err) {
-      setError(errorText(err));
+      if (stayPending(err)) {
+        setPending(err.message);
+        setWithdrawing(false);
+      } else setError(errorText(err));
     } finally {
       setBusy(false);
     }
@@ -463,6 +473,7 @@ function MoveOut({ stay, repo, now }: { stay: MyStay; repo: StayRepo; now: numbe
   return (
     <section className="flex flex-col gap-3">
       <SectionTitle>Moving out</SectionTitle>
+      {pending && <InfoNote>{pending}</InfoNote>}
       {notice ? (
         <Panel tone="soft" className="flex flex-col gap-2.5">
           <span className="text-[15px] font-extrabold">Moving out on {dateLabel(notice.date)}</span>
@@ -516,9 +527,14 @@ function MoveOut({ stay, repo, now }: { stay: MyStay; repo: StayRepo; now: numbe
               <span className="text-xs font-medium text-muted-foreground">From tomorrow up to {MAX_NOTICE_DAYS_AHEAD} days ahead.</span>
             </div>
             {error && <ErrorNote>{error}</ErrorNote>}
-            <Button type="submit" block loading={busy}>
-              Send notice to owner
-            </Button>
+            <div className="flex flex-col gap-2.5 sm:flex-row-reverse">
+              <Button type="submit" className="sm:flex-1" loading={busy}>
+                Send notice to owner
+              </Button>
+              <Button type="button" variant="neutral" className="sm:flex-1" disabled={busy} onClick={() => setAsking(false)}>
+                Cancel
+              </Button>
+            </div>
           </form>
         </AppDialog>
       )}

@@ -5,7 +5,7 @@ import { useId, type ReactNode } from "react";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cx } from "@/lib/client/cx";
-import { STATUS_LABEL } from "@/lib/domain/catalog";
+import { MIN_RATINGS_TO_SHOW, STATUS_LABEL } from "@/lib/domain/catalog";
 import { initial } from "@/lib/domain/format";
 import type { ListingStatus } from "@/lib/domain/types";
 
@@ -109,7 +109,7 @@ export function RatingPill({
   withCount?: boolean;
   className?: string;
 }) {
-  const isNew = count < 3 || average == null;
+  const isNew = count < MIN_RATINGS_TO_SHOW || average == null;
   return (
     <span className={cx("inline-flex items-center gap-1 whitespace-nowrap text-[13px] font-extrabold", className)}>
       {isNew ? (

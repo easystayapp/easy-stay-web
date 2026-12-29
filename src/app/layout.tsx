@@ -40,8 +40,15 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-/** Content changes in the database show up within a minute (ISR). */
-export const revalidate = 60;
+/**
+ * A route is regenerated as often as the lowest `revalidate` among its layouts and page, so a
+ * minute here made every page a one-minute page, whatever it asked for (city pages and guides
+ * ask for ten). The catalog this layout loads doesn't need it: it is read through the shared
+ * cache under the `catalog` tag, and an edit expires that tag, and with it every page rendered
+ * from it, at once (src/lib/server/cache.ts). This hour is only the cap for when that cache is
+ * off (CACHE=off) or an expiry is lost; it is the catalog cache's own fallback lifetime.
+ */
+export const revalidate = 3600;
 
 async function loadCatalog(): Promise<Catalog> {
   try {
