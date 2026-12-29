@@ -1,10 +1,10 @@
 import {
-  BedDouble, BadgeIndianRupee, CalendarClock, Building, Building2, CreditCard, DoorOpen, Flag, House, HousePlus, MapPinned, NotebookPen, ShieldUser, IndianRupee, LayoutDashboard, ListChecks, Scale, ScrollText, ShieldCheck, Star, UserPlus, UserRoundCheck, UsersRound, type LucideIcon,
+  BedDouble, BadgeIndianRupee, CalendarClock, Building, Building2, CreditCard, DoorOpen, Flag, House, HousePlus, MapPinned, NotebookPen, QrCode, ShieldUser, IndianRupee, LayoutDashboard, ListChecks, Scale, ScrollText, ShieldCheck, Star, UserPlus, UserRoundCheck, UsersRound, type LucideIcon,
 } from "lucide-react";
 import type { AdminAttention } from "@/types/api";
 
 /** `keywords`: other words the team might type in search to find the page (what it holds, not its name). */
-export type NavItem = { href: string; label: string; icon: LucideIcon; keywords?: string[] };
+export type NavItem = { href: string; label: string; icon: LucideIcon; keywords?: string[]; };
 
 /** Sidebar sections, by what the team works on. The first has no heading: it's the home page. */
 export const SECTIONS: { title?: string; items: NavItem[] }[] = [
@@ -21,6 +21,7 @@ export const SECTIONS: { title?: string; items: NavItem[] }[] = [
     title: "Properties",
     items: [
       { href: "/field", label: "Add properties", icon: HousePlus, keywords: ["field team", "register", "add owner", "to-let board", "qr", "handover", "claim link"] },
+      { href: "/qr", label: "QR codes", icon: QrCode, keywords: ["generate qr", "sticker", "scan", "assign", "to-let board"] },
       { href: "/listings", label: "Listings", icon: Building2, keywords: ["feature", "pause", "block listing", "verified"] },
       { href: "/buildings", label: "PGs & buildings", icon: Building, keywords: ["property", "rooms", "beds", "floors", "hostel"] },
     ],
@@ -77,6 +78,9 @@ export const isActive = (path: string, href: string) => {
   if (!matches(path, href)) return false;
   return !NAV_ITEMS.some((i) => i.href.length > href.length && matches(path, i.href));
 };
+
+/** Where signing in goes back to: a page of this console, never another site. */
+export const safeNext = (next: string | null) => (next && /^\/(?![/\\])/.test(next) && !next.startsWith("/login") ? next : "/");
 
 export type Badge = { text: string; urgent: boolean };
 

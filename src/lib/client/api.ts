@@ -6,6 +6,7 @@
  */
 import type {
   ClaimPreview,
+  QrLink,
   CaseRequest,
   DocUploadTicket,
   EnquiryAction,
@@ -202,6 +203,8 @@ export const api = {
 
   /* owner */
   myListings: () => request<OwnerListingsResponse>("GET", "/api/me/listings"),
+  /** The QR link for a listing's poster (made the first time). */
+  propertyQr: (id: string) => request<QrLink>("POST", `/api/properties/${enc(id)}/qr`),
   notifications: () => request<{ items: ReminderItem[] }>("GET", "/api/me/notifications"),
   /** In-app notifications (enquiries, visits, messages, reviews). */
   inbox: () => request<{ items: InboxNotification[]; unread: number; next: number | null }>("GET", "/api/notifications"),

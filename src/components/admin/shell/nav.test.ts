@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { AdminAttention } from "@/types/api";
-import { SECTIONS, isActive, lookupActions, queueBadges } from "./nav";
+import { SECTIONS, isActive, lookupActions, queueBadges, safeNext } from "./nav";
 
 const attention = (o: Partial<AdminAttention> = {}): AdminAttention => ({
   ownerRequests: 0, planRequests: 0, openReports: 0, pendingVerifications: 0, openCases: 0, overdueCases: 0, takedownsOpen: 0, ...o,
@@ -48,7 +48,7 @@ test("palette lookups: email and phone find a user, a bare id opens a user or a 
 test("each area of EasyStay has its own section, and no page is listed twice", () => {
   const hrefs = (title: string) => SECTIONS.find((s) => s.title === title)?.items.map((i) => i.href);
   expect(hrefs("Owners")).toEqual(["/owners", "/owner-requests", "/verifications"]);
-  expect(hrefs("Properties")).toEqual(["/field", "/listings", "/buildings"]);
+  expect(hrefs("Properties")).toEqual(["/field", "/qr", "/listings", "/buildings"]);
   expect(hrefs("Tenants & visits")).toEqual(["/tenants", "/tenants/moved-out", "/visits"]);
   expect(hrefs("Plans & money")).toEqual(["/plan-requests", "/revenue", "/plans", "/plan-features"]);
   const all = SECTIONS.flatMap((s) => s.items.map((i) => i.href));
@@ -60,4 +60,9 @@ test("a nested page lights up only its own item, not its parent", () => {
   expect(isActive("/tenants/moved-out", "/tenants/moved-out")).toBe(true);
   expect(isActive("/tenants/moved-out", "/tenants")).toBe(false);
   expect(isActive("/tenants", "/tenants")).toBe(true);
+});
+
+test("signing in returns to a page of the console and nowhere else", () => {
+  expect(safeNext("/qr/abcdefghjk")).toBe("/qr/abcdefghjk");
+  for (const bad of [null, "", "//evil.example", "/\\evil.example", "https://evil.example", "/login?next=/x"]) expect(safeNext(bad)).toBe("/");
 });

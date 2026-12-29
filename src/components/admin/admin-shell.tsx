@@ -12,7 +12,7 @@ import { adminFetch } from "@/lib/client/admin-api";
 import { firebaseAuth, firebaseConfigured } from "@/lib/client/firebase";
 import { type BarTitle, BarTitleCtx } from "./shell/bar-title";
 import { CommandPalette, ShortcutHint, useCommandShortcut } from "./shell/command-palette";
-import { SECTIONS, isActive } from "./shell/nav";
+import { SECTIONS, isActive, safeNext } from "./shell/nav";
 import { CountBadge, QueueCountsProvider, useQueueBadges } from "./shell/queue-counts";
 
 type Admin = { uid: string; email: string | null; name: string | null; superAdmin?: boolean };
@@ -56,8 +56,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (state === "anon" && !onLogin) router.replace("/login");
-    if (state === "ok" && onLogin) router.replace("/");
+    // A scanned QR code opens a page of the console: signing in comes back to it.
+    if (state === "anon" && !onLogin) {
+      const here = window.location.pathname + window.location.search;
+      router.replace(here === "/" ? "/login" : `/login?next=${encodeURIComponent(here)}`);
+    }
+    if (state === "ok" && onLogin) router.replace(safeNext(new URLSearchParams(window.location.search).get("next")));
   }, [state, onLogin, router]);
 
   return (

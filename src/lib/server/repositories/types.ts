@@ -224,6 +224,8 @@ export const PATHS = {
   listingSlugs: "listingSlugs",
   /** One-time links that hand a team-added owner's listings to the account that opens them (services/ops/field-claims.ts). */
   fieldClaims: "fieldClaims",
+  /** `{code}` → the property easystay.in/qr/{code} opens (services/ops/qr-codes.ts). */
+  qrCodes: "qrCodes",
 } as const;
 
 export interface Repositories {

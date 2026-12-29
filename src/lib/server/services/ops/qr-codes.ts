@@ -1,0 +1,303 @@
+/**
+ * QR codes for To-Let boards: `qrCodes/{code}` (server-only) says which property easystay.in/qr/{code}
+ * opens. The property's website link is separate, and a printed code outlives any change to it.
+ *
+ * Two ways a code comes to be:
+ *  - "batch": a super admin makes blank codes and prints them, and any admin assigns each to a property
+ *    once its board is up. Only a super admin takes one off again. Scanned before that, it says it isn't set up yet.
+ *  - "property": made for one property the first time its poster is opened, by its owner or the
+ *    team. It is on that owner's printed posters, so it is never taken off the property.
+ *
+ * A code opens a building (PG or flats) or a single listing. For a building it opens whichever
+ * room is online at the time of the scan: that page shows the whole property.
+ */
+import { randomInt, randomUUID } from "node:crypto";
+import { DomainError } from "@/lib/domain/errors";
+import { effectiveStatus } from "@/lib/domain/listing";
+import type { PropertySafety } from "@/lib/domain/ops";
+import { QR_ALPHABET, QR_BATCH_MAX, QR_CODE_LENGTH, parseQrCode, qrPath } from "@/lib/domain/qr";
+import { listingPath } from "@/lib/domain/slug";
+import type { Property } from "@/lib/domain/types";
+import { buildingFromFirestore, unitFromFirestore } from "@/lib/manage/mappers";
+import { absoluteUrl } from "@/lib/seo";
+import type { QrBatch, QrDetail, QrLink, QrList, QrProperty, QrPropertyList, QrRow, QrTarget } from "@/types/api";
+import type { AuthUser } from "../../auth";
+import { PATHS, type Repositories } from "../../repositories/types";
+import { ensureSlug, resolveListing } from "../slugs";
+import { requireSuperAdmin } from "./admin-team";
+import { type FieldOwner, isFieldOwnerId } from "./field";
+import { assertActive, audit, requireAdmin } from "./guard";
+import { type Raw, propertiesRaw, str, text, usersRaw } from "./team-shared";
+
+/** `qrCodes/{code}`. Times are epoch ms. */
+interface QrDoc {
+  id: string;
+  source: "batch" | "property";
+  /** The codes made together, to print them together. */
+  batch: string | null;
+  label: string;
+  createdBy: string;
+  createdAt: number;
+  target: QrTarget | null;
+  /** "building:{id}" or "listing:{id}": the target as one value, to find a property's codes by. */
+  targetKey: string | null;
+  assignedBy: string | null;
+  assignedAt: number | null;
+}
+
+const LIST_MAX = 500;
+const PROPERTIES_MAX = 1000;
+/** More rooms than a building may have (field-buildings MAX_ROOMS). */
+const ROOMS_MAX = 350;
+
+const store = (repos: Repositories) => repos.docs<QrDoc>(PATHS.qrCodes);
+const buildings = (repos: Repositories) => repos.docs<Raw>("buildings");
+const units = (repos: Repositories) => repos.docs<Raw>("units");
+const keyOf = (t: QrTarget) => `${t.kind}:${t.id}`;
+const urlOf = (code: string) => absoluteUrl(qrPath(code));
+const ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+
+const newCode = () => Array.from({ length: QR_CODE_LENGTH }, () => QR_ALPHABET[randomInt(QR_ALPHABET.length)]).join("");
+
+/** Stores a new code. `create` refuses one that exists, so a printed code can never be made twice. */
+async function mint(repos: Repositories, data: Omit<QrDoc, "id">): Promise<QrDoc> {
+  for (let n = 0; n < 5; n++) {
+    const id = newCode();
+    if (await store(repos).create(id, data)) return { id, ...data };
+  }
+  throw new Error("[qr] no free code found");
+}
+
+async function load(repos: Repositories, raw: string): Promise<QrDoc> {
+  const code = parseQrCode(raw);
+  const d = code ? await store(repos).get(code) : null;
+  if (!d) throw new DomainError("not_found", "This isn’t an EasyStay QR code. Check the code printed under it.");
+  return d;
+}
+
+/* ------------------------------------------------------------ properties */
+
+const place = (locality: string, city: string) => [locality, city].filter(Boolean).join(", ");
+
+/** The properties behind these targets, by key. One deleted since is left out. */
+async function describe(repos: Repositories, targets: QrTarget[]): Promise<Map<string, QrProperty>> {
+  const ids = (kind: QrTarget["kind"]) => [...new Set(targets.filter((t) => t.kind === kind).map((t) => t.id))];
+  const [b, l] = await Promise.all([buildings(repos).getMany(ids("building")), repos.properties.getMany(ids("listing"))]);
+  const rows = [
+    ...b.flatMap((d) => buildingFromFirestore(d.id, d) ?? []).map((x) => ({ kind: "building" as const, id: x.id, name: x.name, place: place(x.location.locality, x.location.city), ownerId: x.ownerId })),
+    ...l.map((p) => ({ kind: "listing" as const, id: p.id, name: p.title, place: place(p.location.locality, p.location.city), ownerId: p.ownerId })),
+  ];
+  return new Map((await withOwners(repos, rows)).map((p) => [keyOf(p), p]));
+}
+
+async function withOwners(repos: Repositories, rows: (Omit<QrProperty, "ownerName" | "team"> & { ownerId: string })[]): Promise<QrProperty[]> {
+  const ids = [...new Set(rows.map((r) => r.ownerId).filter(Boolean))];
+  const [team, users] = await Promise.all([
+    repos.docs<FieldOwner>(PATHS.fieldOwners).getMany(ids.filter(isFieldOwnerId)),
+    usersRaw(repos).getMany(ids.filter((id) => !isFieldOwnerId(id))),
+  ]);
+  const names = new Map<string, string | null>([...team.map((o) => [o.id, o.name] as const), ...users.map((u) => [u.id, str(u.name)] as const)]);
+  return rows.map(({ ownerId, ...r }) => ({ ...r, ownerName: names.get(ownerId) ?? null, team: isFieldOwnerId(ownerId) }));
+}
+
+/** What a listing's code opens: the building when the listing is one of its rooms, else the listing itself. */
+async function targetOf(repos: Repositories, p: Property): Promise<QrTarget> {
+  const d = p.unitId ? await units(repos).get(p.unitId) : null;
+  const buildingId = d ? unitFromFirestore(d.id, d)?.buildingId : null;
+  return buildingId ? { kind: "building", id: buildingId } : { kind: "listing", id: p.id };
+}
+
+/** The target in a request, checked to exist and to be something seekers can open once it is online. */
+async function readTarget(repos: Repositories, body: Record<string, unknown>): Promise<QrTarget> {
+  const id = text(body.id, 128);
+  if (ID_RE.test(id)) {
+    if (body.kind === "building") {
+      const d = await buildings(repos).get(id);
+      if (d && buildingFromFirestore(id, d)) return { kind: "building", id };
+    } else if (body.kind === "listing") {
+      const p = await repos.properties.get(id);
+      if (p && p.status !== "draft") return targetOf(repos, p);
+    }
+  }
+  throw new DomainError("not_found", "That property no longer exists. Choose another one.");
+}
+
+/**
+ * The properties a code can be assigned to. `find`: a property's website link or id, for one
+ * that is past the end of the list.
+ */
+export async function qrProperties(repos: Repositories, auth: AuthUser, find: string | null): Promise<QrPropertyList> {
+  await requireAdmin(repos, auth);
+  const wanted = text(find, 300);
+  if (wanted) {
+    const param = decodeSafe(/\/properties\/([^/?#]+)/.exec(wanted)?.[1] ?? wanted);
+    if (!ID_RE.test(param)) return { items: [], capped: false };
+    const found = await resolveListing(repos, param);
+    const p = found ? await repos.properties.get(found.id) : null;
+    const target: QrTarget | null = p ? (p.status === "draft" ? null : await targetOf(repos, p)) : { kind: "building", id: param };
+    return { items: target ? [...(await describe(repos, [target])).values()] : [], capped: false };
+  }
+  const [b, l] = await Promise.all([
+    buildings(repos).query({ limit: PROPERTIES_MAX }),
+    propertiesRaw(repos).query({ orderBy: ["publishedAt", "desc"], limit: PROPERTIES_MAX }),
+  ]);
+  const rows = [
+    ...b.flatMap((d) => buildingFromFirestore(d.id, d) ?? []).map((x) => ({ kind: "building" as const, id: x.id, name: x.name, place: place(x.location.locality, x.location.city), ownerId: x.ownerId })),
+    // A room of a building is reached through the building.
+    ...l.filter((p) => !p.unitId).map((p) => ({ kind: "listing" as const, id: p.id, name: str(p.name) ?? "Listing", place: place(str(p.locality) ?? "", str(p.city) ?? ""), ownerId: str(p.ownerId) ?? "" })),
+  ];
+  const items = (await withOwners(repos, rows)).sort((x, y) => x.name.localeCompare(y.name));
+  return { items, capped: b.length === PROPERTIES_MAX || l.length === PROPERTIES_MAX };
+}
+
+function decodeSafe(s: string) {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return "";
+  }
+}
+
+/* ---------------------------------------------------------- the console */
+
+const row = (d: QrDoc, properties: Map<string, QrProperty>): QrRow => ({
+  code: d.id,
+  url: urlOf(d.id),
+  source: d.source,
+  batch: d.batch,
+  label: d.label,
+  createdAt: d.createdAt,
+  assignedAt: d.assignedAt,
+  target: d.target,
+  property: d.target ? (properties.get(keyOf(d.target)) ?? null) : null,
+});
+
+/** Makes blank codes to print. Body: { count, label? }. */
+export async function createQrBatch(repos: Repositories, auth: AuthUser, body: Record<string, unknown>): Promise<QrBatch> {
+  await requireSuperAdmin(repos, auth);
+  const count = typeof body.count === "number" ? body.count : NaN;
+  if (!Number.isInteger(count) || count < 1 || count > QR_BATCH_MAX) {
+    throw new DomainError("invalid_input", `Make 1 to ${QR_BATCH_MAX} codes at a time.`, { count: "invalid" });
+  }
+  const batch = randomUUID().replace(/-/g, "").slice(0, 20);
+  const label = text(body.label, 60);
+  const data: Omit<QrDoc, "id"> = { source: "batch", batch, label, createdBy: auth.uid, createdAt: Date.now(), target: null, targetKey: null, assignedBy: null, assignedAt: null };
+  const made = await Promise.all(Array.from({ length: count }, () => mint(repos, data)));
+  await audit(repos, { actorId: auth.uid, action: "qr.create", targetType: "qrBatch", targetId: batch, before: null, after: { count, label } });
+  return { batch, codes: made.map((d) => d.id) };
+}
+
+/** Every code, newest first, or the codes of one batch. */
+export async function listQrCodes(repos: Repositories, auth: AuthUser, batch: string | null): Promise<QrList> {
+  await requireSuperAdmin(repos, auth);
+  const docs = batch
+    ? await store(repos).query({ where: [["batch", "==", batch]], limit: QR_BATCH_MAX })
+    : await store(repos).query({ orderBy: ["createdAt", "desc"], limit: LIST_MAX });
+  const properties = await describe(repos, docs.flatMap((d) => d.target ?? []));
+  return { items: docs.map((d) => row(d, properties)), capped: !batch && docs.length === LIST_MAX };
+}
+
+export async function getQrCode(repos: Repositories, auth: AuthUser, code: string): Promise<QrDetail> {
+  await requireAdmin(repos, auth);
+  const d = await load(repos, code);
+  const [properties, path] = await Promise.all([describe(repos, d.target ? [d.target] : []), d.target ? pathOf(repos, d.target) : null]);
+  return { ...row(d, properties), opens: path ? absoluteUrl(path) : null };
+}
+
+/** Points a blank code at a property. Body: { kind: "building" | "listing", id }. */
+export async function assignQrCode(repos: Repositories, auth: AuthUser, raw: string, body: Record<string, unknown>): Promise<QrDetail> {
+  await requireAdmin(repos, auth);
+  const { id: code } = await load(repos, raw);
+  const target = await readTarget(repos, body);
+  const targetKey = keyOf(target);
+  // In one transaction: of two people assigning the same board, the second is told, not overwritten.
+  const outcome = await store(repos).update<"done" | "same" | "taken" | "gone">(code, (cur) => {
+    if (!cur) return { result: "gone" };
+    if (cur.targetKey) return { result: cur.targetKey === targetKey ? "same" : "taken" };
+    const { id: _id, ...rest } = cur;
+    void _id;
+    return { next: { ...rest, target, targetKey, assignedBy: auth.uid, assignedAt: Date.now() }, result: "done" };
+  });
+  if (outcome === "gone") throw new DomainError("not_found", "This QR code no longer exists.");
+  if (outcome === "taken") throw new DomainError("conflict", "This QR code is already assigned to another property. Unassign it first.");
+  if (outcome === "done") await audit(repos, { actorId: auth.uid, action: "qr.assign", targetType: "qrCode", targetId: code, before: null, after: target });
+  return getQrCode(repos, auth, code);
+}
+
+/** Makes a printed code blank again, for a board that moved to another property. */
+export async function unassignQrCode(repos: Repositories, auth: AuthUser, raw: string): Promise<QrDetail> {
+  await requireSuperAdmin(repos, auth);
+  const d = await load(repos, raw);
+  if (d.source === "property") throw new DomainError("conflict", "This code was made for its property and is on the owner’s posters. It can’t be moved.");
+  if (d.target) {
+    await store(repos).merge(d.id, { target: null, targetKey: null, assignedBy: null, assignedAt: null });
+    await audit(repos, { actorId: auth.uid, action: "qr.unassign", targetType: "qrCode", targetId: d.id, before: d.target, after: null });
+  }
+  return getQrCode(repos, auth, d.id);
+}
+
+/* ----------------------------------------------------- a property's own code */
+
+/** The code made for this property, made now if it has none. */
+async function propertyCode(repos: Repositories, auth: AuthUser, p: Property): Promise<QrLink> {
+  const target = await targetOf(repos, p);
+  const targetKey = keyOf(target);
+  // Only its own: a batch code assigned to it can be moved to another property later.
+  const mine = (await store(repos).query({ where: [["targetKey", "==", targetKey]], limit: 200 })).filter((d) => d.source === "property");
+  const first = mine.sort((a, b) => a.createdAt - b.createdAt)[0];
+  if (first) return { code: first.id, url: urlOf(first.id) };
+  const now = Date.now();
+  const made = await mint(repos, { source: "property", batch: null, label: "", createdBy: auth.uid, createdAt: now, target, targetKey, assignedBy: auth.uid, assignedAt: now });
+  await audit(repos, { actorId: auth.uid, action: "qr.property", targetType: "qrCode", targetId: made.id, before: null, after: target });
+  return { code: made.id, url: urlOf(made.id) };
+}
+
+/** For an owner's poster: the QR link of their own listing (or of the property its room is in). */
+export async function ownerPropertyQr(repos: Repositories, auth: AuthUser, listingId: string): Promise<QrLink> {
+  await assertActive(repos, auth);
+  const p = await repos.properties.get(listingId);
+  if (!p || p.ownerId !== auth.uid) throw new DomainError("not_found", "Listing not found.");
+  if (p.status === "draft") throw new DomainError("conflict", "Publish this listing first: its QR code needs a page to open.");
+  return propertyCode(repos, auth, p);
+}
+
+/** For a To-Let board the team prints. Body: { listingId }. */
+export async function teamPropertyQr(repos: Repositories, auth: AuthUser, body: Record<string, unknown>): Promise<QrLink> {
+  await requireAdmin(repos, auth);
+  const id = text(body.listingId, 128);
+  const p = ID_RE.test(id) ? await repos.properties.get(id) : null;
+  if (!p || p.status === "draft") throw new DomainError("not_found", "Listing not found.");
+  return propertyCode(repos, auth, p);
+}
+
+/* -------------------------------------------------------------- a scan */
+
+/** The page a target opens now; null when it is deleted or, for a building, has no room online. */
+async function pathOf(repos: Repositories, t: QrTarget): Promise<string | null> {
+  let p: Property | null;
+  if (t.kind === "listing") {
+    p = await repos.properties.get(t.id);
+  } else {
+    const rooms = await units(repos).query({ where: [["buildingId", "==", t.id]], limit: ROOMS_MAX });
+    const ids = rooms.flatMap((d) => unitFromFirestore(d.id, d)?.listingId ?? []);
+    const now = new Date();
+    const live = (ids.length ? await repos.properties.getMany(ids) : []).filter((x) => effectiveStatus(x, now) === "active" && !x.adminBlocked);
+    const hidden = new Set((live.length ? await repos.docs<PropertySafety>(PATHS.safety).getMany(live.map((x) => x.id)) : []).filter((s) => s.hidden).map((s) => s.id));
+    // Always the same room while it stays online, so scans don't hop between links.
+    p = live.filter((x) => !hidden.has(x.id)).sort((a, b) => a.id.localeCompare(b.id))[0] ?? null;
+  }
+  if (!p || p.status === "draft") return null;
+  return listingPath({ id: p.id, slug: await ensureSlug(repos, p) });
+}
+
+export type QrScan = { status: "open"; path: string } | { status: "blank"; code: string } | { status: "closed" } | { status: "unknown" };
+
+/** What a scanned code does, for anyone. */
+export async function scanQrCode(repos: Repositories, raw: string): Promise<QrScan> {
+  const code = parseQrCode(raw);
+  const d = code ? await store(repos).get(code) : null;
+  if (!d) return { status: "unknown" };
+  if (!d.target) return { status: "blank", code: d.id };
+  const path = await pathOf(repos, d.target);
+  return path ? { status: "open", path } : { status: "closed" };
+}

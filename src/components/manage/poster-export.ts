@@ -99,24 +99,29 @@ export function embeddedFontCss(family: string): Promise<string> {
 
 const escHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-/** The poster as a page of its own: A4, no margins, nothing of the dashboard. */
-export function printDocument(svg: string, title: string): string {
+/** A4 pages of their own, one per SVG: no margins, nothing of the dashboard. */
+export function printDocument(svgs: string[], title: string): string {
   // The page a hair short of A4, so rounding never spills a blank second page.
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escHtml(title)}</title><style>
     @page { size: A4 portrait; margin: 0; }
     html, body { margin: 0; padding: 0; }
-    body { width: 210mm; height: 296.5mm; overflow: hidden; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    svg { display: block; width: 210mm; height: 296.5mm; }
-  </style></head><body>${svg}</body></html>`;
+    body { width: 210mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .page { height: 296.5mm; overflow: hidden; break-inside: avoid; }
+    .page + .page { break-before: page; }
+    .page > svg { display: block; width: 210mm; height: 296.5mm; }
+  </style></head><body>${svgs.map((svg) => `<div class="page">${svg}</div>`).join("")}</body></html>`;
 }
 
 
 /** Opens the print window on the poster alone. Its title is the file name "Save as PDF" suggests. */
-export function printPoster(svg: string, title: string) {
+export const printPoster = (svg: string, title: string) => printPages([svg], title);
+
+/** As `printPoster`, for several pages. */
+export function printPages(svgs: string[], title: string) {
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
   frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
-  frame.srcdoc = printDocument(svg, title);
+  frame.srcdoc = printDocument(svgs, title);
   frame.onload = async () => {
     await frame.contentDocument?.fonts?.ready;
     frame.contentWindow?.focus();

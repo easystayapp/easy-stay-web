@@ -909,6 +909,65 @@ export interface AdminRevenue {
   capped: boolean;
 }
 
+/* ------------------------------------------------------------------ QR codes */
+
+/** What a QR code opens: a building with its rooms, or a single listing. */
+export interface QrTarget {
+  kind: "building" | "listing";
+  id: string;
+}
+
+export interface QrProperty extends QrTarget {
+  name: string;
+  /** "Madhapur, Hyderabad". */
+  place: string;
+  ownerName: string | null;
+  /** Added by the team and not handed over yet: it is managed under Add properties. */
+  team: boolean;
+}
+
+export interface QrPropertyList {
+  items: QrProperty[];
+  capped: boolean;
+}
+
+export interface QrRow {
+  code: string;
+  /** The link the QR code holds. Not the property's website link. */
+  url: string;
+  /** batch: made blank and assigned later. property: made for its property's poster. */
+  source: "batch" | "property";
+  batch: string | null;
+  label: string;
+  createdAt: number;
+  assignedAt: number | null;
+  /** Null while the code is blank. */
+  target: QrTarget | null;
+  /** Null while the code is blank, or when its property was deleted. */
+  property: QrProperty | null;
+}
+
+export interface QrDetail extends QrRow {
+  /** The page a scan opens now; null when there is none (blank, deleted, or no room online). */
+  opens: string | null;
+}
+
+export interface QrList {
+  items: QrRow[];
+  capped: boolean;
+}
+
+export interface QrBatch {
+  batch: string;
+  codes: string[];
+}
+
+/** A property's own QR link, for its poster. */
+export interface QrLink {
+  code: string;
+  url: string;
+}
+
 /* ------------------------------------------------- admin: properties the team adds */
 
 /** An owner the team added by phone. They have no account until `linkedUid` is set (handover). */

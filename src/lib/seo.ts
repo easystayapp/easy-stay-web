@@ -15,6 +15,9 @@ export function siteUrl(): string {
 
 export const absoluteUrl = (path = "/") => `${siteUrl()}${path.startsWith("/") ? path : `/${path}`}`;
 
+/** The admin console on its own origin (see proxy.ts): admin.easystay.in. */
+export const adminUrl = (path = "/") => `${siteUrl().replace(/^(https?:\/\/)(www\.)?/, "$1admin.")}${path}`;
+
 /** "PG / Hostel" etc. for titles. */
 export const typeNoun = (t: keyof typeof PROPERTY_TYPE_SHORT) => PROPERTY_TYPE_SHORT[t] ?? "Stay";
 

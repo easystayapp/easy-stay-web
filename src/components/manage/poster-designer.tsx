@@ -6,10 +6,12 @@ import { CardHead, Field, field } from "@/components/admin/ui";
 import { HEADLINE_MAX, PHONE_MAX, POSTER_SIZE_MM, type Measure, type PosterListing, type PosterSpec, posterChips, posterHeadlines, posterSvg } from "@/components/manage/poster-art";
 import { canvasMeasure, downloadPdf, downloadPng, embeddedFontCss, loadPosterFont, printPoster, siteFontFamily } from "@/components/manage/poster-export";
 import { Button } from "@/components/ui/button";
-import { errorMessage } from "@/lib/client/api";
+import { adminFetch } from "@/lib/client/admin-api";
+import { api, errorMessage } from "@/lib/client/api";
 import type { ListingStatus } from "@/lib/domain/types";
 import { absoluteUrl } from "@/lib/seo";
 import { listingPath } from "@/lib/domain/slug";
+import type { QrLink } from "@/types/api";
 
 type Font = { family: string; measure: Measure };
 type Busy = "png" | "pdf" | null;
@@ -22,9 +24,9 @@ export type PosterSubject = PosterListing & { id: string; slug?: string | null; 
 
 /**
  * Chooses what the A4 poster says, previews it, and prints or downloads it. `lead` puts one
- * headline first (the team's boards lead with "To let").
+ * headline first (the team's boards lead with "To let"). `team`: opened in the admin console.
  */
-export function PosterDesigner({ l, lead }: { l: PosterSubject; lead?: string }) {
+export function PosterDesigner({ l, lead, team = false }: { l: PosterSubject; lead?: string; team?: boolean }) {
   const headlines = useMemo(() => {
     const all = posterHeadlines(l);
     return lead ? [lead, ...all.filter((h) => h.toLowerCase() !== lead.toLowerCase())] : all;
@@ -50,31 +52,45 @@ export function PosterDesigner({ l, lead }: { l: PosterSubject; lead?: string })
     };
   }, []);
 
-  const spec: PosterSpec = useMemo(
-    () => ({
+  // The property's own QR link, made the first time its poster is opened.
+  const [qr, setQr] = useState<{ url: string } | { error: string } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    const made = team ? adminFetch<QrLink>("/field/qr", { method: "POST", body: { listingId: l.id } }) : api.propertyQr(l.id);
+    made.then((q) => live && setQr({ url: q.url })).catch((e) => live && setQr({ error: errorMessage(e) }));
+    return () => {
+      live = false;
+    };
+  }, [l.id, team, attempt]);
+  const qrUrl = qr && "url" in qr ? qr.url : null;
+
+  const spec: PosterSpec | null = useMemo(
+    () => qrUrl === null ? null : ({
       headline: (choice === CUSTOM ? custom.trim() : choice) || headlines[0],
       title: l.title,
       place: [l.locality, l.city].filter(Boolean).join(", "),
       rent: showRent ? l.rent : null,
       rentFrom: l.type === "pg",
       chips: posterChips(l),
-      url: absoluteUrl(listingPath(l)),
+      url: qrUrl,
+      website: absoluteUrl(listingPath(l)),
       phone,
       tabs,
       inkSaver,
     }),
-    [choice, custom, headlines, l, showRent, phone, tabs, inkSaver],
+    [qrUrl, choice, custom, headlines, l, showRent, phone, tabs, inkSaver],
   );
-  const preview = useMemo(() => (font ? posterSvg(spec, font.measure, font.family) : null), [font, spec]);
+  const preview = useMemo(() => (font && spec ? posterSvg(spec, font.measure, font.family) : null), [font, spec]);
 
   const filename = `easystay-poster-${slug(l.title)}`;
-  const withFont = async (f: Font) => posterSvg(spec, f.measure, f.family, await embeddedFontCss(f.family));
+  const ready = font !== null && spec !== null;
   const run = async (what: "print" | "png" | "pdf") => {
-    if (!font) return;
+    if (!font || !spec) return;
     setError(null);
     if (what !== "print") setBusy(what);
     try {
-      const svg = await withFont(font);
+      const svg = posterSvg(spec, font.measure, font.family, await embeddedFontCss(font.family));
       if (what === "print") printPoster(svg, `EasyStay poster – ${l.title}`);
       else if (what === "png") await downloadPng(svg, POSTER_SIZE_MM, `${filename}.png`);
       else await downloadPdf(svg, POSTER_SIZE_MM, `${filename}.pdf`);
@@ -165,18 +181,25 @@ export function PosterDesigner({ l, lead }: { l: PosterSubject; lead?: string })
           </div>
 
           <div className="space-y-2 border-t border-ink/[0.07] pt-4">
-            <Button block disabled={!font} onClick={() => void run("print")}>
+            <Button block disabled={!ready} onClick={() => void run("print")}>
               <Printer aria-hidden /> Print
             </Button>
             <div className="grid grid-cols-2 gap-2">
-              <Button variant="neutral" size="sm" disabled={!font || busy !== null} loading={busy === "pdf"} onClick={() => void run("pdf")}>
+              <Button variant="neutral" size="sm" disabled={!ready || busy !== null} loading={busy === "pdf"} onClick={() => void run("pdf")}>
                 <FileDown aria-hidden /> Download PDF
               </Button>
-              <Button variant="neutral" size="sm" disabled={!font || busy !== null} loading={busy === "png"} onClick={() => void run("png")}>
+              <Button variant="neutral" size="sm" disabled={!ready || busy !== null} loading={busy === "png"} onClick={() => void run("png")}>
                 <Download aria-hidden /> Download image
               </Button>
             </div>
             <p className="text-xs text-muted-2">A4. Print it in colour or black and white; the image is handy for WhatsApp or a print shop.</p>
+            {qrUrl && <p className="text-xs break-all text-muted-2">Its QR code holds {qrUrl.replace(/^https?:\/\//, "")}, which opens the property’s website page.</p>}
+            {qr && "error" in qr && (
+              <p role="alert" className="text-sm font-semibold text-brand-dark">
+                Couldn’t get the QR code: {qr.error}{" "}
+                <button type="button" className="underline" onClick={() => { setQr(null); setAttempt((n) => n + 1); }}>Try again</button>
+              </p>
+            )}
             {error && <p role="alert" className="text-sm font-semibold text-brand-dark">{error}</p>}
           </div>
         </div>

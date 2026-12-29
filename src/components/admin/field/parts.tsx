@@ -19,7 +19,11 @@ export const FIELD = "/field";
 export const ownerHref = (id: string) => `${FIELD}/owners/${encodeURIComponent(id)}`;
 export const listingHref = (id: string) => `${FIELD}/properties/${encodeURIComponent(id)}`;
 export const boardHref = (id: string) => `${listingHref(id)}/board`;
-export const newListingHref = (ownerId?: string) => `${FIELD}/properties/new${ownerId ? `?owner=${encodeURIComponent(ownerId)}` : ""}`;
+/** `qr`: the blank QR code to assign to the property once it is saved. */
+export const newListingHref = (ownerId?: string, qr?: string | null) => {
+  const q = new URLSearchParams({ ...(ownerId ? { owner: ownerId } : {}), ...(qr ? { qr } : {}) }).toString();
+  return `${FIELD}/properties/new${q ? `?${q}` : ""}`;
+};
 export const buildingHref = (id: string) => `${FIELD}/buildings/${encodeURIComponent(id)}`;
 export const buildingApi = (id: string) => `/field/buildings/${encodeURIComponent(id)}`;
 

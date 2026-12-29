@@ -21,16 +21,16 @@ async function copyText(text: string): Promise<void> {
   }
 }
 
-/** A small "Copy link" button for a listing row. */
-export function CopyLinkButton({ l, size = "sm" }: { l: Linked; size?: "sm" | "xs" }) {
+/** A small "Copy link" button for a listing row, or for another link (`url`). */
+export function CopyLinkButton({ size = "sm", ...of }: ({ l: Linked } | { url: string }) & { size?: "sm" | "xs" }) {
   const [copied, setCopied] = useState(false);
   return (
     <Button
       size={size}
       variant="neutral"
-      title="Copy this listing’s website link, to share it or add it to Google Maps"
+      title={"l" in of ? "Copy this listing’s website link, to share it or add it to Google Maps" : "Copy this link"}
       onClick={async () => {
-        await copyText(listingUrl(l));
+        await copyText("l" in of ? listingUrl(of.l) : of.url);
         setCopied(true);
         setTimeout(() => setCopied(false), 1800);
       }}

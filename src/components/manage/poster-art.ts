@@ -26,8 +26,10 @@ export interface PosterSpec {
   /** "from ₹X" rather than "₹X": a PG's rent differs by room. */
   rentFrom: boolean;
   chips: PosterChip[];
-  /** The public listing page the QR codes open. */
+  /** What the QR codes hold: the property's QR link. */
   url: string;
+  /** The property's website link, printed to be typed. */
+  website: string;
   /** Printed as typed; empty prints none. */
   phone: string;
   /** A strip of tear-off slips along the bottom, each with a small QR code. */
@@ -79,10 +81,10 @@ export const PHONE_MAX = 24;
 
 /* ------------------------------------------------------------------ drawing */
 
-const INK = "#1e1b1f";
-const MUTED = "#4f4a50";
+export const INK = "#1e1b1f";
+export const MUTED = "#4f4a50";
 const BRAND = "#d62843";
-const BRAND_DARK = "#a81e33";
+export const BRAND_DARK = "#a81e33";
 const PAGE_W = 210;
 const PAGE_H = 297;
 /** Kept clear of the edge: most printers cannot print the last few millimetres. */
@@ -111,7 +113,7 @@ const icon = (name: keyof typeof ICON, x: number, y: number, size: number, color
 
 /** The EasyStay mark (the four capsules of the logo), `h` mm tall with its top-left at x, y. */
 const MARK_BOX = { x: 30, y: -2, w: 152, h: 134 };
-function mark(x: number, y: number, h: number, mono?: string) {
+export function mark(x: number, y: number, h: number, mono?: string) {
   const w = (h * MARK_BOX.w) / MARK_BOX.h;
   const f = (grad: string, solid: string) => (mono ? `fill="${mono}"` : `fill="${grad ? `url(#${grad})` : solid}"`);
   return `<svg x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" viewBox="${MARK_BOX.x} ${MARK_BOX.y} ${MARK_BOX.w} ${MARK_BOX.h}">
@@ -121,8 +123,8 @@ function mark(x: number, y: number, h: number, mono?: string) {
     <rect x="50.4812" y="85.9469" width="32" height="32" rx="16" transform="rotate(31 50.4812 85.9469)" ${f("", "#FF2E57")}/>
   </svg>`;
 }
-const markWidth = (h: number) => (h * MARK_BOX.w) / MARK_BOX.h;
-const MARK_DEFS = `<linearGradient id="es-mark-a" x1="117.029" y1="0" x2="117.029" y2="88.3775" gradientUnits="userSpaceOnUse"><stop stop-color="#FF9289"/><stop offset="1" stop-color="#FF2A56"/></linearGradient>
+export const markWidth = (h: number) => (h * MARK_BOX.w) / MARK_BOX.h;
+export const MARK_DEFS = `<linearGradient id="es-mark-a" x1="117.029" y1="0" x2="117.029" y2="88.3775" gradientUnits="userSpaceOnUse"><stop stop-color="#FF9289"/><stop offset="1" stop-color="#FF2A56"/></linearGradient>
   <linearGradient id="es-mark-b" x1="142.168" y1="42.9216" x2="142.168" y2="125.044" gradientUnits="userSpaceOnUse"><stop offset="0.289479" stop-color="#FF6070"/><stop offset="1" stop-color="#FF2453"/></linearGradient>`;
 
 /** Lines of `words` (joined by `sep`) that fit `width`, or null when more than `maxLines` are needed. */
@@ -175,11 +177,11 @@ function fit(m: Measure, text: string, weight: number, max: number, min: number,
   return { size: min, lines };
 }
 
-const text = (x: number, y: number, s: string, size: number, weight: number, fill: string, extra = "") =>
+export const text = (x: number, y: number, s: string, size: number, weight: number, fill: string, extra = "") =>
   `<text x="${n(x)}" y="${n(y)}" font-size="${n(size)}" font-weight="${weight}" fill="${fill}"${extra}>${esc(s)}</text>`;
 
 /** A QR code `size` mm square, as one path of row runs (so no seams between modules). */
-function qr(data: string, x: number, y: number, size: number, level: "M" | "Q", hole: boolean) {
+export function qr(data: string, x: number, y: number, size: number, level: "M" | "Q", hole: boolean) {
   const q = qrcode(0, level);
   q.addData(data);
   q.make();
@@ -318,7 +320,7 @@ export function posterSvg(p: PosterSpec, m: Measure, fontFamily: string, fontCss
     parts.push(text(tx, ty, line, scan.size, 800, INK));
     ty += scan.size * 1.14;
   }
-  const link = p.url.replace(/^https?:\/\//, "");
+  const link = p.website.replace(/^https?:\/\//, "");
   const linkFit = fit(m, link, 600, 3.9, 3, tw, 2, "/");
   ty += 1.5 - scan.size * 0.38;
   for (const line of linkFit.lines) {

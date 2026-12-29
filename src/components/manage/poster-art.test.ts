@@ -25,7 +25,8 @@ const spec = (over: Partial<PosterSpec> = {}): PosterSpec => ({
   rent: 8500,
   rentFrom: true,
   chips: posterChips(pg),
-  url: "https://easystay.in/properties/abc123",
+  url: "https://easystay.in/qr/abcdefghjk",
+  website: "https://easystay.in/properties/abc123",
   phone: "",
   tabs: false,
   inkSaver: false,
@@ -51,7 +52,9 @@ describe("posterSvg", () => {
     expect(svg).toContain('viewBox="0 0 210 297"');
     expect(svg).toContain("₹8,500");
     expect(svg).toContain("Sri Lakshmi Ladies PG");
+    // The website link is what is printed to read; the QR link is only inside the code.
     expect(svg).toContain("easystay.in/properties/");
+    expect(svg).not.toContain("easystay.in/qr/");
   });
 
   it("escapes what the owner typed", () => {
