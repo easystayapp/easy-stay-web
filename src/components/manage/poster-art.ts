@@ -364,7 +364,7 @@ export interface BannerSpec {
   /** "Koramangala, Bengaluru". */
   place: string;
   chips: PosterChip[];
-  /** What the QR code holds, also printed under it: the property's QR link. */
+  /** What the QR code holds: the property's QR link. It isn't printed as text. */
   url: string;
   /** Printed as typed; empty prints none. */
   phone: string;
@@ -436,11 +436,9 @@ export function bannerSvg(p: BannerSpec, m: Measure, fontFamily: string, fontCss
   const mid = (split + BW) / 2;
   const size = 184;
   const center = ' text-anchor="middle"';
-  parts.push(qr(p.url, mid - size / 2, 24, size, "Q"));
-  parts.push(text(mid, 236, "Scan to see rooms & rent", 14.6, 800, BRAND_DARK, center));
-  const link = fit(m, p.url.replace(/^https?:\/\//, ""), 600, 9.5, 6, BW - split - 24, 1);
-  parts.push(text(mid, 254, link.lines[0] ?? "", link.size, 600, INK, center));
-  parts.push(text(mid, 275, "Straight from the owner. No brokerage.", 9.5, 600, MUTED, center));
+  parts.push(qr(p.url, mid - size / 2, 33, size, "Q"));
+  parts.push(text(mid, 246, "Scan to see rooms & rent", 14.6, 800, BRAND_DARK, center));
+  parts.push(text(mid, 265, "Straight from the owner. No brokerage.", 9.5, 600, MUTED, center));
 
   return `<svg xmlns="http://www.w3.org/2000/svg" class="es-poster" width="${BW}mm" height="${BH}mm" viewBox="0 0 ${BW} ${BH}" role="img" aria-label="${esc(`Banner: ${p.headline}, ${p.title}`)}">
 <defs><style>${fontCss}.es-poster text{font-family:${fontFamily}}</style></defs>

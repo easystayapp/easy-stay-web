@@ -85,7 +85,8 @@ describe("bannerSvg", () => {
     const svg = banner();
     expect(svg).toContain('viewBox="0 0 600 300"');
     expect(svg.match(/shape-rendering="crispEdges"/g)).toHaveLength(1);
-    for (const s of ["easystay.in/qr/abcdefghjk", "Rooms available", pg.title, "Koramangala, Bengaluru", "Women only"]) expect(svg).toContain(s);
+    expect(svg).not.toContain("easystay.in/qr/");
+    for (const s of ["Rooms available", pg.title, "Koramangala, Bengaluru", "Women only"]) expect(svg).toContain(s);
   });
 
   it("prints a phone number only when given, and escapes what was typed", () => {
