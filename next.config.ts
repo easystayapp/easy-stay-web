@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
       // The owner's side of the profile lives in the Manage dashboard; old links and bookmarks follow it there.
       { source: "/my-listings", destination: "/manage/listings", permanent: false },
       { source: "/my-listings/:path*", destination: "/manage/listings/:path*", permanent: false },
+      // Owners no longer make QR posters: the team does (admin, To-Let board).
+      { source: "/manage/listings/:id/poster", destination: "/manage/listings", permanent: false },
       { source: "/notifications", destination: "/manage/notifications", permanent: false },
       { source: "/owner/verification", destination: "/manage/verification", permanent: false },
       { source: "/profile/owner-settings", destination: "/manage/settings", permanent: false },

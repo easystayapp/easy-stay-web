@@ -118,7 +118,7 @@ function List({ d }: { d: Dashboard }) {
                   </span>
                 </Link>
                 {/* Outside the card's link: buttons can't sit inside one. */}
-                <span className="flex flex-wrap gap-1.5 empty:hidden"><PropertyLinkButtons link={linkOf(b)} poster={owns(building)} size="sm" /></span>
+                <span className="flex flex-wrap gap-1.5 empty:hidden"><PropertyLinkButtons link={linkOf(b)} size="sm" /></span>
               </li>
             );
           })}
@@ -156,7 +156,7 @@ function Row({ b: { building }, s, mine, link }: { b: BuildingView; s: Stats; mi
         <RowButtons>
           <ButtonLink href={href} size="xs" variant="soft">Open</ButtonLink>
           {mine && <ButtonLink href={`${href}/edit`} size="xs" variant="neutral">Edit</ButtonLink>}
-          <PropertyLinkButtons link={link} poster={mine} />
+          <PropertyLinkButtons link={link} />
         </RowButtons>
       </td>
     </tr>

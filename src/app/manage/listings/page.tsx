@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, BedDouble, ChevronDown, Megaphone, Plus, Printer } from "lucide-react";
+import { Bell, BedDouble, ChevronDown, Megaphone, Plus } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useState } from "react";
 import { CardHead, EmptyState, Segmented } from "@/components/admin/ui";
@@ -279,12 +279,6 @@ function Body() {
 function RowActions({ l, actions, size = "sm", grouped = false }: { l: OwnerListing; actions: ReturnType<typeof useListingActions>; size?: "sm" | "xs"; grouped?: boolean }) {
   // A row's one main action is soft in the table and solid in a phone's block; the rest are neutral.
   const main = size === "xs" ? "soft" : "primary";
-  // Only a live listing gets one: its QR code would open a page seekers cannot use.
-  const poster = l.status === "active" && !l.adminBlockReason && (
-    <ButtonLink href={`/manage/listings/${l.id}/poster`} size={size} variant="neutral" title="Print an A4 poster with a QR code to this listing">
-      <Printer aria-hidden /> Poster
-    </ButtonLink>
-  );
   if (l.managedInApp) {
     return (
       <>
@@ -294,7 +288,6 @@ function RowActions({ l, actions, size = "sm", grouped = false }: { l: OwnerList
             <BedDouble aria-hidden /> Manage in Rooms & beds
           </ButtonLink>
         )}
-        {poster}
       </>
     );
   }
@@ -312,7 +305,7 @@ function RowActions({ l, actions, size = "sm", grouped = false }: { l: OwnerList
       </>
     );
   }
-  if (l.status === "active") return <>{edit}{poster}{pause}{rented}</>;
+  if (l.status === "active") return <>{edit}{pause}{rented}</>;
   if (l.status === "paused") {
     return (
       <>

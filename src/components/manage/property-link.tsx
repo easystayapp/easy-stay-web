@@ -1,16 +1,16 @@
 "use client";
 
-import { Globe, QrCode } from "lucide-react";
+import { Globe } from "lucide-react";
 import { useCallback } from "react";
 import { CardHead } from "@/components/admin/ui";
 import { useLoaded } from "@/components/manage/account";
+import { AssignedQr } from "@/components/manage/assigned-qr";
 import { useManage } from "@/components/manage/manage-context";
 import { CopyLinkButton, WebsiteLinkCard } from "@/components/manage/website-link";
-import { ButtonLink } from "@/components/ui/button";
 import { api } from "@/lib/client/api";
 import type { BuildingView } from "@/lib/manage/views";
 
-/** The listing a property's link and QR code open: its page shows the property with every room. */
+/** The listing a property's link opens: its page shows the property with every room. */
 export interface PropertyLink {
   id: string;
   slug: string | null;
@@ -35,47 +35,24 @@ export function usePropertyLink(): (b: BuildingView) => PropertyLink | null {
   );
 }
 
-const posterHref = (l: PropertyLink) => `/manage/listings/${l.id}/poster`;
-
-/** "Copy link" and "QR poster" for a property in a list; nothing while no room of it is online. */
-export function PropertyLinkButtons({ link, poster, size = "xs" }: { link: PropertyLink | null; poster: boolean; size?: "sm" | "xs" }) {
-  if (!link) return null;
-  return (
-    <>
-      <CopyLinkButton l={link} size={size} />
-      {poster && (
-        <ButtonLink href={posterHref(link)} size={size} variant="neutral" title="Print an A4 poster with a QR code that opens this property">
-          <QrCode aria-hidden /> QR poster
-        </ButtonLink>
-      )}
-    </>
-  );
+/** "Copy link" for a property in a list; nothing while no room of it is online. */
+export function PropertyLinkButtons({ link, size = "xs" }: { link: PropertyLink | null; size?: "sm" | "xs" }) {
+  return link && <CopyLinkButton l={link} size={size} />;
 }
 
-/** The property's website link, how to put it on Google Maps, and its QR poster. `poster`: the owner's own property. */
-export function PropertyLinkCard({ link, poster }: { link: PropertyLink | null; poster: boolean }) {
-  if (!link) {
-    return (
-      <section className="admin-card mb-4 rounded-2xl">
-        <CardHead title="Website link & QR code" icon={Globe} />
-        <p className="max-w-[65ch] px-5 py-4 text-sm text-muted-2">
-          This property gets its link and QR code when one of its rooms is online. Put a free room online from its page under Rooms & beds.
-        </p>
-      </section>
-    );
-  }
+/** The property's assigned QR code, large, then its website link and how to put that on Google Maps. */
+export function PropertyLinkCard({ buildingId, link }: { buildingId: string; link: PropertyLink | null }) {
+  const qr = <AssignedQr kind="building" id={buildingId} />;
+  if (link) return <WebsiteLinkCard l={link} title="QR code & website link" className="mb-4">{qr}</WebsiteLinkCard>;
   return (
-    <WebsiteLinkCard
-      l={link}
-      title="Website link & QR code"
-      className="mb-4"
-      actions={
-        poster && (
-          <ButtonLink href={posterHref(link)} size="sm" variant="neutral" title="Print an A4 poster with a QR code that opens this property">
-            <QrCode aria-hidden /> QR poster
-          </ButtonLink>
-        )
-      }
-    />
+    <section className="admin-card mb-4 rounded-2xl">
+      <CardHead title="QR code & website link" icon={Globe} />
+      <div className="space-y-3 p-4">
+        {qr}
+        <p className="mx-auto max-w-[65ch] text-center text-sm text-muted-2">
+          The website link shows here when one of its rooms is online. Put a free room online from its page under Rooms & beds.
+        </p>
+      </div>
+    </section>
   );
 }

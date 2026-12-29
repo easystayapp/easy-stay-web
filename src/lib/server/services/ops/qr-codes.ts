@@ -5,8 +5,10 @@
  * Two ways a code comes to be:
  *  - "batch": a super admin makes blank codes and prints them, and any admin assigns each to a property
  *    once its board is up. Only a super admin takes one off again. Scanned before that, it says it isn't set up yet.
- *  - "property": made for one property the first time its poster is opened, by its owner or the
- *    team. It is on that owner's printed posters, so it is never taken off the property.
+ *  - "property": made for one property the first time the team opens its To-Let board. It is on
+ *    printed boards, so it is never taken off the property.
+ *
+ * Owners never make codes: they see the one assigned to their property (`assignedQr`).
  *
  * A code opens a building (PG or flats) or a single listing. For a building it opens whichever
  * room is online at the time of the scan: that page shows the whole property.
@@ -228,7 +230,7 @@ export async function assignQrCode(repos: Repositories, auth: AuthUser, raw: str
 export async function unassignQrCode(repos: Repositories, auth: AuthUser, raw: string): Promise<QrDetail> {
   await requireSuperAdmin(repos, auth);
   const d = await load(repos, raw);
-  if (d.source === "property") throw new DomainError("conflict", "This code was made for its property and is on the owner’s posters. It can’t be moved.");
+  if (d.source === "property") throw new DomainError("conflict", "This code was made for its property and is on its printed boards. It can’t be moved.");
   if (d.target) {
     await store(repos).merge(d.id, { target: null, targetKey: null, assignedBy: null, assignedAt: null });
     await audit(repos, { actorId: auth.uid, action: "qr.unassign", targetType: "qrCode", targetId: d.id, before: d.target, after: null });
@@ -252,13 +254,31 @@ async function propertyCode(repos: Repositories, auth: AuthUser, p: Property): P
   return { code: made.id, url: urlOf(made.id) };
 }
 
-/** For an owner's poster: the QR link of their own listing (or of the property its room is in). */
-export async function ownerPropertyQr(repos: Repositories, auth: AuthUser, listingId: string): Promise<QrLink> {
+/**
+ * The code on a property, for its owner or a caretaker to see; null when it has none. It only
+ * reads: owners don't make codes. A code assigned by hand is the one on the gate, so it is shown
+ * before the one made for a To-Let board.
+ */
+export async function assignedQr(repos: Repositories, auth: AuthUser, of: { kind: unknown; id: unknown }): Promise<{ qr: QrLink | null }> {
   await assertActive(repos, auth);
-  const p = await repos.properties.get(listingId);
-  if (!p || p.ownerId !== auth.uid) throw new DomainError("not_found", "Listing not found.");
-  if (p.status === "draft") throw new DomainError("conflict", "Publish this listing first: its QR code needs a page to open.");
-  return propertyCode(repos, auth, p);
+  const id = text(of.id, 128);
+  const missing = new DomainError("not_found", "Property not found.");
+  if (!ID_RE.test(id)) throw missing;
+  let target: QrTarget;
+  if (of.kind === "building") {
+    const d = await buildings(repos).get(id);
+    const caretaker = (d?.members as Record<string, unknown> | undefined)?.[auth.uid] === "caretaker";
+    if (!d || (d.ownerId !== auth.uid && !caretaker)) throw missing;
+    target = { kind: "building", id };
+  } else {
+    const p = of.kind === "listing" ? await repos.properties.get(id) : null;
+    if (!p || p.ownerId !== auth.uid) throw missing;
+    target = await targetOf(repos, p);
+  }
+  const codes = await store(repos).query({ where: [["targetKey", "==", keyOf(target)]], limit: 200 });
+  const latest = (source: QrDoc["source"]) => codes.filter((d) => d.source === source).sort((a, b) => (b.assignedAt ?? 0) - (a.assignedAt ?? 0))[0];
+  const d = latest("batch") ?? latest("property");
+  return { qr: d ? { code: d.id, url: urlOf(d.id) } : null };
 }
 
 /** For a To-Let board the team prints. Body: { listingId }. */
@@ -272,7 +292,7 @@ export async function teamPropertyQr(repos: Repositories, auth: AuthUser, body: 
 
 /* -------------------------------------------------------------- a scan */
 
-/** The page a target opens now; null when it is deleted or, for a building, has no room online. */
+/** The page a target opens now; null when it is deleted or, for a building, no room of it has a public page. */
 async function pathOf(repos: Repositories, t: QrTarget): Promise<string | null> {
   let p: Property | null;
   if (t.kind === "listing") {
@@ -281,10 +301,12 @@ async function pathOf(repos: Repositories, t: QrTarget): Promise<string | null> 
     const rooms = await units(repos).query({ where: [["buildingId", "==", t.id]], limit: ROOMS_MAX });
     const ids = rooms.flatMap((d) => unitFromFirestore(d.id, d)?.listingId ?? []);
     const now = new Date();
-    const live = (ids.length ? await repos.properties.getMany(ids) : []).filter((x) => effectiveStatus(x, now) === "active" && !x.adminBlocked);
+    // A rented room keeps its page ("Sold out"), so a full building still opens. Paused and expired ones have none.
+    const live = (ids.length ? await repos.properties.getMany(ids) : []).filter((x) => ["active", "rented"].includes(effectiveStatus(x, now)) && !x.adminBlocked);
     const hidden = new Set((live.length ? await repos.docs<PropertySafety>(PATHS.safety).getMany(live.map((x) => x.id)) : []).filter((s) => s.hidden).map((s) => s.id));
-    // Always the same room while it stays online, so scans don't hop between links.
-    p = live.filter((x) => !hidden.has(x.id)).sort((a, b) => a.id.localeCompare(b.id))[0] ?? null;
+    // A room to let before a rented one, and always the same room while it stays so: scans don't hop between links.
+    const rented = (x: Property) => Number(x.status === "rented");
+    p = live.filter((x) => !hidden.has(x.id)).sort((a, b) => rented(a) - rented(b) || a.id.localeCompare(b.id))[0] ?? null;
   }
   if (!p || p.status === "draft") return null;
   return listingPath({ id: p.id, slug: await ensureSlug(repos, p) });

@@ -1,5 +1,6 @@
 "use client";
 
+import { AssignedQr } from "@/components/manage/assigned-qr";
 import { WebsiteLinkCard } from "@/components/manage/website-link";
 import { ArrowLeft, CalendarClock, ExternalLink, Eye, Info, Star } from "lucide-react";
 import Link from "next/link";
@@ -129,7 +130,9 @@ function Body({ id }: { id: string }) {
         A view is counted when someone opens your property, once per person per day. Who viewed it stays private.
       </p>
 
-      <WebsiteLinkCard l={s} className="mt-4 max-w-2xl" />
+      <WebsiteLinkCard l={s} title="QR code & website link" className="mt-4 max-w-2xl">
+        <AssignedQr kind="listing" id={s.id} />
+      </WebsiteLinkCard>
     </>
   );
 }

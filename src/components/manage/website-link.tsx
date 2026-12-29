@@ -44,13 +44,14 @@ export function CopyLinkButton({ size = "sm", ...of }: ({ l: Linked } | { url: s
  * The listing's website link with how to put it on the place's Google Maps profile, so people
  * who find the PG on Maps land on its EasyStay page.
  */
-export function WebsiteLinkCard({ l, className = "", title = "Website link", actions }: { l: Linked; className?: string; title?: string; /** More buttons beside "Open" (a QR poster). */ actions?: React.ReactNode }) {
+export function WebsiteLinkCard({ l, className = "", title = "Website link", children }: { l: Linked; className?: string; title?: string; /** Shown above the link (the property's QR code). */ children?: React.ReactNode }) {
   const [copied, setCopied] = useState(false);
   const url = listingUrl(l);
   return (
     <section className={`admin-card rounded-2xl text-left ${className}`}>
       <CardHead title={title} icon={Globe} />
       <div className="space-y-3 p-4">
+        {children}
         <div className="flex flex-wrap items-center gap-2">
           <input
             readOnly
@@ -72,7 +73,6 @@ export function WebsiteLinkCard({ l, className = "", title = "Website link", act
           <a href={url} target="_blank" rel="noreferrer noopener" className="inline-flex h-10 items-center gap-1.5 px-1 text-[13px] font-bold">
             <ExternalLink className="size-4" aria-hidden /> Open<span className="sr-only"> (new tab)</span>
           </a>
-          {actions}
         </div>
         <div className="text-sm text-muted-2">
           <p className="font-bold text-ink">Add it to Google Maps</p>

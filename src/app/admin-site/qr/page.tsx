@@ -161,7 +161,7 @@ function Codes() {
                       </td>
                       <td className={`${td()} whitespace-nowrap text-muted-2`}>
                         {dateIN(r.createdAt)}
-                        {r.source === "property" && <span className="block text-xs">For its poster</span>}
+                        {r.source === "property" && <span className="block text-xs">For its To-Let board</span>}
                       </td>
                       <td className={td("last")}>
                         <RowButtons>

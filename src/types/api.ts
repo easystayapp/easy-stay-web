@@ -935,7 +935,7 @@ export interface QrRow {
   code: string;
   /** The link the QR code holds. Not the property's website link. */
   url: string;
-  /** batch: made blank and assigned later. property: made for its property's poster. */
+  /** batch: made blank and assigned later. property: made for its property's To-Let board. */
   source: "batch" | "property";
   batch: string | null;
   label: string;
@@ -962,7 +962,7 @@ export interface QrBatch {
   codes: string[];
 }
 
-/** A property's own QR link, for its poster. */
+/** A property's QR link. */
 export interface QrLink {
   code: string;
   url: string;

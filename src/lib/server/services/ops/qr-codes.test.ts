@@ -8,7 +8,7 @@ import { createMemoryRepositories, memoryStore } from "@/lib/server/repositories
 import type { Repositories } from "@/lib/server/repositories/types";
 import { createFieldListing, createFieldOwner, deleteFieldListing, handoverFieldOwner } from "./field";
 import { addFieldRooms, createFieldBuilding, updateFieldRoom } from "./field-buildings";
-import { assignQrCode, createQrBatch, getQrCode, listQrCodes, ownerPropertyQr, qrProperties, scanQrCode, teamPropertyQr, unassignQrCode } from "./qr-codes";
+import { assignQrCode, assignedQr, createQrBatch, getQrCode, listQrCodes, qrProperties, scanQrCode, teamPropertyQr, unassignQrCode } from "./qr-codes";
 
 const root = { ...makeAuth("a1"), admin: true };
 const added = makeAuth("a2");
@@ -111,23 +111,50 @@ test("a building's code follows whichever room is online", async () => {
   const second = await scanQrCode(repos, code);
   expect(second.status).toBe("open");
   expect(second).not.toEqual(first);
+  // Every room taken: still the property's page, which says it is sold out.
+  for (const r of rooms) await repos.properties.update(r.listing!.id, { status: "rented" });
+  expect((await scanQrCode(repos, code)).status).toBe("open");
+  await repos.properties.update(rooms[0].listing!.id, { status: "active" });
+  expect(await scanQrCode(repos, code)).toMatchObject({ path: expect.stringContaining(rooms[0].listing!.slug!) });
+  // Hidden from the public, so hidden from a scan too.
+  for (const r of rooms) await repos.properties.update(r.listing!.id, { status: "paused" });
+  expect(await scanQrCode(repos, code)).toEqual({ status: "closed" });
   // A room's poster gets the property's code, the same for every room.
   const [q1, q2] = [await teamPropertyQr(repos, added, { listingId: rooms[0].listing!.id }), await teamPropertyQr(repos, added, { listingId: rooms[1].listing!.id })];
   expect(q1).toEqual(q2);
   expect(q1.code).not.toBe(code);
 });
 
-test("an owner gets one lasting code for their own listing", async () => {
+test("an owner sees the code assigned to their listing, and never makes one", async () => {
   const { ownerId, id } = await listing();
-  const byTeam = await teamPropertyQr(repos, added, { listingId: id });
+  const mine = { kind: "listing", id };
+  const u1 = makeAuth("u1");
   memoryStore().users.set("u1", { ...makeUser("u1"), email: "ramesh@example.com" });
-  await expect(ownerPropertyQr(repos, makeAuth("u1"), id)).rejects.toMatchObject({ code: "not_found" });
   await repos.docs("users").set("u1", { name: "Ramesh Rao", email: "ramesh@example.com" });
+  await expect(assignedQr(repos, u1, mine)).rejects.toMatchObject({ code: "not_found" });
   await handoverFieldOwner(repos, root, ownerId, { account: "ramesh@example.com" });
-  // The board the team printed keeps working, and the owner's own poster has the same code.
-  expect(await ownerPropertyQr(repos, makeAuth("u1"), id)).toEqual(byTeam);
-  expect((await scanQrCode(repos, byTeam.code)).status).toBe("open");
-  await expect(unassignQrCode(repos, root, byTeam.code)).rejects.toMatchObject({ code: "conflict" });
+
+  expect(await assignedQr(repos, u1, mine)).toEqual({ qr: null });
+  expect((await listQrCodes(repos, root, null)).items).toHaveLength(0);
+  const board = await teamPropertyQr(repos, added, { listingId: id });
+  expect((await assignedQr(repos, u1, mine)).qr).toEqual(board);
+  await expect(unassignQrCode(repos, root, board.code)).rejects.toMatchObject({ code: "conflict" });
+  // The one assigned by hand is the one on the gate.
+  const code = await blank();
+  await assignQrCode(repos, root, code, mine);
+  expect((await assignedQr(repos, u1, mine)).qr?.code).toBe(code);
+  await expect(assignedQr(repos, stranger, mine)).rejects.toMatchObject({ code: "not_found" });
+});
+
+test("a building's owner and caretakers see its code, with or without a room online", async () => {
+  const o = await newOwner();
+  const b = (await createFieldBuilding(repos, root, { ownerId: o.id, kind: "PG", input: await input(o.id) })).building.id;
+  const code = await blank();
+  await assignQrCode(repos, root, code, { kind: "building", id: b });
+  await repos.docs("buildings").merge(b, { ownerId: "u1", members: { c1: "caretaker", t1: "tenant" } });
+  for (const uid of ["u1", "c1"]) expect((await assignedQr(repos, makeAuth(uid), { kind: "building", id: b })).qr?.code).toBe(code);
+  for (const uid of ["t1", "x1"]) await expect(assignedQr(repos, makeAuth(uid), { kind: "building", id: b })).rejects.toMatchObject({ code: "not_found" });
+  await expect(assignedQr(repos, makeAuth("u1"), { kind: "other", id: b })).rejects.toMatchObject({ code: "not_found" });
 });
 
 test("a deleted property's code says so and can be used again", async () => {

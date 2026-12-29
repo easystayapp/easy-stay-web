@@ -120,7 +120,7 @@ function Detail({ b }: { b: BuildingView }) {
         )}
       </section>
 
-      <PropertyLinkCard link={linkOf(b)} poster={mine} />
+      <PropertyLinkCard key={building.id} buildingId={building.id} link={linkOf(b)} />
 
       {floors.length > 0 && b.units.length > 0 && (
         <p className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-muted-2">

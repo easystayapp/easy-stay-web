@@ -7,7 +7,7 @@ import { HEADLINE_MAX, PHONE_MAX, POSTER_SIZE_MM, type Measure, type PosterListi
 import { canvasMeasure, downloadPdf, downloadPng, embeddedFontCss, loadPosterFont, printPoster, siteFontFamily } from "@/components/manage/poster-export";
 import { Button } from "@/components/ui/button";
 import { adminFetch } from "@/lib/client/admin-api";
-import { api, errorMessage } from "@/lib/client/api";
+import { errorMessage } from "@/lib/client/api";
 import type { ListingStatus } from "@/lib/domain/types";
 import { absoluteUrl } from "@/lib/seo";
 import { listingPath } from "@/lib/domain/slug";
@@ -24,9 +24,10 @@ export type PosterSubject = PosterListing & { id: string; slug?: string | null; 
 
 /**
  * Chooses what the A4 poster says, previews it, and prints or downloads it. `lead` puts one
- * headline first (the team's boards lead with "To let"). `team`: opened in the admin console.
+ * headline first (the team's boards lead with "To let"). For the team, in the
+ * admin console: opening it gives the property a QR code if it has none.
  */
-export function PosterDesigner({ l, lead, team = false }: { l: PosterSubject; lead?: string; team?: boolean }) {
+export function PosterDesigner({ l, lead }: { l: PosterSubject; lead?: string }) {
   const headlines = useMemo(() => {
     const all = posterHeadlines(l);
     return lead ? [lead, ...all.filter((h) => h.toLowerCase() !== lead.toLowerCase())] : all;
@@ -57,12 +58,12 @@ export function PosterDesigner({ l, lead, team = false }: { l: PosterSubject; le
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
-    const made = team ? adminFetch<QrLink>("/field/qr", { method: "POST", body: { listingId: l.id } }) : api.propertyQr(l.id);
-    made.then((q) => live && setQr({ url: q.url })).catch((e) => live && setQr({ error: errorMessage(e) }));
+    adminFetch<QrLink>("/field/qr", { method: "POST", body: { listingId: l.id } })
+      .then((q) => live && setQr({ url: q.url })).catch((e) => live && setQr({ error: errorMessage(e) }));
     return () => {
       live = false;
     };
-  }, [l.id, team, attempt]);
+  }, [l.id, attempt]);
   const qrUrl = qr && "url" in qr ? qr.url : null;
 
   const spec: PosterSpec | null = useMemo(

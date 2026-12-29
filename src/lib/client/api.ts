@@ -7,6 +7,7 @@
 import type {
   ClaimPreview,
   QrLink,
+  QrTarget,
   CaseRequest,
   DocUploadTicket,
   EnquiryAction,
@@ -203,8 +204,8 @@ export const api = {
 
   /* owner */
   myListings: () => request<OwnerListingsResponse>("GET", "/api/me/listings"),
-  /** The QR link for a listing's poster (made the first time). */
-  propertyQr: (id: string) => request<QrLink>("POST", `/api/properties/${enc(id)}/qr`),
+  /** The QR code EasyStay assigned to the caller's property, if any. */
+  assignedQr: (of: QrTarget) => request<{ qr: QrLink | null }>("GET", `/api/me/qr?kind=${of.kind}&id=${enc(of.id)}`),
   notifications: () => request<{ items: ReminderItem[] }>("GET", "/api/me/notifications"),
   /** In-app notifications (enquiries, visits, messages, reviews). */
   inbox: () => request<{ items: InboxNotification[]; unread: number; next: number | null }>("GET", "/api/notifications"),
