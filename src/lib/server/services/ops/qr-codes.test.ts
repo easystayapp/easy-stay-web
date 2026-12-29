@@ -101,7 +101,14 @@ test("a building's code follows whichever room is online", async () => {
   const code = await blank();
   // Assigned before it has rooms, as when the property is added on the spot.
   expect((await assignQrCode(repos, root, code, { kind: "building", id: b.building.id })).opens).toBeNull();
-  expect(await scanQrCode(repos, code)).toEqual({ status: "closed" });
+  // Nothing online yet: the property itself, without its number, rent or street address.
+  const resting = await scanQrCode(repos, code);
+  expect(resting).toEqual({
+    status: "resting",
+    property: { id: b.building.id, name: "Sri Sai PG", place: "Madhapur, Hyderabad", city: "Hyderabad", photos: expect.any(Array), facts: ["Men only", "Food included", "Wi-Fi"] },
+  });
+  expect(resting.status === "resting" && resting.property.photos).toHaveLength(3);
+  expect(JSON.stringify(resting)).not.toMatch(/98765|7500|Plot 12/);
   const withRooms = await addFieldRooms(repos, root, b.building.id, { floor: 1, first: "101", count: 2, type: "pg", sharing: "2_sharing", rent: 7000 });
   const rooms = withRooms.floors[0].rooms;
   const first = await scanQrCode(repos, code);
@@ -116,9 +123,19 @@ test("a building's code follows whichever room is online", async () => {
   expect((await scanQrCode(repos, code)).status).toBe("open");
   await repos.properties.update(rooms[0].listing!.id, { status: "active" });
   expect(await scanQrCode(repos, code)).toMatchObject({ path: expect.stringContaining(rooms[0].listing!.slug!) });
-  // Hidden from the public, so hidden from a scan too.
+  // Paused or expired: no room to open, but still the property.
   for (const r of rooms) await repos.properties.update(r.listing!.id, { status: "paused" });
+  expect((await scanQrCode(repos, code)).status).toBe("resting");
+  for (const r of rooms) await repos.properties.update(r.listing!.id, { status: "active", expiresAt: new Date(Date.now() - 1000) });
+  expect((await scanQrCode(repos, code)).status).toBe("resting");
+  expect((await getQrCode(repos, root, code)).opens).toBeNull();
+  // Taken down by EasyStay: not shown this way either.
+  await repos.docs("propertySafety").set(rooms[0].listing!.id, { hidden: true });
   expect(await scanQrCode(repos, code)).toEqual({ status: "closed" });
+  await repos.docs("propertySafety").delete(rooms[0].listing!.id);
+  await repos.properties.update(rooms[1].listing!.id, { adminBlocked: true });
+  expect(await scanQrCode(repos, code)).toEqual({ status: "closed" });
+  await repos.properties.update(rooms[1].listing!.id, { adminBlocked: false });
   // A room's poster gets the property's code, the same for every room.
   const [q1, q2] = [await teamPropertyQr(repos, added, { listingId: rooms[0].listing!.id }), await teamPropertyQr(repos, added, { listingId: rooms[1].listing!.id })];
   expect(q1).toEqual(q2);
@@ -182,4 +199,30 @@ test("a code is read from itself or its link, in any case", () => {
   expect(parseQrCode(" ABCDEFGHJK ")).toBe("abcdefghjk");
   expect(parseQrCode("https://www.easystay.in/qr/abcdefghjk?utm=1")).toBe("abcdefghjk");
   for (const bad of ["", "abc", "abcdefghj0", "print", "https://x.y/properties/abcdefghjk"]) expect(parseQrCode(bad)).toBeNull();
+});
+
+test("a single listing's code shows the listing while it is offline, unless EasyStay took it down", async () => {
+  const { id } = await listing();
+  const code = await blank();
+  await assignQrCode(repos, root, code, { kind: "listing", id });
+  await repos.properties.update(id, { status: "paused" });
+  expect(await scanQrCode(repos, code)).toMatchObject({ status: "resting", property: { name: "Sri Sai PG", place: "Madhapur, Hyderabad" } });
+  await repos.properties.update(id, { status: "active", adminBlocked: true });
+  expect(await scanQrCode(repos, code)).toEqual({ status: "closed" });
+});
+
+test("nothing is shown for an owner EasyStay suspended or blocked", async () => {
+  const o = await newOwner();
+  const b = (await createFieldBuilding(repos, root, { ownerId: o.id, kind: "PG", input: await input(o.id) })).building.id;
+  const code = await blank();
+  await assignQrCode(repos, root, code, { kind: "building", id: b });
+  const stops: [string, Record<string, unknown>, Record<string, unknown>][] = [["s1", { banned: true }, {}], ["s2", { ownerBlocked: true }, {}], ["s3", {}, { role: "blocked" }]];
+  for (const [uid, meta, user] of stops) {
+    await repos.docs("userMeta").set(uid, meta);
+    await repos.docs("users").set(uid, user);
+    await repos.docs("buildings").merge(b, { ownerId: uid });
+    expect(await scanQrCode(repos, code)).toEqual({ status: "closed" });
+  }
+  await repos.docs("buildings").merge(b, { ownerId: "fine" });
+  expect((await scanQrCode(repos, code)).status).toBe("resting");
 });

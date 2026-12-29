@@ -61,7 +61,7 @@ function Details({ d, onDone }: { d: QrDetail; onDone: () => void }) {
                   {d.opens} <ExternalLink className="size-3.5 shrink-0" aria-hidden /><span className="sr-only"> (new tab)</span>
                 </a>
               ) : (
-                <span className="font-semibold text-warn">No room is online, so a scan says there is nothing to let. Put a room online from the property’s page.</span>
+                <span className="font-semibold text-warn">No room is online, so a scan can’t open one: it says no rooms are available. Put a room online from the property’s page.</span>
               )}
             </dd>
           </>

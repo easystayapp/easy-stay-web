@@ -98,6 +98,16 @@ describe("bannerSvg", () => {
   });
 });
 
+it("puts no text into the SVG unescaped, from any field", () => {
+  const bad = `"'><img src=x onerror=alert(1)><script>`;
+  const said = { headline: bad, title: bad, place: bad, phone: bad, url: `https://x.y/${bad}`, chips: [{ icon: "bed" as const, label: bad }] };
+  for (const svg of [bannerSvg(said, () => 1, "Arial"), posterSvg({ ...spec(), ...said, website: bad, tabs: true }, () => 1, "Arial")]) {
+    expect(svg).toContain("&lt;img");
+    expect(svg).not.toMatch(/<(img|script)/);
+    expect(svg).not.toContain(`"'>`);
+  }
+});
+
 describe("imagePdf", () => {
   it("writes a cross-reference table that points at each object", async () => {
     const jpeg = new Uint8Array([0xff, 0xd8, 1, 2, 3, 0xff, 0xd9]);

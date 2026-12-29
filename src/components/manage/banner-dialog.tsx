@@ -18,7 +18,7 @@ export interface BannerSubject {
   /** The default first. */
   headlines: string[];
   chips: PosterChip[];
-  /** Whether a scan opens the property's page now. */
+  /** Whether a room is online for a scan to open. */
   online: boolean;
 }
 
@@ -138,7 +138,7 @@ export function BannerDialog({ about, url, onClose }: { about: BannerSubject; ur
         {!about.online && (
           <p className="flex gap-2 rounded-xl bg-warn-bg px-3 py-2.5 text-sm text-warn">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-            Nothing from this property is online, so people who scan the code can’t see it yet. You can make the banner now; go online before you put it up.
+            No room of this property is online, so people who scan the code see “No rooms available right now”. Put a room online before the banner goes up.
           </p>
         )}
 
