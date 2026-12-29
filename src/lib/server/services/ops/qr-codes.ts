@@ -17,8 +17,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { DomainError } from "@/lib/domain/errors";
 import { AMENITY_LABEL } from "@/lib/domain/catalog";
-import { effectiveStatus } from "@/lib/domain/listing";
-import type { PropertySafety } from "@/lib/domain/ops";
 import { QR_ALPHABET, QR_BATCH_MAX, QR_CODE_LENGTH, parseQrCode, qrPath } from "@/lib/domain/qr";
 import { listingPath } from "@/lib/domain/slug";
 import type { Amenity, Gender, Property } from "@/lib/domain/types";
@@ -29,7 +27,8 @@ import type { QrBatch, QrDetail, QrLink, QrList, QrProperty, QrPropertyList, QrR
 import type { AuthUser } from "../../auth";
 import { PATHS, type Repositories } from "../../repositories/types";
 import { getCatalog } from "../content";
-import { ensureSlug, resolveListing } from "../slugs";
+import { pickOpen, roomListings } from "../property-page";
+import { ensureBuildingSlug, ensureSlug, resolveListing } from "../slugs";
 import { requireSuperAdmin } from "./admin-team";
 import { type FieldOwner, isFieldOwnerId } from "./field";
 import { assertActive, audit, getMeta, requireAdmin } from "./guard";
@@ -53,8 +52,6 @@ interface QrDoc {
 
 const LIST_MAX = 500;
 const PROPERTIES_MAX = 1000;
-/** More rooms than a building may have (field-buildings MAX_ROOMS). */
-const ROOMS_MAX = 350;
 
 const store = (repos: Repositories) => repos.docs<QrDoc>(PATHS.qrCodes);
 const buildings = (repos: Repositories) => repos.docs<Raw>("buildings");
@@ -336,26 +333,17 @@ async function findPage(repos: Repositories, t: QrTarget): Promise<Found> {
     listings = p && p.status !== "draft" ? [p] : [];
     if (!listings.length) return NOTHING;
   } else {
-    const [d, rooms] = await Promise.all([buildings(repos).get(t.id), units(repos).query({ where: [["buildingId", "==", t.id]], limit: ROOMS_MAX })]);
+    const [d, rooms] = await Promise.all([buildings(repos).get(t.id), roomListings(repos, t.id)]);
     building = d ? buildingFromFirestore(t.id, d) : null;
-    const ids = rooms.flatMap((r) => unitFromFirestore(r.id, r)?.listingId ?? []);
-    listings = ids.length ? await repos.properties.getMany(ids) : [];
+    listings = rooms;
   }
-  const safety = listings.length ? await repos.docs<PropertySafety>(PATHS.safety).getMany(listings.map((x) => x.id)) : [];
-  const hidden = new Set(safety.filter((x) => x.hidden).map((x) => x.id));
-  const stopped = (x: Property) => x.adminBlocked || hidden.has(x.id);
-  const now = new Date();
-  // A rented room keeps its page ("Sold out"), so a full building still opens. Paused and expired ones have none.
-  // A room to let before a rented one, and always the same room while it stays so: scans don't hop between links.
-  const rented = (x: Property) => Number(x.status === "rented");
-  const open = listings
-    .filter((x) => ["active", "rented"].includes(effectiveStatus(x, now)) && !stopped(x))
-    .sort((x, y) => rented(x) - rented(y) || x.id.localeCompare(y.id))[0];
-  if (open) return { path: listingPath({ id: open.id, slug: await ensureSlug(repos, open) }), about: null };
+  const { open, stopped } = await pickOpen(repos, listings);
+  // A building opens under its own name, without the room; a room's name only if it couldn't be given one.
+  if (open) return { path: listingPath({ id: open.id, slug: (building && (await ensureBuildingSlug(repos, building))) ?? (await ensureSlug(repos, open)) }), about: null };
 
   // Nothing to open. A property any of whose listings EasyStay took down isn't shown another way.
   const of = building ?? (t.kind === "listing" ? listings[0] : null);
-  if (!of || listings.some(stopped) || (await ownerStopped(repos, of.ownerId))) return NOTHING;
+  if (!of || stopped || (await ownerStopped(repos, of.ownerId))) return NOTHING;
   if (building) {
     const { location: l } = building;
     const cities = (await getCatalog(repos).catch(() => null))?.cities ?? [];

@@ -76,7 +76,7 @@ type LoadError = { kind: "missing" | "failed"; message: string };
  * public can't see) the browser asks as before. `backHref` is where the back arrow goes when
  * there is no page of ours behind this one.
  */
-export function PropertyDetails({ id, initial = null, backHref = "/properties" }: { id: string; initial?: PropertyDetail | null; backHref?: string }) {
+export function PropertyDetails({ id, whole = false, initial = null, backHref = "/properties" }: { id: string; /** Opened by the property's own link: shared as the property, not as this room. */ whole?: boolean; initial?: PropertyDetail | null; backHref?: string }) {
   const router = useRouter();
   const toast = useToast();
   const { user, requireLogin } = useAuth();
@@ -230,7 +230,7 @@ export function PropertyDetails({ id, initial = null, backHref = "/properties" }
 
   /** The green tick: the EasyStay team confirmed this place. */
   const verified = !!p.safety?.verified;
-  const shareText = `${p.title}${p.room ? `, ${p.room}` : ""} · ${formatRupees(p.rent)}/month · ${areaName(p.locality)}, ${p.city}. See photos on EasyStay:`;
+  const shareText = `${p.title}${p.room && !whole ? `, ${p.room}` : ""} · ${formatRupees(p.rent)}/month · ${areaName(p.locality)}, ${p.city}. See photos on EasyStay:`;
 
   /** Headline numbers in the highlights card. */
   const stats: [LucideIcon, string, string][] = [

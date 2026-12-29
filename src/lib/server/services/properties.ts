@@ -53,7 +53,8 @@ import { getCatalog, popularIn, spellingsOf } from "./content";
 import { sendListingEvent } from "./events";
 import { collapseRooms, propertyKey, propertyName, roomOf } from "@/lib/domain/rooms";
 import { listingPath } from "@/lib/domain/slug";
-import { ensureSlug, withSlugs } from "./slugs";
+import { ensureBuildingSlug, ensureSlug, withSlugs } from "./slugs";
+import { buildingFromFirestore } from "@/lib/manage/mappers";
 import { blockReason, factorAverages, toDetail, toEditable, toInput, toOwnerListing } from "./mappers";
 import { requireOwner } from "./users";
 
@@ -576,6 +577,15 @@ export async function listNotifications(repos: Repositories, auth: AuthUser): Pr
     .sort((a, b) => b.at.localeCompare(a.at));
 }
 
+/** The building a listing is a room of; null for one that stands alone. */
+async function buildingOf(repos: Repositories, p: Property) {
+  const unit = p.unitId ? await repos.docs<UnitDoc>("units").get(p.unitId) : null;
+  if (typeof unit?.buildingId !== "string" || !unit.buildingId) return null;
+  const d = await repos.docs<{ id: string } & Record<string, unknown>>("buildings").get(unit.buildingId);
+  const b = d ? buildingFromFirestore(d.id, d) : null;
+  return b?.ownerId === p.ownerId ? b : null;
+}
+
 export async function getPropertyStats(repos: Repositories, auth: AuthUser, id: string): Promise<PropertyStats> {
   const { p } = await loadOwned(repos, auth, id);
   const now = new Date();
@@ -585,10 +595,12 @@ export async function getPropertyStats(repos: Repositories, auth: AuthUser, id: 
   const last30Keys = lastDayKeys(30, now, utcDayKey);
   const keys = [...new Set([...last7Keys, ...last30Keys])];
   const counts = new Map((await repos.views.dailyCounts(p.id, keys)).map((d) => [d.date, d.count]));
+  const [slug, building] = await Promise.all([ensureSlug(repos, p), buildingOf(repos, p)]);
   return {
     id: p.id,
-    slug: await ensureSlug(repos, p),
+    slug,
     title: p.title,
+    property: { name: building?.name ?? propertyName(p), slug: (building && (await ensureBuildingSlug(repos, building))) ?? slug },
     locality: p.location.locality,
     status: effectiveStatus(p, now),
     totalViews: p.viewCount,

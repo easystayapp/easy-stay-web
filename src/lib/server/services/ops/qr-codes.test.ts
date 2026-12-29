@@ -1,3 +1,4 @@
+import { resolveListing } from "../slugs";
 import { beforeEach, expect, test } from "vitest";
 import { stickerPages } from "@/components/admin/qr/qr-sheet";
 import { parseQrCode } from "@/lib/domain/qr";
@@ -111,18 +112,26 @@ test("a building's code follows whichever room is online", async () => {
   expect(JSON.stringify(resting)).not.toMatch(/98765|7500|Plot 12/);
   const withRooms = await addFieldRooms(repos, root, b.building.id, { floor: 1, first: "101", count: 2, type: "pg", sharing: "2_sharing", rent: 7000 });
   const rooms = withRooms.floors[0].rooms;
-  const first = await scanQrCode(repos, code);
-  expect(first.status).toBe("open");
-  const openRoom = rooms.find((r) => first.status === "open" && first.path.endsWith(`/${r.listing!.slug}`))!;
-  await updateFieldRoom(repos, root, openRoom.id, { freeBeds: 0 });
-  const second = await scanQrCode(repos, code);
-  expect(second.status).toBe("open");
-  expect(second).not.toEqual(first);
+  const slug = "sri-sai-pg-madhapur-hyderabad";
+  // The link names the property and its place, never the room, and stays the same whichever room it opens.
+  const opens = async () => {
+    expect(await scanQrCode(repos, code)).toEqual({ status: "open", path: `/properties/${slug}` });
+    const found = await resolveListing(repos, slug);
+    expect(found).toMatchObject({ slug, whole: true });
+    return found!.id;
+  };
+  const first = await opens();
+  await updateFieldRoom(repos, root, rooms.find((r) => r.listing!.id === first)!.id, { freeBeds: 0 });
+  expect(await opens()).not.toBe(first);
   // Every room taken: still the property's page, which says it is sold out.
   for (const r of rooms) await repos.properties.update(r.listing!.id, { status: "rented" });
-  expect((await scanQrCode(repos, code)).status).toBe("open");
+  await opens();
   await repos.properties.update(rooms[0].listing!.id, { status: "active" });
-  expect(await scanQrCode(repos, code)).toMatchObject({ path: expect.stringContaining(rooms[0].listing!.slug!) });
+  expect(await opens()).toBe(rooms[0].listing!.id);
+  // A room's own link still opens that room, under its own name.
+  const roomSlug = rooms[1].listing!.slug!;
+  expect(roomSlug).toBe("sri-sai-pg-room-102-madhapur-hyderabad");
+  expect(await resolveListing(repos, roomSlug)).toEqual({ id: rooms[1].listing!.id, slug: roomSlug, whole: false });
   // Paused or expired: no room to open, but still the property.
   for (const r of rooms) await repos.properties.update(r.listing!.id, { status: "paused" });
   expect((await scanQrCode(repos, code)).status).toBe("resting");

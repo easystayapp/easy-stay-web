@@ -63,7 +63,8 @@ test("a property is saved as the app stores it, and rooms with free beds go onli
   expect(d.building).toMatchObject({ rooms: 4, beds: 9, freeBeds: 3, onlineRooms: 3, verified: true, handedOver: false });
   expect(d.floors.map((f) => [f.floor, f.rooms.map((r) => r.number)])).toEqual([[1, ["101", "102", "103"]], [2, ["201"]]]);
   expect(d.floors[1].rooms[0]).toMatchObject({ beds: 3, freeBeds: 0, listing: null });
-  expect(d.link).toMatchObject({ title: "Sri Sai Mens PG", rent: 7000 });
+  // The property's own link, without a room in it.
+  expect(d.link).toMatchObject({ title: "Sri Sai Mens PG", rent: 7000, slug: "sri-sai-mens-pg-madhapur-hyderabad" });
 
   const r101 = d.floors[0].rooms[0];
   const listing = (await repos.properties.get(r101.listing!.id))!;

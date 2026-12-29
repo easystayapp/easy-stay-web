@@ -326,6 +326,8 @@ export interface PropertyStats {
   id: string;
   slug: string | null;
   title: string;
+  /** The property the listing is a room of (its own name and link, without the room), or the listing itself. */
+  property: { name: string; slug: string | null };
   locality: string;
   status: ListingStatus;
   totalViews: number;
@@ -1257,7 +1259,7 @@ export interface FieldBuildingDetail {
   input: PropertyInput;
   floors: { floor: number; rooms: FieldRoom[] }[];
   /**
-   * A live room's listing under the property's name and lowest rent: its page shows the whole
+   * A live room's listing under the property's name, link and lowest rent: its page shows the whole
    * property, so its link and its To-Let board stand for all of it. Null while no room is online.
    */
   link: FieldListingRow | null;

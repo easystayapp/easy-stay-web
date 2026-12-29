@@ -41,7 +41,7 @@ import { PATHS, type BatchOp, type Repositories } from "../../repositories/types
 import { getCatalog } from "../content";
 import { sendListingEvent } from "../events";
 import { deleteMedia, verifyPhotos } from "../media";
-import { ensureSlug } from "../slugs";
+import { ensureBuildingSlug, ensureSlug } from "../slugs";
 import { type FieldOwner, fieldOwnerStore, listingFields, listingRow, listingsOf, loadOpenOwner, loadOwner, ownerRow, setVerifiedFlag, verifiedIds } from "./field";
 import { audit, requireAdmin } from "./guard";
 import { chunked, offeredCities, text, tickNote } from "./team-shared";
@@ -193,7 +193,7 @@ export async function getFieldBuilding(repos: Repositories, auth: AuthUser, id: 
   const now = new Date();
   const rooms = await unitsOf(repos, id);
   const listings = await listingsFor(repos, rooms);
-  // Each live room with its link name: any of them opens the property's page.
+  // Each live room with its own link name.
   for (const p of listings.values()) if (!p.slug && p.status !== "draft") p.slug = await ensureSlug(repos, p);
   const rows = rooms.map((u) => roomRow(u, u.listingId ? listings.get(u.listingId) : undefined, now));
   const verified = (await verifiedIds(repos, [...listings.keys()])).size > 0;
@@ -201,12 +201,14 @@ export async function getFieldBuilding(repos: Repositories, auth: AuthUser, id: 
   const liveListing = liveRows[0]?.listing ? listings.get(liveRows[0].listing.id) : undefined;
   const floorNumbers = [...new Set([...b.floors.map((f) => f.floor), ...rows.map((r) => r.floor)])].sort((x, y) => x - y);
   const input = await inputOf(repos, b);
+  // The property's link is its own, without a room in it.
+  const slug = liveListing ? ((await ensureBuildingSlug(repos, b)) ?? liveListing.slug ?? null) : null;
   return {
     building: buildingRow(b, o, rows, verified, input.city),
     owner: ownerRow(o, (await listingsOf(repos, [o])).get(o.id) ?? [], now),
     input,
     floors: floorNumbers.map((floor) => ({ floor, rooms: rows.filter((r) => r.floor === floor) })),
-    link: liveListing ? { ...listingRow(liveListing, o, verified, now), title: b.name, rent: Math.min(...liveRows.map((r) => r.rent)) } : null,
+    link: liveListing ? { ...listingRow(liveListing, o, verified, now), slug, title: b.name, rent: Math.min(...liveRows.map((r) => r.rent)) } : null,
   };
 }
 

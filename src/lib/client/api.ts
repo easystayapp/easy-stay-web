@@ -204,6 +204,8 @@ export const api = {
 
   /* owner */
   myListings: () => request<OwnerListingsResponse>("GET", "/api/me/listings"),
+  /** Link names of the properties the caller owns or looks after, by building id. */
+  propertyLinks: () => request<{ slugs: Record<string, string> }>("GET", "/api/me/property-links"),
   /** The QR code EasyStay assigned to the caller's property, if any. */
   assignedQr: (of: QrTarget) => request<{ qr: QrLink | null }>("GET", `/api/me/qr?kind=${of.kind}&id=${enc(of.id)}`),
   notifications: () => request<{ items: ReminderItem[] }>("GET", "/api/me/notifications"),

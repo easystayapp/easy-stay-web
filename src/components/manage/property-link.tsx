@@ -6,32 +6,28 @@ import { CardHead } from "@/components/admin/ui";
 import { useLoaded } from "@/components/manage/account";
 import { AssignedQr } from "@/components/manage/assigned-qr";
 import { buildingBanner } from "@/components/manage/banner-dialog";
-import { useManage } from "@/components/manage/manage-context";
 import { CopyLinkButton, WebsiteLinkCard } from "@/components/manage/website-link";
 import { api } from "@/lib/client/api";
 import type { Building } from "@/lib/manage/models";
 import type { BuildingView } from "@/lib/manage/views";
 
-/** The listing a property's link opens: its page shows the property with every room. */
+/** A property's website link: its own name, or until that is known one of its rooms' ids (same page). */
 export interface PropertyLink {
   id: string;
   slug: string | null;
 }
 
 /**
- * Finds each property's website link: that of one of its rooms that is online now. The readable
- * link name comes from the owner's listings (the server gives it); a caretaker gets the plain
- * link, which opens the same page.
+ * Finds each property's website link, while one of its rooms is online: the property's name and
+ * place, never a room. It opens whichever room is online, on a page that shows them all.
  */
 export function usePropertyLink(): (b: BuildingView) => PropertyLink | null {
-  const { isOwner } = useManage();
-  const load = useCallback(() => (isOwner ? api.myListings() : Promise.resolve(null)), [isOwner]);
-  const { data } = useLoaded(load);
+  const { data } = useLoaded(api.propertyLinks);
   return useCallback(
     (b: BuildingView) => {
       const listing = b.units.find((u) => u.listing?.status === "ACTIVE" && !u.listing.adminBlocked)?.listing;
       if (!listing) return null;
-      return { id: listing.id, slug: data?.items.find((l) => l.id === listing.id)?.slug ?? null };
+      return { id: listing.id, slug: data?.slugs[b.building.id] ?? null };
     },
     [data],
   );
