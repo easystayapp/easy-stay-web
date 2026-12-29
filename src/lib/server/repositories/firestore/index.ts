@@ -50,14 +50,11 @@ export { COLLECTIONS } from "./schema";
  */
 export const CANDIDATES_TTL_MS = 30_000;
 
-/** Lists up to this long go through the shared cache (see ./candidates.ts for its tags); longer ones are read here. */
-export const SHARED_CANDIDATES_MAX = 1000;
 /**
- * How long a shared list lives when the notice that a listing changed never arrives: a paused or
- * blocked listing is off every list within five minutes whatever was lost. Each refresh reads the
- * whole list again (up to its limit, per city), and only a list someone asks for is refreshed.
+ * Lists up to this long go through the shared cache (./candidates.ts has its key, tags and
+ * five-minute lifetime); longer ones are read here.
  */
-export const CANDIDATES_REVALIDATE_S = 300;
+export const SHARED_CANDIDATES_MAX = 1000;
 /** After a list was too big to share, how long to keep it per instance before trying again. */
 const TOO_BIG_RETRY_MS = 10 * 60_000;
 
@@ -329,15 +326,7 @@ export function createFirestoreRepositories(): Repositories {
         const read = async () => fromSnaps((await readCandidates(props, limit, citySpellings)).docs);
         const shared = cacheEnabled() && limit <= SHARED_CANDIDATES_MAX && (tooBigUntil.get(entry.id) ?? 0) < Date.now();
         const list = shared
-          ? await cachedRead(
-              {
-                key: entry.key,
-                tags: entry.tags,
-                revalidate: CANDIDATES_REVALIDATE_S,
-                onTooBig: () => tooBigUntil.set(entry.id, Date.now() + TOO_BIG_RETRY_MS),
-              },
-              read,
-            )
+          ? await cachedRead({ ...entry, onTooBig: () => tooBigUntil.set(entry.id, Date.now() + TOO_BIG_RETRY_MS) }, read)
           : await candidates.get(entry.id, read);
         return [...list]; // each caller sorts and slices a list of its own
       },

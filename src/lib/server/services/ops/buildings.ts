@@ -212,7 +212,8 @@ export async function getBuilding(repos: Repositories, auth: AuthUser, id: strin
     type: u.unit.type,
     rent: u.unit.rent,
     listingId: u.listing?.id ?? u.unit.listingId,
-    spaces: u.spaces.map((s) => ({ key: s.key, name: s.name, status: s.status, tenancyId: s.tenancy?.id ?? null, tenant: s.tenancy?.name ?? null })),
+    // The bed's own tenant id, also when the record didn't load (incomplete or gone): the console then says so instead of showing a free bed.
+    spaces: u.spaces.map((s) => ({ key: s.key, name: s.name, status: s.status, tenancyId: s.tenancy?.id ?? u.unit.beds[s.key]?.tenancyId ?? null, tenant: s.tenancy?.name ?? null })),
   }));
 
   const complaints: AdminComplaintRow[] = l.complaints

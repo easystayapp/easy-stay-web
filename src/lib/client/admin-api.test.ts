@@ -12,7 +12,7 @@ vi.mock("./firebase", () => ({
   }),
 }));
 
-import { ADMIN_OFFLINE, ADMIN_SESSION_EXPIRED, AdminApiError, adminFetch, ago, count, fieldProblem, monthName, until } from "./admin-api";
+import { ADMIN_OFFLINE, ADMIN_SESSION_EXPIRED, AdminApiError, adminFetch, ago, count, fieldProblem, monthName, ordinal, until } from "./admin-api";
 
 const HOUR = 3_600_000;
 const NOW = Date.UTC(2026, 11, 29, 6);
@@ -155,4 +155,8 @@ test("count names one thing in the singular and any other number in the plural",
 test("monthName reads a rent month key", () => {
   expect(monthName("202611")).toBe("Nov 2026");
   expect(monthName("202701")).toBe("Jan 2027");
+});
+
+test("ordinal names a day of the month", () => {
+  expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 28].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "28th"]);
 });

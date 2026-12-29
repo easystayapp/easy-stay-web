@@ -3,10 +3,12 @@
 import { ArrowLeft, BadgeCheck, Building2, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { FIELD, PhoneLink, buildingBackend, fieldBackend, newListingHref, ownerHref } from "@/components/admin/field/parts";
 import { qrHref, withQr } from "@/components/admin/qr/parts";
 import { Select } from "@/components/admin/select";
+import { tickNoteProblem } from "@/components/admin/tick-note";
+import { TickNoteField } from "@/components/admin/tick-note-field";
 import { EmptyState, ErrorCallout, Field, ListSkeleton, Notice, PageHeader, Panel, Segmented, useAdminGet } from "@/components/admin/ui";
 import { ListingForm, type ListingFormBackend } from "@/components/manage/listing-form";
 import { ButtonLink } from "@/components/ui/button";
@@ -122,12 +124,40 @@ function Form({ owner, qr }: { owner: FieldOwnerRow; qr: string | null }) {
 function SingleForm({ owner, kept, keep, qr, saved }: { owner: FieldOwnerRow } & Kept) {
   // Off until someone says so: the tick tells seekers the team checked the place.
   const [verified, setVerified] = useState(false);
-  const backend = useMemo(() => onCreate(withQr(fieldBackend(owner, verified), "listing", qr), saved), [owner, verified, qr, saved]);
+  // Giving the tick needs a word on how the place was confirmed: the server refuses it without one.
+  const [note, setNote] = useState("");
+  const [noteProblem, setNoteProblem] = useState<string | null>(null);
+  const noteId = useId();
+  const backend = useMemo(() => {
+    const made = onCreate(withQr(fieldBackend(owner, verified ? note : null), "listing", qr), saved);
+    const create: ListingFormBackend["create"] = async (input, publish) => {
+      try {
+        return await made.create(input, publish);
+      } catch (e) {
+        // The form says why by its buttons; the note's own box, further up the page, says it too and takes the cursor.
+        const problem = tickNoteProblem(e);
+        if (problem) {
+          setNoteProblem(problem);
+          document.getElementById(noteId)?.focus();
+        }
+        throw e;
+      }
+    };
+    return { ...made, create };
+  }, [owner, verified, note, noteId, qr, saved]);
   return (
     <>
       <Panel icon={UserRound} title={`For ${owner.name}`} right={<PhoneLink phone={owner.phone} />}>
         <label className="flex cursor-pointer gap-2.5 text-sm">
-          <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={verified} onChange={(e) => setVerified(e.target.checked)} />
+          <input
+            type="checkbox"
+            className="mt-0.5 size-4 shrink-0 accent-primary"
+            checked={verified}
+            onChange={(e) => {
+              setVerified(e.target.checked);
+              setNoteProblem(null);
+            }}
+          />
           <span>
             <span className="flex items-center gap-1 font-bold">
               Verified by EasyStay <BadgeCheck className="size-4 fill-ok text-white" aria-hidden />
@@ -137,6 +167,18 @@ function SingleForm({ owner, kept, keep, qr, saved }: { owner: FieldOwnerRow } &
             </span>
           </span>
         </label>
+        {verified && (
+          <TickNoteField
+            id={noteId}
+            className="mt-3 max-w-xl"
+            value={note}
+            onChange={(v) => {
+              setNote(v);
+              setNoteProblem(null);
+            }}
+            error={noteProblem}
+          />
+        )}
       </Panel>
       <ListingForm existing={null} contactPhone={owner.phone} backend={backend} initial={kept} onInput={keep} />
     </>

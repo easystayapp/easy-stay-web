@@ -9,8 +9,13 @@
  *   - the `cacheSync` Cloud Function (functions/src), for every write from anywhere, the Android
  *     app and the Worker included. It calls POST /api/cache/invalidate.
  *
- * Every entry also has a fallback lifetime, in case an invalidation is lost. Anything that depends
- * on the time (expiry, "verified until") is worked out after the cached read, never inside it.
+ * Every entry also has a fallback lifetime (`revalidate`), in case an invalidation is lost: five
+ * minutes for the lists of listings, an hour for a listing's page, an owner, ratings and the
+ * catalog. On its own that lifetime is not a limit on age: where nothing waits for the read (an
+ * API route), Next hands back an entry past its lifetime as it is, however old, and reads again
+ * in the background, so the first visitor after a quiet night would still get last night's copy.
+ * The lists of listings ask for `neverStale`, which makes the lifetime a limit. Anything that
+ * depends on the time (expiry, "verified until") is worked out after the cached read, never inside it.
  *
  * Off with the in-memory backend, in tests and scripts (no Next request), and with CACHE=off.
  */
@@ -132,12 +137,27 @@ export interface CachedRead<T> {
   tags: string[];
   /** Fallback lifetime in seconds, in case an invalidation never arrives. */
   revalidate: number;
+  /**
+   * Never return a copy older than `revalidate`: one that is gets read again first (sharing the
+   * read Next has just started to refresh it). Without this, Next's old copy is returned once.
+   * Changes what is stored: give the key a new version when turning it on or off.
+   */
+  neverStale?: boolean;
   /** Told when a result was too big to store (it is still returned). `chars`: its size as Next would store it. */
   onTooBig?: (value: T, chars: number) => void;
 }
 
 /** Misses being read right now, so callers that miss at once (layout and page) share one read. */
 const inflight = new Map<string, Promise<string>>();
+
+/** A `neverStale` entry is stored with the time it was read in front: `{ms}\n{json}`. */
+const stamp = (json: string) => `${Date.now()}\n${json}`;
+function unstamp(stored: string): { at: number; json: string } {
+  const cut = stored.indexOf("\n");
+  const at = cut > 0 ? Number(stored.slice(0, cut)) : NaN;
+  // Not stamped (an entry of another shape under the same key): treated as too old to trust.
+  return Number.isFinite(at) ? { at, json: stored.slice(cut + 1) } : { at: 0, json: stored };
+}
 
 /**
  * `load()`, through the shared cache. A result too big to store is returned without being
@@ -146,13 +166,16 @@ const inflight = new Map<string, Promise<string>>();
 export async function cachedRead<T>(opts: CachedRead<T>, load: () => Promise<T>): Promise<T> {
   if (!cacheEnabled()) return load();
   const id = opts.key.join("/");
+  const fresh = () => load().then(pack).then(opts.neverStale ? stamp : (json) => json);
+  /** The value in what was stored. */
+  const open = (stored: string) => unpack<T>(opts.neverStale ? unstamp(stored).json : stored);
   const read = unstable_cache(
     async () => {
       // Every caller still goes through unstable_cache, which tags the page being rendered.
       let json = inflight.get(id);
       if (!json) {
         debug("miss", id);
-        json = load().then(pack).finally(() => inflight.delete(id));
+        json = fresh().finally(() => inflight.delete(id));
         inflight.set(id, json);
       }
       const value = await json;
@@ -165,10 +188,17 @@ export async function cachedRead<T>(opts: CachedRead<T>, load: () => Promise<T>)
     { tags: opts.tags, revalidate: opts.revalidate },
   );
   try {
-    return unpack<T>(await read());
+    const stored = await read();
+    if (opts.neverStale && Date.now() - unstamp(stored).at > opts.revalidate * 1000) {
+      // Next handed back a copy past its lifetime and started reading again: wait for that read
+      // (or make one, when it is already over) instead of returning the old copy.
+      debug("too old", id);
+      return open(await (inflight.get(id) ?? fresh()));
+    }
+    return open(stored);
   } catch (err) {
     if (!(err instanceof TooBig)) throw err;
-    const value = unpack<T>(err.json);
+    const value = open(err.json);
     console.warn(`[cache] ${id} would be stored as ${err.size} chars (${err.json.length} of text), too big to cache`);
     opts.onTooBig?.(value, err.size);
     return value;

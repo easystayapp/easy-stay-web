@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { LandingPage } from "@/components/seo/landing-page";
-import { placeCounts } from "@/components/seo/place-count";
 import { formatRupees } from "@/lib/domain/format";
 import { getRepositories } from "@/lib/server/repositories";
 import { areaLanding } from "@/lib/server/services/landing";
@@ -20,9 +19,9 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { city, area } = await params;
   const l = await load(city, area);
   if (!l) return { title: "Not found", robots: { index: false } };
-  // Places, one per property: the service's own count has a line for every room.
-  const { count, text: n } = placeCounts(l);
-  const { minRent } = l.stats;
+  // Places, one per property (a PG's rooms count once).
+  const { count, minRent } = l.stats;
+  const n = String(count);
   const path = `/pg/${l.city.id}/${l.areaSlug}`;
   const title = `PG in ${l.area}, ${l.city.label}${count ? `: ${n} ${count === 1 ? "Place" : "Places"}` : ""}${minRent ? ` from ${formatRupees(minRent)}` : ""}`;
   const description = `${count ? `${n} ${count === 1 ? "PG, hostel or room" : "PGs, hostels and rooms"} in ${l.area}, ${l.city.label}${minRent ? ` from ${formatRupees(minRent)}/month` : ""}.` : `PGs, hostels and rooms in ${l.area}, ${l.city.label}.`} See photos, rent and ratings, then call or WhatsApp the owner. No brokerage.`;

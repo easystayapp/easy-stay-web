@@ -105,12 +105,15 @@ function OwnerPanel({ d, now }: { d: Detail; now: number }) {
 }
 
 function Space({ s }: { s: AdminRoom["spaces"][number] }) {
+  // A bed someone's record still holds is never shown as free, whatever its status says: the record
+  // may be one with no dates (it comes without a name), fixed under “Edit rooms and tenants”.
+  const held = s.status === "occupied" || !!s.tenancyId;
   const style =
-    s.status === "occupied" ? "border-ink/10 bg-white text-ink" : s.status === "toLet" ? "border-ok/30 bg-ok-bg text-ok" : "border-dashed border-ink/20 text-muted-2";
+    held ? "border-ink/10 bg-white text-ink" : s.status === "toLet" ? "border-ok/30 bg-ok-bg text-ok" : "border-dashed border-ink/20 text-muted-2";
   return (
     <li className={`rounded-lg border px-2.5 py-1.5 text-xs ${style}`}>
       <span className="font-bold">{s.name}</span>
-      <span className="block truncate">{s.status === "occupied" ? s.tenant ?? "Tenant record missing" : s.status === "toLet" ? "Online" : "Free"}</span>
+      <span className="block truncate">{held ? s.tenant ?? (s.tenancyId ? "Tenant record incomplete" : "Tenant record missing") : s.status === "toLet" ? "Online" : "Free"}</span>
     </li>
   );
 }

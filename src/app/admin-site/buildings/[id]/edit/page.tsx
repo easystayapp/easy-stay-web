@@ -9,7 +9,7 @@ import { CardHead, ConfirmButton, ErrorCallout, Field, ListSkeleton, Note, PageH
 import { Chip } from "@/components/manage/building-form";
 import { AMENITY_LABEL, ELECTRICITY_LABEL, END_REASON_LABEL, FURNISHING_LABEL, GENDER_LABEL, KIND_LABEL, RupeeField, TYPE_LABEL, floorLabel, rupees, sizeLabel } from "@/components/manage/ui";
 import { Button } from "@/components/ui/button";
-import { AdminApiError, adminFetch, dateIN, fieldProblem, istDayStart, toDateInput } from "@/lib/client/admin-api";
+import { AdminApiError, adminFetch, dateIN, fieldProblem, istDayStart, ordinal, toDateInput } from "@/lib/client/admin-api";
 import { AMENITY_CODES, ELECTRICITY_CODES, END_REASONS, FURNISHING_CODES, GENDER_CODES, KIND_UNIT_TYPES, UNIT_SIZES, type EndReason, type PropertyTypeCode } from "@/lib/manage/models";
 import type { OwnerBuildingEdit, OwnerRoomEdit } from "@/types/api";
 
@@ -250,7 +250,45 @@ function TenantForm({ room, bed, tenant, onDone, onCancel }: { room: OwnerRoomEd
   );
 }
 
-function MoveOut({ tenant, onDone, onCancel }: { tenant: Tenant; onDone: Done; onCancel: () => void }) {
+/**
+ * A tenant's record that has no dates. The lists leave it out and it comes without a name, but it
+ * still holds the bed. Saved with the day they joined it is complete, and opens like any other.
+ */
+function JoinDate({ tenancyId, onDone, onCancel }: { tenancyId: string; onDone: Done; onCancel: () => void }) {
+  const [joined, setJoined] = useState("");
+  const [problems, setProblems] = useState<Record<string, string>>({});
+  const act = useAction();
+  const save = () =>
+    act.run(async () => {
+      setProblems({});
+      try {
+        // Only the date is sent: the name, number and rent on the record stay as they are.
+        onDone(await adminFetch<D>(`/owner-tenants/${enc(tenancyId)}`, { method: "PUT", body: { joinedAt: istDayStart(joined) } }));
+        onCancel();
+      } catch (e) {
+        setProblems(details(e));
+        throw e;
+      }
+    }, "Saved.");
+  return (
+    <div className="mt-2 rounded-xl admin-well p-3">
+      <p className="mb-3 max-w-[65ch] text-sm text-muted-2">
+        This record has no joining date, so its name and rent can’t be shown. Enter the day the tenant joined to complete it. If nobody lives here, record the move-out instead.
+      </p>
+      <Field label="Joined on" error={fieldProblem(problems, "joinedAt", act.error)} className="max-w-xs">
+        <input className={field} type="date" value={joined} onChange={(e) => setJoined(e.target.value)} />
+      </Field>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Button size="xs" loading={act.busy} disabled={!joined} onClick={() => void save()}>Save joining date</Button>
+        <Button size="xs" variant="ghost" disabled={act.busy} onClick={onCancel}>Cancel</Button>
+      </div>
+      <Note error={problems.joinedAt ? null : act.error} />
+    </div>
+  );
+}
+
+/** `tenant.name` is said in the confirmation: for a record that comes without one, "this tenant". */
+function MoveOut({ tenant, onDone, onCancel }: { tenant: Pick<Tenant, "id" | "name">; onDone: Done; onCancel: () => void }) {
   const [reason, setReason] = useState<EndReason | "">("");
   const [toLet, setToLet] = useState(true);
   const act = useAction();
@@ -319,7 +357,7 @@ function DeleteWithReason({ label, confirm, path, onDone, after }: { label: stri
 
 function Room({ d, r, onDone }: { d: D; r: OwnerRoomEdit; onDone: Done }) {
   // What is open in this room: the room's own form, or a bed's tenant / move-out form.
-  const [open, setOpen] = useState<null | "room" | `tenant:${string}` | `out:${string}`>(null);
+  const [open, setOpen] = useState<null | "room" | `tenant:${string}` | `out:${string}` | `join:${string}`>(null);
   const [number, setNumber] = useState(r.number);
   const [floor, setFloor] = useState(String(r.floor));
   const [size, setSize] = useState(r.size);
@@ -397,12 +435,15 @@ function Room({ d, r, onDone }: { d: D; r: OwnerRoomEdit; onDone: Done }) {
                 <span className="font-semibold">{bedName(b.key, r.type)}: </span>
                 {b.tenant ? (
                   <>
-                    {b.tenant.name} <span className="text-muted-2">· {b.tenant.phone} · {rupees(b.tenant.rent)} · since {dateIN(b.tenant.joinedAt)}</span>
+                    {b.tenant.name}{" "}
+                    <span className="text-muted-2">
+                      · {b.tenant.phone} · {rupees(b.tenant.rent)} · since {dateIN(b.tenant.joinedAt)} · rent due {b.tenant.dueDay ? `on the ${ordinal(b.tenant.dueDay)}` : "on the day they joined"}
+                    </span>
                     {b.tenant.linked && <span className="ml-1.5"><Pill tone="blue">Uses the app</Pill></span>}
                     {b.tenant.noticeDate && <span className="ml-1.5"><Pill tone="amber">Leaving {dateIN(b.tenant.noticeDate)}</Pill></span>}
                   </>
                 ) : b.tenancyId ? (
-                  <span className="text-muted-2">Occupied, but the tenant’s record is missing</span>
+                  <span className="font-semibold text-warn">Tenant record incomplete</span>
                 ) : (
                   <span className="text-muted-2">Vacant{b.toLet ? ", offered online" : ""}</span>
                 )}
@@ -414,7 +455,13 @@ function Room({ d, r, onDone }: { d: D; r: OwnerRoomEdit; onDone: Done }) {
                       <Button size="xs" variant="neutral" onClick={() => setOpen(open === `tenant:${b.key}` ? null : `tenant:${b.key}`)}><Pencil aria-hidden /> Edit tenant</Button>
                       <Button size="xs" variant="neutral" onClick={() => setOpen(open === `out:${b.key}` ? null : `out:${b.key}`)}>Move out</Button>
                     </>
-                  ) : !b.tenancyId ? (
+                  ) : b.tenancyId ? (
+                    // Held by a record with no dates: it can be given its joining date, or ended.
+                    <>
+                      <Button size="xs" variant="neutral" onClick={() => setOpen(open === `join:${b.key}` ? null : `join:${b.key}`)}><Pencil aria-hidden /> Give joining date</Button>
+                      <Button size="xs" variant="neutral" onClick={() => setOpen(open === `out:${b.key}` ? null : `out:${b.key}`)}>Move out</Button>
+                    </>
+                  ) : (
                     <>
                       <Button size="xs" variant="neutral" onClick={() => setOpen(open === `tenant:${b.key}` ? null : `tenant:${b.key}`)}><UserRound aria-hidden /> Add tenant</Button>
                       {b.toLet ? (
@@ -423,12 +470,13 @@ function Room({ d, r, onDone }: { d: D; r: OwnerRoomEdit; onDone: Done }) {
                         <Button size="xs" variant="soft" disabled={act.busy} onClick={() => void online("offer", b.key, "Online for 15 days.")}>Put online</Button>
                       )}
                     </>
-                  ) : null}
+                  )}
                 </span>
               )}
             </div>
-            {open === `tenant:${b.key}` && <TenantForm room={r} bed={b.key} tenant={b.tenant} onDone={onDone} onCancel={() => setOpen(null)} />}
-            {open === `out:${b.key}` && b.tenant && <MoveOut tenant={b.tenant} onDone={onDone} onCancel={() => setOpen(null)} />}
+            {open === `tenant:${b.key}` && !(b.tenancyId && !b.tenant) && <TenantForm room={r} bed={b.key} tenant={b.tenant} onDone={onDone} onCancel={() => setOpen(null)} />}
+            {open === `out:${b.key}` && b.tenancyId && <MoveOut tenant={b.tenant ?? { id: b.tenancyId, name: "this tenant" }} onDone={onDone} onCancel={() => setOpen(null)} />}
+            {open === `join:${b.key}` && b.tenancyId && !b.tenant && <JoinDate tenancyId={b.tenancyId} onDone={onDone} onCancel={() => setOpen(null)} />}
           </li>
         ))}
       </ul>
@@ -444,7 +492,7 @@ export default function EditOwnerBuilding() {
   const router = useRouter();
   // `fresh`: these forms write back what they were opened with, so they open only on an answer asked
   // for after the page did, never on one kept from before the last save.
-  const { data: loaded, error, loading, reload } = useAdminGet<D>(`/owner-buildings/${enc(id)}`, { fresh: true });
+  const { data: loaded, error, errorDetails, loading, reload } = useAdminGet<D>(`/owner-buildings/${enc(id)}`, { fresh: true });
   const [changed, setChangedData] = useState<D | null>(null);
   // Said once at the top: the form that made a change is often redrawn or closed by it, taking its own note along.
   const [savedAt, setSavedAt] = useState<number | null>(null);
@@ -462,7 +510,8 @@ export default function EditOwnerBuilding() {
       {error && (
         <ErrorCallout onRetry={() => void reload()}>
           Couldn’t open this property: {error}{" "}
-          {/team added/i.test(error) && <Link href={`/field/buildings/${enc(id)}`} className="font-bold">Open it under Add properties</Link>}
+          {/* The server says why in `details.reason`; its words are for reading and may change. */}
+          {errorDetails?.reason === "team_added" && <Link href={`/field/buildings/${enc(id)}`} className="font-bold">Open it under Add properties</Link>}
         </ErrorCallout>
       )}
       {loading && !d ? (

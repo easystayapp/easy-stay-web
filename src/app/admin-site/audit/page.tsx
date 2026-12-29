@@ -135,8 +135,8 @@ const when = (ms: number, now: number) =>
     new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", ...(yearIN(ms) === yearIN(now) ? {} : { year: "numeric" }), hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }),
   );
 
-/** The API may name who acted; until it does, an entry carries only their id. */
-type Entry = AuditEntry & { actorName?: string | null };
+/** Each entry names who acted; null when that account has no name saved, or is gone. */
+type Entry = AuditEntry & { actorName: string | null };
 
 /** Before → after, readable: plain values as they are, objects as the keys that changed. */
 function Change({ before, after }: { before: unknown; after: unknown }) {
@@ -228,7 +228,7 @@ function Audit() {
                       {a.actorId === me.uid ? (
                         "you"
                       ) : (
-                        // Who it was, not just "another admin": their name when the API sends it, else enough of their id to tell two admins apart.
+                        // Who it was, not just "another admin": their name, or with none saved enough of their id to tell two admins apart.
                         <Link href={`/users?uid=${encodeURIComponent(a.actorId)}`} title={a.actorId} className="font-semibold">
                           {a.actorName?.trim() || <>admin <span className="font-mono">{a.actorId.slice(0, 6)}</span></>}
                         </Link>

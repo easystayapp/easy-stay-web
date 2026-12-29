@@ -36,9 +36,10 @@ async function liveIn(repos: Repositories, city: City): Promise<Property[]> {
   return all.filter((p) => isPubliclyVisible(p, now) && inCity(p, city.label));
 }
 
-function areasOf(list: Property[]): AreaLink[] {
+/** Areas with their places: a property's rooms count once. */
+function areasOf(places: Property[]): AreaLink[] {
   const byArea = new Map<string, AreaLink>();
-  for (const p of list) {
+  for (const p of places) {
     const name = areaName(p.location.locality);
     const slug = slugify(name);
     if (!slug) continue;
@@ -66,9 +67,9 @@ export async function cityLanding(repos: Repositories, citySlug: string): Promis
     city: { id: city.id, label: city.label, state: city.state },
     area: null,
     areaSlug: null,
-    stats: landingStats(list),
+    stats: landingStats(list, items),
     listings: await cardsWithSafety(repos, items.slice(0, 24), rooms),
-    areas: areasOf(list),
+    areas: areasOf(items),
   };
 }
 
@@ -76,7 +77,7 @@ export async function areaLanding(repos: Repositories, citySlug: string, areaSlu
   const city = await findCity(repos, citySlug);
   if (!city) return null;
   const list = await liveIn(repos, city);
-  const areas = areasOf(list);
+  const areas = areasOf(collapseRooms(sortProperties(list, "newest")).items);
   // The area may have listings, or be a known locality of the city with none yet.
   const known = areas.find((a) => a.slug === areaSlug)?.name ?? [...city.popular, ...city.localities].find((l) => slugify(areaName(l)) === areaSlug);
   if (!known) return null;
@@ -87,7 +88,7 @@ export async function areaLanding(repos: Repositories, citySlug: string, areaSlu
     city: { id: city.id, label: city.label, state: city.state },
     area: name,
     areaSlug,
-    stats: landingStats(here),
+    stats: landingStats(here, items),
     listings: await cardsWithSafety(repos, items.slice(0, 24), rooms),
     areas: areas.filter((a) => a.slug !== areaSlug),
   };
@@ -100,7 +101,7 @@ export async function landingIndex(repos: Repositories): Promise<{ city: string;
   for (const c of cities.filter((c) => c.active !== false)) {
     const list = await liveIn(repos, c);
     const updated = list.reduce<Date | null>((m, p) => (!m || p.updatedAt > m ? p.updatedAt : m), null);
-    out.push({ city: c.id, areas: areasOf(list).map((a) => a.slug), updated });
+    out.push({ city: c.id, areas: areasOf(list).map((a) => a.slug), updated }); // slugs only: rooms or places, the same areas
   }
   return out;
 }

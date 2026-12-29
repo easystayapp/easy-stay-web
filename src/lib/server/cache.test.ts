@@ -42,6 +42,19 @@ describe("tags", () => {
     for (const t of [TAGS.listings, TAGS.catalog, TAGS.safety, TAGS.listing("aB3_-x"), TAGS.owner("uid123"), TAGS.ratings("p1")]) expect(isCacheTag(t)).toBe(true);
     for (const t of ["", "listing:", "listing:a/b", "owner:..", "foo", "listings ", `listing:${"a".repeat(129)}`, 5, null]) expect(isCacheTag(t)).toBe(false);
   });
+
+  it("a city's lists have a tag made from the city's name alone, however it is written", () => {
+    expect(TAGS.listingsIn("Pune")).toBe("listings:city:pune");
+    expect(TAGS.listingsIn(" PUNE ")).toBe("listings:city:pune");
+    expect(TAGS.listingsIn("Mumbai Metropolitan Region (MMR)")).toBe("listings:city:mumbai-metropolitan-region-mmr");
+    expect(TAGS.listingsIn("Delhi-NCR (Gurugram & Noida)")).toBe("listings:city:delhi-ncr-gurugram-noida");
+    for (const t of [TAGS.listingsAnywhere, TAGS.listingsIn("Pune"), TAGS.listingsIn("x".repeat(300)), TAGS.listingsIn("Delhi-NCR (Gurugram & Noida)")]) expect(isCacheTag(t)).toBe(true);
+    for (const t of ["listings:city:", "listings:city:Pune", "listings:city:a b", "listings:other", `listings:city:${"a".repeat(65)}`]) expect(isCacheTag(t)).toBe(false);
+  });
+
+  it("a city no tag can carry gets the tag that empties every list: wider, never wrong", () => {
+    for (const city of ["पुणे", "", "  ", "()", undefined, null, 7]) expect(TAGS.listingsIn(city)).toBe("listings");
+  });
 });
 
 describe("pack/unpack", () => {
@@ -55,6 +68,93 @@ describe("pack/unpack", () => {
   });
   it("keeps null", () => {
     expect(_internal.unpack(_internal.pack(null))).toBeNull();
+  });
+});
+
+/**
+ * What Next does with an entry past its lifetime where nothing waits for it (an API route): it
+ * hands the old copy back, however old, and reads again in the background
+ * (next/dist/server/web/spec-extension/unstable-cache).
+ */
+function staleServingCache() {
+  const store = new Map<string, { body: string; at: number }>();
+  unstable_cache.mockImplementation((fn: () => Promise<unknown>, key: string[], opts: { revalidate: number }) => async () => {
+    const k = key.join("/");
+    const read = async () => {
+      const body = JSON.stringify(await fn());
+      store.set(k, { body, at: Date.now() });
+      return JSON.parse(body);
+    };
+    const hit = store.get(k);
+    if (!hit) return read();
+    if (Date.now() - hit.at > opts.revalidate * 1000) void read();
+    return JSON.parse(hit.body);
+  });
+}
+
+describe("cachedRead, past an entry's lifetime", () => {
+  const opts = { key: ["list", "v1"], tags: [TAGS.listings], revalidate: 300 };
+  const HOUR = 3_600_000;
+
+  function setUp() {
+    inNext();
+    staleServingCache();
+    vi.useFakeTimers();
+    vi.setSystemTime(1_800_000_000_000);
+    let n = 0;
+    return vi.fn(async () => ({ read: ++n, at: new Date(Date.now()) }));
+  }
+  afterEach(() => vi.useRealTimers());
+
+  it("neverStale: a copy older than the lifetime is never handed back, however long nobody asked", async () => {
+    const load = setUp();
+    expect((await cachedRead({ ...opts, neverStale: true }, load)).read).toBe(1);
+    vi.advanceTimersByTime(3 * HOUR); // a quiet night after a lost invalidation
+    const got = await cachedRead({ ...opts, neverStale: true }, load);
+    expect(got.read).toBe(2);
+    expect(got.at.getTime()).toBe(Date.now());
+    // The read Next started to refresh the entry is the one waited for: not a third.
+    expect(load).toHaveBeenCalledTimes(2);
+    expect((await cachedRead({ ...opts, neverStale: true }, load)).read).toBe(2);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("neverStale: within the lifetime the stored copy is served, with its dates", async () => {
+    const load = setUp();
+    const first = await cachedRead({ ...opts, neverStale: true }, load);
+    vi.advanceTimersByTime(299_000);
+    const again = await cachedRead({ ...opts, neverStale: true }, load);
+    expect(again).toEqual(first);
+    expect(again.at).toBeInstanceOf(Date);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it("neverStale: reads for itself when the refresh Next started is already over", async () => {
+    const load = setUp();
+    await cachedRead({ ...opts, neverStale: true }, load);
+    vi.advanceTimersByTime(HOUR);
+    // A cache that hands back the old copy and refreshes nothing (as when a refresh is already pending elsewhere).
+    unstable_cache.mockImplementation(() => async () => `${Date.now() - HOUR}\n${_internal.pack({ read: 1, at: new Date(0) })}`);
+    expect((await cachedRead({ ...opts, neverStale: true }, load)).read).toBe(2);
+  });
+
+  it("neverStale: a too-big result is still returned whole", async () => {
+    inNext();
+    fakeDataCache();
+    const big = "x".repeat(MAX_ENTRY_CHARS);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(await cachedRead({ ...opts, neverStale: true }, async () => big)).toBe(big);
+    warn.mockRestore();
+  });
+
+  it("without it, Next's old copy is what the first caller gets", async () => {
+    const load = setUp();
+    await cachedRead(opts, load);
+    vi.advanceTimersByTime(3 * HOUR);
+    expect((await cachedRead(opts, load)).read).toBe(1);
+    await vi.advanceTimersByTimeAsync(1); // the refresh in the background lands
+    expect(load).toHaveBeenCalledTimes(2);
+    expect((await cachedRead(opts, load)).read).toBe(2);
   });
 });
 

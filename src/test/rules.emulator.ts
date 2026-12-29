@@ -151,7 +151,8 @@ describe("a listing's contact numbers belong to a listing", () => {
     const fresh = doc(db, "properties", id("fresh"));
     const batch = writeBatch(db);
     // A new listing carries no counters: the rules refuse one that arrives with any.
-    const { totalViews: _t, periodViews: _p, dailyViews: _d, ...uncounted } = listing(owner, { status: "ACTIVE", publishedAt: Date.now(), expiresAt: Date.now() + 15 * DAY });
+    const uncounted: Record<string, unknown> = listing(owner, { status: "ACTIVE", publishedAt: Date.now(), expiresAt: Date.now() + 15 * DAY });
+    for (const counter of ["totalViews", "periodViews", "dailyViews"]) delete uncounted[counter];
     batch.set(fresh, uncounted);
     batch.set(doc(fresh, "private", "contact"), numbers(owner));
     await allowed(batch.commit());

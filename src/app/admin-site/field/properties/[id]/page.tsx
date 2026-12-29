@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowLeft, BadgeCheck, ExternalLink, PartyPopper, Printer, Wrench } from "lucide-react";
+import { ArrowLeft, ExternalLink, PartyPopper, Printer, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useMemo } from "react";
 import { FIELD, ListingActions, PhoneLink, boardHref, fieldBackend, newListingHref, ownerHref } from "@/components/admin/field/parts";
-import { ErrorCallout, ListSkeleton, Note, PageHeader, Panel, Pill, useAction, useAdminGet } from "@/components/admin/ui";
+import { TickSwitch } from "@/components/admin/tick-note-field";
+import { ErrorCallout, ListSkeleton, PageHeader, Panel, Pill, useAdminGet } from "@/components/admin/ui";
 import { ListingForm } from "@/components/manage/listing-form";
 import { ListingStatusPill } from "@/components/manage/listing-ui";
 import { WebsiteLinkCard, listingUrl } from "@/components/manage/website-link";
@@ -13,34 +14,18 @@ import { ButtonLink } from "@/components/ui/button";
 import { adminFetch, dateIN } from "@/lib/client/admin-api";
 import type { FieldListingDetail } from "@/types/api";
 
-/** The green tick on the public site, on or off. */
+/** The green tick on the public site, on or off. Giving it asks how the place was confirmed; taking it off is one step. */
 function VerifiedToggle({ d, onDone }: { d: FieldListingDetail; onDone: () => void }) {
-  const act = useAction();
-  const on = d.listing.verified;
   return (
     <div className="border-t border-ink/[0.07] pt-4">
-      <label className="flex cursor-pointer gap-2.5 text-sm">
-        <input
-          type="checkbox"
-          className="mt-0.5 size-4 shrink-0 accent-primary"
-          checked={on}
-          disabled={act.busy}
-          onChange={(e) => {
-            const verified = e.target.checked;
-            void act.run(async () => {
-              await adminFetch(`/properties/${encodeURIComponent(d.listing.id)}/verified`, { method: "PUT", body: { verified } });
-              onDone();
-            }, verified ? "Seekers now see the green tick." : "Tick removed.");
-          }}
-        />
-        <span>
-          <span className="flex items-center gap-1 font-bold">
-            Verified by EasyStay <BadgeCheck className="size-4 fill-ok text-white" aria-hidden />
-          </span>
-          <span className="block max-w-[60ch] text-muted-2">The green tick beside its name on easystay.in. Keep it on only while you are sure the place is real and as shown.</span>
-        </span>
-      </label>
-      <Note error={act.error} done={act.done} />
+      <TickSwitch
+        on={d.listing.verified}
+        about="The green tick beside its name on easystay.in. Keep it on only while you are sure the place is real and as shown."
+        save={async (body) => {
+          await adminFetch(`/properties/${encodeURIComponent(d.listing.id)}/verified`, { method: "PUT", body });
+          onDone();
+        }}
+      />
     </div>
   );
 }
@@ -52,8 +37,9 @@ function Body() {
   // asked for after this page opened, never from one kept from before the last save.
   const { data, error, loading, reload } = useAdminGet<FieldListingDetail>(`/field/properties/${encodeURIComponent(id)}`, { fresh: true });
   const owner = data?.owner;
-  // The tick has its own switch here, so the form's save leaves it alone.
-  const backend = useMemo(() => (owner ? fieldBackend(owner, false) : null), [owner]);
+  // The tick has its own switch here, so the form's save leaves it alone: its update never sends
+  // `verified`, the server keeps the tick as it is, and no note is asked for.
+  const backend = useMemo(() => (owner ? fieldBackend(owner, null) : null), [owner]);
   const l = data?.listing;
   const live = l?.status === "active" && !l.adminBlockReason;
   return (

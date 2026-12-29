@@ -6,6 +6,8 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { FIELD, PhoneLink, buildingApi, buildingHref, ownerHref } from "@/components/admin/field/parts";
 import { Select } from "@/components/admin/select";
+import { TICK_NOTE_NEEDED, tickBody } from "@/components/admin/tick-note";
+import { TickNoteField, TickSwitch } from "@/components/admin/tick-note-field";
 import { CardHead, ConfirmButton, ErrorCallout, Field, Flash, ListSkeleton, Note, PageHeader, Panel, Pill, field, useAction, useAdminGet } from "@/components/admin/ui";
 import { ListingStatusPill } from "@/components/manage/listing-ui";
 import { KIND_LABEL, RowButtons, RupeeField, Table, floorLabel, rupees, td, useWide } from "@/components/manage/ui";
@@ -41,26 +43,38 @@ function AddRooms({ d, onDone }: { d: FieldBuildingDetail; onDone: Reload }) {
   const [free, setFree] = useState<string | null>(null);
   // Off until someone says so: the tick tells seekers the team checked the place.
   const [verified, setVerified] = useState(false);
+  // How the place was confirmed: asked for only when the box is ticked, and sent with it.
+  const [verifiedNote, setVerifiedNote] = useState("");
   const [problems, setProblems] = useState<Record<string, string>>({});
   const act = useAction();
   const freeNow = Math.min(beds, free === null ? beds : Number(free));
   const n = Math.max(1, Math.min(50, parseInt(count, 10) || 1));
-  const add = () =>
-    act.run(async () => {
+  // The tick is offered with the first rooms only; later rooms follow the property, whatever is sent.
+  const firstRooms = d.building.rooms === 0;
+  const add = () => {
+    // The server refuses the tick without the note: said here first, under the note's own box.
+    if (firstRooms && verified && !verifiedNote.trim()) {
+      setProblems({ verifiedNote: TICK_NOTE_NEEDED });
+      return;
+    }
+    return act.run(async () => {
       setProblems({});
       try {
         const next = await adminFetch<FieldBuildingDetail>(`${buildingApi(d.building.id)}/rooms`, {
           method: "POST",
-          body: { floor: Number(floor), first: first.trim(), count: n, type, sharing, rent, deposit, freeBeds: freeNow, verified },
+          body: { floor: Number(floor), first: first.trim(), count: n, type, sharing, rent, deposit, freeBeds: freeNow, ...(firstRooms ? tickBody(verified, verifiedNote, "verifiedNote") : {}) },
         });
         onDone(next);
         setFirst("");
+        setVerified(false);
+        setVerifiedNote("");
       } catch (e) {
         const details = (e as { details?: Record<string, string> }).details;
         if (details) setProblems(details);
         throw e;
       }
     }, n === 1 ? "Room added." : `${n} rooms added.`);
+  };
   const whole = type !== "pg";
   return (
     <form
@@ -113,20 +127,31 @@ function AddRooms({ d, onDone }: { d: FieldBuildingDetail; onDone: Reload }) {
           <Select value={String(freeNow)} onChange={setFree} options={bedOptions(beds, whole)} />
         </Field>
       </div>
-      {d.building.rooms === 0 && (
+      {firstRooms && (
         <label className="mt-3 flex cursor-pointer gap-2.5 text-sm">
-          <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={verified} onChange={(e) => setVerified(e.target.checked)} />
+          <input
+            type="checkbox"
+            className="mt-0.5 size-4 shrink-0 accent-primary"
+            checked={verified}
+            onChange={(e) => {
+              setVerified(e.target.checked);
+              setProblems({});
+            }}
+          />
           <span>
             <span className="flex items-center gap-1 font-bold">Verified by EasyStay <BadgeCheck className="size-4 fill-ok text-white" aria-hidden /></span>
-            <span className="block max-w-[65ch] text-muted-2">Tick it when you visited the place or confirmed it with the owner. Seekers see a green tick beside its name.</span>
+            <span className="block max-w-[65ch] text-muted-2">Tick it when you visited the place or confirmed it with the owner. Seekers see a green tick beside its name. Left off, the rooms go online without it.</span>
           </span>
         </label>
+      )}
+      {firstRooms && verified && (
+        <TickNoteField className="mt-3 max-w-xl" value={verifiedNote} onChange={setVerifiedNote} error={fieldProblem(problems, "verifiedNote", act.error)} />
       )}
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button type="submit" size="sm" loading={act.busy}><Plus aria-hidden /> {n === 1 ? "Add room" : `Add ${n} rooms`}</Button>
         <span className="text-xs text-muted-2">{freeNow > 0 ? "Rooms with a free bed go online at once, for 15 days." : "With nothing free, the rooms are saved but stay offline."}</span>
       </div>
-      <Note error={act.error} done={act.done} />
+      <Note error={problems.verifiedNote ? null : act.error} done={problems.verifiedNote ? null : act.done} />
     </form>
   );
 }
@@ -373,13 +398,12 @@ export default function FieldBuilding() {
                 {!data.link && !locked && <p className="mt-2 text-xs text-muted-2">The website link and To-Let board appear once a room with a free bed is online.</p>}
                 {b.rooms > 0 && b.onlineRooms + b.expiredRooms > 0 && (
                   <div className="mt-4 border-t border-ink/[0.07] pt-4">
-                    <label className="flex cursor-pointer gap-2.5 text-sm">
-                      <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={b.verified} disabled={act.busy} onChange={(e) => void call("/verified", "PUT", { verified: e.target.checked }, e.target.checked ? "Seekers now see the green tick." : "Tick removed.")} />
-                      <span>
-                        <span className="flex items-center gap-1 font-bold">Verified by EasyStay <BadgeCheck className="size-4 fill-ok text-white" aria-hidden /></span>
-                        <span className="block max-w-[60ch] text-muted-2">The green tick beside its name on easystay.in, for all its rooms.</span>
-                      </span>
-                    </label>
+                    {/* Giving the tick asks how the place was confirmed; taking it off is one step. */}
+                    <TickSwitch
+                      on={b.verified}
+                      about="The green tick beside its name on easystay.in, for all its rooms."
+                      save={async (body) => setChanged(await adminFetch<FieldBuildingDetail>(`${buildingApi(id)}/verified`, { method: "PUT", body }))}
+                    />
                   </div>
                 )}
                 <Note error={act.error} done={act.done} />

@@ -3,6 +3,7 @@
 import { BadgeCheck, Phone, Printer } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { TICK_NOTE_NEEDED, tickBody } from "@/components/admin/tick-note";
 import { ConfirmButton, Field, Note, Pill, announceAdminChange, field, useAction } from "@/components/admin/ui";
 import { ListingStatusPill } from "@/components/manage/listing-ui";
 import type { ListingFormBackend } from "@/components/manage/listing-form";
@@ -137,12 +138,22 @@ export function BuildingsTable({ rows, owner = false }: { rows: FieldBuildingRow
   );
 }
 
-/** Where the listing form saves when the team adds a listing for `owner`. */
-export function fieldBackend(owner: FieldOwnerRow, verified: boolean): ListingFormBackend {
+/**
+ * Where the listing form saves when the team adds a listing for `owner`.
+ * `tickNote`: how the place was confirmed, when the new listing is to carry the "Verified by
+ * EasyStay" tick; null adds it without the tick. A tick with no note is refused before anything is
+ * sent, in the words the server uses. `update` never sends `verified`: an edit leaves the tick as
+ * it is (it has its own switch on the listing's page), so it never needs the note.
+ */
+export function fieldBackend(owner: FieldOwnerRow, tickNote: string | null): ListingFormBackend {
   return {
     listHref: ownerHref(owner.id),
     drafts: false,
-    create: async (input) => (await saved(adminFetch<FieldListingDetail>("/field/properties", { method: "POST", body: { ownerId: owner.id, input, verified } }))).listing,
+    create: async (input) => {
+      if (tickNote !== null && !tickNote.trim()) throw new AdminApiError(400, TICK_NOTE_NEEDED, { verifiedNote: "required" }, "invalid_input");
+      const body = { ownerId: owner.id, input, ...tickBody(tickNote !== null, tickNote ?? "", "verifiedNote") };
+      return (await saved(adminFetch<FieldListingDetail>("/field/properties", { method: "POST", body }))).listing;
+    },
     update: (id, input) => saved(adminFetch(`/field/properties/${encodeURIComponent(id)}`, { method: "PUT", body: { input } })),
     publish: async () => {},
     remove: (id) => saved(adminFetch(`/field/properties/${encodeURIComponent(id)}`, { method: "DELETE" })),

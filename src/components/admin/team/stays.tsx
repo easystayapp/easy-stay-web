@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Select, type SelectOption } from "@/components/admin/select";
 import { Button } from "@/components/ui/button";
 import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pager, Pill, field, useAdminGet, usePaged, useUrlState } from "@/components/admin/ui";
-import { dateIN, monthName, rupees } from "@/lib/client/admin-api";
+import { dateIN, monthName, ordinal, rupees } from "@/lib/client/admin-api";
 import { formatPhone } from "@/lib/domain/format";
 import type { AdminCappedList, AdminTenancyRow } from "@/types/api";
 
@@ -19,7 +19,6 @@ const END_REASON: Record<string, string> = {
   OTHER: "Other reason",
 };
 
-const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
 
 const room = (t: AdminTenancyRow) => [t.unit && `Room ${t.unit}`, t.bed && t.bed !== "UNIT" && `Bed ${t.bed}`].filter(Boolean).join(", ");
 

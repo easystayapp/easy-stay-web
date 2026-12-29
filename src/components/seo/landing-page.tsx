@@ -6,7 +6,6 @@ import { formatRupees } from "@/lib/domain/format";
 import type { Landing } from "@/lib/server/services/landing";
 import { absoluteUrl, jsonLd } from "@/lib/seo";
 import { listingPath } from "@/lib/domain/slug";
-import { placeCounts } from "./place-count";
 
 /** "Gachibowli, Hyderabad" or "Hyderabad". */
 export const placeOf = (l: Landing) => (l.area ? `${l.area}, ${l.city.label}` : l.city.label);
@@ -17,11 +16,9 @@ export function landingFaqs(l: Landing): { q: string; a: string }[] {
   const place = placeOf(l);
   const s = l.stats;
   if (!s.count) return [];
-  // Places (one per property), not listings (one per room). When the list was cut short the
-  // breakdown is only known per listing, and the answers say "listings" for it.
-  const c = placeCounts(l);
   const some = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-  const [isOne, areMany] = c.more ? ["listing is", "listings are"] : ["place is", "places are"];
+  // The counts are of places (one per property), not of listings (one per room).
+  const [isOne, areMany] = ["place is", "places are"];
   const faqs = [
     {
       q: `What is the rent for a PG in ${place}?`,
@@ -32,18 +29,16 @@ export function landingFaqs(l: Landing): { q: string; a: string }[] {
     },
     {
       q: `Are there PGs for women in ${place}?`,
-      a: c.female
-        ? `Yes. ${some(c.female, isOne, areMany)} for women${c.anyone ? ` and ${c.anyone} ${c.anyone === 1 ? "is" : "are"} open to anyone` : ""}.`
-        : c.anyone
-          ? `${some(c.anyone, isOne, areMany)} open to anyone. Use the gender filter to see new women-only places as they're listed.`
+      a: s.female
+        ? `Yes. ${some(s.female, isOne, areMany)} for women${s.anyone ? ` and ${s.anyone} ${s.anyone === 1 ? "is" : "are"} open to anyone` : ""}.`
+        : s.anyone
+          ? `${some(s.anyone, isOne, areMany)} open to anyone. Use the gender filter to see new women-only places as they're listed.`
           : `Not right now. Save your search and check back, as new places are listed every day.`,
     },
     {
       q: `Do PGs in ${place} include food?`,
-      a: c.withFood
-        ? c.more
-          ? `${c.withFood} of ${s.count} listings include meals. Filter by "Food available" to see them.`
-          : `${c.withFood} of ${some(c.count, "place includes", "places include")} meals. Filter by "Food available" to see them.`
+      a: s.withFood
+        ? `${s.withFood} of ${some(s.count, "place includes", "places include")} meals. Filter by "Food available" to see them.`
         : `None of the current listings include meals; many are close to messes and tiffin services.`,
     },
     {
@@ -57,9 +52,6 @@ export function landingFaqs(l: Landing): { q: string; a: string }[] {
 export function LandingPage({ l }: { l: Landing }) {
   const place = placeOf(l);
   const s = l.stats;
-  const c = placeCounts(l);
-  // A number only where it counts places; past the cap the page knows what there is, not how many.
-  const n = (count: number) => (c.more ? "" : `${count} `);
   const faqs = landingFaqs(l);
   const crumbs = [
     { name: "Home", path: "/" },
@@ -111,19 +103,19 @@ export function LandingPage({ l }: { l: Landing }) {
           PGs, Hostels & Rooms in {place}
         </h1>
         <p className="max-w-3xl text-[15px] leading-relaxed text-muted-2">
-          {c.count
-            ? `${c.text} ${c.count === 1 ? "place" : "places"} to rent in ${place}${s.minRent ? `, from ${formatRupees(s.minRent)} a month` : ""}. `
+          {s.count
+            ? `${s.count} ${s.count === 1 ? "place" : "places"} to rent in ${place}${s.minRent ? `, from ${formatRupees(s.minRent)} a month` : ""}. `
             : `No places listed in ${place} yet. `}
           Browse PGs, hostels, rooms and flats without signing up, then call or WhatsApp the owner directly. No brokers, no brokerage.
         </p>
-        {c.count > 0 && (
+        {s.count > 0 && (
           <ul className="flex flex-wrap gap-2 text-[13px] font-semibold">
             {s.medianRent && <li className="rounded-full bg-surface px-3 py-1.5">Typical rent {formatRupees(s.medianRent)}/mo</li>}
-            {c.pg > 0 && <li className="rounded-full bg-surface px-3 py-1.5">{n(c.pg)}PG / hostel</li>}
-            {c.room > 0 && <li className="rounded-full bg-surface px-3 py-1.5">{c.more ? "Rooms" : `${c.room} ${c.room === 1 ? "room" : "rooms"}`}</li>}
-            {c.flat > 0 && <li className="rounded-full bg-surface px-3 py-1.5">{c.more ? "Flats" : `${c.flat} ${c.flat === 1 ? "flat" : "flats"}`}</li>}
-            {c.female > 0 && <li className="rounded-full bg-surface px-3 py-1.5">{c.more ? "For women" : `${c.female} for women`}</li>}
-            {c.withFood > 0 && <li className="rounded-full bg-surface px-3 py-1.5">{c.more ? "With food" : `${c.withFood} with food`}</li>}
+            {s.pg > 0 && <li className="rounded-full bg-surface px-3 py-1.5">{s.pg} PG / hostel</li>}
+            {s.room > 0 && <li className="rounded-full bg-surface px-3 py-1.5">{s.room} {s.room === 1 ? "room" : "rooms"}</li>}
+            {s.flat > 0 && <li className="rounded-full bg-surface px-3 py-1.5">{s.flat} {s.flat === 1 ? "flat" : "flats"}</li>}
+            {s.female > 0 && <li className="rounded-full bg-surface px-3 py-1.5">{s.female} for women</li>}
+            {s.withFood > 0 && <li className="rounded-full bg-surface px-3 py-1.5">{s.withFood} with food</li>}
           </ul>
         )}
       </header>

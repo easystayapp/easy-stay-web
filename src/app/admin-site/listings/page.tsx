@@ -9,6 +9,8 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { Suspense, useId, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Select } from "@/components/admin/select";
+import { tickNoteProblem } from "@/components/admin/tick-note";
+import { TickNoteField } from "@/components/admin/tick-note-field";
 import {
   CardHead,
   CopyId,
@@ -110,9 +112,12 @@ function WomenFirstPanel({ l, reload }: { l: Listing; reload: () => void }) {
 /** The green "Verified by EasyStay" tick seekers see beside the listing's name. */
 function VerifiedPanel({ l, reload }: { l: Listing; reload: () => void }) {
   const [note, setNote] = useState("");
+  // The server's refusal for a missing note, shown under the note's own box.
+  const [noteProblem, setNoteProblem] = useState<string | null>(null);
   const act = useAction();
   const on = l.safety.verified === true;
-  // The tick tells seekers the team checked the place: giving it needs a word on how. Taking it away does not.
+  // The tick tells seekers the team checked the place: giving it needs a word on how, and the button
+  // stays off until there is one. Taking it away does not.
   const needsNote = !on && !note.trim();
   return (
     <Panel
@@ -123,9 +128,20 @@ function VerifiedPanel({ l, reload }: { l: Listing; reload: () => void }) {
       <p className="mb-3 text-sm text-muted-2">
         A green tick beside the listing’s name on easystay.in. Give it only once the team has visited the place or confirmed it with the owner on a call.
       </p>
-      <Field label={on ? "Why it is being removed" : "How it was confirmed"} optional={on} hint={on ? "Kept in the audit log." : "Needed before the tick can be given: a visit, or a call with the owner. Kept in the audit log."}>
-        <input className={field} maxLength={300} required={!on} value={note} onChange={(e) => setNote(e.target.value)} />
-      </Field>
+      {on ? (
+        <Field label="Why it is being removed" optional hint="Kept in the audit log.">
+          <input className={field} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+        </Field>
+      ) : (
+        <TickNoteField
+          value={note}
+          onChange={(v) => {
+            setNote(v);
+            setNoteProblem(null);
+          }}
+          error={noteProblem}
+        />
+      )}
       <Button
         className="mt-3"
         size="sm"
@@ -133,7 +149,13 @@ function VerifiedPanel({ l, reload }: { l: Listing; reload: () => void }) {
         disabled={act.busy || needsNote}
         onClick={() =>
           act.run(async () => {
-            await adminFetch(`/properties/${l.id}/verified`, { method: "PUT", body: { verified: !on, note: note.trim() } });
+            setNoteProblem(null);
+            try {
+              await adminFetch(`/properties/${l.id}/verified`, { method: "PUT", body: { verified: !on, note: note.trim() } });
+            } catch (e) {
+              if (!on) setNoteProblem(tickNoteProblem(e));
+              throw e;
+            }
             setNote("");
             reload();
           }, on ? "Tick removed." : "Seekers now see the green tick.")
@@ -141,7 +163,8 @@ function VerifiedPanel({ l, reload }: { l: Listing; reload: () => void }) {
       >
         {on ? "Remove the tick" : "Give the green tick"}
       </Button>
-      <Note error={act.error} done={act.done} />
+      {needsNote && <p className="mt-2 text-xs text-muted-2">Fill in how it was confirmed to give the tick.</p>}
+      <Note error={noteProblem ? null : act.error} done={act.done} />
     </Panel>
   );
 }

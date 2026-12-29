@@ -3,7 +3,11 @@
  *
  *   x-cache-sync-at:         send time, Unix ms
  *   x-cache-sync-signature:  hex HMAC-SHA256 of `${at}.${body}` with CACHE_SYNC_SECRET
- *   body:                    {"tags":["listings","listing:abc",…]}
+ *   body:                    {"tags":["listings:any","listings:city:pune","listing:abc",…]}
+ *
+ * The tags are checked against `TAG_PATTERN` (./cache.ts), and one unknown tag refuses the whole
+ * request. `listings` alone (every city's lists) is still accepted: a function deployed before
+ * the city tags sends it, and a newer one falls back to it when this site answers 400.
  *
  * A request older than five minutes is refused, so a captured one can't be replayed for long
  * (and replaying one only expires cache entries early anyway).

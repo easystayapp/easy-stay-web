@@ -9,6 +9,11 @@
 export interface AdminGetState<T = unknown> {
   data: T | null;
   error: string | null;
+  /**
+   * What the server sent with a refusal, by field or as a machine-readable `reason`
+   * ("team_added"); null with no error, or one that carried none. Pages branch on this, never on the words of `error`.
+   */
+  errorDetails: Record<string, string> | null;
   /** A request for this path is in flight. */
   loading: boolean;
 }
@@ -33,8 +38,14 @@ export const ADMIN_FRESH_MS = 15_000;
 const MAX_ENTRIES = 100;
 
 /** Before anything for a path has loaded: the same object every time, as useSyncExternalStore needs. */
-export const ADMIN_LOADING: AdminGetState<never> = Object.freeze({ data: null, error: null, loading: true });
-export const ADMIN_IDLE: AdminGetState<never> = Object.freeze({ data: null, error: null, loading: false });
+export const ADMIN_LOADING: AdminGetState<never> = Object.freeze({ data: null, error: null, errorDetails: null, loading: true });
+export const ADMIN_IDLE: AdminGetState<never> = Object.freeze({ data: null, error: null, errorDetails: null, loading: false });
+
+/** The `details` an error carries (AdminApiError does), when they are a plain object. */
+function detailsOf(err: unknown): Record<string, string> | null {
+  const d = (err as { details?: unknown } | null)?.details;
+  return d && typeof d === "object" ? (d as Record<string, string>) : null;
+}
 
 export function createAdminCache(fetcher: (path: string) => Promise<unknown>, clock: () => number = Date.now) {
   const entries = new Map<string, Entry>();
@@ -81,13 +92,13 @@ export function createAdminCache(fetcher: (path: string) => Promise<unknown>, cl
         e.applied = seq;
         e.good = seq;
         e.at = clock();
-        set(e, { data, error: null });
+        set(e, { data, error: null, errorDetails: null });
       },
       (err: unknown) => {
         // A failure keeps what was there: a page with data stays readable and shows the error.
         if (seq < e.applied) return;
         e.applied = seq;
-        set(e, { error: err instanceof Error ? err.message : String(err) });
+        set(e, { error: err instanceof Error ? err.message : String(err), errorDetails: detailsOf(err) });
       },
     ).finally(() => {
       e.pending--;

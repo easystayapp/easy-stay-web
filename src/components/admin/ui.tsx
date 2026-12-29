@@ -336,6 +336,9 @@ function wireAdminCache() {
  * `fresh`: for a form that edits what it loads. `data` stays null until an answer asked for after the
  * component mounted has arrived: a kept answer may be older than the last save, and a form that
  * started from it would write the old values back.
+ *
+ * `errorDetails`: what the server sent with a refusal (a `reason` such as "team_added"). Branch on
+ * that, not on the words of `error`, which are for reading and may be reworded.
  */
 export function useAdminGet<T>(path: string | null, { keepPrevious = true, fresh = false }: { keepPrevious?: boolean; fresh?: boolean } = {}) {
   const subscribe = useCallback((cb: () => void) => (path ? adminCache.subscribe(path, cb) : () => {}), [path]);
@@ -366,7 +369,7 @@ export function useAdminGet<T>(path: string | null, { keepPrevious = true, fresh
   if (snap.data != null && snap.data !== shown) setShown(snap.data);
   const waiting = fresh && path !== null && freshPath !== path;
   const data = waiting ? null : snap.data ?? (keepPrevious && path && snap.loading && !snap.error ? shown : null);
-  return { data, error: snap.error, loading: snap.loading || (waiting && !snap.error), reload };
+  return { data, error: snap.error, errorDetails: snap.errorDetails, loading: snap.loading || (waiting && !snap.error), reload };
 }
 
 /** The time when the component first rendered: a pure stand-in for Date.now() during render. */

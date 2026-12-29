@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Query } from "firebase-admin/firestore";
-import { candidatesEntry, readCandidates } from "./candidates";
+import { CANDIDATES_REVALIDATE_S, candidatesEntry, readCandidates } from "./candidates";
 import { _resetWarned } from "./index-fallback";
 
 /** Stands in for the `properties` collection: records each query, and refuses the ones `noIndex` names. */
@@ -63,6 +63,13 @@ test("a city's cached list is kept apart from other cities' and tagged with each
   // `listings` is on every list: expiring it still empties them all.
   expect(pune.tags).toEqual(["listings", "listings:city:pune"]);
   expect(mumbai.tags).toEqual(["listings", "listings:city:mumbai-metropolitan-region-mmr", "listings:city:mumbai"]);
+});
+
+test("a lost invalidation heals in five minutes: no list is kept longer, or handed back older", () => {
+  expect(CANDIDATES_REVALIDATE_S).toBe(300);
+  for (const entry of [candidatesEntry(500, ["Pune"]), candidatesEntry(1000, [])]) {
+    expect(entry).toMatchObject({ revalidate: 300, neverStale: true });
+  }
 });
 
 test("a list of every city is expired with any listing, by a tag of its own", () => {

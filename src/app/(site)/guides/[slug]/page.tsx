@@ -6,7 +6,6 @@ import { GUIDES, guideBySlug } from "@/content/guides";
 import { formatRupees } from "@/lib/domain/format";
 import { getRepositories } from "@/lib/server/repositories";
 import { areaLanding } from "@/lib/server/services/landing";
-import { placeCounts } from "@/components/seo/place-count";
 import { absoluteUrl, jsonLd, pageOpenGraph, SITE_NAME } from "@/lib/seo";
 
 /** Static guides; the live numbers block refreshes every 10 minutes. */
@@ -29,11 +28,11 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
 /** Live listing counts and rents for the guide's areas, linked to their landing pages. */
 async function LiveAreas({ city, areas }: { city: string; areas: string[] }) {
-  let rows: { name: string; slug: string; count: number; places: string; from: number | null; typical: number | null }[] = [];
+  let rows: { name: string; slug: string; count: number; from: number | null; typical: number | null }[] = [];
   try {
     const repos = await getRepositories();
     const found = await Promise.all(areas.map((a) => areaLanding(repos, city, a)));
-    rows = found.filter((l) => l !== null).map((l) => ({ name: l.area!, slug: l.areaSlug!, count: placeCounts(l).count, places: placeCounts(l).text, from: l.stats.minRent, typical: l.stats.medianRent }));
+    rows = found.filter((l) => l !== null).map((l) => ({ name: l.area!, slug: l.areaSlug!, count: l.stats.count, from: l.stats.minRent, typical: l.stats.medianRent }));
   } catch {
     return null;
   }
@@ -46,7 +45,7 @@ async function LiveAreas({ city, areas }: { city: string; areas: string[] }) {
           <li key={r.slug} className="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
             <Link href={`/pg/${city}/${r.slug}`} className="font-bold">PG in {r.name}</Link>
             <span className="text-muted-2">
-              {r.count ? `${r.places} ${r.count === 1 ? "place" : "places"} · from ${formatRupees(r.from!)}${r.typical && r.typical !== r.from ? ` · typical ${formatRupees(r.typical)}` : ""}` : "No listings yet"}
+              {r.count ? `${r.count} ${r.count === 1 ? "place" : "places"} · from ${formatRupees(r.from!)}${r.typical && r.typical !== r.from ? ` · typical ${formatRupees(r.typical)}` : ""}` : "No listings yet"}
             </span>
           </li>
         ))}

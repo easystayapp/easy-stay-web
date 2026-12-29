@@ -38,3 +38,21 @@ test("the city is matched whatever its letter case or outer spaces", () => {
   expect(inCity(p, "Bengaluru")).toBe(false);
   expect(matchesFilters(p, emptyFilters("hyderabad"))).toBe(true);
 });
+
+test("a listing with too few ratings to show a score passes no rating filter, and doesn't lead 'top rated'", () => {
+  const rated = (id: string, count: number, average: number) => {
+    const p = makeProperty({ id });
+    const factors = Object.fromEntries(Object.keys(p.ratingSummary.factors).map((f) => [f, { sum: average * count, count }])) as typeof p.ratingSummary.factors;
+    return { ...p, ratingSummary: { count, average, factors } };
+  };
+  const one = rated("one-five-star", 1, 5);
+  const many = rated("three-at-4.3", 3, 4.3);
+  const f = emptyFilters("Hyderabad");
+  expect(matchesFilters(one, { ...f, minRating: 4 })).toBe(false);
+  expect(matchesFilters(one, { ...f, ownerRated4: true })).toBe(false);
+  expect(matchesFilters(one, { ...f, areaRated4: true })).toBe(false);
+  expect(matchesFilters(many, { ...f, minRating: 4 })).toBe(true);
+  expect(matchesFilters(many, { ...f, ownerRated4: true, areaRated4: true })).toBe(true);
+  expect(matchesFilters(one, f)).toBe(true);
+  expect(sortProperties([one, many], "top_rated").map((p) => p.id)).toEqual(["three-at-4.3", "one-five-star"]);
+});

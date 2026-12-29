@@ -137,6 +137,8 @@ export const dayIN = (ms: number) => new Date(ms).toLocaleDateString("en-IN", { 
 /** "202611" → "Nov 2026": the key a month's rent is kept under. */
 export const monthName = (key: string) =>
   new Date(Date.UTC(Number(key.slice(0, 4)), Number(key.slice(4)) - 1, 1)).toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
+/** "1st", "2nd", "23rd", "28th": a day of the month. */
+export const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
 /** "1 payment", "3 payments"; pass the plural when adding an s is not it. */
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const INR = new Intl.NumberFormat("en-IN");

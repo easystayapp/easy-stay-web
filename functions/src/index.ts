@@ -15,7 +15,7 @@ import { logger } from "firebase-functions";
 import { defineSecret, defineString } from "firebase-functions/params";
 import { onDocumentWritten, type Change, type DocumentSnapshot, type FirestoreEvent } from "firebase-functions/v2/firestore";
 import { signCacheSync } from "./sign";
-import { tagsFor, type Write } from "./tags";
+import { forOlderSite, tagsFor, type Write } from "./tags";
 
 const SITE_URL = defineString("SITE_URL", { description: "The website's origin, e.g. https://easystay.example (no trailing slash)" });
 const CACHE_SYNC_SECRET = defineSecret("CACHE_SYNC_SECRET");
@@ -35,7 +35,7 @@ const options = {
   concurrency: 20,
 };
 
-async function send(tags: string[]): Promise<void> {
+async function post(tags: string[]): Promise<Response> {
   const body = JSON.stringify({ tags });
   const at = Date.now();
   const url = `${SITE_URL.value().replace(/\/+$/, "")}/api/cache/invalidate`;
@@ -50,6 +50,18 @@ async function send(tags: string[]): Promise<void> {
     body,
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
+  return res;
+}
+
+async function send(tags: string[]): Promise<void> {
+  let res = await post(tags);
+  // 400: a tag the website doesn't know. A website deployed before the city tags (or rolled back
+  // to then) refuses the whole request, the listing's own page included: send it what it knows.
+  const older = res.status === 400 ? forOlderSite(tags) : null;
+  if (older) {
+    logger.warn("cacheSync: the website refused the city tags, sending the tag for every list", { tags });
+    res = await post(older);
+  }
   if (!res.ok) throw new Error(`invalidate answered ${res.status}: ${(await res.text()).slice(0, 200)}`);
 }
 
