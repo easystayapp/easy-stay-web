@@ -20,7 +20,7 @@ export default function ToLetBoard() {
         {data?.listing.title ?? "Back to the property"}
       </Link>
       {error && <ErrorCallout onRetry={() => void reload()}>Couldn’t open this property: {error}</ErrorCallout>}
-      {loading && !data ? <ListSkeleton rows={2} /> : data && <PosterDesigner key={data.listing.id} l={data.listing} lead="To let" />}
+      {loading && !data ? <ListSkeleton rows={2} /> : data && <PosterDesigner key={data.listing.id} l={data.listing} lead="To Let" />}
     </>
   );
 }

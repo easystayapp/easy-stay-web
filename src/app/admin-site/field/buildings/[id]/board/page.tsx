@@ -23,7 +23,7 @@ export default function BuildingBoard() {
       {loading && !data?.link ? (
         <ListSkeleton rows={2} />
       ) : (
-        data && (data.link ? <PosterDesigner key={data.link.id} l={data.link} lead="To let" /> : <EmptyState title="No room is online yet">The board’s QR code needs a page seekers can open. Add a room with a free bed first.</EmptyState>)
+        data && (data.link ? <PosterDesigner key={data.link.id} l={data.link} lead="To Let" /> : <EmptyState title="No room is online yet">The board’s QR code needs a page seekers can open. Add a room with a free bed first.</EmptyState>)
       )}
     </>
   );

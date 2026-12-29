@@ -70,10 +70,10 @@ export function posterChips(l: PosterListing): PosterChip[] {
 export function posterHeadlines(l: Pick<PosterListing, "type" | "sharing" | "availableFor">): string[] {
   if (l.type === "pg") {
     const forWho = l.availableFor === "female" ? "PG for women" : l.availableFor === "male" ? "PG for men" : "PG for everyone";
-    return [forWho, "Rooms available", "Beds available", "To let"];
+    return [forWho, "Rooms available", "Beds available", "To Let"];
   }
-  if (l.type === "flat") return [`${SHARING_LABEL[l.sharing]} for rent`, "Flat for rent", "To let"];
-  return ["Room for rent", "Rooms available", "To let"];
+  if (l.type === "flat") return [`${SHARING_LABEL[l.sharing]} for rent`, "Flat for rent", "To Let"];
+  return ["Room for rent", "Rooms available", "To Let"];
 }
 
 export const HEADLINE_MAX = 32;
@@ -392,40 +392,55 @@ export function bannerSvg(p: BannerSpec, m: Measure, fontFamily: string, fontCss
 
   // The phone number sits on the bottom edge; the words above it take the room that is left.
   const phone = p.phone.trim();
-  const bottom = phone ? 234 : BH - pad;
-  const head = fit(m, p.headline || "Rooms available", 800, phone ? 40 : 54, 28, inner, 2);
-  let y = 66 + head.size * 0.76;
-  for (const line of head.lines) {
-    parts.push(text(pad, y, line, head.size, 800, "#ffffff", ' letter-spacing="-0.8"'));
-    y += head.size * 1.04;
-  }
-  y += -head.size * 1.04 + 18;
-  const title = fit(m, p.title, 800, 25, 16, inner, head.lines.length > 1 ? 1 : 2);
-  y += title.size * 0.76;
-  for (const line of title.lines) {
-    parts.push(text(pad, y, line, title.size, 800, "#ffffff"));
-    y += title.size * 1.14;
-  }
-  y -= title.size * 1.14;
-  if (p.place) {
-    y += 19;
-    parts.push(text(pad, y, clip(m, p.place, 600, 14, inner), 14, 600, "#ffffff"));
-  }
+  const bottom = phone ? 232 : BH - pad;
+  const headline = p.headline || "Rooms available";
+  // A short headline ("To Let") goes on one line, larger, so it fills its side as a long one does.
+  const big = phone ? 52 : 76;
+  const oneLine = m(headline, 800, big) <= inner;
+  const top = 58;
   const chipH = 22;
-  let cx = pad;
-  let cy = y + 13;
-  for (const c of p.chips) {
-    const cw = 8 + 12 + 5 + m(c.label, 700, 10.5) + 9;
-    if (cx > pad && cx + cw > pad + inner) {
-      cx = pad;
-      cy += chipH + 6;
+  /** The words from y = 0 down, `air` times the tightest gaps, the headline at most `max`; `whole` when every chip has room. */
+  const words = (max: number, air: number) => {
+    const head = oneLine ? { size: Math.min(big, max * 1.41), lines: [headline] } : fit(m, headline, 800, max, 28, inner, 2);
+    const title = fit(m, p.title, 800, 25, 16, inner, head.lines.length > 1 ? 1 : 2);
+    const out: string[] = [];
+    let y = head.size * 0.72;
+    head.lines.forEach((line, i) => out.push(text(pad, y + i * head.size * 1.04, line, head.size, 800, "#ffffff", ' letter-spacing="-0.8"')));
+    y += (head.lines.length - 1) * head.size * 1.04 + 16 * air + title.size * 0.72;
+    title.lines.forEach((line, i) => out.push(text(pad, y + i * title.size * 1.14, line, title.size, 800, "#ffffff")));
+    y += (title.lines.length - 1) * title.size * 1.14;
+    if (p.place) {
+      y += 9 * air + 10;
+      out.push(text(pad, y, clip(m, p.place, 600, 14, inner), 14, 600, "#ffffff"));
     }
-    if (cy + chipH > bottom) break;
-    parts.push(`<rect x="${n(cx)}" y="${n(cy)}" width="${n(cw)}" height="${chipH}" rx="${chipH / 2}" fill="#ffffff"/>`);
-    parts.push(icon(c.icon, cx + 8, cy + 5, 12, BRAND_DARK, 2.2));
-    parts.push(text(cx + 25, cy + 14.8, c.label, 10.5, 700, BRAND_DARK));
-    cx += cw + 6;
-  }
+    let height = y + 3;
+    let whole = true;
+    let cx = pad;
+    let cy = y + 12 * air;
+    for (const c of p.chips) {
+      const cw = 8 + 12 + 5 + m(c.label, 700, 10.5) + 9;
+      if (cx > pad && cx + cw > pad + inner) {
+        cx = pad;
+        cy += chipH + 6;
+      }
+      if (cy + chipH > bottom - top) {
+        whole = false;
+        break;
+      }
+      out.push(`<rect x="${n(cx)}" y="${n(cy)}" width="${n(cw)}" height="${chipH}" rx="${chipH / 2}" fill="#ffffff"/>`);
+      out.push(icon(c.icon, cx + 8, cy + 5, 12, BRAND_DARK, 2.2));
+      out.push(text(cx + 25, cy + 14.8, c.label, 10.5, 700, BRAND_DARK));
+      cx += cw + 6;
+      height = cy + chipH;
+    }
+    return { out, height, whole: whole && height <= bottom - top };
+  };
+  // Rather a slightly smaller headline than words pressed together or chips left out.
+  const sizes = phone ? [40, 36, 32] : [54, 50, 46, 42];
+  const block = sizes.flatMap((max) => [1.6, 1.3].map((air) => words(max, air))).find((b) => b.whole) ?? words(sizes[sizes.length - 1], 1);
+  // Midway between the logo and the bottom edge, so what is left over is shared above and below.
+  const down = top + Math.max(0, bottom - top - block.height) / 2;
+  parts.push(`<g transform="translate(0 ${n(down)})">${block.out.join("")}</g>`);
   if (phone) {
     const ps = Math.min(34, (inner - 36) / Math.max(1, m(phone, 800, 1)));
     parts.push(icon("phone", pad, 243, 27, "#ffffff", 2.2));

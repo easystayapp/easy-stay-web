@@ -34,7 +34,7 @@ export function buildingBanner(b: Building, online: boolean): BannerSubject {
   return {
     title: b.name,
     place: [b.location.locality, b.location.city].filter(Boolean).join(", "),
-    headlines: pg ? ["Rooms available", who ? `PG for ${who}` : "PG for everyone", "Beds available", "To let"] : ["Flats for rent", "Rooms available", "To let"],
+    headlines: pg ? ["Rooms available", who ? `PG for ${who}` : "PG for everyone", "Beds available", "To Let"] : ["Flats for rent", "Rooms available", "To Let"],
     chips,
     online,
   };

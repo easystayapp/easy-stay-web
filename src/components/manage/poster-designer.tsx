@@ -24,7 +24,7 @@ export type PosterSubject = PosterListing & { id: string; slug?: string | null; 
 
 /**
  * Chooses what the A4 poster says, previews it, and prints or downloads it. `lead` puts one
- * headline first (the team's boards lead with "To let"). For the team, in the
+ * headline first (the team's boards lead with "To Let"). For the team, in the
  * admin console: opening it gives the property a QR code if it has none.
  */
 export function PosterDesigner({ l, lead }: { l: PosterSubject; lead?: string }) {
