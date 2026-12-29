@@ -3,6 +3,7 @@
  * `npm run test:rules`. Every scenario writes what the app writes, signed in as a real
  * (emulator) user, so a field the rules refuse fails here instead of in production.
  */
+import { NO_EXPIRY_MS } from "@/lib/domain/catalog";
 import { initializeApp as initAdmin } from "firebase-admin/app";
 import { FieldValue, getFirestore as adminFirestore } from "firebase-admin/firestore";
 import { initializeApp } from "firebase/app";
@@ -129,7 +130,7 @@ describe("an owner's property, start to finish", () => {
       unitId: unit.id,
       availableBeds: 2,
       city: "Hyderabad",
-      expiresAt: clock + 15 * DAY_MS,
+      expiresAt: NO_EXPIRY_MS,
       totalViews: 0,
     });
     expect(await read(`properties/${u.listingId}/private/contact`)).toEqual({ phone: "+91 98765 43210", whatsapp: null, method: "BOTH", ownerId: owner });

@@ -19,6 +19,7 @@
     "seed:content": "tsx scripts/seed-content.ts",
     "seed:account": "tsx scripts/seed-account.ts",
     "admin:create": "tsx scripts/make-admin.ts",
+    "listings:no-expiry": "tsx scripts/listings-no-expiry.ts",
     "report:tenant-caretakers": "tsx scripts/report-tenant-caretakers.ts",
     "test": "vitest run",
     "test:rules": "npx -y firebase-tools@14 emulators:exec --only auth,firestore --project demo-easystay \"vitest run --config vitest.emulator.config.ts\""

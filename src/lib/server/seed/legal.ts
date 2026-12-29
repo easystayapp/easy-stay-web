@@ -111,7 +111,7 @@ export const LEGAL_PAGES: Page[] = [
         [
           `We review owner accounts before they can list, and may refuse or withdraw approval.`,
           `List only places you own or are authorised to rent out, with correct rent, photos and availability.`,
-          `A listing is shown for 15 days and can then be reposted. Remove or update it when the place is taken.`,
+          `A listing is shown until you take it off. Remove or update it when the place is taken.`,
           `We may hide or block a listing that seems false, unsafe or against these terms, and will tell you why.`,
           `Your contact number is shown to signed-in users who want to contact you.`,
           `Do not post false, misleading, discriminatory or unlawful content.`,

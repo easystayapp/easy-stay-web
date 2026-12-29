@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
+import { NO_EXPIRY_MS } from "@/lib/domain/catalog";
 import type { City } from "@/lib/domain/content";
-import { makeUser } from "@/test/factories";
-import { amenitiesOut, cityIn, cityIndex, cityOut, ownerSettingsStored, propertyIn, userIn } from "./schema";
+import { makeProperty, makeUser } from "@/test/factories";
+import { amenitiesOut, cityIn, cityIndex, cityOut, ownerSettingsStored, propertyIn, propertyOut, userIn } from "./schema";
 
 const idx = cityIndex([{ id: "hyd", name: "Hyderabad", label: "Hyderabad", state: "Telangana" } as City]);
 
@@ -77,4 +78,15 @@ test("a city stored in another letter case is still the catalog's city, on the w
   expect(cityIn(undefined, cities)).toBe("");
   for (const label of ["Mumbai", "mumbai", "MUMBAI METROPOLITAN REGION (MMR)"]) expect(cityOut(label, cities)).toEqual({ city: "Mumbai Metropolitan Region (MMR)", state: "Maharashtra" });
   expect(cityOut("Panaji", cities)).toEqual({ city: "Panaji", state: "" });
+});
+
+test("a listing with no end date is stored with one far ahead, which the app and its Worker need, and reads back as none", () => {
+  const live = makeProperty({ expiresAt: null });
+  const stored = propertyOut(live, idx);
+  expect(stored.expiresAt).toBe(NO_EXPIRY_MS);
+  expect(propertyIn("p1", stored, null, idx)!.expiresAt).toBeNull();
+  const end = new Date("2027-01-04T00:00:00Z");
+  expect(propertyIn("p1", propertyOut({ ...live, expiresAt: end }, idx), null, idx)!.expiresAt).toEqual(end);
+  // Never published: no date at all.
+  expect(propertyOut({ ...live, publishedAt: null }, idx).expiresAt).toBe(0);
 });

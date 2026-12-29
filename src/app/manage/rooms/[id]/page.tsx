@@ -1,5 +1,6 @@
 "use client";
 
+import { NO_EXPIRY_MS } from "@/lib/domain/catalog";
 import { ArrowLeft, BedDouble, DoorOpen, History, Megaphone, Pencil, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -182,7 +183,7 @@ function Space({ u, s, setOpen, propertyFull }: { u: UnitView; s: SpaceView; set
               {s.status === "toLet" ? (
                 <Button size="sm" variant="ghost" loading={doing === "offline"} disabled={busy} onClick={() => void run("offline", () => repo.stopToLet(unit.id, s.key), `${s.name} is offline.`)}>Take offline</Button>
               ) : (
-                <Button size="sm" variant="neutral" loading={doing === "online"} disabled={busy || !canList} title={canList ? undefined : "The property needs 3 photos, and the listing must not be blocked."} onClick={() => void run("online", () => repo.makeToLet(unit.id, s.key), `${s.name} is online for 15 days.`)}>
+                <Button size="sm" variant="neutral" loading={doing === "online"} disabled={busy || !canList} title={canList ? undefined : "The property needs 3 photos, and the listing must not be blocked."} onClick={() => void run("online", () => repo.makeToLet(unit.id, s.key), `${s.name} is online.`)}>
                   <Megaphone aria-hidden /> Put online
                 </Button>
               )}
@@ -276,7 +277,9 @@ function Online({ u }: { u: UnitView }) {
   const live = listing?.status === "ACTIVE";
   const blocked = listing?.adminBlocked ?? false;
   const photosShort = building.photoUrls.length < 3;
-  const daysLeft = listing ? Math.max(0, Math.ceil((listing.expiresAt - now) / DAY_MS)) : 0;
+  /** Only a listing posted from the app has an end date. */
+  const ends = listing && listing.expiresAt > 0 && listing.expiresAt < NO_EXPIRY_MS;
+  const daysLeft = ends ? Math.max(0, Math.ceil((listing.expiresAt - now) / DAY_MS)) : 0;
   const canShow = vacant > 0 || offered > 0 || (isFull(unit) && building.showWhenFull);
 
   return (
@@ -287,12 +290,12 @@ function Online({ u }: { u: UnitView }) {
           <p className="font-semibold text-brand-dark">{listing?.adminBlockReason || "EasyStay has blocked this listing."} It can’t go online until that is lifted.</p>
         ) : live && listing ? (
           <p>
-            Shown until <strong>{dateIN(listing.expiresAt)}</strong> ({daysLeft === 0 ? "ends today" : `${daysLeft} ${daysLeft === 1 ? "day" : "days"} left`}), with {offered === 0 ? "no space on offer (marked Full)" : `${offered} ${offered === 1 ? "space" : "spaces"} on offer`}.
+            {ends ? <>Shown until <strong>{dateIN(listing.expiresAt)}</strong> ({daysLeft === 0 ? "ends today" : `${daysLeft} ${daysLeft === 1 ? "day" : "days"} left`})</> : "Shown until you take it offline"}, with {offered === 0 ? "no space on offer (marked Full)" : `${offered} ${offered === 1 ? "space" : "spaces"} on offer`}.
           </p>
         ) : listing?.status === "EXPIRED" ? (
-          <p>Its 15 days ran out on {dateIN(listing.expiresAt)}. Relist it to show it again.</p>
+          <p>It ran out on {dateIN(listing.expiresAt)}. Relist it to show it again.</p>
         ) : (
-          <p className="text-muted-2">{vacant > 0 ? "Not online. Put a vacant space online and it shows for 15 days, with the property’s photos and details." : "Not online. A room goes online when it has a vacant space to offer."}</p>
+          <p className="text-muted-2">{vacant > 0 ? "Not online. Put a vacant space online and it shows until you take it offline, with the property’s photos and details." : "Not online. A room goes online when it has a vacant space to offer."}</p>
         )}
         {listing && (
           <p className="text-xs text-muted-2">
@@ -308,11 +311,11 @@ function Online({ u }: { u: UnitView }) {
         {!blocked && (
           <div className="flex flex-wrap gap-2">
             {!live && canShow && (
-              <Button size="sm" loading={doing === "relist"} disabled={busy || photosShort} onClick={() => void run("relist", () => repo.relist(unit.id), `${unitName(unit)} is online for 15 days.`)}>
-                {listing?.status === "EXPIRED" ? "Relist for 15 days" : vacant > 0 || offered > 0 ? "Put online" : "Show online as Full"}
+              <Button size="sm" loading={doing === "relist"} disabled={busy || photosShort} onClick={() => void run("relist", () => repo.relist(unit.id), `${unitName(unit)} is online.`)}>
+                {listing?.status === "EXPIRED" ? "Relist" : vacant > 0 || offered > 0 ? "Put online" : "Show online as Full"}
               </Button>
             )}
-            {live && <Button size="sm" variant="neutral" loading={doing === "relist"} disabled={busy || photosShort} onClick={() => void run("relist", () => repo.relist(unit.id), "Showing for 15 more days from today.")}>Renew 15 days</Button>}
+            {live && ends && <Button size="sm" variant="neutral" loading={doing === "relist"} disabled={busy || photosShort} onClick={() => void run("relist", () => repo.relist(unit.id), "It now stays online until you take it offline.")}>Remove end date</Button>}
             {live && vacant > offered && <Button size="sm" variant="soft" loading={doing === "offer"} disabled={busy} onClick={() => void run("offer", () => repo.makeToLet(unit.id), "Every vacant space is on offer.")}>Offer all vacant</Button>}
             {offered > 0 && <Button size="sm" variant="ghost" loading={doing === "offline"} disabled={busy} onClick={() => void run("offline", () => repo.stopToLet(unit.id), `${unitName(unit)} is offline.`)}>Take offline</Button>}
           </div>

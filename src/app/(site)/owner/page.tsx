@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgeCheck, ChartColumn, Info, PhoneCall, RotateCcw, ShieldCheck, Wallet } from "lucide-react";
+import { BadgeCheck, ChartColumn, Info, PhoneCall, ShieldCheck, Wallet } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -35,7 +35,7 @@ export default function OwnerLandingPage() {
   };
 
   const BENEFITS = [
-    { icon: Wallet, title: "Free for 15 days", body: "List at no cost and repost in one tap when it expires." },
+    { icon: Wallet, title: "Free to list", body: "List at no cost. It stays online until you take it off." },
     { icon: PhoneCall, title: "Direct calls & WhatsApp", body: "Seekers contact you themselves. No middlemen, no brokerage." },
     { icon: ChartColumn, title: "See who's looking", body: "Track views and enquiries for every listing." },
     { icon: ShieldCheck, title: "You stay in control", body: "Pause, mark as rented or edit whenever you like." },
@@ -112,7 +112,7 @@ export default function OwnerLandingPage() {
               </span>
             </div>
             <div className="absolute top-[52%] left-2 flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-xs font-bold text-white shadow-[var(--shadow-pop)]">
-              <RotateCcw className="size-3.5" /> Free · 15 days
+              <Wallet className="size-3.5" /> Free
             </div>
           </div>
         </div>
@@ -156,7 +156,7 @@ export default function OwnerLandingPage() {
         <div className="flex flex-wrap items-center justify-between gap-6 rounded-[28px] bg-ink p-8 text-white md:p-10">
           <div className="flex flex-[1_1_380px] flex-col gap-2">
             <span className="text-[24px] font-extrabold tracking-tight md:text-[28px]">Ready to fill your rooms?</span>
-            <span className="text-base text-[#D9D2D4]">It takes about 2 minutes and costs nothing for 15 days.</span>
+            <span className="text-base text-[#D9D2D4]">It takes about 2 minutes and costs nothing.</span>
           </div>
           <div className="w-full max-w-sm">{cta}</div>
         </div>

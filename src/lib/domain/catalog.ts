@@ -14,8 +14,14 @@ import type {
   SharingOption,
 } from "./types";
 
-export const LISTING_DAYS = 15;
-/** Reminder schedule, in days before expiry. */
+/**
+ * A listing stays online until its owner takes it off: it has no end date. The database still needs
+ * one, because the Android app and its Worker show only listings whose `expiresAt` is ahead of now,
+ * so "never" is stored as this time (1 January 2100, UTC). firestore.rules allows exactly this value.
+ * Listings posted from the app still carry a real end date until the app stops setting one.
+ */
+export const NO_EXPIRY_MS = 4_102_444_800_000;
+/** Reminder schedule, in days before the end of a listing that has one. */
 export const REMINDER_DAYS_BEFORE = [3, 1] as const;
 export const MIN_PHOTOS = 3;
 export const MAX_PHOTOS = 5;

@@ -102,12 +102,12 @@ export const SEED_HOME: HomeContent = {
     { icon: "shield", title: "No brokers", body: "Deal straight with the owner. No commission, no middlemen." },
     { icon: "phone", title: "Call or WhatsApp", body: "Contact owners directly the moment you find a place you like." },
     { icon: "star", title: "Honest ratings", body: "Only people who contacted the owner can rate, so reviews are real." },
-    { icon: "calendar", title: "Fresh listings", body: "Every listing is live for just 15 days, so what you see is available." },
+    { icon: "calendar", title: "Fresh listings", body: "Owners take a listing off when the place is taken, and every listing shows when it was last updated." },
   ],
   faqs: [
     { question: "Do I need an account to browse?", answer: "No. Search, filters and listing details are open to everyone. Log in with Google only to contact an owner, save a place or rate it." },
     { question: "Does EasyStay charge brokerage?", answer: "No. You speak to the owner directly by call or WhatsApp, and EasyStay never takes a commission." },
-    { question: "How do I know a place is still available?", answer: "Listings stay live for 15 days and then drop off unless the owner reposts them. Contact the owner to confirm before you visit." },
+    { question: "How do I know a place is still available?", answer: "A listing stays online until its owner takes it off, and shows when it was last updated. Contact the owner to confirm before you visit." },
     { question: "How do ratings work?", answer: "The combined rating averages Property, Owner, Environment, Value and Food. Only people who contacted the owner through EasyStay can rate, and a place shows “New” until it has 3 ratings." },
     { question: "I own a PG or flat. How do I list it?", answer: "Tap List property, sign in with Google and add the number seekers should call. Listing is free and takes about 2 minutes." },
   ],
@@ -147,7 +147,7 @@ export const SEED_PAGES: Page[] = [
         ],
       }),
       section("How long does a listing stay live?", {
-        paragraphs: ["15 days. We remind you 3 days and 1 day before it ends, and you can repost it in one tap — views and ratings are kept."],
+        paragraphs: ["Until you take it off. Pause it or mark it as rented when the place is taken, and put it back in one tap — views and ratings are kept."],
       }),
       section("How do ratings work?", {
         anchor: "ratings",
@@ -170,7 +170,7 @@ export const SEED_PAGES: Page[] = [
       }),
       section("For owners", {
         paragraphs: [
-          "Turn on owner tools on your regular account by adding the mobile number seekers should call. Listings are free, stay live for 15 days and can be reposted in one tap.",
+          "Turn on owner tools on your regular account by adding the mobile number seekers should call. Listings are free and stay online until you take them off.",
         ],
       }),
     ],

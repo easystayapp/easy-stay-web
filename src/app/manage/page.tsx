@@ -134,7 +134,7 @@ function Overview({ d }: { d: Dashboard }) {
             { key: "passed", count: a.moveOutsPassed, label: "Move-out day has passed", hint: "Record the move-out, or change the date if they are staying on.", href: "/manage/tenants?view=notice", urgent: true },
             { key: "confirm", count: a.noticesToConfirm, label: "Move-out dates to confirm", hint: "A tenant told you when they are leaving. Agree to the date or change it.", href: "/manage/tenants?view=notice", urgent: true },
             { key: "soon", count: a.leavingSoon, label: "Leaving within 7 days", hint: "Line up the next tenant: list the bed from the move-out date.", href: "/manage/tenants?view=notice" },
-            { key: "expired", count: a.expiredListings, label: "Listings that ran out", hint: "A listing shows for 15 days. Relist the room to show it again.", href: "/manage/rooms?view=expired" },
+            { key: "expired", count: a.expiredListings, label: "Listings that ran out", hint: "These had an end date that has passed. Relist the room to show it again.", href: "/manage/rooms?view=expired" },
             { key: "vacant", count: a.vacantOffline, label: "Vacant, not online", hint: "Free beds and flats nobody can find on EasyStay yet.", href: "/manage/rooms?view=vacant" },
           ]}
         />

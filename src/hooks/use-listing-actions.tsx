@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { PropertyImage } from "@/components/ui/property-image";
 import { StatusBadge } from "@/components/ui/primitives";
 import { api, errorMessage } from "@/lib/client/api";
-import { LISTING_DAYS } from "@/lib/domain/catalog";
 import type { OwnerListing } from "@/types/api";
 import { formatRupees } from "@/lib/domain/format";
 import type { ListingAction } from "@/lib/domain/listing";
@@ -19,7 +18,7 @@ const DONE: Partial<Record<ListingAction, string>> = {
   pause: "Listing paused — hidden from search",
   resume: "Listing is live again",
   mark_rented: "Marked as rented. Congrats!",
-  repost: `Reposted — live for ${LISTING_DAYS} days`,
+  repost: "Reposted — live until you take it off",
   confirm_available: "Thanks — we've noted it's still available",
 };
 
@@ -63,7 +62,7 @@ export function useListingActions(onDone: () => void) {
           </span>
           <p className="text-sm leading-relaxed text-muted-2">
             {confirm.kind === "repost"
-              ? `Reposting makes it visible to seekers again for the next ${LISTING_DAYS} days.`
+              ? "Reposting makes it visible to seekers again, until you take it off."
               : "Congrats! The listing will be hidden from search and seekers can no longer contact you about it. You can repost it anytime from your dashboard."}
           </p>
           <div className="flex gap-3 rounded-2xl border border-line p-3">
@@ -89,8 +88,8 @@ export function useListingActions(onDone: () => void) {
                 <div className="text-[15px] font-extrabold">Today</div>
               </div>
               <div className="rounded-2xl bg-surface p-3.5">
-                <div className="text-xs text-muted-foreground">Expires</div>
-                <div className="text-[15px] font-extrabold">In {LISTING_DAYS} days</div>
+                <div className="text-xs text-muted-foreground">Stays online</div>
+                <div className="text-[15px] font-extrabold">Until you take it off</div>
               </div>
             </div>
           )}

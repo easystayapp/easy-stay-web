@@ -392,7 +392,7 @@ export async function deleteOwnerRoom(repos: Repositories, auth: AuthUser, unitI
 
 /**
  * Body: { action: "offer" | "withdraw" | "repost", bed? }: puts a vacant bed (or every vacant one)
- * online for 15 days, takes it off, or reposts the room for another 15 days.
+ * online, takes it off, or reposts the room.
  */
 export async function setOwnerRoomOnline(repos: Repositories, auth: AuthUser, unitId: string, body: Record<string, unknown>): Promise<OwnerBuildingEdit> {
   await requireSuperAdmin(repos, auth);
@@ -477,7 +477,7 @@ export async function updateOwnerTenant(repos: Repositories, auth: AuthUser, id:
   return getOwnerBuilding(repos, auth, t.buildingId);
 }
 
-/** Records a move-out today. Body: { toLet, reason? }: `toLet` puts the bed online again for 15 days. */
+/** Records a move-out today. Body: { toLet, reason? }: `toLet` puts the bed online again. */
 export async function vacateOwnerTenant(repos: Repositories, auth: AuthUser, id: string, body: Record<string, unknown>): Promise<OwnerBuildingEdit> {
   await requireSuperAdmin(repos, auth);
   const { t } = await loadTenancy(repos, id);

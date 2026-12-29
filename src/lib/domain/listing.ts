@@ -1,11 +1,11 @@
 /**
- * Listing lifecycle rules. Every listing is live for LISTING_DAYS; owners
- * get reminders before it ends and can repost in one tap, keeping views and
- * ratings (no duplicate listing).
+ * Listing lifecycle rules. A listing stays live until its owner pauses it or marks it rented
+ * (`expiresAt` null). One posted from the Android app can still have an end date: its owner gets
+ * reminders before it and can repost in one tap, keeping views and ratings (no duplicate listing).
  */
-import { LISTING_DAYS, REMINDER_DAYS_BEFORE } from "./catalog";
+import { REMINDER_DAYS_BEFORE } from "./catalog";
 import { DomainError } from "./errors";
-import { addDays, DAY_MS } from "./time";
+import { DAY_MS } from "./time";
 import type { ListingStatus, Property } from "./types";
 
 type Lifecycle = Pick<Property, "status" | "expiresAt" | "publishedAt" | "availabilityConfirmedAt">;
@@ -25,7 +25,7 @@ export function isFeatured(p: Pick<Property, "featuredUntil">, now = new Date())
   return !!p.featuredUntil && p.featuredUntil.getTime() > now.getTime();
 }
 
-/** Whole days left before expiry (rounded up), or null when not live. */
+/** Whole days left before expiry (rounded up), or null when not live or without an end date. */
 export function daysLeft(p: Pick<Property, "status" | "expiresAt">, now = new Date()): number | null {
   if (effectiveStatus(p, now) !== "active" || !p.expiresAt) return null;
   return Math.max(0, Math.ceil((p.expiresAt.getTime() - now.getTime()) / DAY_MS));
@@ -37,14 +37,9 @@ export function freshAt(p: Pick<Property, "updatedAt" | "publishedAt" | "availab
   return times.length ? new Date(Math.max(...times)) : null;
 }
 
-/** 1-based day of the current listing period. */
-export function listingDay(p: Pick<Property, "publishedAt">, now = new Date()): number | null {
-  if (!p.publishedAt) return null;
-  return Math.min(LISTING_DAYS, Math.floor((now.getTime() - p.publishedAt.getTime()) / DAY_MS) + 1);
-}
-
+/** The dates of a listing put online now: from now, with no end. */
 export function newListingWindow(now = new Date()) {
-  return { publishedAt: now, expiresAt: addDays(now, LISTING_DAYS) };
+  return { publishedAt: now, expiresAt: null };
 }
 
 export const LISTING_ACTIONS = [
@@ -72,11 +67,8 @@ export function applyListingAction(p: Lifecycle, action: ListingAction, now = ne
       return { status: "paused" };
     case "resume":
       if (status !== "paused") deny("This listing is not paused.");
-      if (!p.expiresAt || p.expiresAt.getTime() <= now.getTime()) {
-        // The period ran out while paused: it becomes expired and needs a repost.
-        return { status: "expired" };
-      }
-      return { status: "active" };
+      // An end date it still had goes too, so one that passed while it was paused doesn't keep it offline.
+      return { status: "active", expiresAt: null };
     case "mark_rented":
       if (!["active", "paused", "expired"].includes(status)) deny("This listing can't be marked as rented.");
       return { status: "rented" };

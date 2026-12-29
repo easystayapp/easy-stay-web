@@ -300,7 +300,7 @@ function MoveOut({ tenant, onDone, onCancel }: { tenant: Pick<Tenant, "id" | "na
         </Field>
         <label className="flex cursor-pointer items-center gap-2.5 self-end pb-2 text-sm font-semibold">
           <input type="checkbox" className="size-4 accent-primary" checked={toLet} onChange={(e) => setToLet(e.target.checked)} />
-          Put the bed online again for 15 days
+          Put the bed online again
         </label>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -385,7 +385,7 @@ function Room({ d, r, onDone }: { d: D; r: OwnerRoomEdit; onDone: Done }) {
         <span className="flex flex-wrap items-center gap-1.5">
           {r.listing?.blocked ? <Pill tone="red">Listing blocked</Pill> : listing ? <Pill tone={listing.tone}>{listing.label}</Pill> : <Pill tone="gray">Never online</Pill>}
           {r.listing && <Link href={`/listings?id=${enc(r.listing.id)}`} className="text-xs font-bold">Listing</Link>}
-          {can && r.listing?.status === "EXPIRED" && <Button size="xs" variant="soft" disabled={act.busy} onClick={() => void online("repost", undefined, "Online for another 15 days.")}>Repost</Button>}
+          {can && r.listing?.status === "EXPIRED" && <Button size="xs" variant="soft" disabled={act.busy} onClick={() => void online("repost", undefined, "Online again.")}>Repost</Button>}
           {can && <Button size="xs" variant="neutral" onClick={() => setOpen(open === "room" ? null : "room")}><Pencil aria-hidden /> Edit room</Button>}
         </span>
       </div>
@@ -467,7 +467,7 @@ function Room({ d, r, onDone }: { d: D; r: OwnerRoomEdit; onDone: Done }) {
                       {b.toLet ? (
                         <Button size="xs" variant="ghost" disabled={act.busy} onClick={() => void online("withdraw", b.key, "Taken offline.")}>Take offline</Button>
                       ) : (
-                        <Button size="xs" variant="soft" disabled={act.busy} onClick={() => void online("offer", b.key, "Online for 15 days.")}>Put online</Button>
+                        <Button size="xs" variant="soft" disabled={act.busy} onClick={() => void online("offer", b.key, "Online.")}>Put online</Button>
                       )}
                     </>
                   )}

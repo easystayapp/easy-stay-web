@@ -235,7 +235,7 @@ export interface Attention {
   moveOutsPassed: number;
   /** Tenants leaving within 7 days (today included). */
   leavingSoon: number;
-  /** Rooms with spaces on offer whose 15 days ran out. */
+  /** Rooms with spaces on offer whose listing ran out. */
   expiredListings: number;
   /** Free spaces that aren't offered online. */
   vacantOffline: number;

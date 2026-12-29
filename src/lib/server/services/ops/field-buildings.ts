@@ -331,7 +331,7 @@ function roomFields(b: Building, body: Record<string, unknown>, current?: Unit) 
 
 /**
  * Makes a room's listing say what the room now is. A room with a free bed is online (a new one
- * is published for 15 days; a paused or expired one comes back); with none it is paused.
+ * is published; a paused or expired one comes back); with none it is paused.
  * Returns the room, with its listing's id when one was just made.
  */
 async function syncRoom(repos: Repositories, auth: AuthUser, o: FieldOwner, b: Building, u: Unit, opts: { verified?: boolean; renew?: boolean }): Promise<Unit> {
@@ -510,7 +510,7 @@ export async function deleteFieldFloor(repos: Repositories, auth: AuthUser, id: 
   return getFieldBuilding(repos, auth, id);
 }
 
-/** Puts every room with a free bed back online for a fresh 15 days. */
+/** Puts every room with a free bed back online. */
 export async function repostFieldRooms(repos: Repositories, auth: AuthUser, id: string): Promise<FieldBuildingDetail> {
   await requireAdmin(repos, auth);
   const { b, o } = await loadOpen(repos, id);

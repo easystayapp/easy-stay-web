@@ -10,7 +10,6 @@ import { useLive, useManage } from "@/components/manage/manage-context";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { useListingActions } from "@/hooks/use-listing-actions";
 import { api } from "@/lib/client/api";
-import { LISTING_DAYS } from "@/lib/domain/catalog";
 import { addDays, dayKey } from "@/lib/domain/time";
 import { makeStayRepo } from "@/lib/stay/client";
 import { type InboxNotice, inboxHref } from "@/lib/stay/stay";
@@ -115,7 +114,7 @@ function Body() {
   return (
     <>
       {groups.length === 0 ? (
-        <EmptyState title="You’re all caught up">We’ll remind you 3 days and 1 day before a listing expires.</EmptyState>
+        <EmptyState title="You’re all caught up">Reminders about your listings show here.</EmptyState>
       ) : (
         <section className="admin-card mb-4 overflow-hidden rounded-2xl">
           <CardHead title="Listing reminders" icon={CalendarClock} right={<span className="text-xs text-muted-2">{total}</span>} />
@@ -155,20 +154,10 @@ function Body() {
         </section>
       )}
 
-      {/* How the reminders above come about. */}
+      {/* When the reminders above come. */}
       <section className="admin-card mb-4 rounded-2xl p-5">
-        <h2 className="text-sm font-bold">How listing reminders work</h2>
-        <p className="mt-1 text-xs text-muted-2">A listing stays live for {LISTING_DAYS} days. You’re reminded 3 days and 1 day before it ends; repost it to keep it in search.</p>
-        <div className="mt-3 flex h-2.5 gap-0.5 overflow-hidden rounded-full" aria-hidden>
-          <span className="w-[80%] bg-ok/70" />
-          <span className="w-[14%] bg-star" />
-          <span className="flex-1 bg-brand" />
-        </div>
-        <ol className="mt-2 flex justify-between text-xs text-muted-2">
-          <li>Day 1<br />Live</li>
-          <li className="text-center">Day 12–14<br />Reminders</li>
-          <li className="text-right">Day {LISTING_DAYS}<br />Expires</li>
-        </ol>
+        <h2 className="text-sm font-bold">How long a listing stays online</h2>
+        <p className="mt-1 text-xs text-muted-2">Until you pause it or mark it as rented. A listing posted from the Android app can have an end date: you’re reminded 3 days and 1 day before it, and can repost it.</p>
       </section>
       {actions.dialog}
     </>

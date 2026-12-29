@@ -3,6 +3,7 @@
  * the app's own collections (users, properties, planRequests, reports) with
  * exactly the field names the app and the Worker use (admin guide §3).
  */
+import { NO_EXPIRY_MS } from "@/lib/domain/catalog";
 import { DomainError } from "@/lib/domain/errors";
 import type { AdminListingRow, AdminOwnerRequest, AdminPlan, AdminUserRow } from "@/types/api";
 import type { Repositories } from "../../repositories/types";
@@ -117,6 +118,12 @@ function httpsUrl(v: unknown): string | null {
   return link?.startsWith("https:") ? link : null;
 }
 
+/** When a stored listing ends; null for one that stays until it is taken off. */
+const endOf = (v: unknown) => {
+  const end = ms(v);
+  return end !== null && end < NO_EXPIRY_MS ? end : null;
+};
+
 export function listingRow(p: Raw): AdminListingRow {
   return {
     id: p.id,
@@ -129,7 +136,7 @@ export function listingRow(p: Raw): AdminListingRow {
     adminBlocked: p.adminBlocked === true,
     adminBlockReason: str(p.adminBlockReason),
     publishedAt: ms(p.publishedAt),
-    expiresAt: ms(p.expiresAt),
+    expiresAt: endOf(p.expiresAt),
     photo: listingPhoto(Array.isArray(p.photoUrls) ? p.photoUrls[0] : null),
   };
 }

@@ -84,7 +84,7 @@ function Body() {
                         <span className="text-muted-2"> · {l.daysLeft === 1 ? "1 day left" : `${l.daysLeft} days left`}</span>
                       </>
                     ) : (
-                      <span className="text-muted-2">Not live</span>
+                      <span className="text-muted-2">{l.status === "active" ? "No end date" : "Not live"}</span>
                     )}
                   </dd>
                   <dt className="text-muted-2">Views</dt>

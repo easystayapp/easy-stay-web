@@ -1,5 +1,6 @@
 "use client";
 
+import { dateIN } from "@/components/manage/ui";
 import { AssignedQr } from "@/components/manage/assigned-qr";
 import { WebsiteLinkCard } from "@/components/manage/website-link";
 import { ArrowLeft, CalendarClock, ExternalLink, Eye, Info, Star } from "lucide-react";
@@ -13,7 +14,7 @@ import { ListingStatusPill } from "@/components/manage/listing-ui";
 import { useManage } from "@/components/manage/manage-context";
 import { ButtonLink } from "@/components/ui/button";
 import { api } from "@/lib/client/api";
-import { LISTING_DAYS, MIN_RATINGS_TO_SHOW } from "@/lib/domain/catalog";
+import { MIN_RATINGS_TO_SHOW } from "@/lib/domain/catalog";
 import { parseDayKey } from "@/lib/domain/time";
 import type { PropertyStats } from "@/types/api";
 import { listingPath } from "@/lib/domain/slug";
@@ -38,7 +39,6 @@ function Body({ id }: { id: string }) {
   const s = stats.data;
   if (!s) return <LoadNote loaded={stats} what="this listing’s statistics" />;
 
-  const progress = s.listingDay ? Math.min(100, (s.listingDay / LISTING_DAYS) * 100) : s.status === "expired" ? 100 : 0;
   const rated = s.rating.count >= MIN_RATINGS_TO_SHOW && s.rating.average != null;
   const factors: [string, number | null][] = [
     ["Property", s.factors.property],
@@ -48,7 +48,8 @@ function Body({ id }: { id: string }) {
     ["Food", s.factors.food],
   ];
 
-  const left = s.daysLeft != null ? `${s.daysLeft} ${s.daysLeft === 1 ? "day" : "days"} left` : s.status === "expired" ? "Expired" : "Not live";
+  const live = s.status === "active";
+  const online = live ? (s.daysLeft != null ? `${s.daysLeft} ${s.daysLeft === 1 ? "day" : "days"} left` : "Live") : s.status === "expired" ? "Expired" : "Not live";
   const week = s.last7.reduce((a, d) => a + d.count, 0);
 
   return (
@@ -66,17 +67,13 @@ function Body({ id }: { id: string }) {
 
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <Tile icon={Eye} label="Total views" value={String(s.totalViews)} hint="Since it was first published" brand />
-        <Tile icon={Eye} label="This listing period" value={String(s.periodViews)} hint={`The current ${LISTING_DAYS} days`} />
+        <Tile icon={Eye} label="Last 30 days" value={String(s.last30Views)} hint="Views, today included" />
         <section className="admin-card col-span-2 rounded-2xl p-5 sm:col-span-1">
-          <p className="flex items-center gap-2 text-xs text-muted-2"><CalendarClock className="size-3.5 text-brand" aria-hidden /> Listing period</p>
-          <p className={`mt-1 text-[1.75rem] leading-tight font-bold tracking-tight ${s.daysLeft != null && s.daysLeft <= 3 ? "text-brand-dark" : "text-ink"}`}>{left}</p>
-          <div className="mt-3 h-2 overflow-hidden rounded-full bg-ink/[0.08]" role="img" aria-label={s.listingDay ? `Day ${s.listingDay} of ${LISTING_DAYS}` : "Not live"}>
-            <div className="h-full rounded-full bg-brand" style={{ width: `${progress}%` }} />
-          </div>
-          <div className="mt-1.5 flex justify-between text-[11px] text-muted-2">
-            <span>Day 1 · published</span>
-            <span>Day {LISTING_DAYS} · expires</span>
-          </div>
+          <p className="flex items-center gap-2 text-xs text-muted-2"><CalendarClock className="size-3.5 text-brand" aria-hidden /> On EasyStay</p>
+          <p className={`mt-1 text-[1.75rem] leading-tight font-bold tracking-tight ${s.daysLeft != null && s.daysLeft <= 3 ? "text-brand-dark" : "text-ink"}`}>{online}</p>
+          <p className="mt-1 text-xs text-muted-2">
+            {live && s.publishedAt ? `Since ${dateIN(new Date(s.publishedAt).getTime())}${s.expiresAt ? `, until ${dateIN(new Date(s.expiresAt).getTime())}` : ", until you take it off"}` : "Seekers can’t find it now"}
+          </p>
         </section>
       </div>
 

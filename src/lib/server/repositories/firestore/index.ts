@@ -22,7 +22,7 @@ import {
   cityIndex,
   contactOut,
   contactedIds,
-  date,
+  endIn,
   ms,
   ownerRequestOut,
   ownerSettingsStored,
@@ -260,7 +260,7 @@ export function createFirestoreRepositories(): Repositories {
         if ("houseNumber" in changed && !("landmark" in changed)) changed.landmark = "";
         if ("city" in changed) changed.state = after.state;
         if (patch.publishedAt !== undefined && !sameValue(ms(current.publishedAt), ms(next.publishedAt))) {
-          changed.periodViews = 0; // a new 15-day window, as Android's repost does
+          changed.periodViews = 0; // a new period, as Android's repost does
         }
         const batch = fs.batch();
         if (Object.keys(changed).length) batch.update(props.doc(id), changed);
@@ -272,7 +272,7 @@ export function createFirestoreRepositories(): Repositories {
         return fs.runTransaction(async (tx) => {
           const d = (await tx.get(ref)).data();
           // Checked on what is stored now, not on the caller's copy: a repost made meanwhile stands.
-          const expiresAt = date(d?.expiresAt);
+          const expiresAt = endIn(d?.expiresAt);
           const due = !!d && STATUS.in(d.status) === "active" && !d.unitId && !!expiresAt && expiresAt.getTime() <= now.getTime();
           if (due) tx.update(ref, { status: STATUS.out("expired") });
           return due;

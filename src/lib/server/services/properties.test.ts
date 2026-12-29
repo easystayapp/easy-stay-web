@@ -280,7 +280,7 @@ describe("views per day", () => {
     const stats = await getPropertyStats(repos, ownerAuth, "seen");
     expect(stats.last7.map((d) => d.date)).toEqual(["2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28"]);
     expect(stats.last7.at(-1)).toEqual({ date: "2026-12-28", count: 1 });
-    expect([stats.totalViews, stats.periodViews]).toEqual([1, 1]);
+    expect([stats.totalViews, stats.last30Views]).toEqual([1, 1]);
   });
 
   test("views later the same IST day land on the next UTC day's bar", async () => {
@@ -291,7 +291,7 @@ describe("views per day", () => {
     await recordView(repos, "seen", makeAuth("s2"), null);
     const stats = await getPropertyStats(repos, ownerAuth, "seen");
     expect(stats.last7.slice(-2)).toEqual([{ date: "2026-12-28", count: 1 }, { date: "2026-12-29", count: 1 }]);
-    expect(stats.periodViews).toBe(2);
+    expect(stats.last30Views).toBe(2);
   });
 });
 

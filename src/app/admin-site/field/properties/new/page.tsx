@@ -244,7 +244,7 @@ function NewFieldListing() {
   const qr = parseQrCode(sp.get("qr") ?? "");
   return (
     <>
-      <PageHeader title="Add a property" description="For an owner you called or visited. It goes live when you publish it, for 15 days at a time." />
+      <PageHeader title="Add a property" description="For an owner you called or visited. It goes live when you publish it, and stays online until it is taken off." />
       <Link href={qr ? qrHref(qr) : ownerId ? ownerHref(ownerId) : FIELD} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold">
         <ArrowLeft className="size-4" aria-hidden />
         {qr ? `QR code ${qr}` : ownerId ? "Back to the owner" : "Add properties"}

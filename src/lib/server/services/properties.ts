@@ -23,7 +23,6 @@ import {
   effectiveStatus,
   isPubliclyVisible,
   LISTING_ACTIONS,
-  listingDay,
   listingReminders,
   newListingWindow,
   type ListingAction,
@@ -42,7 +41,7 @@ import {
 } from "@/lib/domain/search";
 import { PROPERTY_TYPE_LABEL } from "@/lib/domain/catalog";
 import { firstName, formatRupees } from "@/lib/domain/format";
-import { dayKey, dayKeysBetween, lastDayKeys, parseDayKey, utcDayKey } from "@/lib/domain/time";
+import { dayKey, lastDayKeys, parseDayKey, utcDayKey } from "@/lib/domain/time";
 import type { ListingStatus, Property, PropertyType, User } from "@/lib/domain/types";
 import { assertPropertyInput, type PropertyInput } from "@/lib/domain/validation";
 import type { AuthUser } from "../auth";
@@ -583,8 +582,8 @@ export async function getPropertyStats(repos: Repositories, auth: AuthUser, id: 
   // Views are counted per UTC day (by the app and by `recordUnique`), so they are read, and each
   // day is named, by the same UTC keys: an IST key would look a day ahead until 05:30.
   const last7Keys = lastDayKeys(7, now, utcDayKey);
-  const periodKeys = p.publishedAt ? dayKeysBetween(p.publishedAt, p.expiresAt && p.expiresAt < now ? p.expiresAt : now, 30, utcDayKey) : [];
-  const keys = [...new Set([...last7Keys, ...periodKeys])];
+  const last30Keys = lastDayKeys(30, now, utcDayKey);
+  const keys = [...new Set([...last7Keys, ...last30Keys])];
   const counts = new Map((await repos.views.dailyCounts(p.id, keys)).map((d) => [d.date, d.count]));
   return {
     id: p.id,
@@ -593,10 +592,9 @@ export async function getPropertyStats(repos: Repositories, auth: AuthUser, id: 
     locality: p.location.locality,
     status: effectiveStatus(p, now),
     totalViews: p.viewCount,
-    periodViews: periodKeys.reduce((n, k) => n + (counts.get(k) ?? 0), 0),
+    last30Views: last30Keys.reduce((n, k) => n + (counts.get(k) ?? 0), 0),
     last7: last7Keys.map((date) => ({ date, count: counts.get(date) ?? 0 })),
     daysLeft: daysLeft(p, now),
-    listingDay: effectiveStatus(p, now) === "active" ? listingDay(p, now) : null,
     publishedAt: p.publishedAt?.toISOString() ?? null,
     expiresAt: p.expiresAt?.toISOString() ?? null,
     rating: { average: p.ratingSummary.average, count: p.ratingSummary.count },

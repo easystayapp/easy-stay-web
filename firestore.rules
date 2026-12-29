@@ -74,10 +74,12 @@ service cloud.firestore {
         && !('featuredBy' in request.resource.data);
     }
 
-    // A listing is shown for 15 days; one more day of margin for phones with a wrong clock.
+    // A listing has no end date: "never" is stored as 1 January 2100 (NO_EXPIRY_MS on the website).
+    // The app still posts for 15 days; one more day of margin for phones with a wrong clock.
     function expiryOk() {
       return request.resource.data.get('expiresAt', 0) is int
-        && request.resource.data.get('expiresAt', 0) <= request.time.toMillis() + 16 * 86400000;
+        && (request.resource.data.get('expiresAt', 0) == 4102444800000
+          || request.resource.data.get('expiresAt', 0) <= request.time.toMillis() + 16 * 86400000);
     }
     function expiryKeptOrOk() { return !changed().hasAny(['expiresAt']) || expiryOk(); }
     // "Newest first" sorts on publishedAt, so it can't be set ahead of now (a day of margin for a wrong clock).

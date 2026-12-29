@@ -1,19 +1,17 @@
 import { CalendarClock } from "lucide-react";
 import { PropertyImage } from "@/components/ui/property-image";
 import { Tag } from "@/components/ui/primitives";
-import { GENDER_LABEL, LISTING_DAYS, PROPERTY_TYPE_LABEL, SHARING_LABEL } from "@/lib/domain/catalog";
-import { availabilityLabel, formatDate, formatRupees } from "@/lib/domain/format";
-import { addDays, parseDayKey } from "@/lib/domain/time";
+import { GENDER_LABEL, PROPERTY_TYPE_LABEL, SHARING_LABEL } from "@/lib/domain/catalog";
+import { availabilityLabel, formatRupees } from "@/lib/domain/format";
+import { parseDayKey } from "@/lib/domain/time";
 import type { PropertyInput } from "@/lib/domain/validation";
 
 export function LiveWindowNote({ className }: { className?: string }) {
-  const now = new Date();
   return (
     <p className={`flex gap-2.5 rounded-2xl bg-ok-bg p-4 text-[13px] leading-relaxed text-ok ${className ?? ""}`}>
       <CalendarClock aria-hidden className="mt-0.5 size-[18px] shrink-0" />
       <span>
-        <b>Live for {LISTING_DAYS} days</b> after publishing — {formatDate(now)} to {formatDate(addDays(now, LISTING_DAYS))}. We&apos;ll remind
-        you 3 days and 1 day before it ends.
+        <b>Online until you take it off.</b> Pause it or mark it as rented when the place is taken.
       </span>
     </p>
   );

@@ -1229,7 +1229,7 @@ export function createManageRepo({ db, uid, now, event, call }: ManageRepoDeps) 
     saveUnit,
     deleteUnit: (id: string) => deleteUnits((u) => u.id === id),
     editUnit,
-    /** Publishes a vacant space (`bedKey` omitted = every vacant one) for 15 days. */
+    /** Publishes a vacant space (`bedKey` omitted = every vacant one). */
     makeToLet: (unitId: string, bedKey?: string) => run(unitId, makeToLet(bedKey)),
     stopToLet: (unitId: string, bedKey?: string) => run(unitId, stopToLet(bedKey)),
     relist: (unitId: string) => run(unitId, relist()),

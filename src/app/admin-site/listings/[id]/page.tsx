@@ -54,7 +54,7 @@ function Status({ d, onDone }: { d: AdminListingEdit; onDone: (d: AdminListingEd
         {(l.status === "active" || l.status === "paused") && (
           <ConfirmButton confirmText="Yes, mark rented" disabled={act.busy} onConfirm={() => void run("mark_rented", "Marked as rented.")}>Mark rented</ConfirmButton>
         )}
-        {(l.status === "expired" || l.status === "rented") && <Button size="sm" variant="soft" disabled={act.busy} onClick={() => void run("repost", "Live for another 15 days.")}>Repost for 15 days</Button>}
+        {(l.status === "expired" || l.status === "rented") && <Button size="sm" variant="soft" disabled={act.busy} onClick={() => void run("repost", "Live again.")}>Repost</Button>}
         {l.status === "draft" && <span className="text-sm text-muted-2">A draft: the owner has not published it yet.</span>}
         {l.status !== "draft" && (
           <a href={listingUrl(l)} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1.5 text-sm font-bold">

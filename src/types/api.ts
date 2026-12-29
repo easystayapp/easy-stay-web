@@ -329,10 +329,10 @@ export interface PropertyStats {
   locality: string;
   status: ListingStatus;
   totalViews: number;
-  periodViews: number;
+  last30Views: number;
   last7: { date: string; count: number }[];
+  /** Null when it isn't live or has no end date. */
   daysLeft: number | null;
-  listingDay: number | null;
   publishedAt: string | null;
   expiresAt: string | null;
   rating: RatingBadge;
@@ -1242,7 +1242,7 @@ export interface FieldBuildingRow {
   freeBeds: number;
   /** Rooms seekers can open now. */
   onlineRooms: number;
-  /** Rooms with a free bed whose 15 days ran out: "Repost" brings them back. */
+  /** Rooms with a free bed whose listing ran out (posted with an end date): "Repost" brings them back. */
   expiredRooms: number;
   verified: boolean;
   /** Now in the owner's own account: read-only for the team. */

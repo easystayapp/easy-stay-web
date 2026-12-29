@@ -28,7 +28,7 @@ import type { PropertyType } from "@/lib/domain/types";
 
 /** "For property owners" section: what listing gets you, in plain terms. */
 const OWNER_BENEFITS = [
-  { icon: Wallet, title: "Free for 15 days", body: "List at no cost and repost in one tap when it expires." },
+  { icon: Wallet, title: "Free to list", body: "List at no cost. It stays online until you take it off." },
   { icon: PhoneCall, title: "Direct calls & WhatsApp", body: "Seekers contact you themselves. No brokerage, no middlemen." },
   { icon: BadgeCheck, title: "Stand out as verified", body: "Add your ID and safety certificates to earn a Verified owner badge and safety score." },
   { icon: ChartColumn, title: "See who's looking", body: "Track views, enquiries and visit requests for every listing." },
@@ -545,7 +545,7 @@ export function HomeView() {
             <div className="flex flex-[1_1_420px] flex-col gap-2">
               <span className="text-[26px] font-extrabold tracking-tight md:text-[28px]">Own a PG, room or flat?</span>
               <span className="text-base leading-normal text-[#D9D2D4]">
-                Turn on owner tools on your account and list in about 2 minutes. Free 15-day listings, repost in one click.
+                Turn on owner tools on your account and list in about 2 minutes. Free, and online until you take it off.
               </span>
             </div>
             <ButtonLink href={me?.ownerToolsOn ? "/manage/listings/new" : "/owner"} variant="coral" size="lg" className="text-base">

@@ -108,7 +108,7 @@ test("editing a room changes its listing; no free bed takes it offline and a fre
   expect(d.link).toBeNull();
 
   d = await updateFieldRoom(repos, admin, r.id, { freeBeds: 2 });
-  expect(rooms(d)[0]).toMatchObject({ freeBeds: 2, listing: { id: r.listing!.id, status: "active", daysLeft: 15 } });
+  expect(rooms(d)[0]).toMatchObject({ freeBeds: 2, listing: { id: r.listing!.id, status: "active", daysLeft: null } });
 });
 
 test("the property's details reach every room, the tick covers all rooms, and expired rooms repost", async () => {

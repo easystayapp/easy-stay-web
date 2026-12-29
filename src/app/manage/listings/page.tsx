@@ -16,7 +16,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { PropertyImage } from "@/components/ui/property-image";
 import { useListingActions } from "@/hooks/use-listing-actions";
 import { api } from "@/lib/client/api";
-import { LISTING_DAYS, MIN_RATINGS_TO_SHOW } from "@/lib/domain/catalog";
+import { MIN_RATINGS_TO_SHOW } from "@/lib/domain/catalog";
 import { groupListings } from "@/lib/manage/listing-groups";
 import type { OwnerListing } from "@/types/api";
 import { listingPath } from "@/lib/domain/slug";
@@ -48,7 +48,7 @@ const ratingOf = (l: OwnerListing) => (l.rating.count >= MIN_RATINGS_TO_SHOW && 
 export default function Listings() {
   const { isOwner } = useManage();
   return (
-    <AccountScreen title="My listings" description={`What seekers see on EasyStay. Each listing stays live for ${LISTING_DAYS} days; repost anytime.`}>
+    <AccountScreen title="My listings" description="What seekers see on EasyStay. A listing stays online until you pause it or mark it as rented.">
       {isOwner ? <Body /> : <OwnerOnly title="Listings are the owner’s">The owner of each place you look after lists it on EasyStay. Put a room online from Rooms & beds.</OwnerOnly>}
     </AccountScreen>
   );
@@ -227,7 +227,7 @@ function Body() {
 
       {data.items.length === 0 ? (
         <EmptyState title="No listings yet">
-          Add your first PG, room or flat. It takes about 2 minutes and stays live for {LISTING_DAYS} days. Rooms you add under Properties can be put online from Rooms & beds.
+          Add your first PG, room or flat. It takes about 2 minutes and stays online until you take it off. Rooms you add under Properties can be put online from Rooms & beds.
         </EmptyState>
       ) : (
         <section className="admin-card mb-4 rounded-2xl">

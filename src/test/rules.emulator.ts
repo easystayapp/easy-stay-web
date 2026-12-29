@@ -4,6 +4,7 @@
  * with the app's own SDK, signed in as an ordinary account. The legitimate version of the same
  * write sits beside it, so a rule that is merely too strict fails here too.
  */
+import { NO_EXPIRY_MS } from "@/lib/domain/catalog";
 import { initializeApp as initAdmin } from "firebase-admin/app";
 import { getFirestore as adminFirestore } from "firebase-admin/firestore";
 import { initializeApp } from "firebase/app";
@@ -98,6 +99,18 @@ describe("publishedAt can't be set ahead of now", () => {
     const live = doc(db, "properties", id("live"));
     await denied(updateDoc(live, { publishedAt: Date.UTC(2099, 0, 1) }));
     await allowed(updateDoc(live, { publishedAt: Date.now(), expiresAt: Date.now() + 15 * DAY, periodViews: 0 }));
+  });
+});
+
+describe("a listing's end date", () => {
+  test("may be 'never' (1 January 2100) or the app's 15 days, and nothing in between", async () => {
+    await signInAs("owner");
+    const live = doc(db, "properties", id("live"));
+    const online = (expiresAt: number) => updateDoc(live, { publishedAt: Date.now(), expiresAt, periodViews: 0 });
+    await allowed(online(NO_EXPIRY_MS));
+    await denied(online(NO_EXPIRY_MS + 1));
+    await denied(online(Date.now() + 60 * DAY));
+    await allowed(online(Date.now() + 15 * DAY));
   });
 });
 

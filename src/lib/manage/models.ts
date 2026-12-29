@@ -10,8 +10,6 @@
 import type { FoodPhotos } from "@/lib/stay/food";
 
 export const DAY_MS = 86_400_000;
-/** A listing is shown for 15 days. */
-export const LISTING_DAYS = 15;
 
 export type PropertyTypeCode = "PG_HOSTEL" | "ROOM" | "FLAT";
 export const UNIT_SIZES: Record<PropertyTypeCode, readonly string[]> = {
@@ -480,7 +478,7 @@ export interface Listing {
   electricity: ElectricityCode | null;
   availableFrom: number | null;
   description: string;
-  /** ACTIVE past its 15 days reads as EXPIRED, as in the app. */
+  /** ACTIVE past its end date reads as EXPIRED, as in the app. */
   status: ListingStatusCode;
   publishedAt: number;
   expiresAt: number;
@@ -519,7 +517,7 @@ export interface UnitEdit {
   listing: Listing | null;
   /** `listing` does not exist yet. */
   newListing: boolean;
-  /** `listing` starts a fresh 15-day period. */
+  /** `listing` puts it online from now. */
   renewed: boolean;
   /** Numbers to store with a renewed listing. */
   contact: OwnerContact | null;

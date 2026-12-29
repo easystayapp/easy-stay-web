@@ -67,7 +67,7 @@ test("an owner needs a name and an Indian mobile number, and a number is added o
 test("a property added for an owner is live at once, with the owner's number as its contact", async () => {
   const o = await owner();
   const d = await createFieldListing(repos, admin, { ownerId: o.id, input: await input(o.id), verified: true, verifiedNote: "Visited" });
-  expect(d.listing).toMatchObject({ title: "Sri Sai PG", status: "active", verified: true, handedOver: false, fieldOwnerId: o.id, daysLeft: 15 });
+  expect(d.listing).toMatchObject({ title: "Sri Sai PG", status: "active", verified: true, handedOver: false, fieldOwnerId: o.id, daysLeft: null });
   const p = (await repos.properties.get(d.listing.id))!;
   expect(p).toMatchObject({ ownerId: o.id, status: "active", contact: { phone: "+919876543210", whatsapp: null, method: "both" } });
 
@@ -115,7 +115,7 @@ test("the team can edit, pause, resume, mark rented and repost what it added", a
   expect((await fieldListingAction(repos, admin, id, "pause")).listing.status).toBe("paused");
   expect((await fieldListingAction(repos, admin, id, "resume")).listing.status).toBe("active");
   expect((await fieldListingAction(repos, admin, id, "mark_rented")).listing.status).toBe("rented");
-  expect((await fieldListingAction(repos, admin, id, "repost")).listing).toMatchObject({ status: "active", daysLeft: 15 });
+  expect((await fieldListingAction(repos, admin, id, "repost")).listing).toMatchObject({ status: "active", daysLeft: null });
   await expect(fieldListingAction(repos, admin, id, "publish")).rejects.toThrow("Unknown action.");
 });
 

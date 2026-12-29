@@ -149,7 +149,7 @@ function AddRooms({ d, onDone }: { d: FieldBuildingDetail; onDone: Reload }) {
       )}
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button type="submit" size="sm" loading={act.busy}><Plus aria-hidden /> {n === 1 ? "Add room" : `Add ${n} rooms`}</Button>
-        <span className="text-xs text-muted-2">{freeNow > 0 ? "Rooms with a free bed go online at once, for 15 days." : "With nothing free, the rooms are saved but stay offline."}</span>
+        <span className="text-xs text-muted-2">{freeNow > 0 ? "Rooms with a free bed go online at once." : "With nothing free, the rooms are saved but stay offline."}</span>
       </div>
       <Note error={problems.verifiedNote ? null : act.error} done={problems.verifiedNote ? null : act.done} />
     </form>
@@ -390,7 +390,7 @@ export default function FieldBuilding() {
                     </>
                   )}
                   {!locked && b.expiredRooms > 0 && (
-                    <Button size="sm" variant="soft" loading={act.busy} onClick={() => void call("/repost", "POST", undefined, "Live for another 15 days.")}>
+                    <Button size="sm" variant="soft" loading={act.busy} onClick={() => void call("/repost", "POST", undefined, "Live again.")}>
                       Repost {b.expiredRooms} expired
                     </Button>
                   )}

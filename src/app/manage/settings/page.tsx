@@ -23,7 +23,7 @@ import type { OwnerSettingsDTO } from "@/types/api";
 import { Dictation } from "@/components/ui/voice-button";
 
 const NOTIFY = [
-  ["expiryReminders", "Listing expiry reminders", "3 days and 1 day before a listing expires."],
+  ["expiryReminders", "Listing expiry reminders", "3 days and 1 day before a listing with an end date runs out (those posted from the Android app)."],
   ["newRating", "New rating on my property", "When someone rates one of your listings."],
   ["weeklySummary", "Weekly summary email", "Views and ratings across all listings."],
 ] as const;

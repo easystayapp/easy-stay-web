@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { NO_EXPIRY_MS } from "@/lib/domain/catalog";
 import { TENANT_STILL_THERE, addTenant, freeMissingSpace, makeToLet, planUnitEdit, relist, stopToLet, tenantStillThere, updateUnit, vacate, type Editor } from "./edit";
 import { buildingFromFirestore, buildingToFirestore, listingFromFirestore, listingToFirestore, tenancyFromFirestore, tenancyOrNull, tenancyToFirestore, unitFromFirestore, unitToFirestore } from "./mappers";
 import {
@@ -106,7 +107,7 @@ describe("helpers", () => {
 });
 
 describe("To-Let", () => {
-  test("first To-Let creates the unit's listing, live for 15 days, with the owner's numbers", () => {
+  test("first To-Let creates the unit's listing, live with no end date, with the owner's numbers", () => {
     const e = run(snap(unit()), makeToLet("A"));
     expect(e.newListing).toBe(true);
     expect(e.unit.listingId).toBe("newListing");
@@ -117,7 +118,7 @@ describe("To-Let", () => {
       name: "Sunrise PG · Room 101",
       status: "ACTIVE",
       publishedAt: NOW,
-      expiresAt: NOW + 15 * DAY_MS,
+      expiresAt: NO_EXPIRY_MS,
       availableBeds: 1,
       availableFrom: null,
       unitId: "u1",
@@ -236,9 +237,11 @@ describe("Firestore shapes match the app", () => {
     for (const k of ["rating", "adminBlocked", "adminBlockReason", "contactCount", "featuredUntil", "dailyViews"]) expect(doc).not.toHaveProperty(k);
     expect(listingFromFirestore("newListing", doc, NOW)).toEqual(e.listing);
   });
-  test("an active listing past its 15 days reads as expired", () => {
+  test("an active listing with no end date never runs out; one the app posted reads as expired past its date", () => {
     const e = run(snap(unit()), makeToLet());
-    expect(listingFromFirestore("L", listingToFirestore(e.listing!), NOW + 16 * DAY_MS)?.status).toBe("EXPIRED");
+    const at = (l: Listing) => listingFromFirestore("L", listingToFirestore(l), NOW + 400 * DAY_MS)?.status;
+    expect(at(e.listing!)).toBe("ACTIVE");
+    expect(at({ ...e.listing!, expiresAt: NOW + 15 * DAY_MS })).toBe("EXPIRED");
   });
   test("a building reads its caretakers from members", () => {
     const b = buildingFromFirestore("b1", { kind: "PG", ownerId: "o1", members: { c1: "caretaker", x: "other" }, memberNames: { c1: "Ravi" }, floors: [{ floor: 0, rooms: 3 }] });

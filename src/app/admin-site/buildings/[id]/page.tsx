@@ -315,7 +315,7 @@ function Listings({ d, reload }: { d: Detail; reload: () => void }) {
                     <Link href={`/listings?id=${encodeURIComponent(l.id)}`} className="font-bold text-ink">{l.name}</Link>
                     <p className="text-xs text-muted-2">
                       {l.rent ? `${rupees(l.rent)} · ` : ""}
-                      {l.expiresAt ? (l.status === "ACTIVE" ? `online until ${dateIN(l.expiresAt)}` : `last online until ${dateIN(l.expiresAt)}`) : "never published"}
+                      {l.expiresAt ? (l.status === "ACTIVE" ? `online until ${dateIN(l.expiresAt)}` : `last online until ${dateIN(l.expiresAt)}`) : l.publishedAt ? `put online ${dateIN(l.publishedAt)}` : "never published"}
                     </p>
                     {l.adminBlocked && <p className="mt-1 text-xs"><span className="font-bold">Blocked:</span> {l.adminBlockReason || "No reason given"}</p>}
                   </div>

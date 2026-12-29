@@ -55,10 +55,10 @@ export default function Published() {
               <span className="block truncate text-muted-2">{p.input.locality} · <span className="font-semibold text-ink tabular-nums">{rupees(p.input.rent ?? 0)}</span> a month</span>
             </div>
 
-            {p.publishedAt && p.expiresAt && (
+            {p.publishedAt && (
               <dl className="mt-5 grid grid-cols-2 gap-4 text-left">
                 <Figure label="Published" value={dateIN(new Date(p.publishedAt).getTime())} />
-                <Figure label={p.status === "expired" ? "Expired" : "Expires"} value={dateIN(new Date(p.expiresAt).getTime())} hint={live ? "We remind you 3 days and 1 day before" : undefined} />
+                <Figure label={p.status === "expired" ? "Expired" : "Expires"} value={p.expiresAt ? dateIN(new Date(p.expiresAt).getTime()) : "Never"} hint={live ? (p.expiresAt ? "We remind you 3 days and 1 day before" : "Online until you take it off") : undefined} />
               </dl>
             )}
 

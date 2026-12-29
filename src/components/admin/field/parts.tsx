@@ -265,7 +265,7 @@ export function ListingActions({ l, onDone, size = "xs" }: { l: FieldListingRow;
     <>
       {l.status === "active" && [btn("pause", "Pause", "Paused."), rented]}
       {l.status === "paused" && [btn("resume", "Resume", "Live again.", "soft"), rented]}
-      {(l.status === "expired" || l.status === "rented") && !l.adminBlockReason && btn("repost", "Repost", "Live for another 15 days.", "soft")}
+      {(l.status === "expired" || l.status === "rented") && !l.adminBlockReason && btn("repost", "Repost", "Live again.", "soft")}
       {act.error && <span role="alert" className="basis-full text-right text-xs font-semibold text-brand-dark">{act.error}</span>}
       {act.done && !act.error && <span role="status" className="basis-full text-right text-xs font-semibold text-ok">{act.done}</span>}
     </>

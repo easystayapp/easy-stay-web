@@ -27,6 +27,7 @@
  *   users: createdAt, updatedAt, savedAt{propertyId: ms}, ownerSettingsOff (owner tools turned off)
  *   users.ownerSettings: greeting, newRating, enabledAt
  */
+import { NO_EXPIRY_MS } from "@/lib/domain/catalog";
 import type { City } from "@/lib/domain/content";
 import { emptySummary, round1 } from "@/lib/domain/rating";
 import { formatPhone, normalizeIndianMobile } from "@/lib/domain/format";
@@ -138,6 +139,11 @@ export function cityOut(label: string, idx: CityIndex): { city: string; state: s
 /* ------------------------------------------------------------ primitives */
 
 export const ms = (d: Date | null | undefined) => (d ? d.getTime() : null);
+/** A listing's end date; null when it has none (stored as NO_EXPIRY_MS). */
+export function endIn(v: unknown): Date | null {
+  const end = date(v);
+  return end && end.getTime() < NO_EXPIRY_MS ? end : null;
+}
 export function date(v: unknown): Date | null {
   if (typeof v === "number" && v > 0) return new Date(v);
   if (v && typeof v === "object" && "toDate" in v && typeof (v as { toDate: unknown }).toDate === "function") {
@@ -226,7 +232,7 @@ export function propertyIn(id: string, d: Doc, contact: Doc | null, cities: City
     // A status the web doesn't know (a newer app's, or none) must never read as live.
     status: STATUS.in(d.status) ?? "paused",
     publishedAt: date(d.publishedAt),
-    expiresAt: date(d.expiresAt),
+    expiresAt: endIn(d.expiresAt),
     availabilityConfirmedAt: date(d.availabilityConfirmedAt),
     viewCount: num(d.totalViews) ?? 0,
     ratingSummary: ratingSummaryIn(d.rating),
@@ -283,7 +289,7 @@ export function propertyOut(p: Omit<Property, "id">, cities: CityIndex): Doc {
     description: p.description,
     status: STATUS.out(p.status),
     publishedAt: ms(p.publishedAt) ?? 0,
-    expiresAt: ms(p.expiresAt) ?? 0,
+    expiresAt: ms(p.expiresAt) ?? (p.publishedAt ? NO_EXPIRY_MS : 0),
     availabilityConfirmedAt: ms(p.availabilityConfirmedAt),
     createdAt: ms(p.createdAt),
     updatedAt: ms(p.updatedAt),

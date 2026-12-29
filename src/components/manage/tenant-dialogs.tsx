@@ -179,7 +179,7 @@ export function VacateDialog({ view, tenancy, onClose }: { view: UnitView; tenan
   const unpaid = unpaidOfStay(tenancy, now);
 
   const save = async () => {
-    const ok = await run(() => repo.vacate(tenancy, { toLet, reason: reason || null }), toLet ? `${tenancy.name} moved out. The space is online for 15 days.` : `${tenancy.name} moved out.`);
+    const ok = await run(() => repo.vacate(tenancy, { toLet, reason: reason || null }), toLet ? `${tenancy.name} moved out. The space is online.` : `${tenancy.name} moved out.`);
     if (ok) onClose();
   };
 
@@ -210,7 +210,7 @@ export function VacateDialog({ view, tenancy, onClose }: { view: UnitView; tenan
           <span>
             <span className="block font-semibold">Put it online as To-Let</span>
             <span className="block text-xs text-muted-2">
-              {canList ? "Shown on EasyStay for 15 days, with the property’s photos and details." : view.listing?.adminBlocked ? "This room’s listing is blocked by EasyStay." : "Add at least 3 photos to the property first."}
+              {canList ? "Shown on EasyStay until you take it offline, with the property’s photos and details." : view.listing?.adminBlocked ? "This room’s listing is blocked by EasyStay." : "Add at least 3 photos to the property first."}
             </span>
           </span>
         </label>

@@ -7,12 +7,11 @@
  * transaction (UnitSnapshot) into what the transaction writes (UnitEdit). The shared Firestore
  * rules check the result, so the field values must match the app's exactly.
  */
+import { NO_EXPIRY_MS } from "../domain/catalog";
 import {
   type Bed,
   type Building,
-  DAY_MS,
   type EndReason,
-  LISTING_DAYS,
   type Listing,
   ManageError,
   type MoveOutNotice,
@@ -48,7 +47,7 @@ export interface Editor {
 export type UnitChange = (s: UnitSnapshot) => Unit;
 
 export interface EditOptions {
-  /** Puts the unit's listing online for a fresh 15 days. */
+  /** Puts the unit's listing online from now, with no end date. */
   publish?: boolean;
   /** A tenancy that starts with this edit (read after the change ran). */
   started?: () => Tenancy | null;
@@ -134,13 +133,13 @@ function listingFor(s: UnitSnapshot, unit: Unit, visitSlots: string[], newId: st
   );
   const offered = { availableBeds: toLetCount(unit), availableFrom: unitAvailableFrom(unit) };
   if (publish) {
-    return { ...base, status: "ACTIVE", publishedAt: now, expiresAt: now + LISTING_DAYS * DAY_MS, periodViews: 0, ...offered };
+    return { ...base, status: "ACTIVE", publishedAt: now, expiresAt: NO_EXPIRY_MS, periodViews: 0, ...offered };
   }
   // A building that keeps showing full rooms leaves a live listing online, marked Full.
   const keepFull = s.building.showWhenFull && existing?.status === "ACTIVE";
   const status =
     toLetCount(unit) > 0 || (isFull(unit) && keepFull)
-      ? base.status // still offered: whatever it was (active, or past its 15 days)
+      ? base.status // still offered: whatever it was (active, or past its end date)
       : isFull(unit)
         ? "RENTED"
         : "PAUSED";
@@ -187,7 +186,7 @@ export function planUnitEdit(s: UnitSnapshot, change: UnitChange, me: Editor, no
 
 // ───────────── To-Let & occupancy ─────────────
 
-/** Publishes a vacant space (`bedKey` omitted = every vacant space of the unit) for 15 days. */
+/** Publishes a vacant space (`bedKey` omitted = every vacant space of the unit). */
 export const makeToLet = (bedKey?: string): { change: UnitChange; opts: EditOptions } => ({
   opts: { publish: true },
   change: (s) => {
@@ -215,7 +214,7 @@ export const stopToLet = (bedKey?: string): { change: UnitChange; opts: EditOpti
 });
 
 /**
- * Puts the unit online for 15 days (repost, resume, "Show online as Full"): what is offered
+ * Puts the unit online (repost, resume, "Show online as Full"): what is offered
  * stays offered; with nothing offered, every vacant space is. A full room goes online marked
  * Full when its building keeps showing full rooms.
  */
@@ -360,7 +359,7 @@ export const noticeThroughUnit = (t: Tenancy, notice: MoveOutNotice | null, next
   },
 });
 
-/** "List this bed from {move-out date}?": offers the space now, available from that day, for 15 days. Confirms the notice too. */
+/** "List this bed from {move-out date}?": offers the space now, available from that day. Confirms the notice too. */
 export function listFromMoveOut(t: Tenancy): { change: UnitChange; opts: EditOptions } {
   const n = t.notice;
   if (!n || t.leftAt !== null) throw new ManageError("notFound");
