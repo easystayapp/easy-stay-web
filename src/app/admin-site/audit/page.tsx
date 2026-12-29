@@ -155,7 +155,7 @@ function Change({ before, after }: { before: unknown; after: unknown }) {
     const keys = [...new Set([...Object.keys(b), ...Object.keys(a)])].filter((k) => JSON.stringify(b[k]) !== JSON.stringify(a[k]));
     if (!keys.length) return null;
     return (
-      <ul className="mt-1 space-y-0.5">
+      <ul className="mt-1 space-y-0.5 wrap-anywhere">
         {keys.map((k) => (
           <li key={k}>
             <span className="text-muted-2">{k}:</span> {show(b[k], k)} <span className="text-muted-2">to</span> {show(a[k], k)}
@@ -166,7 +166,7 @@ function Change({ before, after }: { before: unknown; after: unknown }) {
   }
   if (before === after || (before == null && after == null)) return null;
   return (
-    <p className="mt-1">
+    <p className="mt-1 wrap-anywhere">
       <span className="text-muted-2">From</span> {show(before)} <span className="text-muted-2">to</span> {show(after)}
     </p>
   );

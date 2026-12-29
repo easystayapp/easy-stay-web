@@ -94,7 +94,7 @@ function Detail({ b, deleting, onDelete }: { b: BuildingView; deleting: boolean;
             </p>
             <p className="flex flex-wrap gap-1.5">{facts.map((f) => <Pill key={String(f)}>{f}</Pill>)}</p>
             {building.description && <p className="max-w-[65ch] text-sm text-muted-2">{building.description}</p>}
-            <dl className="grid grid-cols-2 gap-3 pt-1 sm:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-3 pt-1 sm:grid-cols-4 md:grid-cols-2 xl:grid-cols-4">
               {(
                 [
                   [flats ? "Units" : "Rooms", String(s.units), null, false],

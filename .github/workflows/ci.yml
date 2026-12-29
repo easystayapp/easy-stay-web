@@ -67,5 +67,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.cache/firebase/emulators
-          key: firebase-emulators-${{ runner.os }}-14
+          key: firebase-emulators-${{ runner.os }}-15
+      # firebase-tools 15, not 14: 14's Firestore emulator (1.19.8) sometimes garbles a live query's
+      # stream ("Received message larger than max"), and the tests waiting on it time out.
+      # 16 needs Java 25.
       - run: npm run test:rules

@@ -45,7 +45,7 @@ function Form({ a, onSaved }: { a: AdminAccountEdit; onSaved: () => void }) {
         void save();
       }}
     >
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 *:min-w-0 sm:grid-cols-2">
         <Field label="Name" error={why("name")}>
           <input className={field} maxLength={60} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={bad("name")} />
         </Field>

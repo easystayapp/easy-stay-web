@@ -592,7 +592,7 @@ function RolePills({ u }: { u: Parameters<typeof accountTags>[0] & { access: Adm
 
 function UserTable({ rows, now, href }: { rows: AdminUserListRow[]; now: number; href: (id: string) => string }) {
   return (
-    <div className="hidden overflow-x-auto md:block">
+    <div className="hidden overflow-x-auto xl:block">
       <table className="w-full min-w-[56rem] text-left text-sm">
         <thead>
           <tr className="border-b border-ink/[0.07] text-xs text-muted-2">
@@ -631,7 +631,7 @@ function UserTable({ rows, now, href }: { rows: AdminUserListRow[]; now: number;
 
 function UserCards({ rows, now, href }: { rows: AdminUserListRow[]; now: number; href: (id: string) => string }) {
   return (
-    <ul className="divide-y divide-ink/[0.07] md:hidden">
+    <ul className="divide-y divide-ink/[0.07] xl:hidden">
       {rows.map((u) => (
         <li key={u.id}>
           <Link href={href(u.id)} className="block px-4 py-3 text-ink no-underline hover:bg-surface focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">

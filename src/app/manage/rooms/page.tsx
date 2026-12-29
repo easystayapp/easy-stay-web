@@ -79,7 +79,7 @@ function List({ d }: { d: Dashboard }) {
     <>
       <Toolbar>
         {/* Up to five filters don't fit across a phone: there they are a dropdown, above the search. */}
-        <span className="max-md:hidden"><Segmented label="Show" options={viewOptions} value={view} onChange={setView} /></span>
+        <span className="min-w-0 max-w-full max-md:hidden"><Segmented label="Show" options={viewOptions} value={view} onChange={setView} /></span>
         <span className="flex w-full flex-wrap gap-2 sm:w-auto">
           <span className="w-full md:hidden"><Select aria-label="Show" value={view} onChange={setView} options={viewOptions} /></span>
           {d.buildings.length > 1 && (

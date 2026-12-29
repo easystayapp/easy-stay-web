@@ -60,7 +60,7 @@ function Owner({ b, now }: { b: AdminBuildingRow; now: number }) {
 
 function Cards({ rows, now }: { rows: AdminBuildingRow[]; now: number }) {
   return (
-    <ul className="divide-y divide-ink/[0.07] lg:hidden">
+    <ul className="divide-y divide-ink/[0.07] xl:hidden">
       {rows.map((b) => (
         <li key={b.id} className="space-y-2.5 px-4 py-3.5 text-sm">
           <div className="flex items-start justify-between gap-3">
@@ -83,8 +83,8 @@ function Cards({ rows, now }: { rows: AdminBuildingRow[]; now: number }) {
 
 function TableView({ rows, now }: { rows: AdminBuildingRow[]; now: number }) {
   return (
-    <div className="hidden overflow-x-auto lg:block">
-      <table className="w-full min-w-[60rem] text-left text-sm">
+    <div className="hidden overflow-x-auto xl:block">
+      <table className="w-full min-w-[56rem] text-left text-sm">
         <thead>
           <tr className="border-b border-ink/[0.07] text-xs text-muted-2">
             <th scope="col" className="px-5 py-3 font-semibold">Property</th>
@@ -151,7 +151,7 @@ function Buildings() {
                 type="button"
                 aria-pressed={on}
                 onClick={() => setView(id)}
-                className={`flex items-center gap-3 rounded-2xl p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                className={`flex items-center gap-3 rounded-2xl p-3 text-left sm:p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
                   on ? "border border-brand bg-blush text-ink ring-1 ring-brand" : "admin-card text-ink hover:border-blush-line"
                 }`}
               >
@@ -164,7 +164,7 @@ function Buildings() {
                     {/* Every count here is of the properties that were loaded: when that list was cut short, each is a floor, not a total. */}
                     {data.capped ? "+" : ""}
                   </span>
-                  <span className={`mt-1 block truncate text-xs font-semibold ${on ? "text-brand-dark" : "text-muted-2"}`}>{label}</span>
+                  <span className={`mt-1 block text-xs leading-tight font-semibold ${on ? "text-brand-dark" : "text-muted-2"}`}>{label}</span>
                 </span>
               </button>
             );

@@ -3,7 +3,7 @@
 import { MapPinned, Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { EmptyState, CardHead, ConfirmButton, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, Pill, field, useAction, useAdminGet } from "@/components/admin/ui";
-import { RowButtons, Table, td } from "@/components/manage/ui";
+import { RowButtons, Table, stackedLabel, td } from "@/components/manage/ui";
 import { Button } from "@/components/ui/button";
 import { AdminApiError, adminFetch, fieldProblem } from "@/lib/client/admin-api";
 import type { AdminCities, AdminCity } from "@/types/api";
@@ -123,7 +123,7 @@ export default function Cities() {
           <section className="admin-card overflow-hidden rounded-2xl">
             <CardHead title="Cities" icon={MapPinned} right={<span className="text-xs text-muted-2 tabular-nums">{data.items.length}</span>} />
             <Note error={act.error} done={act.done} />
-            <Table head={["City", "State", "Localities", "Listings", "Status", ""]} min="46rem">
+            <Table head={["City", "State", "Localities", "Listings", "Status", ""]} min="40rem">
               {data.items.map((c) => (
                 <tr key={c.id}>
                   <td className={td("first")}>
@@ -132,10 +132,10 @@ export default function Cities() {
                   </td>
                   <td className={td()}>{c.state}</td>
                   <td className={`${td()} tabular-nums`}>
-                    {c.localities.length}
-                    <span className="block text-xs text-muted-2">{c.popular.length} popular</span>
+                    {c.localities.length}<span className={stackedLabel}> localities</span>
+                    <span className="block text-xs text-muted-2 @max-[34rem]:ml-1 @max-[34rem]:inline">{c.popular.length} popular</span>
                   </td>
-                  <td className={`${td()} tabular-nums`}>{c.listings}</td>
+                  <td className={`${td()} tabular-nums`}>{c.listings}<span className={stackedLabel}> {c.listings === 1 ? "listing" : "listings"}</span></td>
                   <td className={`${td()} whitespace-nowrap`}>
                     <span className="flex flex-wrap gap-1.5">
                       {c.active ? <Pill tone="green">On</Pill> : <Pill tone="gray">Off</Pill>}

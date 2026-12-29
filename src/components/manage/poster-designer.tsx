@@ -194,7 +194,7 @@ export function PosterDesigner({ l, lead }: { l: PosterSubject; lead?: string })
               </Button>
             </div>
             <p className="text-xs text-muted-2">A4. Print it in colour or black and white; the image is handy for WhatsApp or a print shop.</p>
-            {qrUrl && <p className="text-xs break-all text-muted-2">Its QR code holds {qrUrl.replace(/^https?:\/\//, "")}, which opens the property’s website page.</p>}
+            {qrUrl && <p className="text-xs wrap-anywhere text-muted-2">Its QR code holds {qrUrl.replace(/^https?:\/\//, "")}, which opens the property’s website page.</p>}
             {qr && "error" in qr && (
               <p role="alert" className="text-sm font-semibold text-brand-dark">
                 Couldn’t get the QR code: {qr.error}{" "}

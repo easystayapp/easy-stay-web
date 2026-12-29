@@ -42,7 +42,7 @@ export function ProfileTabs() {
             key={href}
             href={href}
             aria-current={on ? "page" : undefined}
-            className={`shrink-0 rounded-full px-4 py-1.5 text-center text-sm font-bold whitespace-nowrap no-underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
+            className={`shrink-0 rounded-full px-1 py-1.5 text-center text-xs min-[360px]:text-[13px] sm:px-4 sm:text-sm font-bold whitespace-nowrap no-underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
               on ? "bg-brand text-white shadow-[0_6px_14px_-8px_rgb(214_40_67/0.7)] hover:text-white" : "text-muted-2 hover:bg-blush hover:text-brand-dark"
             }`}
           >
@@ -64,7 +64,7 @@ export function LinkRow({ href, icon: Icon, label, hint, count }: { href: string
         </span>
         <span className="min-w-0 flex-1 text-sm">
           <span className="block font-bold">{label}</span>
-          {hint && <span className="block truncate text-muted-2">{hint}</span>}
+          {hint && <span className="block text-muted-2">{hint}</span>}
         </span>
         {count ? <span className="rounded-full bg-ink/10 px-2 py-0.5 text-[11px] font-bold tabular-nums">{count}</span> : null}
         <ChevronRight className="size-4 shrink-0 text-muted-2" aria-hidden />

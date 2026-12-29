@@ -59,7 +59,7 @@ export const buildingInput = (b: Building): BuildingInput => ({
 export const FormCard = ({ id, title, icon, right, className = "", children }: { id?: string; title: string; icon: LucideIcon; right?: React.ReactNode; className?: string; children: React.ReactNode }) => (
   <section id={id} className={`admin-card scroll-mt-24 rounded-2xl ${className}`}>
     <CardHead title={title} icon={icon} right={right} />
-    <div className="grid gap-4 p-4 sm:grid-cols-2">{children}</div>
+    <div className="grid gap-4 p-4 *:min-w-0 sm:grid-cols-2">{children}</div>
   </section>
 );
 /** What is wrong with a field, under it. */

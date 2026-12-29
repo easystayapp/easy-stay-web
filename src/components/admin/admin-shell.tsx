@@ -170,7 +170,7 @@ function Frame({ admin, children }: { admin: Admin; children: React.ReactNode })
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Navigating from the phone drawer closes it.
+  // Navigating from the drawer (phones and tablets) closes it.
   const [lastPath, setLastPath] = useState(path);
   if (path !== lastPath) {
     setLastPath(path);
@@ -190,10 +190,10 @@ function Frame({ admin, children }: { admin: Admin; children: React.ReactNode })
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-white">
         Skip to content
       </a>
-      {/* Desktop: a blush glass sidebar that folds to an icon rail. */}
+      {/* Laptops up: a blush glass sidebar that folds to an icon rail. On a tablet it would squeeze the page, so there the menu is the drawer. */}
       <aside
-        className={`admin-chrome hidden shrink-0 flex-col rounded-2xl md:sticky md:top-4 md:flex md:h-[calc(100dvh-2rem)] motion-safe:transition-[width] motion-safe:duration-200 motion-safe:ease-out ${
-          collapsed ? "md:w-[4.75rem]" : "md:w-64"
+        className={`admin-chrome hidden shrink-0 flex-col rounded-2xl lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-2rem)] motion-safe:transition-[width] motion-safe:duration-200 motion-safe:ease-out ${
+          collapsed ? "lg:w-[4.75rem]" : "lg:w-64"
         }`}
         style={{ viewTransitionName: "dash-side" }}
       >
@@ -214,7 +214,7 @@ function Frame({ admin, children }: { admin: Admin; children: React.ReactNode })
         <header className="admin-chrome sticky top-2 z-30 flex min-h-16 items-center gap-3 rounded-2xl px-3 md:top-4 md:px-4 md:py-2.5" style={{ viewTransitionName: "dash-bar" }}>
           <DialogPrimitive.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
             <DialogPrimitive.Trigger asChild>
-              <button type="button" className={`press relative flex size-10 shrink-0 items-center justify-center rounded-xl text-ink hover:bg-white/60 md:hidden ${focusRing}`}>
+              <button type="button" className={`press relative flex size-10 shrink-0 items-center justify-center rounded-xl text-ink hover:bg-white/60 lg:hidden ${focusRing}`}>
                 <Menu className="size-5" aria-hidden />
                 <span className="sr-only">Open menu</span>
                 <WaitingDot />
@@ -249,25 +249,27 @@ function Frame({ admin, children }: { admin: Admin; children: React.ReactNode })
             {barTitle && (
               <>
                 <h1 className="truncate text-lg leading-tight font-bold tracking-tight">{barTitle.title}</h1>
-                {barTitle.description && !scrolled && <p className="mt-0.5 max-w-[75ch] text-[13px] leading-snug text-pretty text-muted-2">{barTitle.description}</p>}
+                {barTitle.description && !scrolled && <p className="mt-0.5 max-w-[75ch] max-xl:truncate text-[13px] leading-snug text-pretty text-muted-2">{barTitle.description}</p>}
               </>
             )}
           </div>
 
           {/* The page's actions (PageHeader's `actions`), portalled in on wider screens. */}
-          <div ref={setActionsSlot} className="hidden shrink-0 items-center gap-2 md:flex md:empty:hidden" />
+          <div ref={setActionsSlot} className="peer hidden shrink-0 items-center gap-2 md:flex md:empty:hidden" />
 
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className={`flex h-10 min-w-0 flex-1 items-center gap-3 rounded-full border border-white bg-white/80 px-4 text-left text-sm text-muted-2 shadow-[inset_0_1px_2px_rgb(30_27_31/0.05)] hover:bg-white md:w-64 md:flex-none lg:w-80 xl:w-full xl:max-w-md ${focusRing}`}
+            aria-label="Search people, listings, pages"
+            // Beside a page's actions there is only room for the icon until the bar is wide.
+            className={`flex h-10 min-w-0 flex-1 items-center gap-3 rounded-full border border-white bg-white/80 px-4 text-left text-sm text-muted-2 shadow-[inset_0_1px_2px_rgb(30_27_31/0.05)] hover:bg-white md:w-56 md:flex-none xl:w-full xl:max-w-md md:max-xl:peer-[:not(:empty)]:w-10 md:max-xl:peer-[:not(:empty)]:justify-center md:max-xl:peer-[:not(:empty)]:px-0 md:max-xl:peer-[:not(:empty)]:[&>span]:hidden md:max-xl:peer-[:not(:empty)]:[&>kbd]:hidden ${focusRing}`}
           >
             <Search className="size-4 shrink-0 text-brand" aria-hidden />
             <span className="min-w-0 flex-1 truncate">
               <span className="sm:hidden">Search</span>
               <span className="hidden sm:inline">Search people, listings, pages…</span>
             </span>
-            <ShortcutHint className="hidden text-muted-2 sm:inline" />
+            <ShortcutHint className="hidden text-muted-2 sm:max-md:inline xl:inline" />
           </button>
         </header>
 

@@ -4,6 +4,7 @@ import { ArrowLeft, BadgeCheck, Ban, Building2, HeartPulse, ListFilter, Search, 
 import Link from "next/link";
 import { BlockListing } from "@/components/admin/team/block-listing";
 import { LISTING_STATUS, listingStatusTone } from "@/components/admin/team/labels";
+import { stackTable } from "@/components/manage/ui";
 import type { AdminListingRow } from "@/types/api";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Suspense, useId, useState } from "react";
@@ -423,8 +424,8 @@ function Results() {
             title="Listings"
             right={<span className="shrink-0 text-xs text-muted-2 tabular-nums">{data?.items.length ?? 0} found</span>}
           />
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-sm">
+          <div className="@container relative overflow-x-auto">
+            <table className={`w-full text-sm @[34rem]:min-w-[640px] ${stackTable}`}>
               <thead className="border-b admin-well text-left text-xs text-muted-2">
                 <tr>
                   <th scope="col" className="px-4 py-2.5 font-semibold">

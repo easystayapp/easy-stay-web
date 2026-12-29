@@ -104,7 +104,7 @@ function Body() {
           <span className="sr-only">{isOpen(g) ? "Hide rooms" : "Show rooms"}</span>
         </button>
         <ButtonLink href="/manage/rooms" size="xs" variant="neutral" className="shrink-0" title="Rooms are changed from Rooms & beds">
-          <BedDouble aria-hidden /> Rooms & beds
+          <BedDouble aria-hidden /> <span className="max-sm:sr-only">Rooms & beds</span>
         </ButtonLink>
       </>
     );
@@ -186,7 +186,7 @@ function Body() {
     <>
       <Toolbar>
         {/* Six filters don't fit across a phone: there they are a dropdown, beside the button. */}
-        <span className="max-md:hidden"><Segmented label="Which listings" options={filterOptions} value={filter} onChange={setFilter} /></span>
+        <span className="min-w-0 max-w-full max-md:hidden"><Segmented label="Which listings" options={filterOptions} value={filter} onChange={setFilter} /></span>
         <span className="flex w-full items-center gap-2 md:w-auto">
           <span className="min-w-0 flex-1 md:hidden"><Select aria-label="Which listings" value={filter} onChange={setFilter} options={filterOptions} /></span>
           <ButtonLink href="/manage/listings/new" size="sm" className="shrink-0">
@@ -260,7 +260,7 @@ function Body() {
               {/* Five columns, so the actions stay on screen at laptop width: how long is left sits under the status, the rating under the views. */}
               {wide && (
                 <div>
-                <Table head={["Listing", "Status", "Rent", "Views", "Actions"]} min="44rem">
+                <Table head={["Listing", "Status", "Rent", "Views", "Actions"]} min="40rem">
                   {groups.map((g) =>
                     g.name === null ? (
                       row(g.rows[0].l, null)

@@ -92,7 +92,7 @@ function OverviewBody() {
           {/* A server still holding counts from before the chart existed sends no trend. */}
           {data.trend?.length > 0 && <TrendChart trend={data.trend} days={data.days ?? 7} bucket={data.bucket ?? "day"} />}
           <div className="grid gap-4 lg:grid-cols-3">
-            <div className="lg:col-span-2"><ListingMix total={data.listings.total} /></div>
+            <div className="min-w-0 lg:col-span-2"><ListingMix total={data.listings.total} /></div>
             <FigureList
               title="Plans"
               icon={CreditCard}
@@ -102,7 +102,7 @@ function OverviewBody() {
                 { label: "Tenants on the app", value: data.stays.linked, hint: "Current stays linked to a tenant account" },
               ]}
             />
-            <div className="lg:col-span-3"><CityTable cities={data.cities} /></div>
+            <div className="min-w-0 lg:col-span-3"><CityTable cities={data.cities} /></div>
           </div>
           <div className="mt-6"><ControlCentre superAdmin={superAdmin} /></div>
         </div>

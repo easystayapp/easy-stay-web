@@ -99,7 +99,7 @@ function FieldHome() {
                   type="search"
                   aria-label="Find an owner or a property"
                   placeholder="Find by name, phone or area"
-                  className="admin-field h-10 w-64 max-w-full rounded-xl px-3 text-sm text-ink outline-none"
+                  className="admin-field h-10 w-full sm:w-64 rounded-xl px-3 text-sm text-ink outline-none"
                   value={find}
                   onChange={(e) => setFind(e.target.value)}
                 />
@@ -135,7 +135,7 @@ function FieldHome() {
                 {owners.length === 0 ? (
                   <p className="px-5 py-8 text-center text-sm text-muted-2">Nothing matches.</p>
                 ) : (
-                  <Table head={["Owner", "Phone", "Properties", "Access", "Added", ""]} min="44rem">
+                  <Table head={["Owner", "Phone", "Properties", "Access", "Added", ""]} min="40rem">
                     {pagedOwners.rows.map((o) => (
                       <tr key={o.id}>
                         <td className={td("first")}>

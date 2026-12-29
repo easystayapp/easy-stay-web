@@ -119,7 +119,7 @@ function Body({ d }: { d: Dashboard }) {
                 <li key={listingId} className="rounded-xl border border-ink/[0.08] bg-white/60 p-4 text-sm">
                   <span className="flex items-start justify-between gap-2">
                     <span className="font-bold">{listings.get(listingId)?.name ?? "A listing"}</span>
-                    <Pill tone="blue">{people.length} waiting</Pill>
+                    <span className="shrink-0 whitespace-nowrap"><Pill tone="blue">{people.length} waiting</Pill></span>
                   </span>
                   <ol className="mt-3 space-y-2" aria-label="In the order they joined">
                     {people.map((w, i) => (

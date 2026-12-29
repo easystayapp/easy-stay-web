@@ -7,7 +7,7 @@ import { Suspense, useState } from "react";
 import { useSuperAdmin } from "@/components/admin/admin-shell";
 import { QrStatus, propertyHref, qrHref, qrPrintHref } from "@/components/admin/qr/parts";
 import { CardHead, EmptyState, ErrorCallout, Field, ListSkeleton, Note, Notice, PageHeader, Pager, Panel, Segmented, field, useAction, useAdminGet, usePaged, useUrlState } from "@/components/admin/ui";
-import { RowButtons, Table, Toolbar, td } from "@/components/manage/ui";
+import { RowButtons, Table, Toolbar, stackedLabel, td } from "@/components/manage/ui";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { adminFetch, dateIN } from "@/lib/client/admin-api";
 import { QR_BATCH_MAX, parseQrCode } from "@/lib/domain/qr";
@@ -131,7 +131,7 @@ function Codes() {
                 type="search"
                 aria-label="Find a QR code"
                 placeholder="Find by code, label or property"
-                className="admin-field h-10 w-64 max-w-full rounded-xl px-3 text-sm text-ink outline-none"
+                className="admin-field h-10 w-full sm:w-64 rounded-xl px-3 text-sm text-ink outline-none"
                 value={find}
                 onChange={(e) => setUrl({ q: e.target.value })}
               />
@@ -141,14 +141,14 @@ function Codes() {
               {paged.total === 0 ? (
                 <p className="px-5 py-8 text-center text-sm text-muted-2">Nothing matches.</p>
               ) : (
-                <Table head={["Code", "Status", "Property", "Made", ""]} min="46rem">
+                <Table head={["Code", "Status", "Property", "Made", ""]} min="40rem">
                   {paged.rows.map((r) => (
                     <tr key={r.code}>
                       <td className={td("first")}>
                         <Link href={qrHref(r.code)} className="font-mono font-bold text-ink hover:text-brand-dark">{r.code}</Link>
                         {r.label && <span className="block text-muted-2">{r.label}</span>}
                       </td>
-                      <td className={td()}><QrStatus row={r} /></td>
+                      <td className={`${td()} whitespace-nowrap`}><QrStatus row={r} /></td>
                       <td className={td()}>
                         {r.property ? (
                           <>
@@ -160,7 +160,7 @@ function Codes() {
                         )}
                       </td>
                       <td className={`${td()} whitespace-nowrap text-muted-2`}>
-                        {dateIN(r.createdAt)}
+                        <span className={stackedLabel}>Made </span>{dateIN(r.createdAt)}
                         {r.source === "property" && <span className="block text-xs">For its To-Let board</span>}
                       </td>
                       <td className={td("last")}>

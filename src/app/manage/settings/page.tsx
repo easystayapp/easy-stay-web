@@ -104,7 +104,7 @@ function Form({ owner }: { owner: OwnerSettingsDTO }) {
       >
         <section className="admin-card mb-4 rounded-2xl">
           <CardHead title="How seekers contact you" icon={PhoneCall} />
-          <div className="grid gap-4 p-5 sm:grid-cols-2">
+          <div className="grid gap-4 p-5 *:min-w-0 sm:grid-cols-2">
             <Field label="Listing contact number" hint="Seekers call this number. Hidden until they log in.">
               <PhoneField value={contact} onChange={setContact} required invalid={checked && !!problems.contact} />
               <Problem>{checked ? problems.contact : undefined}</Problem>

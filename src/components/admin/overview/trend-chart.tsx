@@ -248,7 +248,7 @@ function MiniTrend({
   const rowName = (day: string) => (bucket === "week" ? `Week of ${weekSpan(day)}` : longDay(day));
 
   return (
-    <div className="admin-card rounded-2xl">
+    <div className="admin-card min-w-0 rounded-2xl">
       <CardHead
         as="h3"
         icon={icon}
@@ -377,19 +377,22 @@ function MiniTrend({
           )}
         </div>
 
-        <table className="sr-only">
-          <caption>
-            {label} each {bucket} for the last {period}
-          </caption>
-          <tbody>
-            {days.map((d, i) => (
-              <tr key={d}>
-                <th scope="row">{rowName(d)}{i === n - 1 ? ", so far" : ""}</th>
-                <td>{fmtCount(values[i])}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {/* On the wrapper, not the table: a table ignores the 1px width and would widen the page. */}
+        <div className="sr-only">
+          <table>
+            <caption>
+              {label} each {bucket} for the last {period}
+            </caption>
+            <tbody>
+              {days.map((d, i) => (
+                <tr key={d}>
+                  <th scope="row">{rowName(d)}{i === n - 1 ? ", so far" : ""}</th>
+                  <td>{fmtCount(values[i])}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

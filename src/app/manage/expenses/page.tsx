@@ -80,7 +80,7 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
     <>
       <Toolbar>
         {/* Six periods don't fit across a phone: there they are a dropdown. */}
-        <span className="max-md:hidden"><Segmented label="Period" options={PERIODS} value={period} onChange={setPeriod} /></span>
+        <span className="min-w-0 max-w-full max-md:hidden"><Segmented label="Period" options={PERIODS} value={period} onChange={setPeriod} /></span>
         {/* On a phone: period and property side by side, the button under them (beside the period when there is one property). */}
         <span className="grid w-full grid-cols-2 items-center gap-2 md:flex md:w-auto">
           <span className="min-w-0 md:hidden"><Select aria-label="Period" value={period} onChange={(v) => setPeriod(v as Period)} options={PERIODS} /></span>

@@ -353,7 +353,8 @@ export function PropertyDetails({ id, rooms = [], path = null, initial = null, b
         ) : (
           <span className="rounded-md bg-ok-bg px-1.5 py-0.5 text-xs font-extrabold text-ok">New</span>
         )}
-        <span aria-hidden>·</span>
+        {/* On a phone the date wraps to its own line: no dot left hanging at the end of this one. */}
+        <span aria-hidden className="max-sm:hidden">·</span>
         <FreshnessLabel at={p.freshAt} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -444,8 +445,8 @@ export function PropertyDetails({ id, rooms = [], path = null, initial = null, b
           <RoomAvailability rooms={rooms} path={path} current={p.sharing} />
 
           {/* Highlights */}
-          <div className="flex flex-col gap-4 rounded-[22px] border border-line bg-white p-5 shadow-[var(--shadow-card)]">
-            <dl className="grid grid-cols-3 gap-3">
+          <div className="flex flex-col gap-4 rounded-[22px] border border-line bg-white p-4 shadow-[var(--shadow-card)] sm:p-5">
+            <dl className="grid grid-cols-3 gap-2 sm:gap-3">
               {stats.map(([Icon, k, v]) => (
                 <div key={k} className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3">
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blush text-brand">
@@ -453,7 +454,7 @@ export function PropertyDetails({ id, rooms = [], path = null, initial = null, b
                   </span>
                   <span className="flex min-w-0 flex-col leading-tight">
                     <dt className="text-[10px] font-extrabold tracking-[0.12em] text-muted-foreground uppercase">{k}</dt>
-                    <dd suppressHydrationWarning className="text-[15px] font-extrabold sm:truncate">{v}</dd>
+                    <dd suppressHydrationWarning className="text-[13px] font-extrabold min-[400px]:text-[15px] sm:truncate">{v}</dd>
                   </span>
                 </div>
               ))}
@@ -594,7 +595,7 @@ export function PropertyDetails({ id, rooms = [], path = null, initial = null, b
       <SimilarStays p={p} />
 
       {/* Phone action bar */}
-      <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-3 border-t border-line bg-white px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t min-[380px]:gap-3 border-line bg-white px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden">
         {ownerControls ? (
           <div className="flex-1">{ownerControls}</div>
         ) : !live ? (
@@ -608,8 +609,8 @@ export function PropertyDetails({ id, rooms = [], path = null, initial = null, b
             {showVisit ? (
               <>
                 {/* With a visit button, WhatsApp and Call shrink to icons so all three fit. */}
-                <Button variant={openVisit ? "outline" : "primary"} size="lg" className="h-12 min-w-0 flex-1 px-3" onClick={bookVisit}>
-                  {!openVisit && <CalendarPlus aria-hidden className="size-5" />}
+                <Button variant={openVisit ? "outline" : "primary"} size="lg" className="h-12 min-w-0 flex-1 px-2 max-[380px]:text-sm min-[380px]:px-3" onClick={bookVisit}>
+                  {!openVisit && <CalendarPlus aria-hidden className="size-5 max-[380px]:hidden" />}
                   {visitButtonLabel(openVisit)}
                 </Button>
                 {canWa && (

@@ -42,9 +42,9 @@ const SELECT_SEGMENT = "h-auto! border-0 shadow-none focus-visible:ring-2 focus-
 const SEGMENT_LABEL = "text-[11px] leading-4 font-bold tracking-[0.06em] text-muted-foreground uppercase";
 const DIVIDER = "my-3 hidden w-px shrink-0 bg-line md:block";
 
-function SegmentIcon({ icon: Icon }: { icon: typeof MapPin }) {
+function SegmentIcon({ icon: Icon, className }: { icon: typeof MapPin; className?: string }) {
   return (
-    <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-blush text-brand">
+    <span className={cx("flex size-9 shrink-0 items-center justify-center rounded-xl bg-blush text-brand", className)}>
       <Icon aria-hidden className="size-[18px]" />
     </span>
   );
@@ -202,7 +202,7 @@ export function HomeView() {
               <span aria-hidden className={DIVIDER} />
               <Select value={type || "any"} onValueChange={(v) => setType(v === "any" ? "" : (v as PropertyType))}>
                 <SelectTrigger id="hero-type" aria-label="Property type" className={cx(SEGMENT, SELECT_SEGMENT, "flex-[1_1_160px]")}>
-                  <SegmentIcon icon={Building2} />
+                  <SegmentIcon icon={Building2} className="md:max-xl:hidden" />
                   <span className="flex min-w-0 flex-1 flex-col items-start">
                     <span className={SEGMENT_LABEL}>Type</span>
                     <span className="truncate text-[15px] leading-6 font-bold text-ink">
@@ -220,7 +220,7 @@ export function HomeView() {
               <span aria-hidden className={DIVIDER} />
               <Select value={String(budget)} onValueChange={(v) => setBudget(Number(v))}>
                 <SelectTrigger id="hero-budget" aria-label="Budget" className={cx(SEGMENT, SELECT_SEGMENT, "flex-[1_1_170px]")}>
-                  <SegmentIcon icon={Wallet} />
+                  <SegmentIcon icon={Wallet} className="md:max-xl:hidden" />
                   <span className="flex min-w-0 flex-1 flex-col items-start">
                     <span className={SEGMENT_LABEL}>Budget</span>
                     <span className="truncate text-[15px] leading-6 font-bold text-ink">

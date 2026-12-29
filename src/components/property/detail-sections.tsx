@@ -269,7 +269,7 @@ export function ShareRow({ title, text, className }: { title: string; text: stri
   };
   const more = () => void navigator.share({ title, text, url: pageUrl() }).catch(() => {});
 
-  const btn = "inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[10px] border-[1.5px] border-line bg-white px-2.5 text-[13px] font-bold text-ink hover:border-input";
+  const btn = "inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[10px] border-[1.5px] border-line bg-white px-1.5 text-xs font-bold whitespace-nowrap text-ink min-[360px]:px-2.5 min-[360px]:text-[13px] hover:border-input";
   return (
     <div className={cx("flex flex-col gap-2", className)}>
       <span className="text-[11px] font-extrabold tracking-[0.12em] text-muted-foreground uppercase">Share this place</span>
@@ -283,7 +283,7 @@ export function ShareRow({ title, text, className }: { title: string; text: stri
           <span aria-live="polite">{copied ? "Copied" : "Copy link"}</span>
         </button>
         {canShare && (
-          <button type="button" onClick={more} aria-label="More ways to share" className={cx(btn, "max-w-11 flex-none px-0")}>
+          <button type="button" onClick={more} aria-label="More ways to share" className={cx(btn, "w-11 flex-none px-0")}>
             <Share2 aria-hidden className="size-4 shrink-0" />
           </button>
         )}

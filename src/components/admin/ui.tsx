@@ -277,7 +277,7 @@ export function Segmented<T extends string>({
             aria-pressed={on}
             onClick={() => onChange(v)}
             className={`group inline-flex shrink-0 items-center gap-2 rounded-full py-1.5 text-sm font-bold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
-              n === undefined ? "px-4" : "pr-1.5 pl-4"
+              n === undefined ? "px-3 sm:px-4" : "pr-1.5 pl-3 sm:pl-4"
             } ${on ? "bg-brand text-white shadow-[0_6px_14px_-8px_rgb(214_40_67/0.7)]" : "text-muted-2 hover:bg-blush hover:text-brand-dark"}`}
           >
             {text}

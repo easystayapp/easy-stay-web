@@ -97,7 +97,7 @@ export function BuildingsTable({ rows, owner = false }: { rows: FieldBuildingRow
   }
   return (
     <div ref={box}>
-    <Table head={["Property", ...(owner ? ["Owner"] : []), "Rooms", "Free beds", "Online", ""]} min="44rem">
+    <Table head={["Property", ...(owner ? ["Owner"] : []), "Rooms", "Free beds", "Online", ""]} min="40rem">
       {rows.map((b) => (
         <tr key={b.id}>
           <td className={`${td("first")} min-w-[14rem]`}>

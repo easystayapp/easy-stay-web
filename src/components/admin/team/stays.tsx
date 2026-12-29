@@ -113,7 +113,7 @@ function StayCards({ rows, current }: { rows: AdminTenancyRow[]; current: boolea
 function CurrentTable({ rows }: { rows: AdminTenancyRow[] }) {
   return (
     <div className="hidden overflow-x-auto md:block">
-      <table className="w-full min-w-[46rem] text-left text-sm">
+      <table className="w-full min-w-[40rem] text-left text-sm">
         <thead>
           <tr className="border-b border-ink/[0.07] text-xs text-muted-2">
             <th scope="col" className="px-5 py-3 font-semibold">Tenant</th>
@@ -143,7 +143,7 @@ function CurrentTable({ rows }: { rows: AdminTenancyRow[] }) {
 function PastTable({ rows }: { rows: AdminTenancyRow[] }) {
   return (
     <div className="hidden overflow-x-auto md:block">
-      <table className="w-full min-w-[46rem] text-left text-sm">
+      <table className="w-full min-w-[40rem] text-left text-sm">
         <thead>
           <tr className="border-b border-ink/[0.07] text-xs text-muted-2">
             <th scope="col" className="px-5 py-3 font-semibold">Tenant</th>
@@ -230,7 +230,7 @@ export function Stays({ status }: { status: "current" | "past" }) {
                 type="button"
                 aria-pressed={on}
                 onClick={() => setView(id)}
-                className={`flex items-center gap-3 rounded-2xl p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                className={`flex items-center gap-3 rounded-2xl p-3 text-left sm:p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
                   on ? "border border-brand bg-blush text-ink ring-1 ring-brand" : "admin-card text-ink hover:border-blush-line"
                 }`}
               >
@@ -243,7 +243,7 @@ export function Stays({ status }: { status: "current" | "past" }) {
                     {/* Every count here is of the stays that were loaded: when that list was cut short, each is a floor, not a total. */}
                     {data.capped ? "+" : ""}
                   </span>
-                  <span className={`mt-1 block truncate text-xs font-semibold ${on ? "text-brand-dark" : "text-muted-2"}`}>{label}</span>
+                  <span className={`mt-1 block text-xs leading-tight font-semibold ${on ? "text-brand-dark" : "text-muted-2"}`}>{label}</span>
                 </span>
               </button>
             );

@@ -15,14 +15,14 @@ import { cx } from "@/lib/client/cx";
 
 export function Logo({ compact }: { compact?: boolean }) {
   return (
-    <Link href="/" className="flex shrink-0 items-center gap-2.5 text-ink hover:text-ink" aria-label="EasyStay home">
-      <Image src="/brand/logo-mark.png" alt="" width={34} height={30} className="h-auto w-[34px]" priority />
-      <span className={cx("text-[22px] font-extrabold tracking-tight", compact && "max-sm:sr-only")}>EasyStay</span>
+    <Link href="/" className="flex shrink-0 items-center gap-2.5 text-ink hover:text-ink max-[399px]:gap-2" aria-label="EasyStay home">
+      <Image src="/brand/logo-mark.png" alt="" width={34} height={30} className="h-auto w-[34px] max-[399px]:w-[30px]" priority />
+      <span className={cx("text-[22px] font-extrabold tracking-tight max-[399px]:text-[19px]", compact && "max-sm:sr-only")}>EasyStay</span>
     </Link>
   );
 }
 
-const LOGIN_CLASS = "h-11 rounded-xl px-5";
+const LOGIN_CLASS = "h-11 rounded-xl px-5 max-[399px]:px-3.5";
 
 /**
  * "Log in", returning to this very page: its filters and search words (the query string) included.
@@ -59,7 +59,7 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur" style={{ viewTransitionName: "site-header" }}>
-      <div className="container-page flex flex-wrap items-center gap-x-7 gap-y-3 py-3.5">
+      <div className="container-page flex items-center gap-x-3 gap-y-3 py-3.5 md:flex-wrap md:gap-x-7">
         <Logo />
         <nav aria-label="Main" className="hidden flex-1 flex-wrap gap-x-6 gap-y-2 md:flex">
           <Link href="/properties" className={navLink(pathname.startsWith("/properties"))}>
@@ -88,7 +88,7 @@ export function SiteHeader() {
             </Link>
           )}
         </nav>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2 max-[359px]:gap-1">
           {user && <NotificationBell />}
           <Link
             href="/saved"
@@ -144,9 +144,9 @@ export function SiteHeader() {
               href="/owner"
               size="sm"
               aria-label="List property"
-              className="ml-1 h-11 gap-1.5 rounded-xl px-4 font-bold shadow-[0_6px_16px_rgba(214,40,67,0.28)] sm:px-5"
+              className="ml-1 h-11 gap-1.5 rounded-xl px-4 font-bold shadow-[0_6px_16px_rgba(214,40,67,0.28)] max-[399px]:ml-0 max-[399px]:px-3 sm:px-5"
             >
-              <Plus aria-hidden className="size-[18px]" strokeWidth={2.5} />
+              <Plus aria-hidden className="size-[18px] max-[359px]:hidden" strokeWidth={2.5} />
               <span className="max-sm:hidden">List property</span>
               <span aria-hidden className="sm:hidden">List</span>
             </ButtonLink>

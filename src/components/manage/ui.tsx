@@ -96,9 +96,18 @@ export const RoomLink = ({ u }: { u: UnitView }) => (
 );
 
 /** A table inside a card, in the admin console's style. A last column headed "Actions" holds the row's buttons, on the right. */
+/**
+ * For a table inside a `@container`: on a phone's width each row stacks (its first cell on a line of
+ * its own, the rest flowing under it, the buttons at the end) instead of scrolling sideways. A cell
+ * whose value means nothing without its heading says what it is there with `stackedLabel`.
+ */
+export const stackTable =
+  "@max-[34rem]:block @max-[34rem]:[&_td]:p-0! @max-[34rem]:[&_td:empty]:hidden @max-[34rem]:[&_td:first-child]:basis-full @max-[34rem]:[&_tbody]:block @max-[34rem]:[&_thead]:sr-only @max-[34rem]:[&_tbody_tr]:flex @max-[34rem]:[&_tbody_tr]:flex-wrap @max-[34rem]:[&_tbody_tr]:items-center @max-[34rem]:[&_tbody_tr]:gap-x-3 @max-[34rem]:[&_tbody_tr]:gap-y-1.5 @max-[34rem]:[&_tbody_tr]:px-4 @max-[34rem]:[&_tbody_tr]:py-3";
+export const stackedLabel = "text-muted-2 @[34rem]:hidden";
+
 export const Table = ({ head, children, min = "40rem" }: { head: string[]; children: React.ReactNode; min?: string }) => (
-  <div className="overflow-x-auto">
-    <table className="w-full text-left text-sm" style={{ minWidth: min }}>
+  <div className="@container relative overflow-x-auto">
+    <table className={`w-full text-left text-sm @[34rem]:min-w-(--table-min) ${stackTable}`} style={{ "--table-min": min } as React.CSSProperties}>
       <thead>
         <tr className="border-b border-ink/[0.07] text-xs text-muted-2">
           {head.map((h, i) => (

@@ -190,8 +190,8 @@ function Frame({ me, children }: { me: Me; children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen gap-4 p-2 animate-in fade-in-0 duration-300 ease-emphasized md:p-4">
       <aside
-        className={`admin-chrome hidden shrink-0 flex-col rounded-2xl md:sticky md:top-4 md:flex md:h-[calc(100dvh-2rem)] motion-safe:transition-[width] motion-safe:duration-200 motion-safe:ease-out ${
-          collapsed ? "md:w-[4.75rem]" : "md:w-64"
+        className={`admin-chrome hidden shrink-0 flex-col rounded-2xl lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-2rem)] motion-safe:transition-[width] motion-safe:duration-200 motion-safe:ease-out ${
+          collapsed ? "lg:w-[4.75rem]" : "lg:w-64"
         }`}
         style={{ viewTransitionName: "dash-side" }}
       >
@@ -210,7 +210,7 @@ function Frame({ me, children }: { me: Me; children: React.ReactNode }) {
         <header className="admin-chrome sticky top-2 z-30 flex h-16 items-center gap-3 rounded-2xl px-3 md:top-4 md:px-4" style={{ viewTransitionName: "dash-bar" }}>
           <DialogPrimitive.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
             <DialogPrimitive.Trigger asChild>
-              <button type="button" className={`press flex size-10 shrink-0 items-center justify-center rounded-xl text-ink hover:bg-white/60 md:hidden ${focusRing}`}>
+              <button type="button" className={`press flex size-10 shrink-0 items-center justify-center rounded-xl text-ink hover:bg-white/60 lg:hidden ${focusRing}`}>
                 <Menu className="size-5" aria-hidden />
                 <span className="sr-only">Open menu</span>
               </button>
