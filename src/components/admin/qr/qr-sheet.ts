@@ -24,7 +24,7 @@ export function stickerPages(codes: { code: string; url: string }[], fontFamily:
         mark(mid - nameW / 2, y + 3.5, 5),
         text(mid - nameW / 2 + markWidth(5) + 1.4, y + 7.6, "EasyStay", 4.2, 800, INK),
         qr(url, mid - QR_SIZE / 2, y + 11.5, QR_SIZE, "Q"),
-        text(mid, y + 58.8, "Scan to see rooms & rent", 3.9, 800, BRAND_DARK, center),
+        text(mid, y + 58.8, "Scan here", 4.6, 800, BRAND_DARK, center),
         text(mid, y + 64.4, code, 3.6, 600, MUTED, `${center} letter-spacing="0.4"`),
       ].join("");
     });
