@@ -126,13 +126,7 @@ Search engines are told not to list any `uat.` address. QR codes made on the tes
 
 ## Before real users arrive on production
 
-- **Remove the demo data.** Preview what is public first; this deletes exactly what the demo script wrote to that account, and it only works on the machine that wrote it (it reads `.seed/`):
-
-  ```bash
-  npm run seed:account -- <owner email> --remove --env=prod --live
-  ```
-
-  Other test accounts, listings and QR codes have to be removed by hand in the admin console. QR codes for a removed listing stop opening it.
+- Remove any remaining test accounts, properties and listings. The demo script's own data was removed on 30 December 2026.
 - Firestore → **Backups**: turn on a daily schedule, and point-in-time recovery if you want it.
 - Give the photo bucket a custom domain if it still uses an `r2.dev` address, which is rate-limited.
 - Block `/owners-kyc-docs/` and `/docs/` (tenants' documents) on that domain: Security → WAF → custom rule, `URI Path starts with` either one → Block.
