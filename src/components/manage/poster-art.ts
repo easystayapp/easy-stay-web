@@ -329,7 +329,8 @@ export function posterSvg(p: PosterSpec, m: Measure, fontFamily: string, fontCss
     const between = (big ? 8 : 4) * z;
     const letSize = p.toLet ? Math.min((big ? 18 : 10) * z, tw / Math.max(1, m("To Let", 800, 1))) : 0;
     const letH = p.toLet ? letSize * 0.72 + between : 0;
-    const scan = p.toLet ? fit(m, "Scan here", 800, (big ? 12 : 7.6) * z, 4.4, tw, 1) : fit(m, "Scan to see photos, rent & book a visit", 800, (big ? 10.5 : 7.6) * z, 4.4, tw, 3);
+    // Larger where no "To Let" stands over it.
+    const scan = fit(m, "Scan here", 800, (p.toLet ? (big ? 12 : 7.6) : big ? 15 : 11) * z, 4.4, tw, 1);
     const scanH = scan.size * (0.76 + (scan.lines.length - 1) * 1.16);
     const ps = Math.min((big ? 11 : 8) * z, Math.max(5, (tw - 11) / Math.max(1, m(phone, 800, 1))));
     const phoneH = phone ? between + ps * 0.76 : 0;
