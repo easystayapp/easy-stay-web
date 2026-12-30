@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Bath, BadgeCheck, BedDouble, Building2, CalendarClock, CalendarPlus, Car, ChevronLeft, Flag, Heart, Info, MapPin, MessageCircle, Phone,
+  Bath, BadgeCheck, BedDouble, Building2, CalendarClock, CalendarPlus, Car, ChevronLeft, Flag, Heart, Info, MapPin, Phone,
   Snowflake, Sofa, User, Users, Utensils, Wallet, Wifi, WifiOff, Zap, type LucideIcon,
 } from "lucide-react";
 import dynamic from "next/dynamic";
@@ -45,6 +45,7 @@ import { availabilityLabel, formatDate, formatRupees } from "@/lib/domain/format
 import type { Amenity, ContactChannel } from "@/lib/domain/types";
 import { BlockedNotice } from "@/components/property/blocked-notice";
 import { takesVisits, useMyVisit, visitButtonLabel } from "@/components/property/visit-state";
+import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import { visitIsOpen } from "@/lib/manage/community";
 
 /*
@@ -318,7 +319,7 @@ export function PropertyDetails({ id, rooms = [], path = null, initial = null, b
         )}
         {canWa && (
           <Button variant="whatsapp" size="lg" block loading={busy === "whatsapp"} onClick={() => connect("whatsapp")}>
-            {busy !== "whatsapp" && <MessageCircle aria-hidden className="size-5" />}
+            {busy !== "whatsapp" && <WhatsAppIcon className="size-5" />}
             WhatsApp owner
           </Button>
         )}
@@ -536,6 +537,7 @@ export function PropertyDetails({ id, rooms = [], path = null, initial = null, b
                     )}
                     {canWa && (
                       <Button variant="whatsapp" size="md" block className="px-3" loading={busy === "whatsapp"} onClick={() => connect("whatsapp")}>
+                        {busy !== "whatsapp" && <WhatsAppIcon className="size-[18px]" />}
                         WhatsApp
                       </Button>
                     )}
@@ -615,7 +617,7 @@ export function PropertyDetails({ id, rooms = [], path = null, initial = null, b
                 </Button>
                 {canWa && (
                   <Button variant="whatsapp" size="icon-lg" aria-label="WhatsApp owner" className="shrink-0" loading={busy === "whatsapp"} onClick={() => connect("whatsapp")}>
-                    {busy !== "whatsapp" && <MessageCircle aria-hidden className="size-5" />}
+                    {busy !== "whatsapp" && <WhatsAppIcon className="size-5" />}
                   </Button>
                 )}
                 {canCall && (
@@ -628,7 +630,7 @@ export function PropertyDetails({ id, rooms = [], path = null, initial = null, b
               <>
                 {canWa && (
                   <Button variant="whatsapp" size="lg" className="h-12 min-w-0 flex-1 px-3" loading={busy === "whatsapp"} onClick={() => connect("whatsapp")}>
-                    {busy !== "whatsapp" && <MessageCircle aria-hidden className="size-5" />}
+                    {busy !== "whatsapp" && <WhatsAppIcon className="size-5" />}
                     WhatsApp
                   </Button>
                 )}

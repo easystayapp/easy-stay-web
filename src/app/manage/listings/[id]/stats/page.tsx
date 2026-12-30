@@ -128,7 +128,7 @@ function Body({ id }: { id: string }) {
       </p>
 
       <WebsiteLinkCard l={{ id: s.id, slug: s.property.slug }} title="QR code & website link" className="mt-4">
-        <AssignedQr kind="listing" id={s.id} banner={{ title: s.property.name, place: s.locality, headlines: ["Rooms available", "To Let"], chips: [], online: s.status === "active" }} />
+        <AssignedQr kind="listing" id={s.id} banner={{ title: s.property.name, place: s.locality, headlines: ["Rooms available"], chips: [], online: s.status === "active" }} />
       </WebsiteLinkCard>
     </>
   );

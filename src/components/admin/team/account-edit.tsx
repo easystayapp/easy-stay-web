@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ConfirmButton, ErrorCallout, Field, Note, Panel, field, useAction, useAdminGet } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
+import { WhatsAppLabel } from "@/components/ui/whatsapp-icon";
 import { AdminApiError, adminFetch, fieldProblem } from "@/lib/client/admin-api";
 import { formatPhone } from "@/lib/domain/format";
 import type { AdminAccountEdit } from "@/types/api";
@@ -57,7 +58,7 @@ function Form({ a, onSaved }: { a: AdminAccountEdit; onSaved: () => void }) {
             <Field label="Listing contact number" error={why("contactPhone")} hint="Seekers call this. A change is copied onto all their listings.">
               <input className={field} type="tel" inputMode="tel" autoComplete="off" value={contact} onChange={(e) => setContact(e.target.value)} aria-invalid={bad("contactPhone")} />
             </Field>
-            <Field label="WhatsApp number" optional error={why("whatsappPhone")} hint="Only if it differs from the contact number.">
+            <Field label={<WhatsAppLabel>WhatsApp number</WhatsAppLabel>} optional error={why("whatsappPhone")} hint="Only if it differs from the contact number.">
               <input className={field} type="tel" inputMode="tel" autoComplete="off" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} aria-invalid={bad("whatsappPhone")} />
             </Field>
             <label className="flex cursor-pointer gap-2.5 text-sm sm:col-span-2">

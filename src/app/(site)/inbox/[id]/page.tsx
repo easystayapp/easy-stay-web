@@ -21,6 +21,7 @@ import { formatPhone, formatVisit, upperMeridiem } from "@/lib/domain/format";
 import { MAX_MESSAGE_LENGTH, type Message } from "@/lib/domain/ops";
 import type { EnquiryAction, ThreadResponse } from "@/types/api";
 import { Dictation } from "@/components/ui/voice-button";
+import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 
 const POLL_MS = 8_000;
 
@@ -242,7 +243,7 @@ function Thread({ id }: { id: string }) {
           )}
           {contact.whatsapp && (
             <a href={`https://wa.me/${contact.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer" className={buttonClass("whatsapp", "sm")}>
-              <MessageCircle aria-hidden className="size-4" /> WhatsApp
+              <WhatsAppIcon className="size-4" /> WhatsApp
             </a>
           )}
         </div>

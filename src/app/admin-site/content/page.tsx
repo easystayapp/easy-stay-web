@@ -1,9 +1,10 @@
 "use client";
 
-import { MessageCircle, NotebookPen, Plus, Scale, Trash2 } from "lucide-react";
+import { NotebookPen, Plus, Scale, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { ErrorCallout, Field, ListSkeleton, Note, Notice, PageHeader, Panel, Segmented, field, useAction, useAdminGet } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
+import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import { adminFetch } from "@/lib/client/admin-api";
 import { PROPERTY_TYPE_LABEL } from "@/lib/domain/catalog";
 import { PROPERTY_TYPES, type PropertyType } from "@/lib/domain/types";
@@ -204,7 +205,7 @@ export default function SiteContent() {
           <Panel icon={Scale} title="Terms, privacy and delete-account details">
             <LegalDetails legal={first.legal} missing={(latest ?? first).legal.items.filter((i) => !i.fixed && !i.value).map((i) => i.label)} onSaved={saved} />
           </Panel>
-          <Panel icon={MessageCircle} title="WhatsApp opening message">
+          <Panel icon={WhatsAppIcon} title="WhatsApp opening message">
             <Greetings greetings={first.greetings} onSaved={saved} />
           </Panel>
         </>

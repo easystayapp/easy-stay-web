@@ -1,8 +1,9 @@
 "use client";
 
-import { Check, MessageCircle, Phone } from "lucide-react";
+import { Check, Phone } from "lucide-react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { AppDialog } from "@/components/ui/app-dialog";
+import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import type { ContactInfo } from "@/types/api";
 import { formatPhone } from "@/lib/domain/format";
 
@@ -38,7 +39,7 @@ export function ContactSheet({
         )}
         {wa ? (
           <a href={info.whatsappUrl} target="_blank" rel="noopener noreferrer" className={buttonClass("whatsapp", "lg", "w-full")}>
-            <MessageCircle aria-hidden className="size-5" />
+            <WhatsAppIcon className="size-5" />
             Open WhatsApp
           </a>
         ) : (
@@ -55,7 +56,7 @@ export function ContactSheet({
         )}
         {!wa && canWhatsapp && (
           <Button variant="outline" block onClick={() => onSwitch("whatsapp")} className="border-chat text-chat hover:bg-ok-bg hover:text-chat">
-            <MessageCircle aria-hidden className="size-[18px]" />
+            <WhatsAppIcon className="size-[18px]" />
             WhatsApp instead
           </Button>
         )}

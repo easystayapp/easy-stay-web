@@ -15,6 +15,7 @@ import { findUnit } from "@/lib/manage/views";
 import { uploadWorkerFile, useManage, useManageAction } from "./manage-context";
 import { RupeeField, dateIN, fromDateInput, rupees, toDateInput } from "./ui";
 import { DatePicker } from "@/components/ui/date-picker";
+import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 
 const MAX_STAY_PHOTOS = 10;
 
@@ -104,7 +105,7 @@ export function InviteBody({ t }: { t: Tenancy }) {
           <Button size="sm" variant="neutral" onClick={() => void copy(open.code)}><Copy aria-hidden /> Copy code</Button>
           {digits.length === 10 && (
             <a className={buttonClass("whatsapp", "sm")} target="_blank" rel="noreferrer" href={`https://wa.me/91${digits}?text=${encodeURIComponent(inviteMessage(t, place, open))}`}>
-              Send on WhatsApp
+              <WhatsAppIcon /> Send on WhatsApp
             </a>
           )}
           <Button size="sm" variant="ghost" loading={busy} onClick={() => void withdraw()}>Withdraw code</Button>
@@ -227,11 +228,11 @@ export function RemindersCard({ t }: { t: Tenancy }) {
           </Button>
         ) : owes && whatsApp ? (
           <a className={buttonClass("soft", "sm")} target="_blank" rel="noreferrer" href={whatsApp}>
-            <BellRing aria-hidden /> Remind on WhatsApp
+            <WhatsAppIcon /> Remind on WhatsApp
           </a>
         ) : (
           <Button size="sm" variant="soft" disabled title={!owes ? "Nothing is due." : "Add their 10-digit mobile number first."}>
-            <BellRing aria-hidden /> Remind on WhatsApp
+            <WhatsAppIcon /> Remind on WhatsApp
           </Button>
         )}
         {pause ? (

@@ -95,6 +95,33 @@ describe("posterSvg", () => {
   });
 });
 
+describe("To Let by the QR code", () => {
+  const letY = (svg: string) => Number(/ y="([\d.]+)"[^>]*>To Let</.exec(svg)?.[1]);
+  const qrY = (svg: string) => Number(/translate\([\d.]+ ([\d.]+)\) scale\([\d.]+\)" d="[^"]*" fill="#1e1b1f" shape-rendering/.exec(svg)![1]);
+
+  it("is above the code on every banner, whatever the headline", () => {
+    for (const headline of ["Rooms available", "PG for men", ""]) {
+      const svg = bannerSvg({ headline, title: pg.title, place: "", chips: [], url: "https://easystay.in/qr/abcdefghjk", phone: "" }, measure, "Arial");
+      expect(letY(svg)).toBeLessThan(qrY(svg));
+    }
+  });
+
+  it("is over the words beside the code on a poster that asks for it, and the block still fits the page", () => {
+    expect(posterSvg(spec(), measure, "Arial")).not.toContain(">To Let<");
+    const long = "Sri Venkateswara Luxury Executive Ladies Hostel and PG";
+    for (const over of [{}, { rent: null }, { website: "", phone: "98765 43210" }, { title: long, headline: long.slice(0, 32), phone: "98765 43210" }, { tabs: true }]) {
+      const svg = posterSvg(spec({ toLet: true, ...over }), measure, "Arial");
+      const scanY = Number(/ y="([\d.]+)"[^>]*>Scan/.exec(svg)![1]);
+      expect(letY(svg)).toBeGreaterThan(qrY(svg));
+      expect(letY(svg)).toBeLessThan(scanY);
+      const block = /y="([\d.]+)" width="[\d.]+" height="([\d.]+)" rx="5" fill="#ffffff" stroke="#1e1b1f"/.exec(svg)!;
+      expect(Number(block[1]) + Number(block[2])).toBeLessThanOrEqual(297 - 10);
+      // The words beside the code end inside the box.
+      expect(Number(/ y="([\d.]+)"[^>]*>[^<]*No brokerage\.</.exec(svg)![1])).toBeLessThan(Number(block[1]) + Number(block[2]) - 4);
+    }
+  });
+});
+
 describe("bannerSvg", () => {
   const banner = (over = {}) => bannerSvg({ headline: "Rooms available", title: pg.title, place: "Koramangala, Bengaluru", chips: posterChips(pg), url: "https://easystay.in/qr/abcdefghjk", phone: "", ...over }, measure, "Arial");
 

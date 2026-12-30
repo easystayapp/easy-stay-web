@@ -33,7 +33,7 @@ export function buildingBanner(b: Building, online: boolean): BannerSubject {
   return {
     title: b.name,
     place: [b.location.locality, b.location.city].filter(Boolean).join(", "),
-    headlines: pg ? ["Rooms available", who ? `PG for ${who}` : "PG for everyone", "Beds available", "To Let"] : ["Flats for rent", "Rooms available", "To Let"],
+    headlines: pg ? ["Rooms available", who ? `PG for ${who}` : "PG for everyone", "Beds available"] : ["Flats for rent", "Rooms available"],
     chips,
     online,
   };
@@ -107,7 +107,7 @@ export function BannerMaker({ about, url }: { about: BannerSubject; url: string 
     return (css?: string) =>
       shape === "wide"
         ? bannerSvg(said, font.measure, font.family, css)
-        : posterSvg({ ...said, website: "", rent: null, rentFrom: false, tabs: false, inkSaver: false }, font.measure, font.family, css);
+        : posterSvg({ ...said, website: "", rent: null, rentFrom: false, tabs: false, inkSaver: false, toLet: true }, font.measure, font.family, css);
   }, [font, shape, choice, custom, title, place, phone, about, url]);
   const preview = useMemo(() => draw?.() ?? null, [draw]);
 

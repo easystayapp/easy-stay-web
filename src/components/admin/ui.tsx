@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { adminFetch } from "@/lib/client/admin-api";
 import { ADMIN_IDLE, ADMIN_LOADING, createAdminCache } from "@/lib/client/admin-cache";
 import { firebaseAuth } from "@/lib/client/firebase";
+import type { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import { BarActions, useBarTitle } from "./shell/bar-title";
 
 /**
@@ -23,7 +24,7 @@ export const CardHead = ({
   as: Heading = "h2",
 }: {
   title: React.ReactNode;
-  icon?: LucideIcon;
+  icon?: LucideIcon | typeof WhatsAppIcon;
   tint?: string;
   right?: React.ReactNode;
   as?: "h2" | "h3";
@@ -43,7 +44,7 @@ export const CardHead = ({
   </div>
 );
 
-export const Panel = ({ title, icon, children, right }: { title?: React.ReactNode; icon?: LucideIcon; children: React.ReactNode; right?: React.ReactNode }) => (
+export const Panel = ({ title, icon, children, right }: { title?: React.ReactNode; icon?: LucideIcon | typeof WhatsAppIcon; children: React.ReactNode; right?: React.ReactNode }) => (
   <section className="admin-card mb-4 rounded-2xl">
     {(title || right) && <CardHead title={title} icon={icon} right={right} />}
     <div className="p-4">{children}</div>
@@ -97,7 +98,7 @@ const NATIVE_CONTROLS = new Set(["input", "select", "textarea"]);
  * name. A single input, select or textarea is tied to it here; a child that already says what
  * describes it, or anything else (several controls, a custom one), is left as the caller wrote it.
  */
-export function Field({ label, hint, optional, error, children, className = "" }: { label: string; hint?: string; optional?: boolean; error?: string | null | false; children: React.ReactNode; className?: string }) {
+export function Field({ label, hint, optional, error, children, className = "" }: { label: React.ReactNode; hint?: string; optional?: boolean; error?: string | null | false; children: React.ReactNode; className?: string }) {
   const noteId = useId();
   const invalid = !!error;
   const has = invalid || !!hint;
@@ -260,7 +261,7 @@ export function Segmented<T extends string>({
   counts,
 }: {
   label: string;
-  options: readonly (readonly [T, string])[];
+  options: readonly (readonly [T, React.ReactNode])[];
   value: T;
   onChange: (v: T) => void;
   counts?: Partial<Record<T, number>>;

@@ -21,6 +21,7 @@ import { cx } from "@/lib/client/cx";
 import { CONTACT_METHODS, type ContactMethod } from "@/lib/domain/types";
 import type { OwnerSettingsDTO } from "@/types/api";
 import { Dictation } from "@/components/ui/voice-button";
+import { WhatsAppIcon, WhatsAppLabel } from "@/components/ui/whatsapp-icon";
 
 const NOTIFY = [
   ["expiryReminders", "Listing expiry reminders", "3 days and 1 day before a listing with an end date runs out (those posted from the Android app)."],
@@ -109,15 +110,15 @@ function Form({ owner }: { owner: OwnerSettingsDTO }) {
               <PhoneField value={contact} onChange={setContact} required invalid={checked && !!problems.contact} />
               <Problem>{checked ? problems.contact : undefined}</Problem>
             </Field>
-            <Field label="WhatsApp number" hint="Leave empty to use the contact number.">
+            <Field label={<WhatsAppLabel>WhatsApp number</WhatsAppLabel>} hint="Leave empty to use the contact number.">
               <PhoneField value={whatsapp} onChange={setWhatsapp} placeholder="Same as contact" invalid={checked && !!problems.whatsapp} />
               <Problem>{checked ? problems.whatsapp : undefined}</Problem>
             </Field>
             <div className="sm:col-span-2">
               <span className="mb-1 block text-xs font-bold text-ink">Show these buttons on my listings</span>
-              <Segmented label="Contact buttons" options={CONTACT_METHODS.map((m) => [m, CONTACT_METHOD_LABEL[m]] as const)} value={method} onChange={setMethod} />
+              <Segmented label="Contact buttons" options={CONTACT_METHODS.map((m) => [m, m === "whatsapp" ? <span key={m} className="inline-flex items-center gap-1.5"><WhatsAppIcon className="size-3.5" />{CONTACT_METHOD_LABEL[m]}</span> : CONTACT_METHOD_LABEL[m]] as const)} value={method} onChange={setMethod} />
             </div>
-            <Field label="Default WhatsApp greeting" hint={`The message a seeker’s WhatsApp opens with. ${greeting.length} of 500 characters.`} className="sm:col-span-2">
+            <Field label={<WhatsAppLabel>Default WhatsApp greeting</WhatsAppLabel>} hint={`The message a seeker’s WhatsApp opens with. ${greeting.length} of 500 characters.`} className="sm:col-span-2">
               <Dictation value={greeting} onChange={setGreeting} maxLength={500}>
                 <textarea className={`${field} h-24 resize-y py-2`} maxLength={500} value={greeting} placeholder={defaultGreeting} onChange={(e) => setGreeting(e.target.value)} />
               </Dictation>

@@ -1,12 +1,13 @@
 "use client";
 
-import { ArrowLeft, Check, Copy, HousePlus, KeyRound, LinkIcon, MessageCircle, Plus, Trash2, UserRound } from "lucide-react";
+import { ArrowLeft, Check, Copy, HousePlus, KeyRound, LinkIcon, Plus, Trash2, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { AccessPill, BuildingsTable, FIELD, ListingsTable, OwnerForm, PhoneLink, newListingHref } from "@/components/admin/field/parts";
 import { CardHead, ConfirmButton, CopyId, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, field, useAction, useAdminGet } from "@/components/admin/ui";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { WhatsAppIcon, WhatsAppLabel } from "@/components/ui/whatsapp-icon";
 import { adminFetch, dateIN } from "@/lib/client/admin-api";
 import { formatPhone } from "@/lib/domain/format";
 import type { AdminUserWithAccess, FieldClaimLink, FieldOwnerDetail, FieldOwnerRow } from "@/types/api";
@@ -198,7 +199,7 @@ function ClaimLink({ o, listings, hasBuildings, onChanged }: { o: FieldOwnerRow;
             rel="noreferrer noopener"
             className="inline-flex h-10 items-center gap-1.5 rounded-[10px] bg-ok px-3.5 text-[13px] font-bold text-white no-underline hover:text-white"
           >
-            <MessageCircle className="size-4" aria-hidden /> Send on WhatsApp<span className="sr-only"> (new tab)</span>
+            <WhatsAppIcon className="size-4" /> Send on WhatsApp<span className="sr-only"> (new tab)</span>
           </a>
         </div>
       )}
@@ -266,7 +267,7 @@ export default function FieldOwnerPage() {
                   <dd><PhoneLink phone={o.phone} /></dd>
                   {o.whatsapp && (
                     <>
-                      <dt className="text-muted-2">WhatsApp</dt>
+                      <dt className="text-muted-2"><WhatsAppLabel>WhatsApp</WhatsAppLabel></dt>
                       <dd><PhoneLink phone={o.whatsapp} /></dd>
                     </>
                   )}

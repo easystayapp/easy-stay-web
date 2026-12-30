@@ -11,6 +11,7 @@ import { KIND_LABEL, RowButtons, Table, rupees, td, useWide } from "@/components
 import { CopyLinkButton } from "@/components/manage/website-link";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { PropertyImage } from "@/components/ui/property-image";
+import { WhatsAppLabel } from "@/components/ui/whatsapp-icon";
 import { AdminApiError, adminFetch, adminUploadPhoto, count } from "@/lib/client/admin-api";
 import { formatPhone } from "@/lib/domain/format";
 import type { ListingAction } from "@/lib/domain/listing";
@@ -216,7 +217,7 @@ export function OwnerForm({ existing, onSaved, onCancel }: { existing?: FieldOwn
         <Field label="Mobile number" hint="Seekers call this number.">
           <input className={field} type="tel" inputMode="tel" autoComplete="off" placeholder="98765 43210" value={v.phone} onChange={(e) => set({ phone: e.target.value })} aria-invalid={bad("phone")} />
         </Field>
-        <Field label="WhatsApp number" optional hint="Only if it differs from the mobile number.">
+        <Field label={<WhatsAppLabel>WhatsApp number</WhatsAppLabel>} optional hint="Only if it differs from the mobile number.">
           <input className={field} type="tel" inputMode="tel" autoComplete="off" value={v.whatsapp} onChange={(e) => set({ whatsapp: e.target.value })} aria-invalid={bad("whatsapp")} />
         </Field>
         <Field label="Email" optional hint="The Google account they would sign in with, if you know it.">

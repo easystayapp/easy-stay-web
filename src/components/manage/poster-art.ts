@@ -36,6 +36,8 @@ export interface PosterSpec {
   tabs: boolean;
   /** An outlined headline board instead of a solid one. */
   inkSaver: boolean;
+  /** "To Let" beside the QR code, over what a scan gives, whatever the headline says. */
+  toLet?: boolean;
 }
 
 /** The listing facts a poster is made from (an owner's listing card has them all). */
@@ -293,7 +295,7 @@ export function posterSvg(p: PosterSpec, m: Measure, fontFamily: string, fontCss
 
   // The words are set as large as leaves a QR code of a good size; slips take the room they would grow into.
   const qPad = 8;
-  const wanted = p.tabs ? 38 : 76;
+  const wanted = p.tabs ? 38 : p.toLet ? 84 : 76;
   const room = (end: number) => bottom - end - 9 - 2 * qPad;
   const k = (p.tabs ? [] : [1.5, 1.4, 1.3, 1.2, 1.1]).find((x) => room(words(x, 0).end) >= wanted) ?? 1;
   const qMax = p.tabs ? 74 : 92;
@@ -313,20 +315,30 @@ export function posterSvg(p: PosterSpec, m: Measure, fontFamily: string, fontCss
   const tx = M + qPad + qSize + 8;
   const tw = M + W - qPad - tx;
   const big = qSize >= 70;
-  const scan = fit(m, "Scan to see photos, rent & book a visit", 800, big ? 10.5 : 7.6, 4.4, tw, 3);
   const link = p.website.replace(/^https?:\/\//, "");
   const linkFit = link ? fit(m, link, 600, 3.9, 3, tw, 2, "/") : null;
+  const linkH = linkFit ? 4.5 + linkFit.size * (0.76 + (linkFit.lines.length - 1) * 1.3) : 0;
   const phone = p.phone.trim();
-  const ps = Math.min(big ? 11 : 8, Math.max(5, (tw - 11) / Math.max(1, m(phone, 800, 1))));
-  const between = big ? 8 : 4;
   const tagText = "Straight from the owner. No brokerage.";
   const tagSize = big ? 4.6 : 3.9;
   const tag = { size: tagSize, lines: m(tagText, 600, tagSize) <= tw ? [tagText] : ["Straight from the owner.", "No brokerage."] };
-  const scanH = scan.size * (0.76 + (scan.lines.length - 1) * 1.16);
-  const linkH = linkFit ? 4.5 + linkFit.size * (0.76 + (linkFit.lines.length - 1) * 1.3) : 0;
-  const phoneH = phone ? between + ps * 0.76 : 0;
-  const tagH = between + tag.size * (0.76 + (tag.lines.length - 1) * 1.3);
-  let ty = blockY + Math.max(qPad, (blockH - scanH - linkH - phoneH - tagH) / 2);
+  /** Those words at `z` times their full size. */
+  const column = (z: number) => {
+    const between = (big ? 8 : 4) * z;
+    const letSize = p.toLet ? Math.min((big ? 18 : 10) * z, tw / Math.max(1, m("To Let", 800, 1))) : 0;
+    const letH = p.toLet ? letSize * 0.72 + between : 0;
+    const scan = p.toLet ? fit(m, "Scan here", 800, (big ? 12 : 7.6) * z, 4.4, tw, 1) : fit(m, "Scan to see photos, rent & book a visit", 800, (big ? 10.5 : 7.6) * z, 4.4, tw, 3);
+    const scanH = scan.size * (0.76 + (scan.lines.length - 1) * 1.16);
+    const ps = Math.min((big ? 11 : 8) * z, Math.max(5, (tw - 11) / Math.max(1, m(phone, 800, 1))));
+    const phoneH = phone ? between + ps * 0.76 : 0;
+    const tagH = between + tag.size * (0.76 + (tag.lines.length - 1) * 1.3);
+    return { between, letSize, letH, scan, scanH, ps, phoneH, height: letH + scanH + linkH + phoneH + tagH };
+  };
+  // Full size when that is no taller than the code beside it, else as large as is.
+  const { between, letSize, letH, scan, scanH, ps, phoneH, height } = [1, 0.93, 0.86, 0.79, 0.72, 0.65].map(column).find((c) => c.height <= qSize) ?? column(0.58);
+  let ty = blockY + Math.max(qPad, (blockH - height) / 2);
+  if (p.toLet) parts.push(text(tx, ty + letSize * 0.72, "To Let", letSize, 800, BRAND, ' letter-spacing="-0.3"'));
+  ty += letH;
   scan.lines.forEach((line, i) => parts.push(text(tx, ty + scan.size * (0.76 + i * 1.16), line, scan.size, 800, INK)));
   ty += scanH;
   linkFit?.lines.forEach((line, i) => parts.push(text(tx, ty + 4.5 + linkFit.size * (0.76 + i * 1.3), line, linkFit.size, 600, MUTED)));
@@ -363,7 +375,7 @@ export function posterSvg(p: PosterSpec, m: Measure, fontFamily: string, fontCss
   }
 
   const style = `${fontCss}.es-poster text{font-family:${fontFamily}}`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="es-poster" width="${PAGE_W}mm" height="${PAGE_H}mm" viewBox="0 0 ${PAGE_W} ${PAGE_H}" role="img" aria-label="${esc(`Poster: ${p.headline}, ${p.title}`)}">
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="es-poster" width="${PAGE_W}mm" height="${PAGE_H}mm" viewBox="0 0 ${PAGE_W} ${PAGE_H}" role="img" aria-label="${esc(`Poster: ${p.toLet ? "To Let, " : ""}${p.headline}, ${p.title}`)}">
 <defs><style>${style}</style>${MARK_DEFS}</defs>
 <rect width="${PAGE_W}" height="${PAGE_H}" fill="#ffffff"/>
 ${parts.join("\n")}
@@ -393,7 +405,7 @@ export const BANNER_SIZE_MM = { width: BW, height: BH };
 /** The size it is printed at: 6 × 3 ft. */
 export const BANNER_PRINT_MM = { width: 1828.8, height: 914.4 };
 
-/** The property's banner as a standalone SVG: what's on offer on the left, a large QR code on the right. */
+/** The property's banner as a standalone SVG: what's on offer on the left, "To Let" over a large QR code on the right. */
 export function bannerSvg(p: BannerSpec, m: Measure, fontFamily: string, fontCss = ""): string {
   const parts: string[] = [];
   const pad = 26;
@@ -410,7 +422,7 @@ export function bannerSvg(p: BannerSpec, m: Measure, fontFamily: string, fontCss
   const phone = p.phone.trim();
   const bottom = phone ? 232 : BH - pad;
   const headline = p.headline || "Rooms available";
-  // A short headline ("To Let") goes on one line, larger, so it fills its side as a long one does.
+  // A short headline ("PG for men") goes on one line, larger, so it fills its side as a long one does.
   const big = phone ? 52 : 76;
   const oneLine = m(headline, 800, big) <= inner;
   const top = 58;
@@ -465,13 +477,14 @@ export function bannerSvg(p: BannerSpec, m: Measure, fontFamily: string, fontCss
 
   // The QR code, large on plain white so it scans from a few steps away.
   const mid = (split + BW) / 2;
-  const size = 184;
+  const size = 168;
   const center = ' text-anchor="middle"';
-  parts.push(qr(p.url, mid - size / 2, 33, size, "Q"));
-  parts.push(text(mid, 246, "Scan to see rooms & rent", 14.6, 800, BRAND_DARK, center));
-  parts.push(text(mid, 265, "Straight from the owner. No brokerage.", 9.5, 600, MUTED, center));
+  parts.push(text(mid, 51.5, "To Let", 36, 800, BRAND, `${center} letter-spacing="-0.6"`));
+  parts.push(qr(p.url, mid - size / 2, 70, size, "Q"));
+  parts.push(text(mid, 263, "Scan here", 18, 800, BRAND_DARK, center));
+  parts.push(text(mid, 277, "Straight from the owner. No brokerage.", 7.5, 600, MUTED, center));
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="es-poster" width="${BW}mm" height="${BH}mm" viewBox="0 0 ${BW} ${BH}" role="img" aria-label="${esc(`Banner: ${p.headline}, ${p.title}`)}">
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="es-poster" width="${BW}mm" height="${BH}mm" viewBox="0 0 ${BW} ${BH}" role="img" aria-label="${esc(`Banner: To Let, ${p.headline}, ${p.title}`)}">
 <defs><style>${fontCss}.es-poster text{font-family:${fontFamily}}</style></defs>
 <rect width="${BW}" height="${BH}" fill="#ffffff"/>
 ${parts.join("\n")}

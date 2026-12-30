@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, Copy, DoorOpen, MapPin, MessageCircle, Phone, Pin, Star, Utensils, Wifi } from "lucide-react";
+import { CalendarClock, Copy, DoorOpen, MapPin, Phone, Pin, Star, Utensils, Wifi } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { AppDialog } from "@/components/ui/app-dialog";
@@ -18,6 +18,7 @@ import { type MyStay, nextToPay, stayEnded, stayPending, totalDue, unpaidCount }
 import { Fact, InfoNote, Panel, SectionTitle, dateLabel, ordinal } from "./parts";
 import { StayComplaints } from "./stay-complaints";
 import { DatePicker } from "@/components/ui/date-picker";
+import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 
 const DAY_LABEL: Record<string, string> = { MON: "Monday", TUE: "Tuesday", WED: "Wednesday", THU: "Thursday", FRI: "Friday", SAT: "Saturday", SUN: "Sunday" };
 const DAY_SHORT: Record<string, string> = { MON: "Mon", TUE: "Tue", WED: "Wed", THU: "Thu", FRI: "Fri", SAT: "Sat", SUN: "Sun" };
@@ -165,7 +166,7 @@ function OwnerCard({ stay }: { stay: MyStay }) {
             <Phone aria-hidden /> Call
           </a>
           <a href={whatsappLink(stay.ownerPhone)} target="_blank" rel="noopener noreferrer" className={buttonClass("whatsapp", "sm")}>
-            <MessageCircle aria-hidden /> WhatsApp
+            <WhatsAppIcon /> WhatsApp
           </a>
         </div>
       )}

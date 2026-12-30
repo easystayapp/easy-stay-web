@@ -35,6 +35,7 @@ import { PhoneField, Problem, RupeeField, rupees } from "./ui";
 import { useUnsavedGuard } from "./use-unsaved-guard";
 import { Dictation } from "@/components/ui/voice-button";
 import { DatePicker } from "@/components/ui/date-picker";
+import { WhatsAppLabel } from "@/components/ui/whatsapp-icon";
 
 const LISTINGS = "/manage/listings";
 
@@ -411,7 +412,7 @@ export function ListingForm({
             </label>
             )}
             {!shared && otherWhatsapp && (
-              <Field label="WhatsApp number" className="max-w-xs">
+              <Field label={<WhatsAppLabel>WhatsApp number</WhatsAppLabel>} className="max-w-xs">
                 {/* The team types an owner's number: the browser shouldn't offer their own. */}
                 <PhoneField value={input.whatsapp} onChange={(whatsapp) => set({ whatsapp })} invalid={!!errors.whatsapp} autoComplete={backend === OWNER_BACKEND ? "tel-national" : "off"} />
                 <Problem>{errors.whatsapp}</Problem>

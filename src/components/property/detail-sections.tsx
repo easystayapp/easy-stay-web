@@ -1,8 +1,9 @@
 "use client";
 
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Link2, MessageCircle, Share2 } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Link2, Share2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { PropertyCard } from "@/components/property/property-card";
+import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import { api } from "@/lib/client/api";
 import { cx } from "@/lib/client/cx";
 import { emptyFilters } from "@/lib/domain/search";
@@ -275,7 +276,7 @@ export function ShareRow({ title, text, className }: { title: string; text: stri
       <span className="text-[11px] font-extrabold tracking-[0.12em] text-muted-foreground uppercase">Share this place</span>
       <div className="flex gap-2">
         <button type="button" onClick={whatsapp} className={btn}>
-          <MessageCircle aria-hidden className="size-4 shrink-0 text-chat" />
+          <WhatsAppIcon className="size-4 shrink-0 text-chat" />
           WhatsApp
         </button>
         <button type="button" onClick={copy} className={btn}>

@@ -130,8 +130,6 @@ function Detail({ b, deleting, onDelete }: { b: BuildingView; deleting: boolean;
         )}
       </section>
 
-      <PropertyLinkCard key={building.id} building={building} link={linkOf(b)} />
-
       {floors.length > 0 && b.units.length > 0 && (
         <p className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-muted-2">
           <span>{flats ? "Each chip is a flat, or a bed in a shared room:" : "Each square is a bed:"}</span>
@@ -199,6 +197,8 @@ function Detail({ b, deleting, onDelete }: { b: BuildingView; deleting: boolean;
 
       <ForTenantsCard key={`tenants-${building.id}`} building={building} />
       {mine && <CaretakersCard building={building} />}
+
+      <PropertyLinkCard key={building.id} building={building} link={linkOf(b)} />
 
       {mine && <section className="admin-card mb-4 rounded-2xl">
         <CardHead title="Settings" icon={Settings2} />
