@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { ADMIN_HOST_PATTERN, UAT_HOST_PATTERN } from "./src/lib/domain/hosts";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
@@ -35,7 +36,9 @@ const nextConfig: NextConfig = {
       // The admin console says nothing about where a link was followed from. src/proxy.ts sets the
       // same header there; a later rule replaces an earlier one, so it holds whichever is applied
       // last, and on the paths the proxy skips (static files).
-      { source: "/:path*", has: [{ type: "host" as const, value: "admin\\..*" }], headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      { source: "/:path*", has: [{ type: "host" as const, value: ADMIN_HOST_PATTERN }], headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      // The testing site copies the real one: search engines must never list it.
+      { source: "/:path*", has: [{ type: "host" as const, value: UAT_HOST_PATTERN }], headers: noindex },
       ...["/manage/:path*", "/my-listings/:path*", "/profile/:path*", "/saved", "/notifications", "/owner/:path*", "/login", "/welcome", "/search"].map((source) => ({ source, headers: noindex })),
     ];
   },

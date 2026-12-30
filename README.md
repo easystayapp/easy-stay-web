@@ -53,12 +53,14 @@ No Firebase at all? `DATA_BACKEND=memory` serves seeded demo data from memory (b
 | `npm run seed` | Demo listings through the repository layer (emulators only unless `--live`; `--force` to add again) |
 | `npm run seed:content` | Cities, home/welcome content, greetings and pages (creates missing; `--dry-run`, `--overwrite`; `--overwrite` on a real project also needs `--live`) |
 | `npm run emulators` | Firebase Auth + Firestore emulators |
-| `npm run check:firebase` | Verifies the live Firebase setup: config, API key, sign-in providers, service account, Firestore read/write |
-| `npm run vercel:env` | Copies settings from `.env.local` + `service-account.json` to the linked Vercel project (`--dry-run`, `--target=preview`, `--site-url=…`, `--public-url=…`) |
-| `npm run deploy:firestore` | Deploys `firestore.rules` and `firestore.indexes.json` to the project in `.env.local` |
+| `npm run check:firebase` | Verifies the Firebase setup (`--env=prod` for production): config, API key, sign-in providers, service account, Firestore read/write |
+| `npm run vercel:env` | Copies settings to the linked Vercel project: `--env=prod` to Production, `--target=preview` for UAT (`--dry-run`, `--site-url=…`, `--public-url=…`) |
+| `npm run deploy:firestore` | Deploys `firestore.rules` and `firestore.indexes.json` to the testing project, or to production with `--env=prod` |
 | `npm run check:r2` | Verifies Cloudflare R2: presigned upload, public URL, stat, delete, CORS |
 
 ## Production setup
+
+Production and UAT/development are separate Firebase projects: [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md) is the step-by-step guide. Production is `easy-stay-b8014`, on easystay.in and admin.easystay.in; testing is a project of its own, on uat.easystay.in and uat.admin.easystay.in. Scripts work on testing (`.env.local`) and refuse production's settings there; add `--env=prod` to work on production (`.env.prod.local`).
 
 ### Firebase (Auth + Firestore)
 
@@ -94,13 +96,13 @@ The `.env.local` template walks through every value. To go back to the emulators
 Server functions run in **Mumbai (`bom1`, see `vercel.json`)**, next to the Firestore database in `asia-south1`, on **Node 22** (`engines` in `package.json`). Node 22.12+ is required: `firebase-admin` → `jwks-rsa` loads the ESM-only `jose` with `require()`. Vercel has no key file, so the server reads `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY` instead of `GOOGLE_APPLICATION_CREDENTIALS` (don't set that one on Vercel).
 
 1. `npx vercel login` (as the Vercel account owner: Hobby blocks deploys by other commit authors), then `npx vercel link`.
-2. `npm run vercel:env -- --dry-run`, then `npm run vercel:env -- --site-url=https://your-domain` copies the settings from `.env.local` and `service-account.json` without printing secrets. R2 is skipped with a warning if it isn't configured.
+2. `npm run vercel:env -- --env=prod --dry-run`, then `npm run vercel:env -- --env=prod --site-url=https://your-domain` copies the settings from `.env.prod.local` without printing secrets. R2 is skipped with a warning if it isn't configured.
 3. Redeploy (`npx vercel deploy --prod`, or push to `main`).
 4. Allow the production domain everywhere it's checked:
    - Firebase → Authentication → Settings → Authorized domains: add `your-app.vercel.app` and your custom domain.
    - R2 bucket CORS: add `https://your-app.vercel.app` and your custom domain to `AllowedOrigins`.
    - Google Cloud → OAuth consent screen: app name, support email, then **Publish**.
-5. `npm run deploy:firestore` once for the composite indexes, then verify: sign in, turn on owner tools and add a listing with photos.
+5. `npm run deploy:firestore -- --env=prod` once for the composite indexes, then verify: sign in, turn on owner tools and add a listing with photos.
 
 Before real users: give R2 a custom domain (r2.dev is rate-limited), use an R2 token scoped to the one bucket, and rotate any key that has been shared.
 
@@ -111,7 +113,7 @@ src/
   app/
     (site)/            public site: seekers, and the tenants' My Stay
     manage/            owner and caretaker dashboard (browser writes under firestore.rules)
-    admin-site/        team console, served only on admin.* hosts (see src/proxy.ts)
+    admin-site/        team console, served only on admin.* and uat.admin.* hosts (see src/proxy.ts)
     api/               route handlers — thin wrappers over services
       admin/           console API: every route passes requireAdmin (services/ops/guard.ts)
     login/ welcome/    full-screen pages
@@ -206,9 +208,9 @@ KYC / NOC verification is optional: it never blocks listing or enquiring; approv
 
 Setup: `npm run deploy:firestore` (new composite indexes); KYC/NOC files go to the `owners-kyc-docs/{uid}/` folder of the same R2 bucket (admins get 5-minute signed URLs). **Block that folder on the public domain**: Cloudflare → Security → WAF → custom rule, `URI Path starts with /owners-kyc-docs/` → Block, and don't use the `r2.dev` URL in production, since it can't be restricted; grant admin with a custom claim (`getAuth().setCustomUserClaims(uid, { admin: true })`) or `userMeta/{uid}.admin = true`.
 
-## Admin console (admin.easystay.in)
+## Admin console (admin.easystay.in, testing: uat.admin.easystay.in)
 
-Same codebase and deployment, separate site. `src/proxy.ts` serves `src/app/admin-site/` only on hosts starting with `admin.`, at clean URLs (`/login`, `/cases`…), and only the `/api/admin/*` API there. Other hosts get 404 for both. Because Firebase Auth state is per-origin, the admin sign-in is independent from the public site's.
+Same codebase and deployment, separate site. `src/proxy.ts` serves `src/app/admin-site/` only on hosts starting with `admin.` or `uat.admin.`, at clean URLs (`/login`, `/cases`…), and only the `/api/admin/*` API there. Other hosts get 404 for both. Because Firebase Auth state is per-origin, the admin sign-in is independent from the public site's.
 
 - Sign-in: email + password, session ends when the tab closes. The API additionally requires the `admin` claim, a verified email and a sign-in within the last 12 hours.
 - Pages: dashboard, verification queue (private-file viewer), reports/grievances/takedowns with SLA timers, listing health score and hide/restore, user ban, audit log.

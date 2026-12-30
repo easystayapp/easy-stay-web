@@ -1,24 +1,21 @@
 /**
- * Copies the app's settings from .env.local (and service-account.json) into a
+ * Copies the app's settings from .env.prod.local or .env.local into a
  * linked Vercel project, without printing any secret values.
  *
- *   npm run vercel:env -- --dry-run                         # list what would be set
- *   npm run vercel:env                                      # Production
- *   npm run vercel:env -- --target=preview                  # Preview deployments
- *   npm run vercel:env -- --public-url=https://media.example.com
- *   npm run vercel:env -- --site-url=https://easy-stay-web.vercel.app
+ *   npm run vercel:env -- --env=prod --dry-run               # list what would be set
+ *   npm run vercel:env -- --env=prod                         # Production, from .env.prod.local
+ *   npm run vercel:env -- --target=preview --site-url=https://uat.easystay.in   # the testing site, from .env.local
+ *   npm run vercel:env -- --env=prod --public-url=https://media.example.com
+ *   npm run vercel:env -- --env=prod --site-url=https://easystay.in
  *
  * Needs `npx vercel login` and `npx vercel link` first. Re-run after rotating keys.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import { isUatHost } from "../src/lib/domain/hosts";
+import { loadEnv } from "./lib/env";
 
-try {
-  process.loadEnvFile(".env.local");
-} catch {
-  console.error("No .env.local found.");
-  process.exit(1);
-}
+const from = loadEnv();
 
 const args = new Map(
   process.argv.slice(2).map((a) => {
@@ -29,6 +26,27 @@ const args = new Map(
 const target = args.get("target") ?? "production";
 const dryRun = args.has("dry-run");
 const env = process.env;
+
+// Production serves real users and previews are for testing: neither may get the other's keys.
+if (target === "production" && from !== "prod" && !args.has("allow-uat")) {
+  console.error("Vercel Production takes the production project: add --env=prod. (Only if the testing site is a Vercel project of its own: --allow-uat.)");
+  process.exit(1);
+}
+if (target !== "production" && from === "prod") {
+  console.error(`The production keys go to Vercel Production only, not to ${target}.`);
+  process.exit(1);
+}
+// Links, QR codes and the sitemap are made from this address: each site must name its own.
+const site = args.get("site-url") ?? env.NEXT_PUBLIC_SITE_URL ?? "";
+const uatSite = isUatHost(site.replace(/^https?:\/\//, ""));
+if (from === "uat" && target !== "development" && !uatSite) {
+  console.error(`The testing site needs its own address${site ? `, not ${site}` : ""}: add --site-url=https://uat.easystay.in`);
+  process.exit(1);
+}
+if (from === "prod" && site && (uatSite || !site.startsWith("https://"))) {
+  console.error(`${site} is not production's address: add --site-url=https://easystay.in`);
+  process.exit(1);
+}
 
 // Serverless hosts have no key file: send it as FIREBASE_SERVICE_ACCOUNT (base64 JSON).
 let serviceAccount = env.FIREBASE_SERVICE_ACCOUNT;
@@ -73,6 +91,8 @@ const r2: Var[] = [
 // Optional: sent only when set.
 const optional: Var[] = [
   ["NEXT_PUBLIC_SITE_URL", args.get("site-url") ?? env.NEXT_PUBLIC_SITE_URL, false],
+  // A project other than production has no Worker unless it is named here.
+  ["EASYSTAY_WORKER_URL", env.EASYSTAY_WORKER_URL, false],
   ["REQUIRE_EMAIL_VERIFICATION", env.REQUIRE_EMAIL_VERIFICATION, false],
   // Shared with the cacheSync Cloud Function: without it POST /api/cache/invalidate answers 503
   // and the site only notices the app's writes when a cache entry's fallback lifetime runs out.
@@ -81,12 +101,21 @@ const optional: Var[] = [
 
 const missing = required.filter(([, v]) => !v?.trim()).map(([n]) => n);
 if (missing.length) {
-  console.error(`Missing in .env.local / service-account.json: ${missing.join(", ")}`);
+  console.error(`Missing in ${from === "prod" ? ".env.prod.local" : ".env.local"} / the service-account key: ${missing.join(", ")}`);
   process.exit(1);
 }
 const r2Missing = r2.filter(([, v]) => !v?.trim()).map(([n]) => n);
 if (r2Missing.length) {
   console.warn(`! Cloudflare R2 is not configured (${r2Missing.join(", ")}). Skipping it: photo and document uploads won't work in production until it is.`);
+}
+// Vercel keeps a value that isn't sent. The testing site may still hold production's from before the
+// split, so one left out here would leave it on production's bucket, Worker or cache secret.
+if (from === "uat" && target !== "development") {
+  const left = [...r2Missing, ...["EASYSTAY_WORKER_URL", "CACHE_SYNC_SECRET"].filter((n) => !env[n]?.trim())];
+  if (left.length) {
+    console.error(`The testing site needs its own value for: ${left.join(", ")}.\nFill them in .env.local (EASYSTAY_WORKER_URL=off while testing has no Worker).`);
+    process.exit(1);
+  }
 }
 const vars: Var[] = [...required, ...(r2Missing.length ? [] : r2), ...optional.filter(([, v]) => v?.trim())];
 if (!vars.some(([n]) => n === "CACHE_SYNC_SECRET")) {
@@ -100,7 +129,7 @@ for (const k of ["FIRESTORE_EMULATOR_HOST", "FIREBASE_AUTH_EMULATOR_HOST", "NEXT
   if (env[k]) console.warn(`! ${k} is set locally; it is NOT sent to Vercel.`);
 }
 
-console.log(`${dryRun ? "Would set" : "Setting"} ${vars.length} variables on Vercel (${target}):`);
+console.log(`${dryRun ? "Would set" : "Setting"} ${vars.length} variables on Vercel (${target}) for ${env.FIREBASE_PROJECT_ID}:`);
 let failed = 0;
 for (const [name, value, secret] of vars) {
   if (dryRun) {

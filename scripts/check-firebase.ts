@@ -2,14 +2,12 @@
  * Verifies the live Firebase setup: browser config, service-account access to
  * Cloud Firestore (write/read/delete a throwaway doc) and Auth, and the web
  * API key's project, sign-in providers and authorized domains.
- *   npm run check:firebase
+ *   npm run check:firebase                    # add `-- --env=prod` for production
  */
-try {
-  process.loadEnvFile(".env.local");
-} catch {
-  /* rely on the shell environment */
-}
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { PROD_FILE, PROD_PROJECT, loadEnv } from "./lib/env";
+
+const where = loadEnv() === "prod" ? PROD_FILE : ".env.local";
 
 let fail = 0;
 let warn = 0;
@@ -36,7 +34,7 @@ async function main() {
     "NEXT_PUBLIC_FIREBASE_APP_ID",
     "FIREBASE_PROJECT_ID",
   ]) {
-    ok(!!env[k]?.trim(), `${k} is set`, "Fill it in .env.local");
+    ok(!!env[k]?.trim(), `${k} is set`, `Fill it in ${where}`);
   }
   ok(
     env.FIREBASE_PROJECT_ID === env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
@@ -44,15 +42,21 @@ async function main() {
     "FIREBASE_PROJECT_ID must equal NEXT_PUBLIC_FIREBASE_PROJECT_ID",
   );
   for (const k of ["FIRESTORE_EMULATOR_HOST", "FIREBASE_AUTH_EMULATOR_HOST", "NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST"]) {
-    ok(!env[k], `${k} is not set (talking to the real project)`, "Remove it from .env.local");
+    ok(!env[k], `${k} is not set (talking to the real project)`, `Remove it from ${where}`);
   }
   const keyFile = env.GOOGLE_APPLICATION_CREDENTIALS;
   const inlineKey = !!(env.FIREBASE_CLIENT_EMAIL && env.FIREBASE_PRIVATE_KEY);
   ok(
     inlineKey || (!!keyFile && existsSync(keyFile)),
     inlineKey ? "service account from FIREBASE_CLIENT_EMAIL/FIREBASE_PRIVATE_KEY" : `service-account key file found (${keyFile ?? "unset"})`,
-    "Save the downloaded JSON as service-account.json in the project folder, or use option B in .env.local",
+    "Save the downloaded JSON as service-account.json in the project folder, or set FIREBASE_SERVICE_ACCOUNT",
   );
+  if (env.FIREBASE_PROJECT_ID !== PROD_PROJECT && !env.EASYSTAY_WORKER_URL?.trim()) {
+    note("EASYSTAY_WORKER_URL is not set: this project has no Worker, so notifications, stars and reminders are off");
+  }
+  if (where !== PROD_FILE && existsSync(".env") && readFileSync(".env", "utf8").includes(PROD_PROJECT)) {
+    note(".env holds production settings: Next uses them for anything .env.local leaves out. Move them away (docs/ENVIRONMENTS.md)");
+  }
   if (fail) return done();
 
   console.log("Web API key");

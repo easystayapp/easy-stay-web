@@ -4,6 +4,7 @@
  * creates what's missing and never overwrites edits.
  *
  *   npm run seed:content                  # create missing documents
+ *   npm run seed:content -- --env=prod    # the production project (.env.prod.local), with any of the others
  *   npm run seed:content -- --dry-run     # show what would happen
  *   npm run seed:content -- --overwrite   # replace existing documents with the seed values (emulator)
  *   npm run seed:content -- --overwrite --live   # the same on the live project: --live is required there
@@ -12,13 +13,10 @@
  * `--overwrite` throws away edits the team made in Admin › Content, so against anything but an
  * emulator it also needs `--live`. The project is printed first either way.
  */
+import { loadEnv } from "./lib/env";
 import { liveGuard } from "./lib/target";
 
-try {
-  process.loadEnvFile(".env.local");
-} catch {
-  /* rely on the shell environment */
-}
+loadEnv();
 
 async function main() {
   const dryRun = process.argv.includes("--dry-run");

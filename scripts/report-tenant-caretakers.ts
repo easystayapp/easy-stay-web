@@ -5,7 +5,7 @@
  * their stays that haven't ended, flagging a stay in a building they also caretake.
  *
  *   npm run report:tenant-caretakers                    # emulators (FIRESTORE_EMULATOR_HOST set)
- *   npm run report:tenant-caretakers -- --live          # the live database
+ *   npm run report:tenant-caretakers -- --env=prod --live   # production
  *   npm run report:tenant-caretakers -- [--live] --json # JSON on stdout instead of a table
  *
  * READ-ONLY: it only gets and lists documents and changes nothing, anywhere. Fixing anyone it
@@ -16,9 +16,10 @@
  */
 import { initializeApp } from "firebase-admin/app";
 import { FieldPath, getFirestore, type DocumentSnapshot, type Firestore, type Query } from "firebase-admin/firestore";
+import { loadEnv, withoutEnv } from "./lib/env";
 import { tenantCaretakers, type CaretakerBuilding, type StayDoc, type TenantCaretaker } from "../src/lib/server/services/ops/tenant-caretakers";
 
-const args = process.argv.slice(2);
+const args = withoutEnv(process.argv.slice(2));
 const flag = (name: string) => args.includes(`--${name}`);
 const emulatorHost = process.env.FIRESTORE_EMULATOR_HOST?.trim() || "";
 /** Firestore allows at most 30 values in an `in` filter. */
@@ -30,7 +31,7 @@ const chunk = <T>(xs: T[], n: number) => Array.from({ length: Math.ceil(xs.lengt
 const note = (...a: unknown[]) => console.error(...a);
 
 async function connect(): Promise<{ db: Firestore; target: string; project: string }> {
-  for (const a of args) if (a !== "--live" && a !== "--json") throw new Error(`Unknown argument ${a}. Usage: npm run report:tenant-caretakers -- [--live] [--json]`);
+  for (const a of args) if (a !== "--live" && a !== "--json") throw new Error(`Unknown argument ${a}. Usage: npm run report:tenant-caretakers -- [--env=prod] [--live] [--json]`);
   if (emulatorHost) {
     if (flag("live")) throw new Error("--live with FIRESTORE_EMULATOR_HOST set: unset one of them.");
     // No credentials and no .env.local: nothing here can reach the live project.
@@ -41,11 +42,7 @@ async function connect(): Promise<{ db: Firestore; target: string; project: stri
     return { db, target: `EMULATOR ${emulatorHost}`, project };
   }
   if (!flag("live")) throw new Error("Set FIRESTORE_EMULATOR_HOST to read the emulators, or pass --live to read the live database (reads only).");
-  try {
-    process.loadEnvFile(".env.local");
-  } catch {
-    /* rely on the shell environment */
-  }
+  loadEnv();
   const { getAdminApp } = await import("../src/lib/server/firebase-admin");
   const app = getAdminApp();
   return { db: getFirestore(app), target: "LIVE", project: String(app.options.projectId ?? "") };

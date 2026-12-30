@@ -22,17 +22,24 @@ export type WorkerEvent =
   | { type: "report"; id: string }
   | { type: "owner_request" };
 
+/** The production project's Worker. A Worker accepts the sign-ins of one Firebase project only. */
 const DEFAULT_WORKER_URL = "https://easystay-worker.easystayapp.workers.dev";
 
+/** The project that Worker belongs to. */
+const DEFAULT_WORKER_PROJECT = "easy-stay-b8014";
+
 /**
- * `EASYSTAY_WORKER_URL` overrides the Worker; "off" disables events. They are
- * off by default against the Auth emulator, whose tokens the Worker rejects.
+ * `EASYSTAY_WORKER_URL` names the Worker; "off" disables events. Without it only the production
+ * project has one: any other (testing) must name its own, or its events would go to production's. They
+ * are off by default against the Auth emulator, whose tokens the Worker rejects.
  */
 export function workerUrl(): string | null {
   const v = process.env.EASYSTAY_WORKER_URL?.trim();
   if (v === "off") return null;
   if (v) return v.replace(/\/+$/, "");
-  return process.env.FIREBASE_AUTH_EMULATOR_HOST ? null : DEFAULT_WORKER_URL;
+  if (process.env.FIREBASE_AUTH_EMULATOR_HOST) return null;
+  const project = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+  return !project || project === DEFAULT_WORKER_PROJECT ? DEFAULT_WORKER_URL : null;
 }
 
 async function post(auth: AuthUser, event: WorkerEvent): Promise<void> {

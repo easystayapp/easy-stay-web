@@ -43,9 +43,16 @@ test("private pages are still kept out of search engines", async () => {
 });
 
 test("the admin host keeps its stricter referrer policy, whichever of config and proxy is applied last", async () => {
-  for (const host of ["admin.easystay.in", "admin.localhost"]) {
+  for (const host of ["admin.easystay.in", "uat.admin.easystay.in", "admin.localhost"]) {
     expect(await headersFor("/cases", host)).toMatchObject({ ...SECURITY, "referrer-policy": "no-referrer" });
     expect(await headersFor("/_next/static/chunk.js", host)).toMatchObject({ "referrer-policy": "no-referrer" });
   }
   expect((await headersFor("/", "administrator.example"))["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+});
+
+test("the testing site is kept out of search engines, the real one is not", async () => {
+  for (const host of ["uat.easystay.in", "uat.admin.easystay.in"]) {
+    for (const path of ["/", "/properties/sunrise-pg"]) expect(await headersFor(path, host)).toMatchObject({ "x-robots-tag": "noindex, nofollow" });
+  }
+  for (const host of ["easystay.in", "www.easystay.in", "uateasystay.in"]) expect(await headersFor("/", host)).not.toHaveProperty("x-robots-tag");
 });

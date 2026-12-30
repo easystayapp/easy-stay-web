@@ -4,20 +4,19 @@
  * or, failing that, your `firebase login` session.
  *   npm run deploy:firestore               # rules + indexes
  *   npm run deploy:firestore -- --rules    # rules only
+ *   npm run deploy:firestore -- --env=prod # the production project (.env.prod.local)
  */
 import { spawnSync } from "node:child_process";
+import { loadEnv } from "./lib/env";
 
-try {
-  process.loadEnvFile(".env.local");
-} catch {
-  /* rely on the shell environment */
-}
+loadEnv();
 
 const project = process.env.FIREBASE_PROJECT_ID;
 if (!project) {
   console.error("Set FIREBASE_PROJECT_ID in .env.local first.");
   process.exit(1);
 }
+console.log(`Deploying to ${project}`);
 const r = spawnSync(
   "npx",
   [

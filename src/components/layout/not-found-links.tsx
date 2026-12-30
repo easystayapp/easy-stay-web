@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { ButtonLink } from "@/components/ui/button";
 import { useCatalog } from "@/hooks/use-catalog";
+import { isAdminHost } from "@/lib/domain/hosts";
 import { cityOfListingPath } from "@/lib/seo";
 
 const noSubscribe = () => () => {};
@@ -17,7 +18,7 @@ export function NotFoundLinks() {
   const { cities } = useCatalog();
   const city = cityOfListingPath(pathname, cities);
   // The admin console (admin.<domain>, see proxy.ts) shares this page and has none of the public pages.
-  const adminHost = useSyncExternalStore(noSubscribe, () => window.location.hostname.startsWith("admin."), () => false);
+  const adminHost = useSyncExternalStore(noSubscribe, () => isAdminHost(window.location.hostname), () => false);
   if (adminHost) {
     return (
       <ButtonLink href="/" size="lg">

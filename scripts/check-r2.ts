@@ -2,13 +2,11 @@
  * Verifies Cloudflare R2 media storage end to end: presigned direct upload,
  * metadata, public URL, server upload, delete, and the bucket CORS rule that
  * browser uploads need. Uses a throwaway object and cleans up.
- *   npm run check:r2
+ *   npm run check:r2                 # add `-- --env=prod` for production
  */
-try {
-  process.loadEnvFile(".env.local");
-} catch {
-  /* rely on the shell environment */
-}
+import { loadEnv } from "./lib/env";
+
+loadEnv();
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 let fail = 0;

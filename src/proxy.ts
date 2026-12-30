@@ -1,7 +1,8 @@
 /**
  * Host-based routing for the admin console.
  *
- *  admin.<domain>  → serves the admin app (src/app/admin-site) at clean URLs (/, /login, /cases…)
+ *  admin.<domain>, uat.admin.<domain> (testing)
+ *                  → serves the admin app (src/app/admin-site) at clean URLs (/, /login, /cases…)
  *                    and only the /api/admin/* API.
  *  any other host  → never serves the admin pages or /api/admin/*.
  *
@@ -9,9 +10,9 @@
  * login is completely separate from the public site's session.
  */
 import { NextResponse, type NextRequest } from "next/server";
+import { isAdminHost } from "@/lib/domain/hosts";
 
 const ADMIN_PREFIX = "/admin-site";
-const isAdminHost = (host: string) => host.startsWith("admin.");
 
 export function proxy(req: NextRequest) {
   const host = (req.headers.get("host") ?? "").toLowerCase();

@@ -4,8 +4,8 @@
  * expenses, staff, inventory, notices, complaints, away days, visits, a waitlist and listings.
  *
  *   npm run seed:account -- <email>                    # emulators (FIRESTORE_EMULATOR_HOST set)
- *   npm run seed:account -- <email> --live             # the live database
- *   npm run seed:account -- <email> --remove [--live]  # deletes exactly what the seed wrote
+ *   npm run seed:account -- <email> --live             # the testing database
+ *   npm run seed:account -- <email> --remove [--live]  # deletes exactly what the seed wrote (production: --env=prod --live)
  *
  * What the owner could do in the dashboard is done the same way: signed in as the account, through
  * the Manage repository, so the security rules check every record. What only tenants, seekers or
@@ -22,12 +22,10 @@ import { FieldValue, type Firestore as AdminDb } from "firebase-admin/firestore"
 import { initializeApp } from "firebase/app";
 import { connectAuthEmulator, getAuth, signInWithCustomToken } from "firebase/auth";
 import { connectFirestoreEmulator, getFirestore } from "firebase/firestore";
+import { loadEnv } from "./lib/env";
 
-try {
-  process.loadEnvFile(".env.local");
-} catch {
-  /* no .env.local — rely on the shell environment */
-}
+// Demo data never goes into production, but what an earlier run left there can be taken out.
+loadEnv(undefined, { prod: process.argv.includes("--remove") });
 
 const DAY = 86_400_000;
 const args = process.argv.slice(2);
@@ -146,7 +144,7 @@ async function main() {
   const monthsAgo = (n: number, d: number) => new Date(today.getFullYear(), today.getMonth() - n, d, 12).getTime();
   const thisMonth = monthKey(nowMs);
   const monthBack = (n: number) => monthKey(monthsAgo(n, 1));
-  const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.easystay.in").replace(/\/+$/, "");
+  const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://uat.easystay.in").replace(/\/+$/, "");
   const photos = (...names: string[]) => names.map((n) => `${site}/demo/photos/${n}.jpg`);
   /** Never a real mobile number: Indian mobiles start with 6 to 9. */
   const phone = (n: number) => `55501${String(n).padStart(5, "0")}`;

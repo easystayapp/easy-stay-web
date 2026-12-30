@@ -6,11 +6,9 @@
  *
  * With the emulators running, set FIRESTORE_EMULATOR_HOST=127.0.0.1:8080.
  */
-try {
-  process.loadEnvFile(".env.local");
-} catch {
-  /* no .env.local — rely on the shell environment */
-}
+import { loadEnv } from "./lib/env";
+
+loadEnv(undefined, { prod: false });
 
 async function main() {
   const { getRepositories, dataBackend } = await import("@/lib/server/repositories");

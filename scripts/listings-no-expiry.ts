@@ -12,21 +12,18 @@
  */
 import { getFirestore } from "firebase-admin/firestore";
 import { NO_EXPIRY_MS } from "../src/lib/domain/catalog";
+import { envName, loadEnv, withoutEnv } from "./lib/env";
 import { liveGuard } from "./lib/target";
 
-const args = process.argv.slice(2);
+const args = withoutEnv(process.argv.slice(2));
 
 /** Live now, with a real end date ahead. 0 or none means it never ends for the website already, but the Worker hides it. */
 const endsLater = (status: unknown, end: unknown, now: number) => status === "ACTIVE" && typeof end === "number" && end > now && end < NO_EXPIRY_MS;
 
 async function main() {
-  for (const a of args) if (a !== "--live" && a !== "--write") throw new Error(`Unknown argument ${a}. Usage: npm run listings:no-expiry -- [--live] [--write]`);
-  if (!process.env.FIRESTORE_EMULATOR_HOST) {
-    try {
-      process.loadEnvFile(".env.local");
-    } catch {
-      /* rely on the shell environment */
-    }
+  for (const a of args) if (a !== "--live" && a !== "--write") throw new Error(`Unknown argument ${a}. Usage: npm run listings:no-expiry -- [--env=prod] [--live] [--write]`);
+  if (envName(process.argv.slice(2)) === "prod" || !process.env.FIRESTORE_EMULATOR_HOST) {
+    loadEnv();
   }
   const guard = liveGuard({ env: process.env, emulatorVar: "FIRESTORE_EMULATOR_HOST", args, action: "read or change listings" });
   if (guard.refusal) throw new Error(guard.refusal);

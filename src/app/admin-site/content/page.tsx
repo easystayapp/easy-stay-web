@@ -8,6 +8,7 @@ import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import { adminFetch } from "@/lib/client/admin-api";
 import { PROPERTY_TYPE_LABEL } from "@/lib/domain/catalog";
 import { PROPERTY_TYPES, type PropertyType } from "@/lib/domain/types";
+import { absoluteUrl } from "@/lib/seo";
 import type { AdminSiteContent } from "@/types/api";
 
 type PageDoc = AdminSiteContent["pages"][number];
@@ -90,7 +91,7 @@ function PageForm({ page, onSaved }: { page: PageDoc; onSaved: (d: AdminSiteCont
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button size="sm" variant="neutral" onClick={() => setSections((all) => [...all, { key: nextKey++, heading: "", anchor: "", paragraphs: "", items: "" }])}><Plus aria-hidden /> Add section</Button>
         <Button type="submit" size="sm" loading={act.busy}>Save page</Button>
-        <a href={`https://easystay.in/${page.slug}`} target="_blank" rel="noreferrer noopener" className="text-sm font-bold">View the page<span className="sr-only"> (new tab)</span></a>
+        <a href={absoluteUrl(`/${page.slug}`)} target="_blank" rel="noreferrer noopener" className="text-sm font-bold">View the page<span className="sr-only"> (new tab)</span></a>
       </div>
       <Note error={act.error} done={act.done} />
     </form>
@@ -162,7 +163,7 @@ function LegalDetails({ legal, missing, onSaved }: { legal: Legal; missing: stri
       <div className="mt-3 flex flex-wrap items-center gap-3">
         {legal.canEdit ? <Button type="submit" size="sm" loading={act.busy}>Save details</Button> : <span className="text-sm text-muted-2">Only a super admin can change these.</span>}
         {(["terms", "privacy", "delete-account"] as const).map((slug) => (
-          <a key={slug} href={`https://easystay.in/${slug}`} target="_blank" rel="noreferrer noopener" className="text-sm font-bold">
+          <a key={slug} href={absoluteUrl(`/${slug}`)} target="_blank" rel="noreferrer noopener" className="text-sm font-bold">
             View /{slug}<span className="sr-only"> (new tab)</span>
           </a>
         ))}
