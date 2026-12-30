@@ -55,3 +55,20 @@ export async function verifyBearer(header: string | null, opts: VerifyOptions = 
     throw new DomainError("unauthenticated", "Your session has expired. Please log in again.");
   }
 }
+
+/**
+ * Whether the account still exists. An ID token outlives a deleted account by up to an hour, so this
+ * is asked before a profile is made. True when it can't be asked: a new person must be able to start.
+ */
+export async function hasSignIn(uid: string): Promise<boolean> {
+  if (!canLookUpUsers()) return true;
+  const { getAuth } = await import("firebase-admin/auth");
+  return getAuth(getAdminApp()).getUser(uid).then(
+    () => true,
+    (e: { code?: string }) => {
+      if (e?.code === "auth/user-not-found") return false;
+      console.warn(`[auth] couldn't check the sign-in of ${uid}`, e);
+      return true;
+    },
+  );
+}

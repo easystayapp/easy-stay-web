@@ -4,7 +4,7 @@ import { normalizeIndianMobile } from "@/lib/domain/format";
 import { effectiveStatus } from "@/lib/domain/listing";
 import { assertOwnerRequest, ownerStatus } from "@/lib/domain/owner";
 import { CONTACT_METHODS, type OwnerSettings, type User } from "@/lib/domain/types";
-import type { AuthUser } from "../auth";
+import { hasSignIn, type AuthUser } from "../auth";
 import type { Repositories } from "../repositories";
 import { sendEvent, sendListingEvent } from "./events";
 import { toMe } from "./mappers";
@@ -14,10 +14,16 @@ import { VISIT_SLOT_OPTIONS, visitSlotsIn } from "@/lib/manage/models";
 /** Accounts already ensured in this process, to skip repeat reads. */
 const synced = new Set<string>();
 
-/** Creates the account on first sign-in. */
+/**
+ * Creates the account on first sign-in. Never for a deleted one: a tab left open would bring its
+ * profile back, beside the one the same person gets on signing in again.
+ */
 export async function ensureUser(repos: Repositories, auth: AuthUser): Promise<void> {
   const key = auth.uid;
   if (synced.has(key)) return;
+  if (!(await repos.users.get(auth.uid)) && !(await hasSignIn(auth.uid))) {
+    throw new DomainError("unauthenticated", "This account was deleted. Please log in again.");
+  }
   const now = new Date();
   await repos.users.createIfMissing({
     id: auth.uid,

@@ -178,7 +178,8 @@ export function createFirestoreRepositories(): Repositories {
       },
       update: writeUser,
       async delete(id) {
-        await users.doc(id).delete();
+        // With the inbox under it, which deleting only the document would leave behind.
+        await fs.recursiveDelete(users.doc(id));
       },
       async saveOwnerRequest(id, { request, owner, at }) {
         const ref = users.doc(id);

@@ -16,7 +16,7 @@ const fake = vi.hoisted(() => ({
   fail: new Set<string>(),
 }));
 
-vi.mock("../../firebase-admin", () => ({ getAdminApp: () => ({}), adminDb: () => ({}) }));
+vi.mock("../../firebase-admin", () => ({ canLookUpUsers: () => true, getAdminApp: () => ({}), adminDb: () => ({}) }));
 vi.mock("firebase-admin/auth", () => {
   const missing = () => Object.assign(new Error("no user"), { code: "auth/user-not-found" });
   const step = (name: string) => {
@@ -64,6 +64,7 @@ import { createFieldListing, createFieldOwner, handoverFieldOwner } from "./fiel
 import { listUsers } from "./directory";
 import { searchUsers } from "./people";
 import { deleteMyAccount } from "./privacy";
+import { ensureUser } from "../users";
 
 type Raw = { id: string } & Record<string, unknown>;
 const admin = { ...makeAuth("a1"), admin: true };
@@ -213,4 +214,12 @@ test("two profiles with one email: the one whose sign-in was deleted is tagged, 
   // Not known is not deleted: a failed read must never mark everyone.
   fake.fail.add("listUsers");
   expect(tags((await listUsers(repos, admin)).items)).toEqual({ old: false, new: false });
+});
+
+test("a session left open doesn’t bring a deleted account’s profile back; a new person still gets one", async () => {
+  await expect(ensureUser(repos, makeAuth("deleted1"))).rejects.toMatchObject({ code: "unauthenticated" });
+  expect(await repos.users.get("deleted1")).toBeNull();
+  signIn({ uid: "fresh1", email: "fresh1@example.com" });
+  await ensureUser(repos, makeAuth("fresh1"));
+  expect(await repos.users.get("fresh1")).not.toBeNull();
 });

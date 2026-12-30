@@ -37,17 +37,20 @@ jobs:
     name: Cloud Functions types
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      matrix:
+        folder: [functions, functions-accounts]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: npm
-          cache-dependency-path: functions/package-lock.json
+          cache-dependency-path: ${{ matrix.folder }}/package-lock.json
       - run: npm ci
-        working-directory: functions
+        working-directory: ${{ matrix.folder }}
       - run: npm run typecheck
-        working-directory: functions
+        working-directory: ${{ matrix.folder }}
 
   rules:
     name: Security Rules (emulators)

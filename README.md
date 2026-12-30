@@ -135,6 +135,7 @@ src/
   proxy.ts             host routing: admin.* → /admin-site (Next 16's replacement for middleware)
   types/api.ts         JSON contract between API and UI
 functions/             Cloud Function that tells the site's cache when Firestore changes
+functions-accounts/    Cloud Function that removes the profile of a sign-in deleted in Firebase
 scripts/               seed, checks, deploys
 .github/workflows/     CI: lint, types, unit tests, rules suite on the emulators
 ```
