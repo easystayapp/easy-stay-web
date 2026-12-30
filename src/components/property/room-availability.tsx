@@ -1,5 +1,6 @@
 import { MapPin } from "lucide-react";
 import Link from "next/link";
+import type { MouseEvent } from "react";
 import { PhotoSlider } from "@/components/property/photo-slider";
 import { ButtonLink } from "@/components/ui/button";
 import { cx } from "@/lib/client/cx";
@@ -10,7 +11,7 @@ import type { PropertyPlace, RoomOption } from "@/types/api";
 const rents = (r: RoomOption) =>
   r.rentFrom === null ? "" : r.rentTo !== null && r.rentTo > r.rentFrom ? `${formatRupees(r.rentFrom)} to ${formatRupees(r.rentTo)}/month` : `${formatRupees(r.rentFrom)}/month`;
 
-function Option({ r, href, current }: { r: RoomOption; href: string | null; current: boolean }) {
+function Option({ r, href, current, busy, onPick }: { r: RoomOption; href: string | null; current: boolean; busy: boolean; onPick?: (listingId: string) => void }) {
   const open = r.status === "available";
   const body = (
     <>
@@ -25,8 +26,14 @@ function Option({ r, href, current }: { r: RoomOption; href: string | null; curr
   );
   const box = "flex h-full items-center justify-between gap-3 rounded-2xl border px-4 py-3";
   if (!open || !href) return <div className={cx(box, "border-line-3 bg-surface")}>{body}</div>;
+  // Still a link, so it can be opened in a new tab or copied; a plain click changes the page in place.
+  const pick = (e: MouseEvent) => {
+    if (!onPick || !r.listingId || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (!current) onPick(r.listingId);
+  };
   return (
-    <Link href={href} aria-current={current ? "true" : undefined} className={cx(box, "text-ink no-underline hover:text-ink", current ? "border-brand bg-blush" : "border-line bg-white hover:border-brand")}>
+    <Link href={href} scroll={false} prefetch={onPick ? false : null} onClick={pick} aria-current={current ? "true" : undefined} aria-busy={busy || undefined} className={cx(box, busy && "animate-pulse", "text-ink no-underline hover:text-ink", current ? "border-brand bg-blush" : "border-line bg-white hover:border-brand")}>
       {body}
     </Link>
   );
@@ -34,9 +41,16 @@ function Option({ r, href, current }: { r: RoomOption; href: string | null; curr
 
 /**
  * What the property has free, by sharing or flat size (no room numbers). One that is free opens the
- * page with its rent; `current` is the one the page is showing. Nothing for a listing that stands alone.
+ * page with its rent; `current` is the one the page is showing. With `onPick` the page changes itself
+ * instead of loading again, and `pending` is the listing on its way. Nothing for a listing that stands alone.
  */
-export function RoomAvailability({ rooms, path = null, current = null }: { rooms: RoomOption[]; path?: string | null; current?: RoomOption["sharing"] | null }) {
+export function RoomAvailability({ rooms, path = null, current = null, pending = null, onPick }: {
+  rooms: RoomOption[];
+  path?: string | null;
+  current?: RoomOption["sharing"] | null;
+  pending?: string | null;
+  onPick?: (listingId: string) => void;
+}) {
   if (!rooms.length) return null;
   return (
     <section aria-labelledby="availability-heading" className="flex flex-col gap-4 rounded-[22px] border border-line bg-white p-5 shadow-[var(--shadow-card)]">
@@ -44,7 +58,7 @@ export function RoomAvailability({ rooms, path = null, current = null }: { rooms
       <ul className="grid gap-2 sm:grid-cols-2">
         {rooms.map((r) => (
           <li key={r.sharing}>
-            <Option r={r} href={path && r.listingId ? `${path}?${new URLSearchParams({ option: r.listingId })}` : null} current={r.sharing === current} />
+            <Option r={r} href={path && r.listingId ? `${path}?${new URLSearchParams({ option: r.listingId })}` : null} current={pending ? r.listingId === pending : r.sharing === current} busy={!!pending && r.listingId === pending} onPick={onPick} />
           </li>
         ))}
       </ul>

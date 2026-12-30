@@ -74,10 +74,11 @@ type LoadError = { kind: "missing" | "failed"; message: string };
  * `initial` is the listing as the server read it for anyone (so it is in the page's HTML and
  * shows at once). It knows nothing of the visitor: after mount, a signed-in person's copy is
  * asked for once, which is how the owner gets their controls. Without `initial` (a listing the
- * public can't see) the browser asks as before. `backHref` is where the back arrow goes when
+ * public can't see) the browser asks as before. Choosing another of the property's `rooms` swaps in
+ * that room's listing here, without loading the page again. `backHref` is where the back arrow goes when
  * there is no page of ours behind this one.
  */
-export function PropertyDetails({ id, rooms = [], path = null, initial = null, backHref = "/properties" }: { id: string; /** What the property has free, and its page. */ rooms?: RoomOption[]; path?: string | null; initial?: PropertyDetail | null; backHref?: string }) {
+export function PropertyDetails({ id: pageId, rooms = [], path = null, initial = null, backHref = "/properties" }: { id: string; /** What the property has free, and its page. */ rooms?: RoomOption[]; path?: string | null; initial?: PropertyDetail | null; backHref?: string }) {
   const router = useRouter();
   const toast = useToast();
   const { user, requireLogin } = useAuth();
@@ -85,8 +86,15 @@ export function PropertyDetails({ id, rooms = [], path = null, initial = null, b
   const { isSaved, toggle } = useSaved();
   const back = useBack(backHref);
   // The listing as `as` sees it (a uid, or null for a visitor), fetched in the browser.
-  const [own, setOwn] = useState<{ as: string | null; data: PropertyDetail } | null>(null);
-  const [ratings, setRatings] = useState<RatingsResponse | null>(null);
+  const [own, setOwn] = useState<{ as: string | null; id: string; data: PropertyDetail } | null>(null);
+  // Another room of the property, chosen under "Room availability", and the one being fetched.
+  const [picked, setPicked] = useState<{ as: string | null; id: string; data: PropertyDetail } | null>(null);
+  const [pending, setPending] = useState<string | null>(null);
+  const lastPick = useRef(0);
+  /** The listing on screen. */
+  const id = picked?.id ?? pageId;
+  const [rated, setRated] = useState<{ id: string; data: RatingsResponse } | null>(null);
+  const ratings = rated?.id === id ? rated.data : null;
   const [ratingsFailed, setRatingsFailed] = useState(false);
   const [error, setError] = useState<LoadError | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -94,26 +102,27 @@ export function PropertyDetails({ id, rooms = [], path = null, initial = null, b
   const [busy, setBusy] = useState<ContactChannel | null>(null);
   const [reporting, setReporting] = useState(false);
   const [visitDialog, setVisitDialog] = useState<"book" | "status" | null>(null);
-  const viewed = useRef(false);
+  const viewed = useRef<string | null>(null);
   const jumped = useRef(false);
   // The signed-in person's copy once it has arrived; until then (and for visitors) the server's.
-  const p = own && own.as === uid ? own.data : (initial ?? own?.data ?? null);
+  const mine = own?.id === id ? own : null;
+  const p = mine && mine.as === uid ? mine.data : (picked?.data ?? initial ?? mine?.data ?? null);
   const visit = useMyVisit(p);
 
   useEffect(() => {
     // The server's copy is the visitor's view: there is nothing more to learn while signed out.
-    if (initial && !uid) return;
+    if (picked ? picked.as === uid : initial && !uid) return;
     let cancelled = false;
     api
       .property(id)
       .then((d) => {
         if (cancelled) return;
-        setOwn({ as: uid, data: d });
+        setOwn({ as: uid, id, data: d });
         setError(null);
       })
       .catch((e) => {
         // With the server's copy on screen a failed refresh changes nothing.
-        if (cancelled || initial) return;
+        if (cancelled || initial || picked) return;
         // Whatever was shown belonged to someone else's sign-in (e.g. the owner, now signed out).
         setOwn(null);
         setError(e instanceof ApiError && e.status === 404 ? { kind: "missing", message: e.message } : { kind: "failed", message: errorMessage(e) });
@@ -121,7 +130,7 @@ export function PropertyDetails({ id, rooms = [], path = null, initial = null, b
     return () => {
       cancelled = true;
     };
-  }, [id, uid, initial, attempt]);
+  }, [id, uid, initial, picked, attempt]);
 
   // Ratings load on their own: failing, they never hide the listing.
   useEffect(() => {
@@ -130,7 +139,7 @@ export function PropertyDetails({ id, rooms = [], path = null, initial = null, b
       .ratings(id)
       .then((r) => {
         if (cancelled) return;
-        setRatings(r);
+        setRated({ id, data: r });
         setRatingsFailed(false);
       })
       .catch(() => !cancelled && setRatingsFailed(true));
@@ -141,8 +150,8 @@ export function PropertyDetails({ id, rooms = [], path = null, initial = null, b
 
   const shown = !!p;
   useEffect(() => {
-    if (!shown || viewed.current) return;
-    viewed.current = true;
+    if (!shown || viewed.current === id) return;
+    viewed.current = id;
     api.recordView(id, deviceId()).catch(() => {});
   }, [shown, id]);
 
@@ -154,6 +163,40 @@ export function PropertyDetails({ id, rooms = [], path = null, initial = null, b
     const hash = window.location.hash.slice(1);
     if (hash === "ratings" || hash === "reviews") document.getElementById(hash)?.scrollIntoView();
   }, [reviewsReady]);
+
+  const pick = useCallback(
+    async (listingId: string) => {
+      const turn = ++lastPick.current;
+      setPending(listingId);
+      try {
+        const data = await api.property(listingId);
+        // Another room was chosen meanwhile: only the last one counts.
+        if (turn !== lastPick.current) return;
+        setPicked({ as: uid, id: listingId, data });
+        setContact(null);
+        setRatingsFailed(false);
+        // The address says which room, for sharing and reloading. Replaced, not added: Back still leaves the page.
+        window.history.replaceState(null, "", `${path ?? window.location.pathname}?${new URLSearchParams({ option: listingId })}`);
+      } catch (e) {
+        if (turn === lastPick.current) toast(e instanceof ApiError ? e.message : "Couldn’t load that room. Check your connection and try again.", "error");
+      } finally {
+        if (turn === lastPick.current) setPending(null);
+      }
+    },
+    [uid, path, toast],
+  );
+
+  // Coming back to this page, the browser may restore it as first loaded, with another room in the address.
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current) return;
+    const t = setTimeout(() => {
+      restored.current = true;
+      const wanted = new URLSearchParams(window.location.search).get("option");
+      if (wanted && wanted !== pageId && rooms.some((r) => r.listingId === wanted)) void pick(wanted);
+    });
+    return () => clearTimeout(t);
+  }, [pageId, rooms, pick]);
 
   const retry = () => {
     setError(null);
@@ -443,7 +486,7 @@ export function PropertyDetails({ id, rooms = [], path = null, initial = null, b
             <ShareRow title={p.title} text={shareText} className="border-t border-line-3 pt-3" />
           </div>
 
-          <RoomAvailability rooms={rooms} path={path} current={p.sharing} />
+          <RoomAvailability rooms={rooms} path={path} current={p.sharing} pending={pending} onPick={pick} />
 
           {/* Highlights */}
           <div className="flex flex-col gap-4 rounded-[22px] border border-line bg-white p-4 shadow-[var(--shadow-card)] sm:p-5">
@@ -551,7 +594,7 @@ export function PropertyDetails({ id, rooms = [], path = null, initial = null, b
             <div className="flex flex-col gap-5">
               <SectionHeading title="Reviews" />
               {ratings ? (
-                <RatingsSection ratings={ratings} foodServed={p.food} onRate={rate} />
+                <RatingsSection key={id} ratings={ratings} foodServed={p.food} onRate={rate} />
               ) : ratingsFailed ? (
                 <div className="flex flex-col items-start gap-3">
                   <ErrorNote>Reviews didn&apos;t load. Check your connection and try again.</ErrorNote>
