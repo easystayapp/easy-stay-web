@@ -560,6 +560,8 @@ export type AdminAccess = "seeker" | "tenant" | "caretaker" | "owner" | "superAd
 
 export interface AdminUserWithAccess extends AdminUserRow {
   access: AdminAccess;
+  /** The profile is still here but its Firebase sign-in is gone, so nobody can use it. False when that couldn't be checked. */
+  signInDeleted: boolean;
   /** Stopped from asking to be an owner: role "blocked", but never an owner (userMeta.requestsStopped). */
   requestsStopped: boolean;
   /** Listed as a caretaker, but every owner's plan that lets them work has run out (buildings.teamUntil). */

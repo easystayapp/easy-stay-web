@@ -35,6 +35,10 @@ vi.mock("firebase-admin/auth", () => {
         if (!hit) throw missing();
         return hit;
       },
+      async listUsers() {
+        step("listUsers");
+        return { users: [...fake.records.values()] };
+      },
       async getUsers(ids: { uid: string }[]) {
         return { users: ids.flatMap(({ uid }) => fake.records.get(uid) ?? []) };
       },
@@ -57,6 +61,8 @@ import { deleteAccount } from "./accounts";
 import { addAdmin } from "./admin-team";
 import { setBan } from "./cases";
 import { createFieldListing, createFieldOwner, handoverFieldOwner } from "./field";
+import { listUsers } from "./directory";
+import { searchUsers } from "./people";
 import { deleteMyAccount } from "./privacy";
 
 type Raw = { id: string } & Record<string, unknown>;
@@ -195,4 +201,16 @@ test("deleting your own account writes the audit entry even when removing the si
   await expect(deleteMyAccount(repos, makeAuth("s7"), { confirm: "DELETE" })).rejects.toThrow("sign-in");
   expect(await repos.users.get("s7")).toBeNull();
   expect(await audits()).toEqual(["user.delete_self"]);
+});
+
+test("two profiles with one email: the one whose sign-in was deleted is tagged, in the list and in lookup", async () => {
+  await repos.docs<Raw>("users").set("old", { name: "Asha", email: "asha@example.com" });
+  await repos.docs<Raw>("users").set("new", { name: "Asha", email: "asha@example.com" });
+  signIn({ uid: "new", email: "asha@example.com" });
+  const tags = (items: { id: string; signInDeleted: boolean }[]) => Object.fromEntries(items.map((u) => [u.id, u.signInDeleted]));
+  expect(tags((await listUsers(repos, admin)).items)).toEqual({ old: true, new: false });
+  expect(tags((await searchUsers(repos, admin, "asha@example.com")).items)).toEqual({ old: true, new: false });
+  // Not known is not deleted: a failed read must never mark everyone.
+  fake.fail.add("listUsers");
+  expect(tags((await listUsers(repos, admin)).items)).toEqual({ old: false, new: false });
 });

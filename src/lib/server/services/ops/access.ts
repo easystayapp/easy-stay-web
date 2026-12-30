@@ -38,6 +38,8 @@ const chunk = <T>(xs: T[], n: number) => Array.from({ length: Math.ceil(xs.lengt
 
 export interface AccessFacts {
   admins: Set<string>;
+  /** Everyone asked about who has a Firebase sign-in; null when that couldn't be read in full. */
+  signIns: Set<string> | null;
   tenants: Set<string>;
   /** Stopped from asking to be an owner (userMeta.requestsStopped): blocked, but never an owner. */
   stopped: Set<string>;
@@ -61,11 +63,12 @@ export function accessOf(u: Raw, facts: AccessFacts): AdminAccess {
 }
 
 /** The role and the tags beside it, as every user row carries them. */
-export function accessFields(u: Raw, facts: AccessFacts): Pick<AdminUserWithAccess, "access" | "requestsStopped" | "caretakerPaused" | "alsoTenant" | "alsoCaretaker"> {
+export function accessFields(u: Raw, facts: AccessFacts): Pick<AdminUserWithAccess, "access" | "signInDeleted" | "requestsStopped" | "caretakerPaused" | "alsoTenant" | "alsoCaretaker"> {
   const access = accessOf(u, facts);
   const caretaker = facts.caretaking.has(u.id);
   return {
     access,
+    signInDeleted: facts.signIns !== null && !facts.signIns.has(u.id),
     requestsStopped: facts.stopped.has(u.id),
     caretakerPaused: facts.paused.has(u.id),
     alsoTenant: caretaker && facts.tenants.has(u.id),
@@ -75,16 +78,17 @@ export function accessFields(u: Raw, facts: AccessFacts): Pick<AdminUserWithAcce
 
 /** The facts for these people, or for everyone when `uids` is left out (the All users table). */
 export async function accessFacts(repos: Repositories, uids?: string[], { now = Date.now() }: { now?: number } = {}): Promise<AccessFacts> {
-  const [meta, claimAdmins, tenants, cared] = await Promise.all([
+  const [meta, signIn, tenants, cared] = await Promise.all([
     metaFlags(repos, uids),
-    claimAdminIds(uids),
+    signInFacts(uids),
     tenantIds(repos, uids),
     caretakerBuildings(repos, uids),
   ]);
   const caretaking = cared.byUid;
   const paused = new Set([...caretaking].filter(([, bs]) => bs.every((b) => (ms(b.teamUntil) ?? 0) <= now)).map(([uid]) => uid));
   return {
-    admins: new Set([...meta.admins, ...claimAdmins]),
+    admins: new Set([...meta.admins, ...signIn.admins]),
+    signIns: signIn.ids,
     tenants: tenants.ids,
     stopped: new Set(meta.stopped),
     caretaking,
@@ -108,30 +112,36 @@ async function metaFlags(repos: Repositories, uids?: string[]): Promise<{ admins
   return { admins: ids(admins, "admin"), stopped: ids(stopped, "requestsStopped") };
 }
 
-/** Admins made with `npm run admin:create` carry the claim only in Firebase Auth. */
-async function claimAdminIds(uids?: string[]): Promise<string[]> {
-  if (dataBackend() !== "firestore") return [];
+/**
+ * From Firebase Auth: the admins made with `npm run admin:create` (their claim is only there), and who
+ * has a sign-in at all. `ids` is null when that isn't known for everyone asked about.
+ */
+async function signInFacts(uids?: string[]): Promise<{ admins: string[]; ids: Set<string> | null }> {
+  if (dataBackend() !== "firestore") return { admins: [], ids: null };
   const auth = getAuth(getAdminApp());
   const isAdmin = (u: { customClaims?: Record<string, unknown> }) => u.customClaims?.admin === true;
   try {
     if (uids) {
       const pages = await Promise.all(chunk(uids, AUTH_MAX).map((part) => auth.getUsers(part.map((uid) => ({ uid })))));
-      return pages.flatMap((p) => p.users.filter(isAdmin).map((u) => u.uid));
+      const found = pages.flatMap((p) => p.users);
+      return { admins: found.filter(isAdmin).map((u) => u.uid), ids: new Set(found.map((u) => u.uid)) };
     }
-    const out: string[] = [];
+    const admins: string[] = [];
+    const ids = new Set<string>();
     let pageToken: string | undefined;
     let read = 0;
     do {
       const page = await auth.listUsers(1000, pageToken);
-      out.push(...page.users.filter(isAdmin).map((u) => u.uid));
+      admins.push(...page.users.filter(isAdmin).map((u) => u.uid));
+      for (const u of page.users) ids.add(u.uid);
       read += page.users.length;
       pageToken = page.pageToken;
     } while (pageToken && read < ALL_MAX);
-    return out;
+    return { admins, ids: pageToken ? null : ids };
   } catch (e) {
     // Shown as their other role rather than failing the whole list; the console's own check is unaffected.
     console.warn("[access] couldn't read admin claims from Firebase Auth:", (e as Error).message);
-    return [];
+    return { admins: [], ids: null };
   }
 }
 

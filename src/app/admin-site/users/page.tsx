@@ -366,6 +366,11 @@ function Detail({ uid }: { uid: string }) {
           </span>
         }
       >
+        {u.signInDeleted && (
+          <p className="mb-2 text-sm text-muted-2">
+            An old profile: its sign-in no longer exists, so nobody can use it. If this person signed in again, they have a newer account with the same email. You can delete this one below.
+          </p>
+        )}
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-2">
           {u.email && <span>{u.email}</span>}
           {u.phone && (
@@ -492,6 +497,7 @@ const STATUSES = [
   ["blocked", "Owner tools blocked"],
   ["stopped", "Can’t ask to be an owner"],
   ["banned", "Banned"],
+  ["noSignIn", "Sign-in deleted"],
 ] as const;
 const PLANS = [
   ["any", "Any plan"],
@@ -526,6 +532,7 @@ function matchesStatus(u: AdminUserListRow, status: Status) {
   switch (status) {
     case "any": return true;
     case "banned": return u.banned;
+    case "noSignIn": return u.signInDeleted;
     case "stopped": return u.requestsStopped;
     case "blocked": return u.role === "blocked" && !u.requestsStopped;
     default: return u.role === status;

@@ -32,6 +32,7 @@ export const hasOwnerTools = (role: string | null, requestsStopped = false) =>
 export function accountTags(u: {
   role: string | null;
   banned: boolean;
+  signInDeleted: boolean;
   requestsStopped: boolean;
   caretakerPaused: boolean;
   alsoTenant: boolean;
@@ -45,6 +46,8 @@ export function accountTags(u: {
   if (u.caretakerPaused) tags.push(["Caretaker access paused", "gray"]);
   // A tenant can't be a caretaker: only older data has both, for the team to sort out.
   if (u.alsoTenant) tags.push(["Also a tenant", "red"]);
+  // Left behind when a sign-in is deleted in Firebase: the same person signing in again gets a new account.
+  if (u.signInDeleted) tags.push(["Sign-in deleted", "gray"]);
   if (u.banned) tags.push(["Banned", "red"]);
   return tags;
 }
