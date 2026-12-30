@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type PosterListing, type PosterSpec, posterChips, bannerSvg, posterHeadlines, posterSvg } from "./poster-art";
-import { imagePdf } from "./poster-export";
+import { blankBanner } from "@/components/admin/qr/blank-banner";
+import { imagePdf, imagesPdf } from "./poster-export";
 
 /** A rough stand-in for the font: every character 0.55 em wide. */
 const measure = (text: string, _weight: number, size: number) => text.length * size * 0.55;
@@ -153,7 +154,28 @@ it("puts no text into the SVG unescaped, from any field", () => {
   }
 });
 
+describe("blankBanner", () => {
+  it("prints its own code, To Let and the headline, on either shape", () => {
+    for (const shape of ["wide", "a4"] as const) {
+      const svg = blankBanner(shape, { code: "8pgasrzyqe", url: "https://easystay.in/qr/8pgasrzyqe" }, "<b>PG</b>", measure, "Arial");
+      for (const s of [">8pgasrzyqe<", ">To Let<", "&lt;b&gt;PG"]) expect(svg).toContain(s);
+      expect(blankBanner(shape, { code: "a", url: "x" }, "  ", measure, "Arial")).toContain("Rooms");
+    }
+  });
+});
+
 describe("imagePdf", () => {
+  it("gives each image a page of its own", async () => {
+    const one = { jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), wPx: 10, hPx: 5 };
+    const text = new TextDecoder("latin1").decode(await imagesPdf([one, one, one], 200, 100).arrayBuffer());
+    expect(text).toContain("/Kids [3 0 R 6 0 R 9 0 R] /Count 3");
+    expect(text.match(/\/Type \/Page /g)).toHaveLength(3);
+    const xref = Number(/startxref\n(\d+)/.exec(text)![1]);
+    const offsets = [...text.slice(xref).matchAll(/^(\d{10}) 00000 n $/gm)].map((m) => Number(m[1]));
+    expect(offsets).toHaveLength(11);
+    offsets.forEach((o, i) => expect(text.slice(o, o + `${i + 1} 0 obj`.length)).toBe(`${i + 1} 0 obj`));
+  });
+
   it("writes a cross-reference table that points at each object", async () => {
     const jpeg = new Uint8Array([0xff, 0xd8, 1, 2, 3, 0xff, 0xd9]);
     const bytes = new Uint8Array(await imagePdf(jpeg, 10, 14, 595.28, 841.89).arrayBuffer());

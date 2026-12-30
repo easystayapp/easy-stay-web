@@ -186,8 +186,30 @@ export async function downloadPdf(svg: string, size: { width: number; height: nu
   save(imagePdf(jpeg, canvas.width, canvas.height, (page.width * 72) / 25.4, (page.height * 72) / 25.4), filename);
 }
 
+/** As `downloadPdf`, with a page for each drawing. They are drawn one at a time (each is a large picture); `onPage` hears which is next. */
+export async function downloadPdfPages(svgs: string[], size: { width: number; height: number }, filename: string, page = size, onPage?: (n: number) => void) {
+  const images: PdfImage[] = [];
+  for (const [i, svg] of svgs.entries()) {
+    onPage?.(i + 1);
+    const canvas = await rasterize(svg, 240 / 25.4, size.width, size.height);
+    images.push({ jpeg: new Uint8Array(await (await toBlob(canvas, "image/jpeg", 0.92)).arrayBuffer()), wPx: canvas.width, hPx: canvas.height });
+    // Frees the picture now: some browsers hold only a few this large at once.
+    canvas.width = canvas.height = 0;
+  }
+  save(imagesPdf(images, (page.width * 72) / 25.4, (page.height * 72) / 25.4), filename);
+}
+
+interface PdfImage {
+  jpeg: Uint8Array;
+  wPx: number;
+  hPx: number;
+}
+
 /** A PDF of one page `wPt` × `hPt` points, filled by one JPEG of `wPx` × `hPx` pixels. */
-export function imagePdf(jpeg: Uint8Array, wPx: number, hPx: number, wPt: number, hPt: number): Blob {
+export const imagePdf = (jpeg: Uint8Array, wPx: number, hPx: number, wPt: number, hPt: number): Blob => imagesPdf([{ jpeg, wPx, hPx }], wPt, hPt);
+
+/** A PDF with a page `wPt` × `hPt` points for each image, which fills it. */
+export function imagesPdf(images: PdfImage[], wPt: number, hPt: number): Blob {
   const enc = new TextEncoder();
   const chunks: Uint8Array[] = [];
   const offsets: number[] = [];
@@ -210,14 +232,18 @@ export function imagePdf(jpeg: Uint8Array, wPx: number, hPx: number, wPt: number
 
   put("%PDF-1.4\n");
   obj("<< /Type /Catalog /Pages 2 0 R >>");
-  obj("<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
-  obj(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
-  obj(() => {
-    put(`<< /Type /XObject /Subtype /Image /Width ${wPx} /Height ${hPx} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
-    put(jpeg);
-    put("\nendstream");
+  // Three objects to a page: the page, its image, and the line that draws it.
+  obj(`<< /Type /Pages /Kids [${images.map((_, i) => `${3 + i * 3} 0 R`).join(" ")}] /Count ${images.length} >>`);
+  images.forEach(({ jpeg, wPx, hPx }, i) => {
+    const first = 3 + i * 3;
+    obj(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /Im0 ${first + 1} 0 R >> >> /Contents ${first + 2} 0 R >>`);
+    obj(() => {
+      put(`<< /Type /XObject /Subtype /Image /Width ${wPx} /Height ${hPx} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
+      put(jpeg);
+      put("\nendstream");
+    });
+    obj(`<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`);
   });
-  obj(`<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`);
 
   const xref = length;
   put(`xref\n0 ${offsets.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`);

@@ -38,6 +38,8 @@ export interface PosterSpec {
   inkSaver: boolean;
   /** "To Let" beside the QR code, over what a scan gives, whatever the headline says. */
   toLet?: boolean;
+  /** The QR code's own letters, small in the corner of its box, to be typed when it can't be scanned. */
+  code?: string;
 }
 
 /** The listing facts a poster is made from (an owner's listing card has them all). */
@@ -352,6 +354,8 @@ export function posterSvg(p: PosterSpec, m: Measure, fontFamily: string, fontCss
   }
   tag.lines.forEach((line, i) => parts.push(text(tx, ty + between + tag.size * (0.76 + i * 1.3), line, tag.size, 600, MUTED)));
 
+  if (p.code) parts.push(text(M + W - 4, bottom - 3.6, p.code, 3, 600, MUTED, ' text-anchor="end" letter-spacing="0.3"'));
+
   // Tear-off slips: each a small QR code and the name, cut apart along the dashes.
   if (p.tabs) {
     const ty0 = PAGE_H - M - tabH;
@@ -396,6 +400,8 @@ export interface BannerSpec {
   url: string;
   /** Printed as typed; empty prints none. */
   phone: string;
+  /** The QR code's own letters, small under it, to be typed when it can't be scanned. */
+  code?: string;
 }
 
 /** Drawn at 600 × 300 units: twice as wide as it is tall, the shape print shops call 6 × 3 ft. */
@@ -483,6 +489,7 @@ export function bannerSvg(p: BannerSpec, m: Measure, fontFamily: string, fontCss
   parts.push(qr(p.url, mid - size / 2, 70, size, "Q"));
   parts.push(text(mid, 263, "Scan here", 18, 800, BRAND_DARK, center));
   parts.push(text(mid, 277, "Straight from the owner. No brokerage.", 7.5, 600, MUTED, center));
+  if (p.code) parts.push(text(mid, 289, p.code, 6.5, 600, MUTED, `${center} letter-spacing="0.6"`));
 
   return `<svg xmlns="http://www.w3.org/2000/svg" class="es-poster" width="${BW}mm" height="${BH}mm" viewBox="0 0 ${BW} ${BH}" role="img" aria-label="${esc(`Banner: To Let, ${p.headline}, ${p.title}`)}">
 <defs><style>${fontCss}.es-poster text{font-family:${fontFamily}}</style></defs>
