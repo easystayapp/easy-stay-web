@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useLayoutEffect, useState } from "react";
 import { ErrorCallout, PageHeader, Pill, field } from "@/components/admin/ui";
 import type { AmenityCode, ElectricityCode, EndReason, FurnishingCode, GenderCode, Listing, PropertyTypeCode, Tenancy } from "@/lib/manage/models";

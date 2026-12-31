@@ -1,5 +1,5 @@
 import { ChevronRight, MapPin } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { PropertyCard } from "@/components/property/property-card";
 import { GUIDES } from "@/content/guides";
 import { formatRupees } from "@/lib/domain/format";

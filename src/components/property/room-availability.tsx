@@ -1,5 +1,5 @@
 import { MapPin } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import type { MouseEvent } from "react";
 import { PhotoSlider } from "@/components/property/photo-slider";
 import { ButtonLink } from "@/components/ui/button";
@@ -71,7 +71,7 @@ export function RestingProperty({ p }: { p: PropertyPlace }) {
   return (
     <div className="container-page py-6 md:py-12">
       <article className="mx-auto max-w-2xl">
-        <PhotoSlider photos={p.photos} alt={p.name} seed={p.id} priority className="aspect-[4/3] w-full rounded-[22px]" />
+        <PhotoSlider photos={p.photos} alt={p.name} seed={p.id} priority sizes="(max-width: 703px) 100vw, 672px" className="aspect-[4/3] w-full rounded-[22px]" />
         <h1 className="mt-5 text-2xl font-extrabold tracking-tight">{p.name}</h1>
         {p.place && (
           <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-2">

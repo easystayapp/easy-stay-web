@@ -1,5 +1,5 @@
 import { ArrowUpRight, BedDouble, Building2, UserRoundCheck, UsersRound, type LucideIcon } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { CardHead } from "@/components/admin/ui";
 import type { AdminOverview } from "@/types/api";
 import { fmtCount } from "./format";

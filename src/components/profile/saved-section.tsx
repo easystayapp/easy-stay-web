@@ -2,7 +2,7 @@
 
 import { VerifiedTick } from "@/components/property/safety-badges";
 import { Heart } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useEffect, useState } from "react";
 import { RequireAuth } from "@/components/auth/guards";
 import { useSaved } from "@/hooks/use-saved";

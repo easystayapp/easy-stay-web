@@ -1,7 +1,7 @@
 "use client";
 
 import { Bell, BellOff, Building2, CalendarClock, Clock, IndianRupee, Megaphone, MessageCircle, MessageSquareWarning, ShieldCheck, TriangleAlert, UserRound } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useStay } from "@/components/stay/stay-provider";

@@ -1,7 +1,7 @@
 "use client";
 
 import { Heart, MapPin, Sparkles } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useState } from "react";
 import { useSaved } from "@/hooks/use-saved";
 import { PhotoSlider } from "@/components/property/photo-slider";
@@ -92,7 +92,7 @@ export function PropertyCard({ p, imageHeight = "h-[180px]", priority = false }:
       className="lift group relative flex h-full flex-col overflow-hidden rounded-[20px] border border-line bg-white text-ink shadow-[var(--shadow-card)] transition-shadow hover:shadow-[var(--shadow-pop)]"
     >
       <div className={cx("relative shrink-0", imageHeight)}>
-        <Link href={href} tabIndex={-1} aria-hidden="true" prefetch={false} draggable={false} className="relative z-10 block size-full">
+        <Link href={href} tabIndex={-1} aria-hidden="true" draggable={false} className="relative z-10 block size-full">
           <PhotoSlider photos={p.photos} alt={p.title} seed={p.id} className="size-full" playing={hovered || focused} priority={priority} />
         </Link>
         {/* Info, not an action: flat translucent label with a status dot */}

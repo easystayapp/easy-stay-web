@@ -5,7 +5,7 @@ import {
   Snowflake, Sofa, User, Users, Utensils, Wallet, Wifi, WifiOff, Zap, type LucideIcon,
 } from "lucide-react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ContactSheet } from "@/components/property/contact-sheet";

@@ -2,7 +2,7 @@
 
 import { SuperDelete } from "@/components/admin/team/super-delete";
 import { MapPin, Phone, UserRoundPlus } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useState } from "react";
 import { EmptyState, ErrorCallout, Flash, ListSkeleton, PageHeader, Panel, useAdminGet } from "@/components/admin/ui";
 import { OwnerRequestActions } from "@/components/admin/team/owner-request-actions";

@@ -10,6 +10,7 @@ import {
   applyAction,
   createProperty,
   featuredProperties,
+  homeFeed,
   getPropertyDetail,
   getPropertyStats,
   listOwnerListings,
@@ -18,6 +19,7 @@ import {
   recordView,
   searchProperties,
   searchSuggestions,
+  similarStays,
   topOwners,
   updateProperty,
 } from "./properties";
@@ -312,5 +314,31 @@ describe("a listing's city", () => {
     await expect(updateProperty(repos, ownerAuth, "old-city", draft("Warangal"))).resolves.toMatchObject({ input: { city: "Warangal" } });
     await expect(updateProperty(repos, ownerAuth, "old-city", draft("Atlantis"))).rejects.toMatchObject({ code: "invalid_input" });
     await expect(updateProperty(repos, ownerAuth, "old-city", draft("Bengaluru"))).resolves.toMatchObject({ input: { city: "Bengaluru" } });
+  });
+});
+
+describe("lists answered in one request", () => {
+  const at = (id: string, locality: string, count = 0, average: number | null = null, city = "Hyderabad") =>
+    makeProperty({ id, ownerId: "o1", location: { city, locality, address: "", geo: null }, ratingSummary: { ...emptySummary(), count, average } });
+
+  test("similar stays stay in the locality when it has enough, and widen to the city when not", async () => {
+    seed({ users: [makeUser("o1", true)], properties: [at("k1", "Kukatpally", 0, null, "Pune"), at("k2", "Kukatpally", 0, null, "Pune"), at("k3", "Kukatpally", 0, null, "Pune"), at("k4", "Kukatpally", 0, null, "Pune"), at("m1", "Madhapur", 0, null, "Pune")] });
+    repos = createMemoryRepositories();
+    const near = await similarStays(repos, { id: "k1", city: "Pune", locality: "Kukatpally" });
+    expect(near.area).toBe("Kukatpally");
+    expect(near.items.map((x) => x.id).sort()).toEqual(["k2", "k3", "k4"]);
+    const wide = await similarStays(repos, { id: "m1", city: "Pune", locality: "Madhapur" });
+    expect(wide.area).toBe("Pune");
+    expect(wide.items.map((x) => x.id).sort()).toEqual(["k1", "k2", "k3", "k4"]);
+  });
+
+  test("the home feed holds what the separate lists say, and only well-rated places as top rated", async () => {
+    seed({ users: [makeUser("o1", true)], properties: [at("good", "Kukatpally", 50, 4.6), at("poor", "Kukatpally", 50, 3.1), at("new", "Kukatpally")] });
+    repos = createMemoryRepositories();
+    const feed = await homeFeed(repos, "Hyderabad");
+    expect(feed.latest).toEqual((await searchProperties(repos, emptyFilters("Hyderabad"))).items);
+    expect(feed.featured).toEqual(await featuredProperties(repos, "Hyderabad"));
+    expect(feed.owners).toEqual(await topOwners(repos, "Hyderabad"));
+    expect(feed.topRated.map((x) => x.id)).toEqual(["good"]);
   });
 });

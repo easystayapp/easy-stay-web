@@ -1,8 +1,8 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element -- owners' uploaded photos, on any storage host */
+import { Photo } from "@/components/ui/photo";
 import { Building2, Camera, Plus } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { EmptyState, Pill } from "@/components/admin/ui";
 import { ManagingFor } from "@/components/manage/caretaking";
 import { useManage } from "@/components/manage/manage-context";
@@ -96,7 +96,7 @@ function List({ d }: { d: Dashboard }) {
                     >
                       <span className="relative block aspect-[5/2] bg-ink/[0.05]">
                         {building.photoUrls[0] ? (
-                          <img src={building.photoUrls[0]} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+                          <Photo src={building.photoUrls[0]} sizes="(max-width: 767px) 100vw, 384px" alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
                         ) : (
                           <span className="flex size-full items-center justify-center text-muted-2" aria-hidden><Building2 className="size-8" /></span>
                         )}
@@ -142,7 +142,7 @@ function Row({ b: { building }, s, mine, link }: { b: BuildingView; s: Stats; mi
       <td className={td("first")}>
         <span className="flex items-center gap-3">
           <span className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-ink/[0.05] text-muted-2" aria-hidden>
-            {building.photoUrls[0] ? <img src={building.photoUrls[0]} alt="" loading="lazy" className="size-full object-cover" /> : <Building2 className="size-5" />}
+            {building.photoUrls[0] ? <Photo src={building.photoUrls[0]} sizes="44px" alt="" loading="lazy" className="size-full object-cover" /> : <Building2 className="size-5" />}
           </span>
           <span className="min-w-0">
             <Link href={href} className="block font-bold text-ink hover:text-brand-dark">{building.name}</Link>

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo } from "react";
 import { SuperDelete } from "@/components/admin/team/super-delete";

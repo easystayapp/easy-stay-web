@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { slugBase } from "@/lib/domain/slug";
+import { listingPath, slugBase } from "@/lib/domain/slug";
 import { emptySummary } from "@/lib/domain/rating";
 import type { Property } from "@/lib/domain/types";
 import { getRepositories } from "../repositories";
 import { makeAuth, makeUser } from "@/test/factories";
 import { memoryStore } from "../repositories/memory";
 import { propertyLinks } from "./property-links";
-import { getPropertyStats } from "./properties";
+import { emptyFilters } from "@/lib/domain/search";
+import { getPropertyStats, searchProperties } from "./properties";
 import { buildingSlugs, ensureSlug, resolveListing } from "./slugs";
 
 async function listing(title: string, status: Property["status"] = "active") {
@@ -128,6 +129,16 @@ describe("a property's link name", () => {
 
     await repos.docs("buildings").merge("b1", { name: "New Name PG" });
     expect((await propertyLinks(repos, makeAuth("owner-1"))).slugs.b1).toBe(slug);
+  });
+
+  it("is where a room's card leads, so opening it isn't a redirect", async () => {
+    const { repos, p } = await property("b9", "Card PG");
+    const card = (await searchProperties(repos, { ...emptyFilters("Hyderabad"), q: "Card PG" })).items[0];
+    const link = new URL(listingPath(card), "https://easystay.test");
+    const name = link.pathname.replace("/properties/", "");
+    // The page moves a visitor on only when the name in the address isn't the one it is shown under.
+    expect(await resolveListing(repos, name, link.searchParams.get("option"))).toMatchObject({ id: p.id, slug: name });
+    expect(listingPath({ id: "x", slug: null })).toBe("/properties/x");
   });
 
   it("numbers a second property of the same name, and never opens another owner's listing", async () => {

@@ -2,7 +2,7 @@
 
 import { SuperDelete } from "@/components/admin/team/super-delete";
 import { CreditCard, Phone } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorCallout, ListSkeleton, PageHeader, Panel, Pill, useAdminGet, useNow } from "@/components/admin/ui";

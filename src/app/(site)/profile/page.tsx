@@ -1,7 +1,7 @@
 "use client";
 
 import { BellRing, Building2, ChevronLeft, ChevronRight, DoorOpen, Flag, Heart, KeyRound, LifeBuoy, Star, type LucideIcon } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { RequireAuth } from "@/components/auth/guards";

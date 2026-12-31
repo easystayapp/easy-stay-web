@@ -1,7 +1,8 @@
 "use client";
 
+import { Photo } from "@/components/ui/photo";
 import { Building2, ChevronLeft, Clock, MapPin, Search } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { useBack } from "@/hooks/use-back";
@@ -110,8 +111,7 @@ function SearchView() {
               className="flex items-center gap-3.5 rounded-[14px] px-2 py-2.5 text-left hover:bg-surface"
             >
               {s.kind === "property" && s.imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element -- listing photo from user uploads
-                <img src={s.imageUrl} alt="" width={40} height={40} loading="lazy" decoding="async" className="size-10 shrink-0 rounded-xl object-cover" />
+                <Photo src={s.imageUrl} sizes="40px" alt="" loading="lazy" decoding="async" className="size-10 shrink-0 rounded-xl object-cover" />
               ) : (
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blush text-brand">
                   {s.kind === "locality" ? <MapPin aria-hidden className="size-[18px]" /> : <Building2 aria-hidden className="size-[18px]" />}

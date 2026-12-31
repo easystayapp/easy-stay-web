@@ -24,9 +24,10 @@ export interface AuthContextValue {
   /** Signed in, but the profile could not be loaded (network or server error): offer a retry with `refreshMe`. */
   meError: boolean;
   refreshMe: () => Promise<Me | null>;
-  signInWithGoogle: () => Promise<void>;
+  /** Resolves with the profile of the person who signed in (null when it could not be loaded). */
+  signInWithGoogle: () => Promise<Me | null>;
   /** Sign in with Apple, as in the app. Apple shares the name only on the first sign-in. */
-  signInWithApple: () => Promise<void>;
+  signInWithApple: () => Promise<Me | null>;
   signOut: () => Promise<void>;
   /** Opens the login dialog if needed; resolves true once signed in. */
   requireLogin: (copy?: LoginCopy) => Promise<boolean>;
@@ -62,6 +63,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [configured]);
 
+  // Signing in is noticed twice: by the listener below and by the button that started it. Both wait for one load.
+  const signedIn = useRef<{ uid: string; me: Promise<Me | null> } | null>(null);
+  const loadOnce = useCallback(
+    (uid: string) => {
+      if (signedIn.current?.uid !== uid) signedIn.current = { uid, me: refreshMe() };
+      return signedIn.current.me;
+    },
+    [refreshMe],
+  );
+
   useEffect(() => {
     if (!configured) return;
     let lastUid: string | null | undefined;
@@ -69,28 +80,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(u);
       if (u?.uid !== lastUid) {
         lastUid = u?.uid ?? null;
-        if (u) await refreshMe();
+        if (u) await loadOnce(u.uid);
         else {
+          signedIn.current = null;
           setMe(null);
           setMeError(false);
         }
       }
       setReady(true);
     });
-  }, [configured, refreshMe]);
+  }, [configured, loadOnce]);
 
   const signInWithGoogle = useCallback(async () => {
-    await signInWithPopup(firebaseAuth(), new GoogleAuthProvider());
-    await refreshMe();
-  }, [refreshMe]);
+    const { user: u } = await signInWithPopup(firebaseAuth(), new GoogleAuthProvider());
+    return (await loadOnce(u.uid)) ?? refreshMe();
+  }, [loadOnce, refreshMe]);
 
   const signInWithApple = useCallback(async () => {
     const provider = new OAuthProvider("apple.com");
     provider.addScope("email");
     provider.addScope("name");
-    await signInWithPopup(firebaseAuth(), provider);
-    await refreshMe();
-  }, [refreshMe]);
+    const { user: u } = await signInWithPopup(firebaseAuth(), provider);
+    return (await loadOnce(u.uid)) ?? refreshMe();
+  }, [loadOnce, refreshMe]);
 
   const signOut = useCallback(async () => {
     if (configured) await fbSignOut(firebaseAuth());

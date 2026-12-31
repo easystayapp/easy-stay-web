@@ -75,7 +75,7 @@ The `.env.local` template walks through every value. To go back to the emulators
 ### Cloudflare R2 (photos and media)
 
 1. Create a bucket, e.g. `easystay-media`.
-2. Make it publicly readable: connect a **custom domain** (recommended, e.g. `media.easystay.in`) or enable the `r2.dev` URL. Set `R2_PUBLIC_URL` to that base URL.
+2. Make it publicly readable: connect a **custom domain** (recommended, e.g. `media.easystay.in`) or enable the `r2.dev` URL. Set `R2_PUBLIC_URL` to that base URL. It is also read at build time: only photos under its `properties/` folder go through the image optimizer, so redeploy after changing it.
 3. **Manage R2 API tokens** → create a token with *Object Read & Write* on the bucket → `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`. Set `R2_ACCOUNT_ID` and `R2_BUCKET`.
 4. Bucket **Settings → CORS policy** (browsers upload straight to R2):
 

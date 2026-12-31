@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, BadgeCheck, Building2, UserRound } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { FIELD, PhoneLink, buildingBackend, fieldBackend, newListingHref, ownerHref } from "@/components/admin/field/parts";

@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { AccountScreen } from "@/components/manage/account";
 import { OwnerOnly } from "@/components/manage/caretaking";
 import { ListingForm } from "@/components/manage/listing-form";

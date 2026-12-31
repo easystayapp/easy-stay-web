@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useParams } from "next/navigation";
 import { buildingApi, buildingHref } from "@/components/admin/field/parts";
 import { EmptyState, ErrorCallout, ListSkeleton, PageHeader, useAdminGet } from "@/components/admin/ui";

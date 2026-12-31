@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, FileDown, Printer } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { BLANK_HEADLINES, blankBanner } from "@/components/admin/qr/blank-banner";

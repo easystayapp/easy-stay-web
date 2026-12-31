@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, BadgeCheck, Ban, Building2, HeartPulse, ListFilter, Search, ShieldCheck } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { BlockListing } from "@/components/admin/team/block-listing";
 import { LISTING_STATUS, listingStatusTone } from "@/components/admin/team/labels";
 import { stackTable } from "@/components/manage/ui";

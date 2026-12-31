@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarClock, ChevronLeft, Lock, MessageCircle, Phone, SendHorizontal } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RequireAuth } from "@/components/auth/guards";

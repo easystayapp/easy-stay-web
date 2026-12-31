@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, Copy, UtensilsCrossed } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CardHead, ConfirmButton, EmptyState, field } from "@/components/admin/ui";

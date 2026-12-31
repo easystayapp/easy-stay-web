@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, Building2, History, Layers, Pencil, Plus, Trash2, UserRound } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Select } from "@/components/admin/select";

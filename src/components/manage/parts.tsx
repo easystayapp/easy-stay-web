@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronRight, CircleCheck, ListTodo } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useEffect, useState } from "react";
 import { CardHead, Pill } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";

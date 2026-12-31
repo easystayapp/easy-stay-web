@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useState } from "react";
 import { Select } from "@/components/admin/select";
 import { EmptyState, Segmented, field } from "@/components/admin/ui";

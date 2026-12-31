@@ -1,7 +1,7 @@
 "use client";
 
 import { Bell, BedDouble, ChevronDown, Megaphone, Plus } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Fragment, useState } from "react";
 import { Select } from "@/components/admin/select";
 import { CardHead, EmptyState, Segmented } from "@/components/admin/ui";

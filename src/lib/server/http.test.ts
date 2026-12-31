@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
 import { DomainError } from "@/lib/domain/errors";
+import { GET as home } from "@/app/api/home/route";
+import { GET as similar } from "@/app/api/properties/similar/route";
 import { GET as featured } from "@/app/api/properties/featured/route";
 import { GET as ratings } from "@/app/api/properties/[id]/ratings/route";
 import { GET as safety } from "@/app/api/properties/[id]/safety/route";
@@ -62,6 +64,8 @@ test("the listing routes: lists and ratings are shared, a listing's detail is no
   expect(((await found.json()) as { total: number }).total).toBe(1);
   expect(found.headers.get("cache-control")).toBe(publicCacheControl(LISTINGS_CACHE));
   expect((await featured(get("https://easystay.test/api/properties/featured?city=Hyderabad"), none)).headers.get("cache-control")).toBe(publicCacheControl(LISTINGS_CACHE));
+  expect((await home(get("https://easystay.test/api/home?city=Hyderabad"), none)).headers.get("cache-control")).toBe(publicCacheControl(LISTINGS_CACHE));
+  expect((await similar(get("https://easystay.test/api/properties/similar?id=p1&city=Hyderabad&locality=x"), none)).headers.get("cache-control")).toBe(publicCacheControl(LISTINGS_CACHE));
   expect((await ratings(get(), params)).headers.get("cache-control")).toBe(publicCacheControl(RATINGS_CACHE));
   // The safety badge is the same for everyone (and null once hidden), so it is shared like the lists.
   expect((await safety(get(), params)).headers.get("cache-control")).toBe(publicCacheControl(LISTINGS_CACHE));

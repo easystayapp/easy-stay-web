@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, Building2, ExternalLink, House, Link2, Plus, Printer, QrCode, UserRoundPlus } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { useSuperAdmin } from "@/components/admin/admin-shell";

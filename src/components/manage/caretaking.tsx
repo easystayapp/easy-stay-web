@@ -1,7 +1,7 @@
 "use client";
 
 import { Building2, KeyRound, Mail, PauseCircle } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useCallback, useEffect, useState } from "react";
 import { CardHead, ConfirmButton, EmptyState, ErrorCallout, Pill } from "@/components/admin/ui";
 import { Button, ButtonLink } from "@/components/ui/button";

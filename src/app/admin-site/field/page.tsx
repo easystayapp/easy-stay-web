@@ -1,7 +1,7 @@
 "use client";
 
 import { Building2, HousePlus, Plus, UserRoundPlus, UsersRound } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
 import { AccessPill, BuildingsTable, ListingsTable, OwnerForm, PhoneLink, newListingHref, ownerHref } from "@/components/admin/field/parts";

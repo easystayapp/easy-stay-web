@@ -1,7 +1,7 @@
 "use client";
 
 import { BellRing, IndianRupee } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useState } from "react";
 import { CardHead, Field, field } from "@/components/admin/ui";
 import { AppDialog } from "@/components/ui/app-dialog";

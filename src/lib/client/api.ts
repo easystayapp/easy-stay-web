@@ -24,7 +24,7 @@ import type {
   MyRatingListItem,
   MyRatingResponse,
   OwnerListingsResponse,
-  FeaturedStay,
+  HomeFeed,
   OwnerSettingsUpdate,
   OwnerRequestInput,
   ProfileUpdate,
@@ -35,7 +35,7 @@ import type {
   ReminderItem,
   SavedItem,
   SearchResponse,
-  TopOwner,
+  SimilarStaysResponse,
   Suggestion,
   UploadTicket,
   UploadedPhoto,
@@ -133,8 +133,10 @@ export const api = {
   search: (f: SearchFilters) => publicGet<SearchResponse>(`/api/properties?${serializeFilters(f)}`),
   suggestions: (q: string, city: string) =>
     publicGet<{ items: Suggestion[] }>(`/api/properties/suggestions?q=${enc(q)}&city=${enc(city)}`),
-  topOwners: (city: string) => publicGet<{ items: TopOwner[] }>(`/api/owners/top?city=${enc(city)}`),
-  featured: (city: string) => publicGet<{ items: FeaturedStay[] }>(`/api/properties/featured?city=${enc(city)}`),
+  /** Everything the home page lists for a city. */
+  home: (city: string) => publicGet<HomeFeed>(`/api/home?city=${enc(city)}`),
+  similar: (p: { id: string; city: string; locality: string }) =>
+    publicGet<SimilarStaysResponse>(`/api/properties/similar?${new URLSearchParams({ id: p.id, city: p.city, locality: p.locality })}`),
   ratings: (id: string) =>
     justRated(id)
       ? request<RatingsResponse>("GET", `/api/properties/${enc(id)}/ratings?fresh=${Date.now()}`)

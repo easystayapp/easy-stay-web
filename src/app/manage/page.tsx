@@ -1,7 +1,7 @@
 "use client";
 
 import { BedDouble, Building2, DoorOpen, IndianRupee, Plus, UsersRound } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { type Stat, StatGrid } from "@/components/admin/overview/stat-cards";
 import { CardHead, EmptyState } from "@/components/admin/ui";
 import { ManagingFor } from "@/components/manage/caretaking";

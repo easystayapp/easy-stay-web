@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarClock, Copy, DoorOpen, MapPin, Phone, Pin, Star, Utensils, Wifi } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button, ButtonLink, buttonClass } from "@/components/ui/button";

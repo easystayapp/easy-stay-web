@@ -38,7 +38,7 @@ export default function Published() {
       ) : (
         <section className="admin-card mx-auto max-w-xl overflow-hidden rounded-2xl text-center">
           <div className="relative">
-            <PropertyImage src={p.input.photos[0]?.url} alt="" seed={p.id} className="aspect-[16/7] w-full" iconSize={32} />
+            <PropertyImage src={p.input.photos[0]?.url} alt="" seed={p.id} className="aspect-[16/7] w-full" iconSize={32} sizes="(max-width: 767px) 100vw, 768px" />
             <span className="absolute top-3 right-3"><ListingStatusPill status={p.status} blocked={!!p.adminBlockReason} /></span>
             {!state && (
               <span className="absolute -bottom-8 left-1/2 flex size-16 -translate-x-1/2 items-center justify-center rounded-full border-4 border-white bg-ok-bg text-ok shadow-sm" aria-hidden>

@@ -2,11 +2,13 @@ import type {
   TopOwner,
   EditableProperty,
   FeaturedStay,
+  HomeFeed,
   OwnerListingsResponse,
   PropertyDetail,
   PropertyStats,
   ReminderItem,
   SearchResponse,
+  SimilarStaysResponse,
   Suggestion,
 } from "@/types/api";
 import { createHash } from "node:crypto";
@@ -37,7 +39,7 @@ import {
   TYPE_PLURAL,
   type SearchFilters,
 } from "@/lib/domain/search";
-import { PROPERTY_TYPE_LABEL } from "@/lib/domain/catalog";
+import { MIN_RATINGS_TO_SHOW, PROPERTY_TYPE_LABEL } from "@/lib/domain/catalog";
 import { firstName, formatRupees } from "@/lib/domain/format";
 import { dayKey, lastDayKeys, parseDayKey, utcDayKey } from "@/lib/domain/time";
 import type { ListingStatus, Property, PropertyType, User } from "@/lib/domain/types";
@@ -51,7 +53,7 @@ import { getCatalog, popularIn, spellingsOf } from "./content";
 import { sendListingEvent } from "./events";
 import { collapseRooms, propertyName } from "@/lib/domain/rooms";
 import { listingPath } from "@/lib/domain/slug";
-import { ensureBuildingSlug, ensureSlug, withSlugs } from "./slugs";
+import { cardSlugs, ensureBuildingSlug, ensureSlug, withSlugs } from "./slugs";
 import { buildingsOf } from "./property-page";
 import { blockReason, factorAverages, toDetail, toEditable, toInput, toOwnerListing } from "./mappers";
 import { requireOwner } from "./users";
@@ -103,6 +105,34 @@ export async function featuredProperties(repos: Repositories, city: string, n = 
   // A property appears once, however many of its rooms are online.
   const { items, rooms } = collapseRooms(sortProperties(visible, "top_rated"));
   return cardsWithSafety(repos, pickFeatured(items, n), rooms);
+}
+
+/** Everything the home page lists for a city, in one answer (all of it from the same cached read of the city). */
+export async function homeFeed(repos: Repositories, city: string): Promise<HomeFeed> {
+  const [latest, rated, owners, featured] = await Promise.all([
+    searchProperties(repos, emptyFilters(city)),
+    searchProperties(repos, { ...emptyFilters(city), sort: "top_rated" }),
+    topOwners(repos, city),
+    featuredProperties(repos, city),
+  ]);
+  return {
+    latest: latest.items.slice(0, 8),
+    topRated: rated.items.filter((p) => p.rating.count >= MIN_RATINGS_TO_SHOW && (p.rating.average ?? 0) >= 4).slice(0, 4),
+    owners,
+    featured,
+  };
+}
+
+/** How many others a locality must have for "More stays" to stay within it. */
+const SIMILAR_MIN = 3;
+
+/** Other stays in a listing's locality, then in the rest of its city when the locality has too few. */
+export async function similarStays(repos: Repositories, { id, city, locality }: { id: string; city: string; locality: string }): Promise<SimilarStaysResponse> {
+  const others = async (q: string) => (await searchProperties(repos, { ...emptyFilters(city), q })).items.filter((x) => x.id !== id);
+  const here = await others(locality);
+  if (here.length >= SIMILAR_MIN) return { items: here.slice(0, 10), area: locality };
+  const known = new Set(here.map((x) => x.id));
+  return { items: [...here, ...(await others("")).filter((x) => !known.has(x.id))].slice(0, 10), area: city };
 }
 
 export async function searchSuggestions(repos: Repositories, q: string, city: string): Promise<Suggestion[]> {
@@ -577,7 +607,8 @@ export async function topOwners(repos: Repositories, city: string, n = 6): Promi
     .slice(0, n);
   if (!ranked.length) return [];
 
-  const users = new Map((await repos.users.getMany(ranked.map((o) => o.ownerId))).map((u) => [u.id, u]));
+  const [found, slugs] = await Promise.all([repos.users.getMany(ranked.map((o) => o.ownerId)), cardSlugs(repos, ranked.map((o) => o.best))]);
+  const users = new Map(found.map((u) => [u.id, u]));
   return ranked.map((o) => ({
     name: firstName(users.get(o.ownerId)?.displayName || "Owner"),
     rating: Math.round(o.rating * 10) / 10,
@@ -585,6 +616,8 @@ export async function topOwners(repos: Repositories, city: string, n = 6): Promi
     listings: o.list.length,
     locality: o.best.location.locality,
     propertyId: o.best.id,
+    slug: o.best.slug ?? null,
+    propertySlug: slugs.get(o.best.id) ?? null,
     coverUrl: o.best.photos[0]?.url ?? null,
   }));
 }

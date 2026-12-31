@@ -2,7 +2,7 @@
 
 import { SuperDelete } from "@/components/admin/team/super-delete";
 import { Gavel, Plus, Scale, X } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Button } from "@/components/ui/button";

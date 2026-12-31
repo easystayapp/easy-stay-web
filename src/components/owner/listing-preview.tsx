@@ -23,7 +23,7 @@ export function ListingPreviewCard({ input }: { input: PropertyInput }) {
   return (
     <div className="overflow-hidden rounded-[20px] border border-line bg-white shadow-[var(--shadow-card)]">
       <div className="relative h-44">
-        <PropertyImage src={input.photos[0]?.url} alt={input.title || "Cover photo"} seed={input.title || "new"} className="size-full" />
+        <PropertyImage src={input.photos[0]?.url} alt={input.title || "Cover photo"} seed={input.title || "new"} className="size-full" sizes="384px" />
         <span className="absolute top-3 left-3 rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-ok">{avail}</span>
       </div>
       <div className="flex flex-col gap-1.5 p-4">

@@ -1,7 +1,7 @@
 "use client";
 
 import { Building2, CircleHelp, MapPin } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useState } from "react";
 import { LISTING_STATUS, listingStatusTone } from "@/components/admin/team/labels";
 import { CardHead, Pill, useAdminGet } from "@/components/admin/ui";

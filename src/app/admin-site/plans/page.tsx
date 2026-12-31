@@ -1,7 +1,7 @@
 "use client";
 
 import { BadgeIndianRupee, Check, Pencil, Plus } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useState } from "react";
 import { CheckRow, FieldError, Rupees, useCatalog, type Catalog } from "@/components/admin/plans/catalog";
 import { ConfirmButton, EmptyState, ErrorCallout, Field, ListSkeleton, PageHeader, Pill, field } from "@/components/admin/ui";

@@ -2,7 +2,7 @@
 
 import { SuperDelete } from "@/components/admin/team/super-delete";
 import { ExternalLink, FileText, ShieldCheck } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CopyId, EmptyState, ErrorCallout, Field, Flash, ListSkeleton, Note, PageHeader, Panel, Pill, field, useAction, useAdminGet } from "@/components/admin/ui";

@@ -1,7 +1,7 @@
 "use client";
 
 import { CircleCheck, CircleHelp, CircleX, MapPin, Phone, UserRoundPlus } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useState } from "react";
 import { type Decision, OwnerRequestActions } from "@/components/admin/team/owner-request-actions";
 import { CardHead, useAdminGet } from "@/components/admin/ui";

@@ -1,5 +1,6 @@
 "use client";
 
+import { Photo } from "@/components/ui/photo";
 import { BedDouble, Building2, Hotel, House, MapPin, TrendingUp } from "lucide-react";
 import { Fragment, useEffect, useId, useMemo, useState } from "react";
 import { useCatalog } from "@/hooks/use-catalog";
@@ -300,8 +301,7 @@ export function LocalityCombobox({
                   )}
                 >
                   {o.kind === "listing" && o.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- listing photo from user uploads
-                    <img src={o.imageUrl} alt="" width={32} height={32} loading="lazy" decoding="async" className="size-8 shrink-0 rounded-lg object-cover" />
+                    <Photo src={o.imageUrl} sizes="32px" alt="" loading="lazy" decoding="async" className="size-8 shrink-0 rounded-lg object-cover" />
                   ) : (
                     <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", i === active ? "bg-white text-brand" : "bg-surface text-muted-foreground")}>
                       <Icon aria-hidden className="size-4" />
