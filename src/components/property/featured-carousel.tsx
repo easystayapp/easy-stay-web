@@ -1,10 +1,10 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element -- user-uploaded photos */
 import { VerifiedTick } from "@/components/property/safety-badges";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { StarIcon } from "@/components/ui/primitives";
+import { Photo } from "@/components/ui/photo";
 import { PropertyImage } from "@/components/ui/property-image";
 import { cn } from "@/lib/utils";
 import { GENDER_LABEL, MIN_RATINGS_TO_SHOW, PROPERTY_TYPE_SHORT, SHARING_LABEL } from "@/lib/domain/catalog";
@@ -146,9 +146,11 @@ export function FeaturedCarousel({ items, city }: { items: FeaturedStay[]; city:
         p.photos.length ? (
           loaded.has(i) &&
           p.photos.slice(0, upTo(i) + 1).map((src, k) => (
-            <img
+            <Photo
               key={`${p.id}-${k}`}
               src={src}
+              // 420 px tall and cropped at the sides: a photo in the usual 4:3 is 560 px wide.
+              sizes="560px"
               alt=""
               aria-hidden
               loading="eager"
@@ -298,7 +300,7 @@ function PhotoCarousel({
       >
         {photos.map((src, k) => (
           <div key={k} className="h-full w-full shrink-0">
-            {show && k <= upTo && <img src={src} alt="" draggable={false} decoding="async" className="size-full object-cover" />}
+            {show && k <= upTo && <Photo src={src} sizes="128px" alt="" draggable={false} decoding="async" className="size-full object-cover" />}
           </div>
         ))}
       </div>

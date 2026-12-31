@@ -1,8 +1,8 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element -- owners' uploaded photos, on any storage host */
+import { Photo } from "@/components/ui/photo";
 import { ArrowLeft, Building2, Camera, Layers, Pencil, Plus, Settings2 } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { CardHead, EmptyState, Pill } from "@/components/admin/ui";
@@ -115,7 +115,7 @@ function Detail({ b, deleting, onDelete }: { b: BuildingView; deleting: boolean;
             <ul className="grid w-full grid-cols-4 gap-1.5 self-start max-md:order-first md:w-64 md:grid-cols-3">
               {building.photoUrls.slice(0, 5).map((url, i) => (
                 <li key={url} className={`aspect-square overflow-hidden rounded-lg bg-ink/[0.05] ${i === 0 ? "max-md:col-span-4 max-md:aspect-[16/9] md:col-span-2 md:row-span-2" : i > 2 ? "md:hidden" : ""}`}>
-                  <img src={url} alt={`Photo ${i + 1} of ${building.name}`} loading="lazy" className="size-full object-cover" />
+                  <Photo src={url} sizes={i === 0 ? "(max-width: 767px) 100vw, 170px" : "(max-width: 767px) 25vw, 84px"} alt={`Photo ${i + 1} of ${building.name}`} loading="lazy" className="size-full object-cover" />
                 </li>
               ))}
             </ul>

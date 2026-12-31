@@ -28,5 +28,9 @@ export function slugBase(p: { title: string; locality: string; city: string }): 
   return kept.length === 1 ? `stay-${kept[0]}` : kept.join("-");
 }
 
-/** The listing's page: by its link name once it has one, by id until then (that link moves to the name). */
-export const listingPath = (l: { id: string; slug?: string | null }) => `/properties/${l.slug || l.id}`;
+/**
+ * The listing's page: by its link name once it has one, by id until then (that link moves to the name).
+ * A property's room opens on the property's page (`propertySlug`), which `option` tells which room to show.
+ */
+export const listingPath = (l: { id: string; slug?: string | null; propertySlug?: string | null }) =>
+  l.propertySlug ? `/properties/${l.propertySlug}?${new URLSearchParams({ option: l.id })}` : `/properties/${l.slug || l.id}`;

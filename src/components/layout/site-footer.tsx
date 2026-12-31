@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useAuth } from "@/hooks/use-auth";
 import { useStay } from "@/components/stay/stay-provider";
 import { useCatalog } from "@/hooks/use-catalog";

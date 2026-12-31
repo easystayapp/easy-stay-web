@@ -1,7 +1,7 @@
 "use client";
 
 import { Bell, CalendarClock, Clock, TriangleAlert } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useEffect, useMemo } from "react";
 import { CardHead, EmptyState } from "@/components/admin/ui";
 import { AccountScreen, LoadNote, useLoaded } from "@/components/manage/account";

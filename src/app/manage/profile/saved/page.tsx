@@ -1,7 +1,7 @@
 "use client";
 
 import { Heart } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { CardHead, EmptyState, Pill } from "@/components/admin/ui";
 import { AccountScreen, LoadNote, ProfileTabs, useLoaded } from "@/components/manage/account";
 import { rupees } from "@/components/manage/ui";

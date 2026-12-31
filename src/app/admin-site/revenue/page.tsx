@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarClock, ChartColumn, Download, Hourglass, IndianRupee, Phone, ReceiptIndianRupee, Search, type LucideIcon } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Suspense, Fragment, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pager, Pill, Segmented, field, useAdminGet, usePaged, useUrlParam } from "@/components/admin/ui";

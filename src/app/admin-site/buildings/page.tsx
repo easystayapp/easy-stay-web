@@ -1,7 +1,7 @@
 "use client";
 
 import { Ban, Building, IndianRupee, MessageSquareWarning, UsersRound, type LucideIcon } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
 import { rememberList } from "@/components/admin/list-return";

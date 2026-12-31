@@ -2,7 +2,7 @@
 
 import { NO_EXPIRY_MS } from "@/lib/domain/catalog";
 import { ArrowLeft, BedDouble, DoorOpen, History, Megaphone, Pencil, UserPlus } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { CardHead, ConfirmButton, EmptyState, Pill } from "@/components/admin/ui";

@@ -38,7 +38,7 @@ export function storeOwnerHint(on: boolean) {
 /**
  * The chosen city also goes in a cookie, so the pages the server renders per request (search
  * results) can start from it instead of the default city. Same name in
- * src/app/(site)/properties/page.tsx.
+ * src/app/(site)/properties/(results)/page.tsx.
  */
 export const CITY_COOKIE = "easystay_city";
 const CITY_COOKIE_MAX_AGE = 365 * 24 * 60 * 60;

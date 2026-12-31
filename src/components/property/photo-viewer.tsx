@@ -1,9 +1,9 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element -- user-uploaded photos */
 import { ChevronLeft, ChevronRight, XIcon } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
+import { Photo } from "@/components/ui/photo";
 import { cx } from "@/lib/client/cx";
 
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -98,13 +98,14 @@ export function PhotoViewer({
             <div ref={ref} onScroll={onScroll} className={cx(SNAP_TRACK, "size-full")}>
               {photos.map((src, k) => (
                 <div key={src} className="flex size-full shrink-0 snap-center items-center justify-center px-2 py-2 md:px-24">
-                  <img
+                  <Photo
                     src={src}
+                    sizes="100vw"
                     alt={`${title}, photo ${k + 1} of ${n}`}
                     draggable={false}
                     loading={Math.abs(k - start) <= 1 ? "eager" : "lazy"}
                     decoding="async"
-                    className="max-h-full max-w-full rounded-xl object-contain select-none"
+                    className="size-full object-contain select-none"
                   />
                 </div>
               ))}
@@ -135,7 +136,7 @@ export function PhotoViewer({
                       k === index ? "opacity-100 ring-2 ring-white ring-offset-2 ring-offset-ink" : "opacity-45 hover:opacity-80",
                     )}
                   >
-                    <img src={src} alt="" className="size-full object-cover" loading="lazy" draggable={false} />
+                    <Photo src={src} sizes="96px" alt="" className="size-full object-cover" loading="lazy" draggable={false} />
                   </button>
                 </li>
               ))}

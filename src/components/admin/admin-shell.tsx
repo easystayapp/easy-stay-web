@@ -3,7 +3,7 @@
 import { type User, onIdTokenChanged, signOut } from "firebase/auth";
 import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AlertDialog, Dialog as DialogPrimitive } from "radix-ui";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";

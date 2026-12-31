@@ -1,7 +1,7 @@
 "use client";
 
 import { BedDouble, CalendarClock, DoorOpen, IndianRupee, Smartphone, X, type LucideIcon } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Select, type SelectOption } from "@/components/admin/select";
 import { Button } from "@/components/ui/button";
 import { CardHead, EmptyState, ErrorCallout, ListSkeleton, PageHeader, Pager, Pill, field, useAdminGet, usePaged, useUrlState } from "@/components/admin/ui";

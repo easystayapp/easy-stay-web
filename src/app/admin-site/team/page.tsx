@@ -1,7 +1,7 @@
 "use client";
 
 import { ShieldUser, UserRoundPlus } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useState } from "react";
 import { CardHead, ConfirmButton, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, Pill, field, useAction, useAdminGet } from "@/components/admin/ui";
 import { RowButtons, Table, td } from "@/components/manage/ui";

@@ -1,7 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- payment screenshots live on the Worker's storage host */
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useState } from "react";
 import { Field, field } from "@/components/admin/ui";
 import { AppDialog } from "@/components/ui/app-dialog";

@@ -1,5 +1,5 @@
 import { CircleHelp, MapPin } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { CardHead } from "@/components/admin/ui";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { AdminOverview } from "@/types/api";

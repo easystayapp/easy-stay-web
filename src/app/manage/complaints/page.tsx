@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element -- complaint photos live on the Worker's storage host */
 import { Armchair, CircleHelp, Droplets, type LucideIcon, MessageSquareWarning, Sparkles, UtensilsCrossed, Wifi, Zap } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useEffect, useRef, useState } from "react";
 import { CardHead, EmptyState, Pill, Segmented, field } from "@/components/admin/ui";
 import { DialogActions, useFormCheck } from "@/components/manage/dialog-form";

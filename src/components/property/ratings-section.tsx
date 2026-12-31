@@ -1,7 +1,7 @@
 "use client";
 
 import { BadgeCheck, ChevronDown } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useState } from "react";
 import { InfoTip } from "@/components/ui/info-tip";
 import { FactorBar, StarIcon, StarRow } from "@/components/ui/primitives";

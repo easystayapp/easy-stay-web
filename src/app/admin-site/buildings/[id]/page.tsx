@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, Ban, BedDouble, Building2, MessageSquareWarning, UserRound } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { listReturn } from "@/components/admin/list-return";

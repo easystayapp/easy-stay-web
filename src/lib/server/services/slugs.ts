@@ -17,6 +17,7 @@
 import { SLUG_RE, slugBase } from "@/lib/domain/slug";
 import type { Property } from "@/lib/domain/types";
 import type { Building } from "@/lib/manage/models";
+import { cachedRead, TAGS } from "../cache";
 import { PATHS, type Repositories } from "../repositories/types";
 import { getCatalog } from "./content";
 import { type WholeProperty, buildingsOf, readWhole } from "./property-page";
@@ -108,6 +109,28 @@ export async function roomSlugs(repos: Repositories, listings: Pick<Property, "i
   const of = await buildingsOf(repos, listings);
   const slugs = await buildingSlugs(repos, [...new Map([...of.values()].map((b) => [b.id, b])).values()]);
   return new Map([...of].flatMap(([id, b]) => (slugs.has(b.id) ? [[id, slugs.get(b.id)!] as const] : [])));
+}
+
+/**
+ * `roomSlugs` for the cards of a list, which every search builds: each room's answer is kept in the
+ * shared cache, and those not there yet are read together. Never fails: a room left out is linked
+ * to by id, which still opens its property (one redirect later).
+ */
+export async function cardSlugs(repos: Repositories, listings: Pick<Property, "id" | "ownerId" | "unitId">[]): Promise<Map<string, string>> {
+  const rooms = listings.filter((l) => l.unitId);
+  let read: Promise<Map<string, string>> | null = null;
+  try {
+    const found = await Promise.all(
+      rooms.map(async ({ id }) => {
+        const slug = await cachedRead({ key: ["room-slug", "v1", id], tags: [TAGS.listing(id)], revalidate: 3600 }, async () => (await (read ??= roomSlugs(repos, rooms))).get(id) ?? null);
+        return slug ? [[id, slug] as const] : [];
+      }),
+    );
+    return new Map(found.flat());
+  } catch (e) {
+    console.error("[slugs] could not name the rooms of a list", e);
+    return new Map();
+  }
 }
 
 export interface Resolved {

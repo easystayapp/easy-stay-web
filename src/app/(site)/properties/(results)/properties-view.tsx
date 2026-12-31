@@ -1,9 +1,9 @@
 "use client";
 
 import { ChevronLeft, SearchX, SlidersHorizontal, Sparkles, X } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { PropertyCard } from "@/components/property/property-card";
 import { useCatalog } from "@/hooks/use-catalog";
 import { useBack } from "@/hooks/use-back";
@@ -52,39 +52,51 @@ function ResultsView({ initial, serverCity }: { initial: InitialResults | null; 
   const back = useBack("/");
   const heading = useRef<HTMLDivElement>(null);
   const { cities } = useCatalog();
-  const filters = parseFilters(params, city);
-  const cityInfo = cities.find((c) => c.label === filters.city);
+  /** The search in the address, which the results on screen answer. */
+  const search = parseFilters(params, city);
+  // A changed filter shows as chosen at once, and the next change builds on it, while its results are on the way.
+  const [pending, startTransition] = useTransition();
+  const [filters, showFilters] = useOptimistic(search);
+  const cityInfo = cities.find((c) => c.label === search.city);
   const areas = [...(cityInfo?.localities ?? []), ...(cityInfo?.popular ?? [])];
-  const key = serializeFilters(filters).toString();
+  const key = serializeFilters(search).toString();
 
-  // Results are stored with the search they belong to; a different search shows the loader.
-  const [result, setResult] = useState<InitialResults | null>(initial);
+  // The server answers every search in the address (a filter, a page, Back), so there is normally
+  // nothing to ask for here. The browser asks only when that answer is missing (the server's read
+  // failed) or is for another city than the one this device remembers.
+  const [own, setOwn] = useState<InitialResults | null>(null);
+  const served = initial?.key === key;
   const [failed, setFailed] = useState<{ key: string; message: string } | null>(null);
   // The phone's filters sheet edits a copy; "Show properties" applies it.
   const [sheet, setSheet] = useState<SearchFilters>(filters);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const data = result?.key === key ? result.data : null;
+  const data = served ? initial.data : own?.key === key ? own.data : null;
   const error = failed?.key === key ? failed.message : null;
 
   useEffect(() => {
-    if (result?.key === key) return; // already have it (e.g. rendered on the server)
+    if (served || own?.key === key) return;
     // The server gave no city to go on: wait for this device's, so the results are asked for once.
     if (!cityReady && serverCity == null) return;
     let cancelled = false;
     api
       .search(parseFilters(new URLSearchParams(key), city))
-      .then((r) => !cancelled && setResult({ key, data: r }))
+      .then((r) => !cancelled && setOwn({ key, data: r }))
       .catch((e) => !cancelled && setFailed({ key, message: errorMessage(e) }));
     return () => {
       cancelled = true;
     };
-  }, [key, city, result?.key, cityReady, serverCity]);
+  }, [key, city, served, own?.key, cityReady, serverCity]);
 
   const toast = useToast();
   const [locating, setLocating] = useState(false);
   // A changed filter replaces the entry (Back leaves the results); a page of results is a link, so Back steps through pages.
-  const apply = (f: SearchFilters) => router.replace(`/properties?${serializeFilters(f)}`, { scroll: false });
-  const pageHref = (n: number) => `/properties?${serializeFilters({ ...filters, page: n })}`;
+  // The results on screen stay (dimmed) until the new ones are here.
+  const apply = (f: SearchFilters) =>
+    startTransition(() => {
+      showFilters(f);
+      router.replace(`/properties?${serializeFilters(f)}`, { scroll: false });
+    });
+  const pageHref = (n: number) => `/properties?${serializeFilters({ ...search, page: n })}`;
   /** A new page of results starts at its heading, not at the footer the pager sits above. */
   const toHeading = () => heading.current?.scrollIntoView({ block: "start" });
 
@@ -185,7 +197,7 @@ function ResultsView({ initial, serverCity }: { initial: InitialResults | null; 
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div ref={heading} className="flex min-w-0 scroll-mt-24 flex-col gap-1">
-            <h1 className="text-[22px] leading-tight font-extrabold tracking-tight md:text-[28px]">{searchHeading(filters, areas)}</h1>
+            <h1 className="text-[22px] leading-tight font-extrabold tracking-tight md:text-[28px]">{searchHeading(search, areas)}</h1>
             <p aria-live="polite" className="min-h-5 text-sm font-semibold text-muted-foreground">
               {data ? `${data.total} ${data.total === 1 ? "place" : "places"} found` : ""}
             </p>
@@ -223,7 +235,7 @@ function ResultsView({ initial, serverCity }: { initial: InitialResults | null; 
             }
           />
         ) : (
-          <>
+          <div aria-busy={pending} className={cx("flex flex-col gap-5 transition-opacity", pending && "opacity-50")}>
             <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-5">
               {/* Results arrive as a list: a short stagger, capped so the last card waits under 0.25s. */}
               {data.items.map((p, i) => (
@@ -268,7 +280,7 @@ function ResultsView({ initial, serverCity }: { initial: InitialResults | null; 
                 )}
               </nav>
             )}
-          </>
+          </div>
         )}
       </section>
 

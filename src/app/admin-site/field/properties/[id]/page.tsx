@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, ExternalLink, PartyPopper, Printer, Wrench } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useMemo } from "react";
 import { FIELD, ListingActions, PhoneLink, boardHref, fieldBackend, newListingHref, ownerHref } from "@/components/admin/field/parts";

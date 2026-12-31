@@ -1,8 +1,23 @@
 import type { NextConfig } from "next";
 import { ADMIN_HOST_PATTERN, UAT_HOST_PATTERN } from "./src/lib/domain/hosts";
+import { photoRoot } from "./src/lib/domain/photos";
+
+// Read when the site is built: changing R2_PUBLIC_URL needs a new deployment.
+const photos = photoRoot(process.env.R2_PUBLIC_URL);
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // For <Photo>, which runs in the browser too.
+  env: { PHOTO_ROOT: photos?.href ?? "" },
+  images: {
+    // Only the public photo folder of our bucket: anything else is refused (400).
+    remotePatterns: photos ? [{ protocol: "https", hostname: photos.hostname, port: photos.port, pathname: `${photos.pathname}**`, search: "" }] : [],
+    // Each width of each photo is a paid transformation, so few widths, and none above the 1600 px uploads are cut to.
+    deviceSizes: [640, 828, 1080, 1600],
+    imageSizes: [64, 128, 256, 384],
+    // A photo's address never changes what it shows (a new photo gets a new one): keep each size for a month.
+    minimumCacheTTL: 31 * 24 * 60 * 60,
+  },
   async redirects() {
     return [
       // The web-only enquiry inbox is off (spec §12): contact is call or WhatsApp, as in the app.

@@ -1,5 +1,5 @@
-/* eslint-disable @next/next/no-img-element -- photos come from user uploads on any storage host */
 import { House } from "lucide-react";
+import { Photo } from "@/components/ui/photo";
 import { cx } from "@/lib/client/cx";
 
 const TINTS = [
@@ -21,6 +21,7 @@ export function PropertyImage({
   seed,
   className,
   iconSize = 32,
+  sizes = "112px",
   priority,
 }: {
   src: string | null | undefined;
@@ -28,12 +29,15 @@ export function PropertyImage({
   seed: string;
   className?: string;
   iconSize?: number;
+  /** How wide the photo is shown (see Photo). The default suits the thumbnails in lists. */
+  sizes?: string;
   priority?: boolean;
 }) {
   if (src) {
     return (
-      <img
+      <Photo
         src={src}
+        sizes={sizes}
         alt={alt}
         loading={priority ? "eager" : "lazy"}
         decoding="async"

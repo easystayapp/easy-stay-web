@@ -1,5 +1,5 @@
 import { ArrowUpRight, CircleCheck } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { attentionQueue } from "@/lib/domain/overview";
 import type { AdminAttention } from "@/types/api";
 import { fmtCount } from "./format";

@@ -4,7 +4,7 @@ import { cache } from "react";
 import { GENDER_LABEL, MIN_RATINGS_TO_SHOW, PROPERTY_TYPE_SHORT, SHARING_LABEL } from "@/lib/domain/catalog";
 import { DomainError } from "@/lib/domain/errors";
 import { formatRupees } from "@/lib/domain/format";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { areaName, slugify } from "@/lib/domain/landing";
 import { getRepositories } from "@/lib/server/repositories";

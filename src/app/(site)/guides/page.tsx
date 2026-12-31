@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { GUIDES } from "@/content/guides";
 import { absoluteUrl, jsonLd, SITE_NAME } from "@/lib/seo";
 

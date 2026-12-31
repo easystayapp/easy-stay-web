@@ -1,7 +1,7 @@
 "use client";
 
 import { Star } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { CardHead, EmptyState } from "@/components/admin/ui";
 import { AccountScreen, LoadNote, ProfileTabs, useLoaded } from "@/components/manage/account";
 import { dateIN } from "@/components/manage/ui";

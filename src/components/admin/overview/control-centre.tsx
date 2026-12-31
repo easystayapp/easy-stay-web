@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { NAV_ITEMS } from "@/components/admin/shell/nav";
 
 interface Module {

@@ -1,7 +1,7 @@
 "use client";
 
 import { BadgeCheck, Phone, Printer } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useState } from "react";
 import { TICK_NOTE_NEEDED, tickBody } from "@/components/admin/tick-note";
 import { ConfirmButton, Field, Note, Pill, announceAdminChange, field, useAction } from "@/components/admin/ui";

@@ -2,7 +2,7 @@
 
 import { ChevronRight, KeyRound, Search } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useCatalog } from "@/hooks/use-catalog";
 import { markWelcomeSeen } from "@/lib/client/prefs";
 import type { Audience } from "@/lib/domain/content";

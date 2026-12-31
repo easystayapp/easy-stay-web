@@ -2,7 +2,7 @@
 
 import { Heart, Plus } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef } from "react";
 import { useStay } from "@/components/stay/stay-provider";

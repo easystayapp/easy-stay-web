@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronLeft, Flag, Plus } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useCallback, useEffect, useState } from "react";
 import { RequireAuth } from "@/components/auth/guards";
 import { ToDashboard } from "@/components/auth/to-dashboard";

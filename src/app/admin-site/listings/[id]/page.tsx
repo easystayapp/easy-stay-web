@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, ArrowRight, ExternalLink, Sparkles, Trash2, Wrench } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ConfirmButton, ErrorCallout, Field, ListSkeleton, Note, PageHeader, Panel, Pill, announceAdminChange, field, useAction, useAdminGet } from "@/components/admin/ui";

@@ -2,7 +2,7 @@
 
 import { ArrowRight, BadgeCheck, BedDouble, Building2, CalendarClock, ChartColumn, CircleHelp, House, MapPin, PhoneCall, Plus, Search, ShieldCheck, SlidersHorizontal, Star, TrendingUp, Users, Utensils, Venus, Wallet } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { FeaturedCarousel } from "@/components/property/featured-carousel";
@@ -20,9 +20,9 @@ import { api } from "@/lib/client/api";
 import { cx } from "@/lib/client/cx";
 import { welcomeSeen } from "@/lib/client/prefs";
 import { useCatalog } from "@/hooks/use-catalog";
-import { MIN_RATINGS_TO_SHOW } from "@/lib/domain/catalog";
 import { popularLocalities, type CategoryIcon, type HighlightIcon } from "@/lib/domain/content";
-import type { FeaturedStay, PropertyCard as Card, TopOwner } from "@/types/api";
+import type { HomeFeed } from "@/types/api";
+import { listingPath } from "@/lib/domain/slug";
 import { emptyFilters, serializeFilters, type SearchFilters } from "@/lib/domain/search";
 import type { PropertyType } from "@/lib/domain/types";
 
@@ -75,6 +75,14 @@ const onWide = (changed: () => void) => {
   return () => mq.removeEventListener("change", changed);
 };
 
+const NO_FEED: HomeFeed = { latest: [], topRated: [], owners: [], featured: [] };
+/**
+ * What each city's lists said last, for as long as the tab is open: coming back to the home page
+ * shows them at once, and the request made then brings them up to date. Filled only in the browser,
+ * after a fetch, so the first render still matches the server's.
+ */
+const lastFeeds = new Map<string, HomeFeed>();
+
 export function HomeView() {
   const router = useRouter();
   const { cities, home } = useCatalog();
@@ -85,10 +93,8 @@ export function HomeView() {
   const { living, loading: stayLoading } = useStay();
   // Someone living in a place as a tenant isn't asked to list a property (and not while we don't know yet), as in the header.
   const pitchOwners = !!me?.ownerToolsOn || !(living || (!!me && stayLoading));
-  const [items, setItems] = useState<Card[] | null>(null);
-  const [featured, setFeatured] = useState<FeaturedStay[] | null>(null);
-  const [topRated, setTopRated] = useState<Card[] | null>(null);
-  const [owners, setOwners] = useState<TopOwner[] | null>(null);
+  const [loaded, setLoaded] = useState<{ city: string; data: HomeFeed } | null>(null);
+  const feed = loaded?.city === city ? loaded.data : (lastFeeds.get(city) ?? null);
   const [q, setQ] = useState("");
   const [type, setType] = useState<PropertyType | "">("");
   const [budget, setBudget] = useState(0);
@@ -103,35 +109,17 @@ export function HomeView() {
     if (!cityReady) return;
     let cancelled = false;
     api
-      .search({ ...emptyFilters(city) })
-      .then((r) => !cancelled && setItems(r.items.slice(0, 8)))
-      .catch(() => !cancelled && setItems([]));
-    api
-      .search({ ...emptyFilters(city), sort: "top_rated" })
-      // Only listings whose stars show on their cards (enough ratings); best first.
-      .then((r) => !cancelled && setTopRated(r.items.filter((p) => p.rating.count >= MIN_RATINGS_TO_SHOW && (p.rating.average ?? 0) >= 4).slice(0, 4)))
-      .catch(() => !cancelled && setTopRated([]));
-    api
-      .topOwners(city)
-      .then((r) => !cancelled && setOwners(r.items))
-      .catch(() => !cancelled && setOwners([]));
+      .home(city)
+      .then((data) => {
+        lastFeeds.set(city, data);
+        if (!cancelled) setLoaded({ city, data });
+      })
+      // What was shown before stays; with nothing to show, the sections say there is nothing.
+      .catch(() => !cancelled && setLoaded({ city, data: lastFeeds.get(city) ?? NO_FEED }));
     return () => {
       cancelled = true;
     };
   }, [city, cityReady]);
-
-  // The featured stays are shown from `md` up only: a phone neither asks for them nor downloads their photos.
-  useEffect(() => {
-    if (!cityReady || !wide) return;
-    let cancelled = false;
-    api
-      .featured(city)
-      .then((r) => !cancelled && setFeatured(r.items))
-      .catch(() => !cancelled && setFeatured([]));
-    return () => {
-      cancelled = true;
-    };
-  }, [city, cityReady, wide]);
 
   const href = (f: Partial<SearchFilters>) => `/properties?${serializeFilters({ ...emptyFilters(city), ...f })}`;
 
@@ -270,10 +258,10 @@ export function HomeView() {
           </div>
           {/* Above the fold on desktop: the same fixed-height box holds its place until the stays arrive. On phones nothing is mounted. */}
           <div className="hidden min-w-0 flex-[1_1_360px] md:block">
-            {!wide || featured === null ? (
+            {!wide || !feed ? (
               <div className="h-[420px] animate-pulse rounded-[32px] bg-blush-2" />
-            ) : featured.length ? (
-              <FeaturedCarousel items={featured} city={city} />
+            ) : feed.featured.length ? (
+              <FeaturedCarousel items={feed.featured} city={city} />
             ) : (
               <div className="flex h-[420px] items-center justify-center rounded-[32px] bg-blush-2">
                 <Image src="/brand/logo-mark.png" alt="" width={220} height={194} className="h-auto w-[46%] max-w-[220px] opacity-90" />
@@ -290,22 +278,22 @@ export function HomeView() {
             See all properties
           </Link>
         </div>
-        {items === null ? (
+        {!feed ? (
           <PropertyGridSkeleton count={3} />
-        ) : items.length === 0 ? (
+        ) : feed.latest.length === 0 ? (
           <p className="rounded-[20px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
             No listings in {city} yet. Check back soon — or list your own place.
           </p>
         ) : (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-5">
-            {items.map((p) => (
+            {feed.latest.map((p) => (
               <PropertyCard key={p.id} p={p} imageHeight="h-[200px]" />
             ))}
           </div>
         )}
       </Reveal>
 
-      {topRated && topRated.length > 0 && (
+      {feed && feed.topRated.length > 0 && (
         <Reveal className="container-page pt-12 md:pt-14">
           <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="flex items-center gap-2 text-[22px] font-extrabold tracking-tight md:text-[26px]">
@@ -317,29 +305,29 @@ export function HomeView() {
             </Link>
           </div>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-5">
-            {topRated.map((p) => (
+            {feed.topRated.map((p) => (
               <PropertyCard key={p.id} p={p} imageHeight="h-[200px]" />
             ))}
           </div>
         </Reveal>
       )}
 
-      {owners && (
+      {feed && (
         <Reveal className="container-page pt-12 md:pt-14">
           <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-[22px] font-extrabold tracking-tight md:text-[26px]">Top rated owners in {city}</h2>
             <span className="text-sm text-muted-foreground">Ranked by what their tenants say</span>
           </div>
-          {owners.length === 0 ? (
+          {feed.owners.length === 0 ? (
             <p className="rounded-[20px] bg-surface px-6 py-8 text-center text-sm text-muted-foreground">
               No owner ratings in {city} yet. Rate a place you contacted and help others find great owners.
             </p>
           ) : (
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-4">
-            {owners.map((o) => (
+            {feed.owners.map((o) => (
               <li key={o.propertyId}>
                 <Link
-                  href={`/properties/${o.propertyId}`}
+                  href={listingPath({ id: o.propertyId, slug: o.slug, propertySlug: o.propertySlug })}
                   className="lift flex items-center gap-4 rounded-[22px] border-[1.5px] border-line bg-white p-4 text-ink hover:border-blush-line hover:text-ink hover:shadow-[var(--shadow-card)]"
                 >
                   <Avatar name={o.name} size={52} />

@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, BadgeCheck, BedDouble, Building2, ExternalLink, Layers, Pencil, Plus, Printer, Trash2 } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { FIELD, PhoneLink, buildingApi, buildingHref, ownerHref } from "@/components/admin/field/parts";

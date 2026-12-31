@@ -1,7 +1,7 @@
 "use client";
 
 import { Building2, Heart, House, IndianRupee, KeyRound, LayoutGrid, Search, User } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { usePathname } from "next/navigation";
 import { useStay } from "@/components/stay/stay-provider";
 import { useAuth } from "@/hooks/use-auth";

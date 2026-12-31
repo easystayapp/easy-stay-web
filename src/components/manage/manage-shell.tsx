@@ -5,7 +5,7 @@ import {
   MessageSquareWarning, PanelLeftClose, PanelLeftOpen, Pin, Plane, ReceiptIndianRupee, Settings, ShieldCheck, UserRound, UsersRound, X, Zap, type LucideIcon,
 } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { usePathname } from "next/navigation";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { createContext, useContext, useEffect, useState } from "react";

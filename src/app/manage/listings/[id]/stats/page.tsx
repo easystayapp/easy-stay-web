@@ -4,7 +4,7 @@ import { dateIN } from "@/components/manage/ui";
 import { AssignedQr } from "@/components/manage/assigned-qr";
 import { WebsiteLinkCard } from "@/components/manage/website-link";
 import { ArrowLeft, CalendarClock, ExternalLink, Eye, Info, Star } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useParams } from "next/navigation";
 import { useCallback } from "react";
 import { CardHead } from "@/components/admin/ui";

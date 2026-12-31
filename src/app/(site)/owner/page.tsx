@@ -2,7 +2,7 @@
 
 import { BadgeCheck, ChartColumn, Info, PhoneCall, ShieldCheck, Wallet } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { GoogleMark } from "@/components/auth/login-panel";

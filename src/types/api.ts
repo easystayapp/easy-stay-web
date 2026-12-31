@@ -56,6 +56,8 @@ export interface PropertyCard {
   id: string;
   /** The name in its website link (/properties/{slug}); null until it has one, then link by id. */
   slug: string | null;
+  /** On a list's card for a property's room: the property's own link name, which its page is shown under. */
+  propertySlug?: string | null;
   title: string;
   type: PropertyType;
   sharing: SharingOption;
@@ -136,7 +138,26 @@ export interface TopOwner {
   locality: string;
   /** Their best-rated live listing, to open from the card. */
   propertyId: string;
+  /** That listing's link names, as on a card. */
+  slug: string | null;
+  propertySlug: string | null;
   coverUrl: string | null;
+}
+
+/** What the home page lists for one city. */
+export interface HomeFeed {
+  latest: PropertyCard[];
+  /** Only listings whose stars show on their cards, best first. */
+  topRated: PropertyCard[];
+  owners: TopOwner[];
+  featured: FeaturedStay[];
+}
+
+/** "More stays in {area}" under a listing. */
+export interface SimilarStaysResponse {
+  items: PropertyCard[];
+  /** The locality, or the city when the locality has too few. */
+  area: string;
 }
 
 export interface PropertyDetail extends PropertyCard {

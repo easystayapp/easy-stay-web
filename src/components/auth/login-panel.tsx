@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -62,18 +62,13 @@ export function LoginPanel({
   const [copied, setCopied] = useState(false);
   const copyLink = () => void navigator.clipboard?.writeText(window.location.href).then(() => setCopied(true), () => {});
 
-  const finish = async () => {
-    const me = await refreshMe();
-    if (me && !me.displayName) onStep("name");
-    else onDone();
-  };
-
   const signIn = async (provider: "google" | "apple") => {
     setError(null);
     setBusy(provider);
     try {
-      await (provider === "apple" ? signInWithApple() : signInWithGoogle());
-      await finish();
+      const me = await (provider === "apple" ? signInWithApple() : signInWithGoogle());
+      if (me && !me.displayName) onStep("name");
+      else onDone();
     } catch (e) {
       setError(errorMessage(e));
     } finally {

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmButton, Field, Note, Segmented, field, useAction, useNow } from "@/components/admin/ui";

@@ -1,7 +1,7 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element -- photos come from user uploads on any storage host */
 import { useEffect, useRef, useState } from "react";
+import { Photo } from "@/components/ui/photo";
 import { PropertyImage } from "@/components/ui/property-image";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +16,9 @@ function useReducedMotion() {
   }, []);
   return reduced;
 }
+
+/** A card in a grid: the whole width on a phone, a column of up to about 380 px elsewhere. */
+const CARD_SIZES = "(max-width: 619px) 100vw, 384px";
 
 /** First slide comes quickly after hover/focus starts, then a steady pace. */
 const FIRST_MS = 900;
@@ -35,10 +38,13 @@ export function PhotoSlider({
   iconSize,
   playing = false,
   priority = false,
+  sizes = CARD_SIZES,
 }: {
   playing?: boolean;
   /** Above the fold: load the first photo at once. Otherwise every photo waits until its card is near the screen. */
   priority?: boolean;
+  /** How wide the photos are shown (see Photo). */
+  sizes?: string;
   photos: string[];
   alt: string;
   seed: string;
@@ -47,6 +53,8 @@ export function PhotoSlider({
 }) {
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
+  // The furthest photo reached. Only those and the next one are in the page: a card on screen loads two photos, not all of them.
+  const [seen, setSeen] = useState(0);
   const started = useRef(false);
   const reducedMotion = useReducedMotion();
   const total = photos.length;
@@ -67,7 +75,7 @@ export function PhotoSlider({
     return () => clearTimeout(t);
   }, [active, index, total]);
 
-  if (total <= 1) return <PropertyImage src={photos[0] ?? null} alt={alt} seed={seed} className={className} iconSize={iconSize} priority={priority} />;
+  if (total <= 1) return <PropertyImage src={photos[0] ?? null} alt={alt} seed={seed} className={className} iconSize={iconSize} priority={priority} sizes={sizes} />;
 
   return (
     <div className={cn("relative overflow-hidden", className)}>
@@ -79,13 +87,16 @@ export function PhotoSlider({
           const el = e.currentTarget;
           const i = Math.round(el.scrollLeft / el.clientWidth);
           if (i !== index) setIndex(i);
+          if (i > seen) setSeen(i);
         }}
         className="flex size-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain motion-safe:scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {photos.map((src, k) => (
-          <img
+        {photos.map((src, k) =>
+          k > seen + 1 ? <div key={k} aria-hidden className="size-full shrink-0 snap-start snap-always bg-surface" /> : (
+          <Photo
             key={k}
             src={src}
+            sizes={sizes}
             alt={k === 0 ? alt : `${alt}, photo ${k + 1}`}
             draggable={false}
             // The box has a fixed size (the card's photo area), so nothing moves when a photo arrives.

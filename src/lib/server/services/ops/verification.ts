@@ -21,6 +21,7 @@ import type { Property } from "@/lib/domain/types";
 import type { PropertyCard } from "@/types/api";
 import type { AuthUser } from "../../auth";
 import { toCard } from "../mappers";
+import { cardSlugs } from "../slugs";
 import { randomUUID } from "node:crypto";
 import { PATHS, getPrivateStorage, type Repositories } from "../../repositories";
 import { assertActive, audit, notify, patchMeta, requireAdmin, requireVerifiedEmail } from "./guard";
@@ -158,8 +159,8 @@ export async function getSafetyMany(repos: Repositories, ids: string[]) {
  * says, for a listing that stands for a whole property, how many rooms it has in the list.
  */
 export async function cardsWithSafety(repos: Repositories, list: Property[], rooms?: Map<string, RoomsSummary>): Promise<PropertyCard[]> {
-  const safety = await getSafetyMany(repos, list.map((p) => p.id));
-  return list.map((p) => ({ ...toCard(p, safety[p.id] ?? null), rooms: rooms?.get(p.id) ?? null }));
+  const [safety, slugs] = await Promise.all([getSafetyMany(repos, list.map((p) => p.id)), cardSlugs(repos, list)]);
+  return list.map((p) => ({ ...toCard(p, safety[p.id] ?? null), propertySlug: slugs.get(p.id) ?? null, rooms: rooms?.get(p.id) ?? null }));
 }
 
 /** Ids of every listing with a current Women-First verification (one range query). */

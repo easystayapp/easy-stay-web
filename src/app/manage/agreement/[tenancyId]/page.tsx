@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, FileSignature, Printer } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CardHead, EmptyState, Field, field } from "@/components/admin/ui";

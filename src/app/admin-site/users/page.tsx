@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, Building2, CreditCard, KeyRound, MapPin, Phone, UserRound, UserRoundPlus, UsersRound, X } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";

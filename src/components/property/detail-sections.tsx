@@ -6,7 +6,6 @@ import { PropertyCard } from "@/components/property/property-card";
 import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import { api } from "@/lib/client/api";
 import { cx } from "@/lib/client/cx";
-import { emptyFilters } from "@/lib/domain/search";
 import type { PropertyCard as Card, PropertyDetail } from "@/types/api";
 
 /* ------------------------------------------------------------ headings */
@@ -303,25 +302,14 @@ export function SimilarStays({ p }: { p: Pick<PropertyDetail, "id" | "city" | "l
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      try {
-        const here = await api.search({ ...emptyFilters(p.city), q: p.locality });
-        let list = here.items.filter((x) => x.id !== p.id);
-        let label = p.locality;
-        if (list.length < 3) {
-          // Too few in this locality: widen to the whole city.
-          const wide = await api.search(emptyFilters(p.city));
-          list = [...list, ...wide.items.filter((x) => x.id !== p.id && !list.some((l) => l.id === x.id))];
-          label = p.city;
-        }
-        if (!cancelled) {
-          setItems(list.slice(0, 10));
-          setArea(label);
-        }
-      } catch {
-        if (!cancelled) setItems([]);
-      }
-    })();
+    api
+      .similar({ id: p.id, city: p.city, locality: p.locality })
+      .then((r) => {
+        if (cancelled) return;
+        setItems(r.items);
+        setArea(r.area);
+      })
+      .catch(() => !cancelled && setItems([]));
     return () => {
       cancelled = true;
     };
