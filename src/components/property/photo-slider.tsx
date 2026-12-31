@@ -17,8 +17,8 @@ function useReducedMotion() {
   return reduced;
 }
 
-/** A card in a grid: the whole width on a phone, a column of up to about 380 px elsewhere. */
-const CARD_SIZES = "(max-width: 619px) 100vw, 384px";
+/** A card in a grid: the whole width on a phone, up to half of it on a tablet, a column of up to about 380 px elsewhere. */
+const CARD_SIZES = "(max-width: 667px) 100vw, (max-width: 987px) 50vw, 384px";
 
 /** First slide comes quickly after hover/focus starts, then a steady pace. */
 const FIRST_MS = 900;

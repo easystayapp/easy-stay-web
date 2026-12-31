@@ -7,6 +7,12 @@ import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import type { ContactInfo } from "@/types/api";
 import { formatPhone } from "@/lib/domain/format";
 
+/** Asked of a visitor before an owner's number is given. */
+export const CONTACT_LOGIN_COPY = {
+  title: "Login to connect directly with the property owner",
+  subtitle: "We'll bring you right back to this property.",
+};
+
 /** 09 · Back on the property — message the owner on WhatsApp, or call. */
 export function ContactSheet({
   info,
@@ -14,12 +20,15 @@ export function ContactSheet({
   canWhatsapp,
   onClose,
   onSwitch,
+  closeLabel = "Back to property",
 }: {
   info: ContactInfo;
   canCall: boolean;
   canWhatsapp: boolean;
   onClose: () => void;
   onSwitch: (channel: "call" | "whatsapp") => void;
+  /** Where closing leads, in words. */
+  closeLabel?: string;
 }) {
   const wa = info.channel === "whatsapp";
   return (
@@ -61,7 +70,7 @@ export function ContactSheet({
           </Button>
         )}
         <button type="button" onClick={onClose} className="text-center text-[13px] font-bold text-muted-2 hover:text-ink">
-          Back to property
+          {closeLabel}
         </button>
       </div>
     </AppDialog>

@@ -8,7 +8,7 @@ import dynamic from "next/dynamic";
 import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ContactSheet } from "@/components/property/contact-sheet";
+import { CONTACT_LOGIN_COPY, ContactSheet } from "@/components/property/contact-sheet";
 import { InfoTip } from "@/components/ui/info-tip";
 import { RoomAvailability } from "@/components/property/room-availability";
 import { AboutCard, InfoTile, OfferGrid, Section, SectionHeading, SectionTabs, ShareButton, ShareRow, SimilarStays, type Offer, type Tab } from "@/components/property/detail-sections";
@@ -44,7 +44,7 @@ import type { ContactInfo, PropertyDetail, RatingsResponse, RoomOption } from "@
 import { availabilityLabel, formatDate, formatRupees } from "@/lib/domain/format";
 import type { Amenity, ContactChannel } from "@/lib/domain/types";
 import { BlockedNotice } from "@/components/property/blocked-notice";
-import { takesVisits, useMyVisit, visitButtonLabel } from "@/components/property/visit-state";
+import { VISIT_LOGIN_COPY, takesVisits, useMyVisit, visitButtonLabel } from "@/components/property/visit-state";
 import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import { visitIsOpen } from "@/lib/manage/community";
 
@@ -59,10 +59,6 @@ const VisitStatus = dynamic(() => loadVisitBooking().then((m) => m.VisitStatus),
 
 const AMENITY_ICON: Record<Amenity, LucideIcon> = { wifi: Wifi, ac: Snowflake, parking: Car, attached_bath: Bath };
 
-const LOGIN_COPY = {
-  title: "Login to connect directly with the property owner",
-  subtitle: "We'll bring you right back to this property.",
-};
 
 /** Why the listing can't be shown: it isn't there for this person (404), or the request failed. */
 type LoadError = { kind: "missing" | "failed"; message: string };
@@ -206,7 +202,7 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
 
   const connect = useCallback(
     async (channel: ContactChannel) => {
-      if (!(await requireLogin(LOGIN_COPY))) return;
+      if (!(await requireLogin(CONTACT_LOGIN_COPY))) return;
       setBusy(channel);
       try {
         setContact(await api.contact(id, channel));
@@ -268,7 +264,7 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
     // Start fetching the sheet now, so it is there by the time it is needed.
     void loadVisitBooking();
     if (openVisit) return setVisitDialog("status");
-    if (!(await requireLogin({ title: "Log in to book a visit", subtitle: "Pick a time that suits you. The owner confirms or suggests another." }))) return;
+    if (!(await requireLogin(VISIT_LOGIN_COPY))) return;
     setVisitDialog("book");
   };
 

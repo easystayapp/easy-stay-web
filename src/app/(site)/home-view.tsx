@@ -4,24 +4,24 @@ import { ArrowRight, BadgeCheck, BedDouble, Building2, CalendarClock, ChartColum
 import Image from "next/image";
 import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { FeaturedCarousel } from "@/components/property/featured-carousel";
 import { PropertyCard } from "@/components/property/property-card";
 import { LocalityCombobox } from "@/components/search/locality-combobox";
 import { useAuth } from "@/hooks/use-auth";
 import { useStay } from "@/components/stay/stay-provider";
 import { useCity } from "@/hooks/use-city";
-import { ButtonLink } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Avatar } from "@/components/ui/primitives";
-import { PropertyGridSkeleton } from "@/components/ui/skeleton";
+import { CARD_GRID, PropertyGridSkeleton } from "@/components/ui/skeleton";
 import { Reveal } from "@/components/ui/reveal";
 import { api } from "@/lib/client/api";
 import { cx } from "@/lib/client/cx";
 import { welcomeSeen } from "@/lib/client/prefs";
 import { useCatalog } from "@/hooks/use-catalog";
 import { popularLocalities, type CategoryIcon, type HighlightIcon } from "@/lib/domain/content";
-import type { HomeFeed } from "@/types/api";
+import type { HomeFeed, PropertyCard as PropertyCardData } from "@/types/api";
 import { listingPath } from "@/lib/domain/slug";
 import { emptyFilters, serializeFilters, type SearchFilters } from "@/lib/domain/search";
 import type { PropertyType } from "@/lib/domain/types";
@@ -83,6 +83,119 @@ const NO_FEED: HomeFeed = { latest: [], topRated: [], owners: [], featured: [] }
  */
 const lastFeeds = new Map<string, HomeFeed>();
 
+/** One row of pills, one chosen. On phones it scrolls sideways to the screen's edges, with the chosen one in view. */
+function PillRow({ label, options, value, onPick }: { label: string; options: { value: string; label: string }[]; value: string; onPick: (value: string) => void }) {
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = row.current;
+    const on = el?.querySelector<HTMLElement>("[aria-pressed=true]");
+    // Moves the row only: scrollIntoView would also move the page.
+    if (el && on) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2;
+  }, [value]);
+  return (
+    <div
+      ref={row}
+      role="group"
+      aria-label={label}
+      className="relative -mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:-mx-6 sm:px-6 md:mx-0 md:flex-wrap md:px-0 [&::-webkit-scrollbar]:hidden"
+    >
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onPick(o.value)}
+            className={cx(
+              "min-h-11 shrink-0 rounded-full border px-4 text-sm font-bold whitespace-nowrap transition-colors md:min-h-10",
+              on ? "border-brand bg-brand text-white" : "border-line-2 bg-white text-ink hover:border-blush-line hover:bg-blush hover:text-brand-dark",
+            )}
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Three rows of three. */
+const NEARBY_MAX = 9;
+
+/**
+ * "Available near …": the city's newest stays, or those of one of its popular areas, picked with
+ * the pills. Mounted per city (`key`), so another city starts from all of its areas.
+ */
+function AvailableNear({ city, areas, latest, failed, onRetry }: { city: string; areas: string[]; /** Null while loading. */ latest: PropertyCardData[] | null; failed: boolean; onRetry: () => void }) {
+  const [area, setArea] = useState("");
+  // What each area looked at so far has: undefined while loading, null when it couldn't be loaded.
+  const [found, setFound] = useState<Record<string, PropertyCardData[] | null | undefined>>({});
+  const items = area ? found[area] : failed ? null : (latest ?? undefined);
+  const place = area || city;
+
+  const load = (name: string) => {
+    setFound((f) => ({ ...f, [name]: undefined }));
+    api
+      .search({ ...emptyFilters(city), q: name })
+      .then((r) => setFound((f) => ({ ...f, [name]: r.items.slice(0, NEARBY_MAX) })))
+      .catch(() => setFound((f) => ({ ...f, [name]: null })));
+  };
+  const pick = (name: string) => {
+    setArea(name);
+    if (name && !found[name]) load(name);
+  };
+
+  return (
+    <Reveal className="container-page pt-10 md:pt-12">
+      <div className="mb-5 flex flex-col gap-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 className="text-[22px] font-extrabold tracking-tight text-balance md:text-[26px]">Available near {place}</h2>
+          <Link href={`/properties?${serializeFilters({ ...emptyFilters(city), q: area })}`} className="group inline-flex items-center gap-1 py-1 text-sm font-bold">
+            <span>
+              See all<span className="max-sm:sr-only"> properties</span>
+            </span>
+            <ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
+          </Link>
+        </div>
+        {areas.length > 0 && (
+          <PillRow
+            label={`Areas in ${city}`}
+            options={[{ value: "", label: `All ${city}` }, ...areas.map((a) => ({ value: a, label: a }))]}
+            value={area}
+            onPick={pick}
+          />
+        )}
+      </div>
+      {items === undefined ? (
+        <PropertyGridSkeleton count={3} label={`Loading stays near ${place}`} imageHeight="h-[220px]" grid={CARD_GRID} />
+      ) : items === null ? (
+        <div role="alert" className="flex flex-col items-center gap-4 rounded-[20px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
+          <p>We couldn&apos;t load stays near {place}. Check your connection and try again.</p>
+          <Button variant="outline" size="sm" onClick={() => (area ? load(area) : onRetry())}>
+            Try again
+          </Button>
+        </div>
+      ) : items.length === 0 ? (
+        <div role="status" className="flex flex-col items-center gap-4 rounded-[20px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
+          <p>No listings in {place} yet. Check back soon — or list your own place.</p>
+          {area && (
+            <Button variant="outline" size="sm" onClick={() => setArea("")}>
+              See all of {city}
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className={CARD_GRID}>
+          {items.map((p) => (
+            <PropertyCard key={p.id} p={p} imageHeight="h-[220px]" />
+          ))}
+        </div>
+      )}
+    </Reveal>
+  );
+}
+
 export function HomeView() {
   const router = useRouter();
   const { cities, home } = useCatalog();
@@ -93,8 +206,11 @@ export function HomeView() {
   const { living, loading: stayLoading } = useStay();
   // Someone living in a place as a tenant isn't asked to list a property (and not while we don't know yet), as in the header.
   const pitchOwners = !!me?.ownerToolsOn || !(living || (!!me && stayLoading));
-  const [loaded, setLoaded] = useState<{ city: string; data: HomeFeed } | null>(null);
+  const [loaded, setLoaded] = useState<{ city: string; data: HomeFeed; failed?: boolean } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const feed = loaded?.city === city ? loaded.data : (lastFeeds.get(city) ?? null);
+  // The request failed and there is nothing from before to show: not the same as a city with no listings.
+  const failed = loaded?.city === city && !!loaded.failed;
   const [q, setQ] = useState("");
   const [type, setType] = useState<PropertyType | "">("");
   const [budget, setBudget] = useState(0);
@@ -114,12 +230,12 @@ export function HomeView() {
         lastFeeds.set(city, data);
         if (!cancelled) setLoaded({ city, data });
       })
-      // What was shown before stays; with nothing to show, the sections say there is nothing.
-      .catch(() => !cancelled && setLoaded({ city, data: lastFeeds.get(city) ?? NO_FEED }));
+      // What was shown before stays; with nothing to show, the listings section offers to try again.
+      .catch(() => !cancelled && setLoaded({ city, data: lastFeeds.get(city) ?? NO_FEED, failed: !lastFeeds.has(city) }));
     return () => {
       cancelled = true;
     };
-  }, [city, cityReady]);
+  }, [city, cityReady, attempt]);
 
   const href = (f: Partial<SearchFilters>) => `/properties?${serializeFilters({ ...emptyFilters(city), ...f })}`;
 
@@ -271,27 +387,17 @@ export function HomeView() {
         </div>
       </section>
 
-      <Reveal className="container-page pt-10 md:pt-12">
-        <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-[22px] font-extrabold tracking-tight md:text-[26px]">Available near {city}</h2>
-          <Link href={href({})} className="text-sm font-bold">
-            See all properties
-          </Link>
-        </div>
-        {!feed ? (
-          <PropertyGridSkeleton count={3} />
-        ) : feed.latest.length === 0 ? (
-          <p className="rounded-[20px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
-            No listings in {city} yet. Check back soon — or list your own place.
-          </p>
-        ) : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-5">
-            {feed.latest.map((p) => (
-              <PropertyCard key={p.id} p={p} imageHeight="h-[200px]" />
-            ))}
-          </div>
-        )}
-      </Reveal>
+      <AvailableNear
+        key={city}
+        city={city}
+        areas={popularLocalities(cities, city)}
+        latest={feed?.latest ?? null}
+        failed={failed}
+        onRetry={() => {
+          setLoaded(null);
+          setAttempt((n) => n + 1);
+        }}
+      />
 
       {feed && feed.topRated.length > 0 && (
         <Reveal className="container-page pt-12 md:pt-14">
@@ -304,9 +410,9 @@ export function HomeView() {
               See all top rated
             </Link>
           </div>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-5">
+          <div className={CARD_GRID}>
             {feed.topRated.map((p) => (
-              <PropertyCard key={p.id} p={p} imageHeight="h-[200px]" />
+              <PropertyCard key={p.id} p={p} imageHeight="h-[220px]" />
             ))}
           </div>
         </Reveal>

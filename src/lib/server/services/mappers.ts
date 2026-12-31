@@ -64,6 +64,7 @@ export function toCard(p: Property, safety?: SafetyBadge | null): PropertyCard {
     featured: isFeatured(p),
     room: roomOf(p)?.room ?? null,
     rooms: null,
+    contactChannels: contactChannelsFor(p),
   };
 }
 
@@ -91,7 +92,6 @@ export function toDetail(
     electricity: p.electricity,
     description: p.description,
     factors: factorAverages(p),
-    contactChannels: contactChannelsFor(p),
     availableBeds: p.type === "pg" && p.availableBeds != null && p.availableBeds > 0 ? p.availableBeds : null,
     managedInApp: !!p.unitId,
     visitSlots: offeredVisitSlots(p.visitSlots),

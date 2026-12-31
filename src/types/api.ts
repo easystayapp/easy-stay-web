@@ -83,6 +83,8 @@ export interface PropertyCard {
   room: string | null;
   /** In a list where a property's rooms share one card: how many rooms it stands for, and their rents. Null elsewhere. */
   rooms: { count: number; rentFrom: number; rentTo: number } | null;
+  /** How the owner takes enquiries. The number itself is only in `ContactInfo`, after login. */
+  contactChannels: ContactChannel[];
 }
 
 /** What a property has of one sharing (or flat size) now. No room numbers. */
@@ -168,7 +170,6 @@ export interface PropertyDetail extends PropertyCard {
   electricity: ElectricityBilling | null;
   description: string;
   factors: Record<RatingFactor, number | null>;
-  contactChannels: ContactChannel[];
   /** "2 beds available" on a PG room managed in the app; null otherwise. */
   availableBeds: number | null;
   /** Belongs to a room in the app's Manage tab: its owner edits it in the app. */

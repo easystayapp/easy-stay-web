@@ -44,6 +44,9 @@ export function useMyVisit(p: Pick<PropertyDetail, "id" | "viewerIsOwner"> | nul
   return visit && visit.key === key ? visit.v : null;
 }
 
+/** Asked of a visitor before booking a visit. */
+export const VISIT_LOGIN_COPY = { title: "Log in to book a visit", subtitle: "Pick a time that suits you. The owner confirms or suggests another." };
+
 /** Whether this listing takes visit requests from the person looking at it. */
 export const takesVisits = (p: PropertyDetail) => p.status === "active" && !p.viewerIsOwner;
 

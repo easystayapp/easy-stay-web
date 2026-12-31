@@ -17,11 +17,11 @@ export function SkeletonRegion({ label, className, children }: { label: string; 
 
 /* ------------------------------------------------------- property cards */
 
-/** Mirrors <PropertyCard>: image, title row, locality, tags, rent. */
-export function PropertyCardSkeleton() {
+/** Mirrors <PropertyCard>: image, title row, locality, facts, rent, contact buttons. */
+export function PropertyCardSkeleton({ imageHeight = "h-[180px]" }: { imageHeight?: string }) {
   return (
     <div className="flex flex-col overflow-hidden rounded-[20px] border border-line bg-white">
-      <Skeleton className="h-[180px] rounded-none" />
+      <Skeleton className={cx("rounded-none", imageHeight)} />
       <div className="flex flex-col gap-2.5 px-4 pt-3.5 pb-4">
         <div className="flex items-start justify-between gap-3">
           <Skeleton className="h-5 w-3/5" />
@@ -29,20 +29,27 @@ export function PropertyCardSkeleton() {
         </div>
         <Skeleton className="h-3.5 w-2/5" />
         <Skeleton className="h-3 w-4/5" />
-        <div className="flex items-baseline justify-between pt-1">
-          <Skeleton className="h-6 w-24" />
-          <Skeleton className="h-3 w-20" />
+        <div className="flex flex-wrap items-end justify-between gap-2 border-t border-line pt-3.5">
+          <Skeleton className="h-10 w-20" />
+          <div className="flex gap-1.5">
+            <Skeleton className="size-10 rounded-[14px]" />
+            <Skeleton className="size-10 rounded-[14px]" />
+            <Skeleton className="size-10 rounded-[14px]" />
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-export function PropertyGridSkeleton({ count = 6, label = "Loading properties" }: { count?: number; label?: string }) {
+/** Property cards in a full-width section: three to a row on desktop, two on tablets, one on phones. */
+export const CARD_GRID = "grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-5";
+
+export function PropertyGridSkeleton({ count = 6, label = "Loading properties", imageHeight, grid = "grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-5" }: { count?: number; label?: string; imageHeight?: string; /** The grid the cards will sit in. */ grid?: string }) {
   return (
-    <SkeletonRegion label={label} className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-5">
+    <SkeletonRegion label={label} className={grid}>
       {Array.from({ length: count }, (_, i) => (
-        <PropertyCardSkeleton key={i} />
+        <PropertyCardSkeleton key={i} imageHeight={imageHeight} />
       ))}
     </SkeletonRegion>
   );

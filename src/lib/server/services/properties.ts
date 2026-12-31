@@ -116,8 +116,9 @@ export async function homeFeed(repos: Repositories, city: string): Promise<HomeF
     featuredProperties(repos, city),
   ]);
   return {
-    latest: latest.items.slice(0, 8),
-    topRated: rated.items.filter((p) => p.rating.count >= MIN_RATINGS_TO_SHOW && (p.rating.average ?? 0) >= 4).slice(0, 4),
+    // Whole rows of the home page's grid, three cards each.
+    latest: latest.items.slice(0, 9),
+    topRated: rated.items.filter((p) => p.rating.count >= MIN_RATINGS_TO_SHOW && (p.rating.average ?? 0) >= 4).slice(0, 3),
     owners,
     featured,
   };
