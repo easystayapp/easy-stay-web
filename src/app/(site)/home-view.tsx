@@ -11,6 +11,7 @@ import { LocalityCombobox } from "@/components/search/locality-combobox";
 import { useAuth } from "@/hooks/use-auth";
 import { useStay } from "@/components/stay/stay-provider";
 import { useCity } from "@/hooks/use-city";
+import { AmbientLight } from "@/components/ui/ambient-light";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Avatar } from "@/components/ui/primitives";
@@ -241,8 +242,10 @@ export function HomeView() {
 
   return (
     <>
-      <section className="bg-blush">
-        <div className="container-page flex flex-wrap items-center gap-12 py-10 md:py-16">
+      {/* No z-index or clipping on the section itself: the location suggestions open past its foot. */}
+      <section className="relative bg-blush">
+        <AmbientLight />
+        <div className="container-page relative flex flex-wrap items-center gap-12 py-10 md:py-16">
           <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-5 md:gap-6">
             <Select value={city} onValueChange={setCity}>
               <SelectTrigger

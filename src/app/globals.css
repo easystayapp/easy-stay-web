@@ -291,6 +291,69 @@ html {
 }
 
 /* Gentle lift on interactive cards. */
+/* Ambient light behind the home hero and the city pages' header: a coral glow on the right (around
+   the hero's photo), a warm one beside it and a pale one behind the words, drifting slowly.
+   Gradients rather than blur filters, and only transforms move, so it costs the page next to nothing. */
+.ambient-light {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ambient-light > span {
+  position: absolute;
+  border-radius: 50%;
+  animation: es-ambient 22s ease-in-out infinite alternate;
+}
+.ambient-light > :nth-child(1) {
+  top: -35%;
+  right: -260px;
+  width: 520px;
+  height: 150%;
+  background: radial-gradient(closest-side, rgb(255 77 99 / 0.34), rgb(255 77 99 / 0.14) 48%, transparent);
+  --drift: -7%, 6%;
+}
+.ambient-light[data-open] > :nth-child(1) {
+  background: radial-gradient(closest-side, rgb(255 77 99 / 0.19), rgb(255 77 99 / 0.15) 35%, rgb(255 77 99 / 0.06) 70%, transparent);
+}
+.ambient-light > :nth-child(2) {
+  top: 18%;
+  right: 20%;
+  width: max(52%, 440px);
+  height: 125%;
+  background: radial-gradient(closest-side, rgb(255 178 92 / 0.27), rgb(255 190 120 / 0.11) 50%, transparent);
+  animation-duration: 28s;
+  animation-delay: -9s;
+  --drift: 9%, -7%;
+}
+.ambient-light > :nth-child(3) {
+  top: -45%;
+  left: -14%;
+  width: max(66%, 520px);
+  height: 150%;
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.5) 45%, transparent);
+  animation-duration: 34s;
+  animation-delay: -15s;
+  --drift: 8%, 9%;
+}
+@media (min-width: 1024px) {
+  /* Centred on the photo, 204px in from the right of the page's 1240px column, however wide the window. */
+  .ambient-light > :nth-child(1) {
+    right: calc(max(0px, (100% - 1240px) / 2) - 266px);
+    width: 940px;
+  }
+}
+@keyframes es-ambient {
+  to {
+    transform: translate(var(--drift)) scale(1.1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ambient-light > span {
+    animation: none;
+  }
+}
+
 .lift {
   transition: transform 260ms var(--motion-ease-out), box-shadow 260ms var(--motion-ease-out), border-color 150ms ease;
 }

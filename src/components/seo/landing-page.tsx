@@ -1,4 +1,5 @@
 import { ArrowRight, BedDouble, Building2, ChevronRight, House, MapPin, SlidersHorizontal, Utensils, Venus, type LucideIcon } from "lucide-react";
+import { AmbientLight } from "@/components/ui/ambient-light";
 import { ButtonLink } from "@/components/ui/button";
 import { CARD_GRID } from "@/components/ui/skeleton";
 import Link from "@/components/ui/link";
@@ -144,8 +145,9 @@ export function LandingPage({ l }: { l: Landing }) {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(ld) }} />
 
-      <header className="bg-blush">
-        <div className="container-page flex flex-col gap-4 pt-5 pb-8 md:pt-7 md:pb-11">
+      <header className="relative bg-blush">
+        <AmbientLight open />
+        <div className="container-page relative flex flex-col gap-4 pt-5 pb-8 md:pt-7 md:pb-11">
           <nav aria-label="Breadcrumb">
             <ol className="flex flex-wrap items-center gap-1 text-[13px] text-muted-2">
               {crumbs.map((c, i) => (
