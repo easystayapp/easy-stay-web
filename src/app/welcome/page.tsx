@@ -23,7 +23,7 @@ export default function WelcomePage() {
         <p className="text-[15px] font-bold text-brand-dark">Find your stay. Connect directly.</p>
       </div>
       <div className="flex flex-col gap-2">
-        <h1 className="text-[28px] font-extrabold tracking-tight">Welcome to EasyStay</h1>
+        <h1 className="type-page">Welcome to EasyStay</h1>
         <p className="text-[15px] text-muted-foreground">Find your perfect place or list your property.</p>
       </div>
       <div className="flex flex-col gap-3">

@@ -91,7 +91,7 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
       <LiveNote live={live} what="the expenses" />
 
       <section className="admin-card @container mb-4 rounded-2xl p-5">
-        <h2 className="mb-4 text-sm font-bold">{title}</h2>
+        <h2 className="mb-4 dash-heading">{title}</h2>
         {/* Two across on a phone, the result under them; three across from a tablet up. */}
         <dl className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
           <Figure compact label="Rent received" value={rupees(s.income)} hint={building ? "at this property" : "at all properties"} tone="ok" />

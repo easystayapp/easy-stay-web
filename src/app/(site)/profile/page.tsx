@@ -79,7 +79,7 @@ function PersonalDetails({ me }: { me: Me }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-[26px] font-extrabold tracking-tight md:text-[30px]">Profile</h1>
+      <h1 className="type-page">Profile</h1>
 
       <div className="flex flex-col gap-4 rounded-[22px] border border-line p-5">
         <div className="flex items-center gap-4">

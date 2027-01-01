@@ -79,7 +79,7 @@ export default function OwnerLandingPage() {
               For property owners
             </span>
             <div className="flex flex-col gap-3">
-              <h1 className="text-[34px] leading-[1.08] font-extrabold tracking-tight md:text-[48px]">
+              <h1 className="type-hero">
                 List your property in <span className="text-brand">about 2 minutes</span>
               </h1>
               <p className="max-w-xl text-base leading-relaxed text-muted-2 md:text-lg">
@@ -120,7 +120,7 @@ export default function OwnerLandingPage() {
 
       {/* Benefits */}
       <section className="container-page pt-12 md:pt-16">
-        <h2 className="mb-5 text-[22px] font-extrabold tracking-tight md:text-[26px]">Why owners list on EasyStay</h2>
+        <h2 className="mb-5 type-section">Why owners list on EasyStay</h2>
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {BENEFITS.map(({ icon: Icon, title, body }) => (
             <li key={title} className="lift flex flex-col gap-3 rounded-[22px] border-[1.5px] border-line bg-white p-5 hover:border-blush-line hover:shadow-[var(--shadow-card)]">
@@ -136,7 +136,7 @@ export default function OwnerLandingPage() {
 
       {/* Steps */}
       <section className="container-page pt-12 md:pt-16">
-        <h2 className="mb-5 text-[22px] font-extrabold tracking-tight md:text-[26px]">Live in three steps</h2>
+        <h2 className="mb-5 type-section">Live in three steps</h2>
         <ol className="grid gap-4 md:grid-cols-3">
           {STEPS.map((t, i) => (
             <li key={t} className="flex items-center gap-4 rounded-[22px] bg-surface p-5">
@@ -155,7 +155,7 @@ export default function OwnerLandingPage() {
       <section className="container-page py-12 md:py-16">
         <div className="flex flex-wrap items-center justify-between gap-6 rounded-[28px] bg-ink p-8 text-white md:p-10">
           <div className="flex flex-[1_1_380px] flex-col gap-2">
-            <span className="text-[24px] font-extrabold tracking-tight md:text-[28px]">Ready to fill your rooms?</span>
+            <h2 className="type-section">Ready to fill your rooms?</h2>
             <span className="text-base text-[#D9D2D4]">It takes about 2 minutes and costs nothing.</span>
           </div>
           <div className="w-full max-w-sm">{cta}</div>

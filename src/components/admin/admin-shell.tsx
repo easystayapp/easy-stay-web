@@ -108,7 +108,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       ) : state === "unreachable" ? (
         <main className="flex min-h-screen items-center justify-center p-4">
           <section role="alert" className="admin-float w-full max-w-sm rounded-2xl p-7 text-center">
-            <h1 className="text-lg font-bold tracking-tight">Couldn’t reach EasyStay</h1>
+            <h1 className="dash-title">Couldn’t reach EasyStay</h1>
             <p className="mt-1 text-sm text-muted-2">Check your connection and try again.</p>
             <Button className="mt-5" size="sm" onClick={retry}>Try again</Button>
           </section>
@@ -127,7 +127,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <AlertDialog.Portal>
           <AlertDialog.Overlay className="fixed inset-0 z-[60] bg-ink/40 backdrop-blur-[2px]" />
           <AlertDialog.Content className="admin-float fixed top-1/2 left-1/2 z-[60] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-2xl p-6 text-ink outline-none">
-            <AlertDialog.Title className="text-lg font-bold tracking-tight">Your session ended</AlertDialog.Title>
+            <AlertDialog.Title className="dash-title">Your session ended</AlertDialog.Title>
             <AlertDialog.Description className="mt-1 text-sm text-muted-2">
               Sign in again. You’ll come back to this page, but anything not yet saved on it will need typing again.
             </AlertDialog.Description>
@@ -248,8 +248,8 @@ function Frame({ admin, children }: { admin: Admin; children: React.ReactNode })
           <div className="hidden min-w-0 flex-1 md:block">
             {barTitle && (
               <>
-                <h1 className="truncate text-lg leading-tight font-bold tracking-tight">{barTitle.title}</h1>
-                {barTitle.description && !scrolled && <p className="mt-0.5 max-w-[75ch] max-xl:truncate text-[13px] leading-snug text-pretty text-muted-2">{barTitle.description}</p>}
+                <h1 className="dash-title truncate">{barTitle.title}</h1>
+                {barTitle.description && !scrolled && <p className="mt-1 max-w-[75ch] max-xl:truncate text-sm leading-snug text-pretty text-muted-2">{barTitle.description}</p>}
               </>
             )}
           </div>

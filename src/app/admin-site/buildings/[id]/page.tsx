@@ -67,7 +67,7 @@ function OwnerPanel({ d, now }: { d: Detail; now: number }) {
         <div className="min-w-0">
           <Link href={b.ownerId.startsWith("fo_") ? `/field/owners/${encodeURIComponent(b.ownerId)}` : `/users?uid=${encodeURIComponent(b.ownerId)}`} className="font-bold text-ink">{b.ownerName || "No name"}</Link>
           <p className="text-sm text-muted-2">
-            {b.ownerPhone ? <a href={tel(b.ownerPhone)} className="font-semibold">{formatPhone(b.ownerPhone)}</a> : "No phone"}
+            {b.ownerPhone ? <a href={tel(b.ownerPhone)} className="link-quiet">{formatPhone(b.ownerPhone)}</a> : "No phone"}
             {" · "}
             {planText(b.ownerPlan, now)}
             {trial ? ` · free premium until ${dateIN(trial)}` : ""}
@@ -198,7 +198,7 @@ function Tenants({ d }: { d: Detail }) {
             <li key={t.id} className="grid gap-2 px-4 py-3 text-sm sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.4fr)] sm:items-start sm:gap-4">
               <div className="min-w-0">
                 <p className="font-bold">{t.name || "No name"}</p>
-                {t.phone ? <a href={tel(t.phone)} className="text-xs font-semibold whitespace-nowrap">{formatPhone(t.phone)}</a> : <span className="text-xs text-muted-2">No phone</span>}
+                {t.phone ? <a href={tel(t.phone)} className="link-quiet text-xs whitespace-nowrap">{formatPhone(t.phone)}</a> : <span className="text-xs text-muted-2">No phone</span>}
               </div>
               <div className="min-w-0 text-xs text-muted-2">
                 <span className="block text-sm text-ink">{[t.unit && `Room ${t.unit}`, t.bed && t.bed !== "UNIT" && `Bed ${t.bed}`].filter(Boolean).join(", ") || "Room removed"}</span>

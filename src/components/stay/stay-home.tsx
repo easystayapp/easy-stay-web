@@ -46,8 +46,8 @@ export function StayHome({ stay, repo, uid, now }: { stay: MyStay; repo: StayRep
     <div className="flex flex-col gap-5">
       <Panel tone="blush" className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <span className="text-xs font-extrabold tracking-wide text-brand-dark uppercase">{ended ? "Your last stay" : "You live at"}</span>
-          <span className="text-[22px] leading-tight font-extrabold tracking-tight">{stay.placeName || "Your stay"}</span>
+          <span className="text-[13px] font-medium text-muted-2">{ended ? "Your last stay" : "You live at"}</span>
+          <span className="type-section">{stay.placeName || "Your stay"}</span>
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-muted-2">
             {stay.spaceName && (
               <span className="inline-flex items-center gap-1.5">
@@ -136,7 +136,7 @@ function Board({ stay, repo }: { stay: MyStay; repo: StayRepo }) {
         {notices.map((n) => (
           <Panel key={n.id} tone={n.pinned ? "blush" : "plain"} className="flex flex-col gap-1.5">
             {n.pinned && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-extrabold tracking-wide text-brand-dark uppercase">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-dark">
                 <Pin aria-hidden className="size-3" /> Pinned
               </span>
             )}

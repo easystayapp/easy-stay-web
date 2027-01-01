@@ -12,7 +12,7 @@ const linkClass = "text-[14px] text-muted-foreground hover:text-brand";
 function Column({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <nav aria-label={title} className="flex flex-col gap-3">
-      <h2 className="text-[13px] font-extrabold tracking-[0.06em] text-ink uppercase">{title}</h2>
+      <h2 className="text-sm font-bold text-ink">{title}</h2>
       <ul className="flex flex-col gap-2.5">{children}</ul>
     </nav>
   );

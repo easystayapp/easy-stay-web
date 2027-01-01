@@ -17,7 +17,7 @@ export default function PageError({ error, retry }: { error: unknown; retry: () 
   return (
     <main className="mx-auto flex min-h-[70dvh] max-w-[440px] flex-col items-center justify-center gap-5 px-6 py-12 text-center">
       <Image src="/brand/logo-mark.png" alt="" width={72} height={64} className="h-auto w-[72px]" />
-      <h1 className="text-[26px] font-extrabold tracking-tight">Something went wrong</h1>
+      <h1 className="type-page">Something went wrong</h1>
       <p className="text-[15px] text-muted-foreground">This page didn&apos;t load. It&apos;s us, not you. Try again in a moment.</p>
       <div className="flex w-full flex-col gap-2.5">
         {/* Fetches and renders the page again. */}

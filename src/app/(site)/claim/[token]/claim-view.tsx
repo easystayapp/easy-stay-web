@@ -93,7 +93,7 @@ export function ClaimView({ token }: { token: string }) {
     <div className="container-page flex max-w-xl flex-col gap-6 py-8 md:py-12">
       <header className="flex flex-col gap-2">
         <span className="flex size-11 items-center justify-center rounded-2xl bg-blush text-brand"><KeyRound aria-hidden className="size-5" /></span>
-        <h1 className="text-[26px] leading-tight font-extrabold tracking-tight">
+        <h1 className="type-page">
           {preview.ownerName ? `${preview.ownerName}, take over your listings` : "Take over your listings"}
         </h1>
         <p className="text-[15px] text-muted-foreground">

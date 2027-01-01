@@ -109,7 +109,7 @@ function StaffRow({ s, place, locked, onEdit, onAdvance, onHistory }: { s: Staff
           <Pill>{ROLE_LABEL[s.role]}</Pill>
           {!working && <Pill tone="amber">Left {dateIN(s.leftAt!)}</Pill>}
         </span>
-        {s.phone ? <a href={phoneHref(appPhone(s.phone))} className="block text-xs font-semibold whitespace-nowrap">{appPhone(s.phone)}</a> : <span className="block text-xs text-muted-2">No phone</span>}
+        {s.phone ? <a href={phoneHref(appPhone(s.phone))} className="link-quiet block text-xs whitespace-nowrap">{appPhone(s.phone)}</a> : <span className="block text-xs text-muted-2">No phone</span>}
       </td>
       <td className={td()}>
         {place}
@@ -226,7 +226,7 @@ function StaffCard({ s, place, locked, onEdit, onAdvance, onHistory }: { s: Staf
               {!working && <Pill tone="amber">Left {dateIN(s.leftAt!)}</Pill>}
             </span>
             <span className="mt-0.5 block text-xs text-muted-2">{place} · since {dateIN(s.joinedAt)}</span>
-            {s.phone ? <a href={phoneHref(appPhone(s.phone))} className="block text-xs font-semibold whitespace-nowrap">{appPhone(s.phone)}</a> : <span className="block text-xs text-muted-2">No phone</span>}
+            {s.phone ? <a href={phoneHref(appPhone(s.phone))} className="link-quiet block text-xs whitespace-nowrap">{appPhone(s.phone)}</a> : <span className="block text-xs text-muted-2">No phone</span>}
           </span>
         </span>
         <span className="shrink-0 text-right">

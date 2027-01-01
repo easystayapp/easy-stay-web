@@ -26,8 +26,8 @@ export function PageHeader({
         </Link>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <h1 className="text-xl font-extrabold tracking-tight md:text-[28px]">{title}</h1>
-        {subtitle && <span className="text-xs font-semibold text-muted-foreground md:text-sm">{subtitle}</span>}
+        <h1 className="type-page">{title}</h1>
+        {subtitle && <span className="mt-0.5 text-sm text-muted-foreground">{subtitle}</span>}
       </div>
       {action}
     </div>

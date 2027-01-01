@@ -52,7 +52,7 @@ function Rent({ b }: { b: AdminBuildingRow }) {
 function Owner({ b, now }: { b: AdminBuildingRow; now: number }) {
   return (
     <>
-      <Link href={b.ownerId.startsWith("fo_") ? `/field/owners/${encodeURIComponent(b.ownerId)}` : `/users?uid=${encodeURIComponent(b.ownerId)}`} className="block font-semibold">{b.ownerName || "No name"}</Link>
+      <Link href={b.ownerId.startsWith("fo_") ? `/field/owners/${encodeURIComponent(b.ownerId)}` : `/users?uid=${encodeURIComponent(b.ownerId)}`} className="link-quiet block">{b.ownerName || "No name"}</Link>
       <span className="block text-xs text-muted-2">{planText(b.ownerPlan, now)}</span>
     </>
   );

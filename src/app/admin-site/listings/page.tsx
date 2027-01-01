@@ -191,7 +191,7 @@ function Detail({ l, reload }: { l: Listing; reload: () => void }) {
             <img src={l.photo} alt="" width={96} height={96} className="size-24 shrink-0 rounded-xl bg-ink/[0.06] object-cover" />
           )}
           <div className="min-w-0">
-            <h3 className="text-lg font-semibold text-balance">{l.title}</h3>
+            <h3 className="dash-heading text-balance">{l.title}</h3>
             <p className="text-sm text-muted-2">
               {PROPERTY_TYPE_LABEL[l.type.toLowerCase() as PropertyType] ?? sentence(l.type)} in {l.locality}, {l.city}
             </p>

@@ -283,7 +283,7 @@ export function LocalityCombobox({
                 {heading && (
                   <li
                     role="presentation"
-                    className={cn("px-3 pt-1.5 pb-1 text-[11px] font-bold tracking-wide text-muted-foreground uppercase", prev && "mt-1 border-t border-line pt-3")}
+                    className={cn("px-3 pt-1.5 pb-1 text-xs font-semibold text-muted-foreground", prev && "mt-1 border-t border-line pt-3")}
                   >
                     {heading}
                   </li>

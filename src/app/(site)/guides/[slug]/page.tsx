@@ -39,7 +39,7 @@ async function LiveAreas({ city, areas }: { city: string; areas: string[] }) {
   if (!rows.length) return null;
   return (
     <section className="not-prose flex flex-col gap-3 rounded-2xl border border-line p-4 sm:p-5">
-      <h2 className="text-lg font-extrabold text-ink">On EasyStay right now</h2>
+      <h2 className="type-group text-ink">On EasyStay right now</h2>
       <ul className="divide-y divide-line text-sm">
         {rows.map((r) => (
           <li key={r.slug} className="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
@@ -92,7 +92,7 @@ export default async function GuidePage({ params }: Params) {
         <Link href="/guides">Guides</Link>
       </nav>
       <header className="flex flex-col gap-3">
-        <h1 className="text-[30px] leading-tight font-extrabold tracking-tight md:text-[40px]">{g.title}</h1>
+        <h1 className="type-article">{g.title}</h1>
         <p className="text-base leading-relaxed text-muted-2">{g.description}</p>
         <p className="text-xs font-semibold text-muted-foreground">
           Updated <time dateTime={g.updated}>{updated}</time> · {g.readMinutes} min read
@@ -104,7 +104,7 @@ export default async function GuidePage({ params }: Params) {
       <div className="flex flex-col gap-5 text-[15px] leading-relaxed text-muted-2">
         {g.sections.map((s) => (
           <section key={s.heading} className="flex flex-col gap-2.5">
-            <h2 className="mt-2 text-xl font-extrabold text-ink">{s.heading}</h2>
+            <h2 className="type-section mt-4 text-ink">{s.heading}</h2>
             {s.paragraphs?.map((p) => <p key={p.slice(0, 40)}>{p}</p>)}
             {s.bullets && (
               <ul className="list-disc space-y-1.5 pl-5">
@@ -123,7 +123,7 @@ export default async function GuidePage({ params }: Params) {
       </div>
 
       <aside aria-labelledby="more-guides" className="flex flex-col gap-3 border-t border-line pt-6">
-        <h2 id="more-guides" className="text-lg font-extrabold">More guides</h2>
+        <h2 id="more-guides" className="type-section">More guides</h2>
         <ul className="flex flex-col gap-2">
           {others.map((o) => (
             <li key={o.slug}><Link href={`/guides/${o.slug}`} className="font-semibold">{o.title}</Link></li>

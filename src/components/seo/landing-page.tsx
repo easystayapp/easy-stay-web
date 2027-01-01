@@ -158,7 +158,7 @@ export function LandingPage({ l }: { l: Landing }) {
               ))}
             </ol>
           </nav>
-          <h1 className="text-[30px] leading-[1.12] font-extrabold tracking-[-0.025em] text-balance md:text-[42px]">
+          <h1 className="type-article">
             PGs, Hostels & Rooms in {place}
           </h1>
           <p className="max-w-[65ch] text-base leading-relaxed text-muted-2">

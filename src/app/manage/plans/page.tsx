@@ -145,7 +145,7 @@ function PlanCards({ catalog, premiumOn, busy, doing, asked, onAsk }: { catalog:
         const free = p.access === "FREE";
         return (
           <section key={p.id} className={`admin-card flex flex-col rounded-2xl p-5 ${p.id === featured ? "border-coral/50 ring-4 ring-coral/10" : ""}`}>
-            <h2 className="flex items-center justify-between gap-2 text-base font-bold">
+            <h2 className="dash-heading flex items-center justify-between gap-2">
               {p.name}
               {free && !premiumOn && <Pill tone="green">Your plan now</Pill>}
             </h2>
@@ -180,7 +180,7 @@ const ByCategory = ({ catalog, plan }: { catalog: PlanCatalog; plan: CatalogPlan
   <div className="mt-4 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
     {groupFeatures(planFeatures(catalog, plan)).map((g) => (
       <div key={g.category}>
-        <h3 className="text-xs font-bold tracking-wide text-muted-2 uppercase">{g.name}</h3>
+        <h3 className="text-xs font-semibold text-muted-2">{g.name}</h3>
         <Includes items={g.features.map((x) => x.name)} tight />
       </div>
     ))}

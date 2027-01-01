@@ -81,7 +81,7 @@ export const TenantCell = ({ t }: { t: Tenancy }) => (
   <>
     <Link href={`/manage/tenants/${t.id}`} className="block font-bold text-ink hover:text-brand-dark">{t.name || "No name"}</Link>
     {t.phone ? (
-      <a href={phoneHref(t.phone)} className="text-xs font-semibold whitespace-nowrap">{formatPhone(t.phone)}</a>
+      <a href={phoneHref(t.phone)} className="link-quiet text-xs whitespace-nowrap">{formatPhone(t.phone)}</a>
     ) : (
       <span className="text-xs text-muted-2">No phone</span>
     )}

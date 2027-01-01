@@ -200,7 +200,7 @@ export function FeaturedCarousel({ items, city }: { items: FeaturedStay[]; city:
                     onPick={showPhoto}
                   />
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="text-[11px] font-bold tracking-wide text-brand-dark uppercase">
+                    <span className="text-xs font-semibold text-muted-2">
                       {PROPERTY_TYPE_SHORT[p.type]} · {SHARING_LABEL[p.sharing]} · {GENDER_LABEL[p.availableFor]}
                     </span>
                     {/* Stretched link: the whole card opens the stay; photo dots sit above it */}

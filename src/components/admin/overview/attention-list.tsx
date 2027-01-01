@@ -29,7 +29,7 @@ export function AttentionList({ attention, capped }: { attention: AdminAttention
 
   return (
     <section aria-labelledby="attention-title" className="mb-6">
-      <h2 id="attention-title" className="mb-3 text-base font-bold">
+      <h2 id="attention-title" className="mb-3 dash-heading">
         Needs attention
       </h2>
       {waiting.length === 0 ? (

@@ -145,7 +145,7 @@ function Admit({ me, children }: { me: Me; children: React.ReactNode }) {
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center gap-4 p-4 py-10">
       <div>
-        <h1 className="text-xl font-bold tracking-tight">{livingAsTenant ? "Manage is for owners and caretakers" : "Looking after a place for its owner?"}</h1>
+        <h1 className="dash-title">{livingAsTenant ? "Manage is for owners and caretakers" : "Looking after a place for its owner?"}</h1>
         <p className="mt-1 text-sm text-muted-2">{livingAsTenant ? "You’re living in a place as a tenant: your room, rent and complaints are in My Stay." : "Accept the owner’s invite and its rooms, tenants and rent open here."}</p>
       </div>
       <div>
@@ -242,8 +242,8 @@ function Frame({ me, children }: { me: Me; children: React.ReactNode }) {
           <div className="min-w-0 flex-1">
             {barTitle && (
               <div className="hidden md:block">
-                <h1 className="truncate text-lg leading-tight font-bold tracking-tight">{barTitle.title}</h1>
-                {barTitle.description && <p className="truncate text-xs text-muted-2">{barTitle.description}</p>}
+                <h1 className="dash-title truncate">{barTitle.title}</h1>
+                {barTitle.description && <p className="mt-0.5 truncate text-sm text-muted-2">{barTitle.description}</p>}
               </div>
             )}
           </div>

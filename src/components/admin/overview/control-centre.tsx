@@ -37,7 +37,7 @@ export function ControlCentre({ superAdmin }: { superAdmin: boolean }) {
   return (
     <section aria-labelledby="control-title">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="control-title" className="text-base font-bold">What you can do here</h2>
+        <h2 id="control-title" className="dash-heading">What you can do here</h2>
         <p className="text-xs text-muted-2">{superAdmin ? "You are a super admin: deleting records and editing owners’ rooms and tenants are open to you." : "Deleting records and editing owners’ rooms and tenants are for super admins."}</p>
       </div>
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

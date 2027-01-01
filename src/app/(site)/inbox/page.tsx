@@ -95,7 +95,7 @@ function Inbox({ me }: { me: Me }) {
 
   return (
     <div className="container-page flex max-w-3xl flex-col gap-5 py-6 md:py-10">
-      <h1 className="text-[26px] font-extrabold tracking-tight md:text-[30px]">Inbox</h1>
+      <h1 className="type-page">Inbox</h1>
       {me.ownerToolsOn && (
         <Segmented<InboxSide>
           label="Conversations"

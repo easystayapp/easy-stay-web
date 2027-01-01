@@ -14,7 +14,7 @@ import type { PropertyCard as Card, PropertyDetail } from "@/types/api";
 export function SectionHeading({ title, tip, id, className }: { title: string; tip?: ReactNode; id?: string; className?: string }) {
   return (
     <div className={cx("flex items-center gap-1.5", className)}>
-      <h2 id={id} className="text-[22px] leading-tight font-extrabold tracking-tight md:text-[26px]">{title}</h2>
+      <h2 id={id} className="type-section">{title}</h2>
       {tip}
     </div>
   );
@@ -144,7 +144,7 @@ export function AboutCard({ text }: { text: string }) {
   }, [open, text, check]);
 
   return (
-    <div className="rounded-[20px] border border-line border-l-[4px] border-l-brand bg-white p-5 shadow-[var(--shadow-card)] md:p-6">
+    <div className="rounded-[20px] border border-line bg-white p-5 shadow-[var(--shadow-card)] md:p-6">
       <p ref={ref} className={cx("text-[15px] leading-relaxed whitespace-pre-line text-muted-2", !open && "line-clamp-6")}>
         {text}
       </p>
@@ -195,14 +195,14 @@ export function OfferGrid({ offers, initial = 6 }: { offers: Offer[]; initial?: 
 
 /* ---------------------------------------------------- info tiles */
 
-/** "CHECK-IN AFTER 13:00"-style tile: icon, small caps label, value. */
+/** "Available from · 19 Jan" tile: icon, quiet label, value. */
 export function InfoTile({ icon, label, value, hint }: { icon: ReactNode; label: string; value: string; hint?: string }) {
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-line bg-white p-4 shadow-[var(--shadow-card)]">
       <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-blush text-brand [&_svg]:size-5">{icon}</span>
       <span className="flex min-w-0 flex-col leading-tight">
-        <span className="text-[10px] font-extrabold tracking-[0.12em] text-muted-foreground uppercase">{label}</span>
-        <span suppressHydrationWarning className="truncate text-[17px] font-extrabold">{value}</span>
+        <span className="type-label">{label}</span>
+        <span suppressHydrationWarning className="truncate text-base font-bold">{value}</span>
         {hint && <span className="mt-0.5 truncate text-xs text-muted-foreground">{hint}</span>}
       </span>
     </div>
@@ -272,7 +272,7 @@ export function ShareRow({ title, text, className }: { title: string; text: stri
   const btn = "inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[10px] border-[1.5px] border-line bg-white px-1.5 text-xs font-bold whitespace-nowrap text-ink min-[360px]:px-2.5 min-[360px]:text-[13px] hover:border-input";
   return (
     <div className={cx("flex flex-col gap-2", className)}>
-      <span className="text-[11px] font-extrabold tracking-[0.12em] text-muted-foreground uppercase">Share this place</span>
+      <span className="type-label">Share this place</span>
       <div className="flex gap-2">
         <button type="button" onClick={whatsapp} className={btn}>
           <WhatsAppIcon className="size-4 shrink-0 text-chat" />

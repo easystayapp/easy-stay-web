@@ -374,7 +374,7 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
   /** Title, badges and freshness: above the gallery on desktop, below it on phones. */
   const titleBlock = (
     <div className="flex flex-col gap-2.5">
-      <h1 className="text-[26px] leading-tight font-extrabold tracking-tight md:text-[34px]">
+      <h1 className="type-page">
         {p.title}
         {verified && <> <VerifiedTick /></>}
       </h1>
@@ -493,8 +493,8 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
                     <Icon aria-hidden className="size-5" />
                   </span>
                   <span className="flex min-w-0 flex-col leading-tight">
-                    <dt className="text-[10px] font-extrabold tracking-[0.12em] text-muted-foreground uppercase">{k}</dt>
-                    <dd suppressHydrationWarning className="text-[13px] font-extrabold min-[400px]:text-[15px] sm:truncate">{v}</dd>
+                    <dt className="type-label">{k}</dt>
+                    <dd suppressHydrationWarning className="text-sm font-bold min-[400px]:text-[15px] sm:truncate">{v}</dd>
                   </span>
                 </div>
               ))}

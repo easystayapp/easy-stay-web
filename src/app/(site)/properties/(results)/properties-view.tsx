@@ -197,8 +197,8 @@ function ResultsView({ initial, serverCity }: { initial: InitialResults | null; 
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div ref={heading} className="flex min-w-0 scroll-mt-24 flex-col gap-1">
-            <h1 className="text-[22px] leading-tight font-extrabold tracking-tight md:text-[28px]">{searchHeading(search, areas)}</h1>
-            <p aria-live="polite" className="min-h-5 text-sm font-semibold text-muted-foreground">
+            <h1 className="type-page">{searchHeading(search, areas)}</h1>
+            <p aria-live="polite" className="min-h-5 text-sm text-muted-foreground">
               {data ? `${data.total} ${data.total === 1 ? "place" : "places"} found` : ""}
             </p>
           </div>

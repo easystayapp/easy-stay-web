@@ -62,7 +62,7 @@ function Visit({ v, now, onDeleted }: { v: AdminVisit; now: number; onDeleted: (
         <div>
           <dt className="inline text-muted-2">Owner </dt>
           <dd className="inline">
-            <Link href={`/users?uid=${enc(v.ownerId)}`} className="font-semibold">{v.ownerName || "Open the owner"}</Link>
+            <Link href={`/users?uid=${enc(v.ownerId)}`} className="link-quiet">{v.ownerName || "Open the owner"}</Link>
           </dd>
         </div>
         <div>

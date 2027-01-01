@@ -39,7 +39,7 @@ export const CardHead = ({
         <Icon className="size-3.5" />
       </span>
     )}
-    <Heading className="min-w-0 flex-1 text-base font-medium text-ink">{title}</Heading>
+    <Heading className="dash-heading min-w-0 flex-1 text-ink">{title}</Heading>
     {right}
   </div>
 );
@@ -71,7 +71,7 @@ export function PageHeader({
     <>
       <header className={`mb-7 flex flex-wrap items-end justify-between gap-3 md:hidden ${className}`}>
         <div className="min-w-0">
-          <h1 className="text-[1.5rem] leading-tight font-bold tracking-tight text-balance">{title}</h1>
+          <h1 className="text-[1.5rem] leading-tight font-extrabold tracking-tight text-balance">{title}</h1>
           {description && <p className="mt-1.5 max-w-[65ch] text-base text-muted-2">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -149,7 +149,7 @@ export const Notice = ({ children }: { children: React.ReactNode }) => (
 /** What an empty list means and what to do next. */
 export const EmptyState = ({ title, children }: { title: string; children?: React.ReactNode }) => (
   <section className="admin-card rounded-2xl px-6 py-12 text-center">
-    <h2 className="font-bold text-ink">{title}</h2>
+    <h2 className="dash-heading text-ink">{title}</h2>
     {children && <p className="mx-auto mt-1 max-w-[52ch] text-sm text-muted-2">{children}</p>}
   </section>
 );

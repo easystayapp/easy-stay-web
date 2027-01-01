@@ -182,7 +182,7 @@ function TableRow({ v, open, onSuggest }: { v: Visit; open: boolean; onSuggest: 
       </td>
       <td className={td()}>
         <span className="block font-bold">{v.seekerName || "A seeker"}</span>
-        {v.seekerPhone && <a href={phoneHref(v.seekerPhone)} className="text-xs font-semibold whitespace-nowrap">{formatPhone(v.seekerPhone)}</a>}
+        {v.seekerPhone && <a href={phoneHref(v.seekerPhone)} className="link-quiet text-xs whitespace-nowrap">{formatPhone(v.seekerPhone)}</a>}
         {v.note && <span className="mt-1 block max-w-xs text-xs text-ink/80">“{v.note}”</span>}
       </td>
       <td className={td()}>{v.propertyName || "A listing"}</td>
@@ -206,7 +206,7 @@ function Row({ v, open, onSuggest }: { v: Visit; open: boolean; onSuggest: () =>
         <span className="block">{slotLabel(v.slot)}{when && <span className="text-muted-2"> · {when}</span>}</span>
         <span className="block text-xs text-muted-2">
           {v.propertyName || "A listing"}
-          {v.seekerPhone && <> · <a href={phoneHref(v.seekerPhone)} className="font-semibold whitespace-nowrap">{formatPhone(v.seekerPhone)}</a></>}
+          {v.seekerPhone && <> · <a href={phoneHref(v.seekerPhone)} className="link-quiet whitespace-nowrap">{formatPhone(v.seekerPhone)}</a></>}
         </span>
         {v.note && <span className="mt-1 block text-xs text-ink/80">“{v.note}”</span>}
         {open && <span className="mt-2.5 flex flex-wrap items-center gap-1.5"><Actions v={v} onSuggest={onSuggest} /></span>}

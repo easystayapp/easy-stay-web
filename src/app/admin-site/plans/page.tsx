@@ -108,7 +108,7 @@ function PlanForm({ plan, catalog, cat, onClose }: { plan: CatalogPlan | null; c
         <div className="admin-well max-h-80 overflow-y-auto rounded-xl p-1.5">
           {groupFeatures(catalog.features).map((g) => (
             <div key={g.category} role="group" aria-labelledby={`cat-${g.category}`}>
-              <p id={`cat-${g.category}`} className="px-2.5 pt-2 pb-1 text-[11px] font-bold tracking-wide text-muted-2 uppercase">{g.name}</p>
+              <p id={`cat-${g.category}`} className="px-2.5 pt-2 pb-1 text-xs font-semibold text-muted-2">{g.name}</p>
               {g.features.map((x) => (
                 <CheckRow key={x.id} checked={d.featureIds.includes(x.id)} hint={x.note} onChange={(on) => set({ featureIds: on ? [...d.featureIds, x.id] : d.featureIds.filter((id) => id !== x.id) })}>
                   {x.name}
@@ -146,7 +146,7 @@ function PlanCard({ p, catalog, onEdit, onDelete }: { p: CatalogPlan; catalog: P
     <section className={`admin-card flex flex-col rounded-2xl ${p.offered ? "" : "opacity-80"}`}>
       <div className="flex items-start justify-between gap-3 border-b border-ink/[0.07] px-4 pt-4 pb-3">
         <div className="min-w-0">
-          <h2 className="truncate text-base font-bold text-ink">{p.name}</h2>
+          <h2 className="dash-heading truncate text-ink">{p.name}</h2>
           <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
             <span className="text-2xl leading-none font-bold tracking-tight tabular-nums">{rupees(p.price)}</span>
             <span className="text-xs text-muted-2">{p.access === "FREE" ? "always" : "a month"}</span>

@@ -72,6 +72,8 @@ function SearchView() {
 
   return (
     <div className="mx-auto flex max-w-[640px] flex-col gap-7 px-4 py-5 sm:px-6 md:py-10">
+      {/* The search field leads this page; its name is for screen readers. */}
+      <h1 className="sr-only">Search for a place to stay</h1>
       <form
         role="search"
         className="flex items-center gap-3"
@@ -102,7 +104,7 @@ function SearchView() {
 
       {suggestions.length > 0 && (
         <div className="flex flex-col gap-1">
-          <span className="eyebrow mb-2">Suggestions</span>
+          <h2 className="type-group mb-2">Suggestions</h2>
           {suggestions.map((s) => (
             <button
               key={`${s.kind}-${s.href ?? s.label}`}
@@ -131,7 +133,7 @@ function SearchView() {
       {recent.length > 0 && (
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
-            <span className="eyebrow">Recent searches</span>
+            <h2 className="type-group">Recent searches</h2>
             <button
               type="button"
               className="text-[13px] font-bold text-brand"
@@ -153,7 +155,7 @@ function SearchView() {
       )}
 
       <div className="flex flex-col gap-3">
-        <span className="eyebrow">Search by type</span>
+        <h2 className="type-group">Search by type</h2>
         <div className="flex flex-wrap gap-2">
           {PROPERTY_TYPES.map((t) => (
             <Chip key={t} onClick={() => go(`${PROPERTY_TYPE_LABEL[t]} in ${city}`, { q: "", type: t })}>

@@ -231,7 +231,7 @@ function Teaser({ d }: { d: Dashboard }) {
 
       <PlanLocked feature="The full analysis" records={false} />
 
-      <h2 className="mb-3 text-sm font-bold">In the full analysis, with a plan</h2>
+      <h2 className="mb-3 dash-heading">In the full analysis, with a plan</h2>
       <ul className="grid gap-3 sm:grid-cols-2">
         {parts.map((p) => (
           <li key={p.title} className="flex gap-3 rounded-2xl border border-dashed border-ink/20 px-4 py-3.5">

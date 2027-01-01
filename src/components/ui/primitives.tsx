@@ -44,7 +44,7 @@ export function Tag({ children, className }: { children: ReactNode; className?: 
 /** Small rounded label on the tag colour: roles, counts, categories. */
 export function Pill({ children, icon, className }: { children: ReactNode; icon?: ReactNode; className?: string }) {
   return (
-    <span className={cx("inline-flex items-center gap-1 rounded-full bg-tag-bg px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-tag-dark uppercase", className)}>
+    <span className={cx("inline-flex items-center gap-1 rounded-full bg-tag-bg px-2 py-0.5 text-[11px] font-bold text-tag-dark", className)}>
       {icon}
       {children}
     </span>
@@ -171,7 +171,7 @@ export function EmptyState({
   return (
     <div className="flex flex-col items-center gap-3 rounded-[22px] bg-surface px-6 py-12 text-center">
       <span className="flex size-14 items-center justify-center rounded-2xl bg-white text-brand">{icon}</span>
-      <h2 className="text-lg font-extrabold">{title}</h2>
+      <h2 className="type-group">{title}</h2>
       <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">{body}</p>
       {action}
     </div>

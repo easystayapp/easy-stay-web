@@ -26,7 +26,7 @@ export function InfoNote({ children, className }: { children: ReactNode; classNa
 export function SectionTitle({ children, id, action }: { children: ReactNode; id?: string; action?: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <h2 id={id} className="scroll-mt-28 text-base font-extrabold">
+      <h2 id={id} className="type-group scroll-mt-28">
         {children}
       </h2>
       {action}

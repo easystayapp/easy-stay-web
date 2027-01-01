@@ -153,7 +153,7 @@ export function SafetySection({ safety }: { safety: SafetyBadge | null }) {
 
   return (
     <section aria-labelledby="safety-title" className="flex flex-col gap-4">
-      <h2 id="safety-title" className="text-xl font-extrabold">Safety & verification</h2>
+      <h2 id="safety-title" className="type-group">Safety & verification</h2>
       {nothing || !safety ? (
         <div className="flex items-start gap-3 rounded-2xl bg-surface p-4">
           <ShieldQuestion aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />

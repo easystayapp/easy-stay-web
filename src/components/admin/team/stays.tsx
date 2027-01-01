@@ -37,12 +37,12 @@ function Where({ t }: { t: AdminTenancyRow }) {
   return (
     <>
       <span className="block">
-        {t.buildingId ? <Link href={`/buildings/${encodeURIComponent(t.buildingId)}`} className="font-semibold">{t.building || "No name"}</Link> : "Building removed"}
+        {t.buildingId ? <Link href={`/buildings/${encodeURIComponent(t.buildingId)}`} className="link-quiet">{t.building || "No name"}</Link> : "Building removed"}
         {room(t) && `, ${room(t)}`}
       </span>
       <span className="block text-xs text-muted-2">
         Owner:{" "}
-        <Link href={`/users?uid=${encodeURIComponent(t.ownerId)}`} className="font-semibold">
+        <Link href={`/users?uid=${encodeURIComponent(t.ownerId)}`} className="link-quiet">
           {t.ownerName || "No name"}
         </Link>
       </span>
@@ -55,7 +55,7 @@ function Tenant({ t }: { t: AdminTenancyRow }) {
     <>
       <span className="block font-bold">{t.name || "No name"}</span>
       {t.phone ? (
-        <a href={`tel:${t.phone.replace(/\s/g, "")}`} className="text-xs font-semibold whitespace-nowrap">{formatPhone(t.phone)}</a>
+        <a href={`tel:${t.phone.replace(/\s/g, "")}`} className="link-quiet text-xs whitespace-nowrap">{formatPhone(t.phone)}</a>
       ) : (
         <span className="text-xs text-muted-2">No phone</span>
       )}

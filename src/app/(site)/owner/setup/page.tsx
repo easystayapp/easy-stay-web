@@ -142,8 +142,8 @@ export default function OwnerSetupPage() {
 function Intro({ step, title, body }: { step: 1 | 2; title: string; body: string }) {
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-xs font-bold tracking-[0.08em] text-brand-dark uppercase">Owner setup · step {step} of 3</span>
-      <h2 className="text-[26px] leading-tight font-extrabold tracking-tight">{title}</h2>
+      <span className="type-label">Step {step} of 3</span>
+      <h2 className="type-group">{title}</h2>
       <p className="text-sm leading-relaxed text-muted-foreground">{body}</p>
     </div>
   );
@@ -295,10 +295,10 @@ function PendingCard({ me, onEdit }: { me: Me; onEdit: () => void }) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-3 rounded-[24px] border border-[#F5E2B8] bg-warn-bg p-5">
-        <span className="flex items-center gap-2 text-xs font-extrabold tracking-[0.08em] text-warn uppercase">
-          <Clock aria-hidden className="size-4" /> Owner setup · step 3 of 3
+        <span className="flex items-center gap-2 text-[13px] font-semibold text-warn">
+          <Clock aria-hidden className="size-4" /> Step 3 of 3
         </span>
-        <h2 className="text-[24px] leading-tight font-extrabold tracking-tight">Verification pending</h2>
+        <h2 className="type-group">Verification pending</h2>
         <p className="text-sm leading-relaxed text-muted-2">
           We&apos;ll call you{r?.phone ? <> on <b className="whitespace-nowrap">{formatPhone(r.phone)}</b></> : null} and ask for proof of
           ownership on WhatsApp. This page unlocks as soon as you&apos;re approved. There&apos;s no need to reload.

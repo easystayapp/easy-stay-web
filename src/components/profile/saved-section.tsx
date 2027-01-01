@@ -86,7 +86,7 @@ export function SavedSection({ embedded = false }: { embedded?: boolean }) {
   return (
     <div className={embedded ? "flex flex-col gap-6" : "container-page flex flex-col gap-6 py-6 md:py-10"}>
       <div className="flex flex-col gap-1">
-        <h1 className="text-[26px] font-extrabold tracking-tight md:text-[30px]">Saved properties</h1>
+        <h1 className="type-page">Saved properties</h1>
         <p className="text-sm text-muted-foreground">Places you liked, in one spot.</p>
       </div>
       <RequireAuth title="Log in to see saved places" subtitle="Your saved places stay in one spot, on every device.">

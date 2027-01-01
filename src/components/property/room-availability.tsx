@@ -54,7 +54,7 @@ export function RoomAvailability({ rooms, path = null, current = null, pending =
   if (!rooms.length) return null;
   return (
     <section aria-labelledby="availability-heading" className="flex flex-col gap-4 rounded-[22px] border border-line bg-white p-5 shadow-[var(--shadow-card)]">
-      <h2 id="availability-heading" className="text-lg font-extrabold">Room availability</h2>
+      <h2 id="availability-heading" className="type-group">Room availability</h2>
       <ul className="grid gap-2 sm:grid-cols-2">
         {rooms.map((r) => (
           <li key={r.sharing}>
@@ -72,7 +72,7 @@ export function RestingProperty({ p }: { p: PropertyPlace }) {
     <div className="container-page py-6 md:py-12">
       <article className="mx-auto max-w-2xl">
         <PhotoSlider photos={p.photos} alt={p.name} seed={p.id} priority sizes="(max-width: 703px) 100vw, 672px" className="aspect-[4/3] w-full rounded-[22px]" />
-        <h1 className="mt-5 text-2xl font-extrabold tracking-tight">{p.name}</h1>
+        <h1 className="type-page mt-5">{p.name}</h1>
         {p.place && (
           <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-2">
             <MapPin className="size-4 shrink-0 text-brand" aria-hidden /> {p.place}
@@ -83,7 +83,7 @@ export function RestingProperty({ p }: { p: PropertyPlace }) {
         </ul>
         <RoomAvailability rooms={p.rooms} />
         <section className="mt-6 rounded-[22px] bg-surface p-5">
-          <h2 className="font-extrabold">No rooms available right now</h2>
+          <h2 className="type-group">No rooms available right now</h2>
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Nothing at this property is free to book at the moment. Check back later, or see what else is free{p.city ? ` in ${p.city}` : ""}.</p>
           <ButtonLink href={p.city ? `/properties?${new URLSearchParams({ city: p.city })}` : "/properties"} size="sm" className="mt-4">Find another room</ButtonLink>
         </section>

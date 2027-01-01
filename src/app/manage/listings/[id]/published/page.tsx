@@ -47,7 +47,7 @@ export default function Published() {
             )}
           </div>
           <div className={`px-6 pb-6 ${state ? "pt-6" : "pt-11"}`}>
-            <h2 className="text-xl font-bold tracking-tight">{state ? state.title : "Your property is live"}</h2>
+            <h2 className="dash-title">{state ? state.title : "Your property is live"}</h2>
             <p className="mt-1 text-sm text-muted-2">{state ? state.text : "Seekers can now find it in search, nearby and category listings."}</p>
 
             <div className="admin-well mt-5 rounded-xl px-4 py-3 text-sm">

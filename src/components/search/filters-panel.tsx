@@ -149,7 +149,7 @@ function RentRange({ f, set, compact }: { f: SearchFilters; set: (p: Partial<Sea
   return (
     <div className={cx("flex flex-col", compact ? "gap-2.5" : "gap-3")}>
       <div className="flex items-baseline justify-between">
-        <span className="text-[10px] font-bold tracking-wide text-muted-foreground uppercase">Selected</span>
+        <span className="text-xs font-semibold text-muted-foreground">Selected</span>
         <span className={cx("font-extrabold text-brand-dark", compact ? "text-[13px]" : "text-sm")} aria-live="polite">{label}</span>
       </div>
       <div className="px-1">

@@ -90,7 +90,7 @@ export const phoneHref = (phone: string) => `tel:${phone.replace(/\s/g, "")}`;
 
 /** "Sunrise PG, Room 101". */
 export const RoomLink = ({ u }: { u: UnitView }) => (
-  <Link href={`/manage/rooms/${u.unit.id}`} className="font-semibold">
+  <Link href={`/manage/rooms/${u.unit.id}`} className="link-quiet">
     {u.building.name}, {u.unit.type === "FLAT" ? "Flat" : "Room"} {u.unit.number}
   </Link>
 );

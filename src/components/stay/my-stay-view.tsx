@@ -50,7 +50,7 @@ export function MyStayView({ tab }: { tab: StayTab }) {
     <div className="container-page py-6 md:py-10">
       <div className="mx-auto flex max-w-2xl flex-col gap-5">
         <div className="flex flex-col gap-1">
-          <h1 className="text-[26px] font-extrabold tracking-tight md:text-[30px]">{title}</h1>
+          <h1 className="type-page">{title}</h1>
           <span className="text-sm font-medium text-muted-foreground">{subtitle}</span>
         </div>
 
@@ -120,7 +120,7 @@ function Intro({ action, children, again = false }: { action?: React.ReactNode; 
         <KeyRound aria-hidden className="size-6" />
       </span>
       <div className="flex flex-col gap-1.5">
-        <h2 className="text-lg font-extrabold">{again ? "Moved into a new place?" : "Living in a PG or rented place?"}</h2>
+        <h2 className="type-group">{again ? "Moved into a new place?" : "Living in a PG or rented place?"}</h2>
         <p className="text-sm leading-relaxed text-muted-2">
           {again ? "Ask your new owner for their EasyStay invite code. Your last stay’s records stay with you." : "Ask your owner for your EasyStay invite code. Once linked, you see your room, rent and payments here."}
         </p>
@@ -139,7 +139,7 @@ function CaretakerNoStay() {
         <Building2 aria-hidden className="size-6" />
       </span>
       <div className="flex flex-col gap-1.5">
-        <h2 className="text-lg font-extrabold">You’re a caretaker</h2>
+        <h2 className="type-group">You’re a caretaker</h2>
         <p className="text-sm leading-relaxed text-muted-2">{IS_CARETAKER}</p>
       </div>
       <ButtonLink href="/manage" size="sm" variant="neutral">
@@ -204,7 +204,7 @@ function LinkStay({ repo, again = false }: { repo: StayRepo; again?: boolean }) 
   if (preview) {
     return (
       <Panel className="flex flex-col gap-4">
-        <h2 ref={heading} tabIndex={-1} className="text-lg font-extrabold outline-none">
+        <h2 ref={heading} tabIndex={-1} className="type-group outline-none">
           Is this your stay?
         </h2>
         <div className="flex flex-col gap-2 rounded-2xl bg-surface-2 p-4">

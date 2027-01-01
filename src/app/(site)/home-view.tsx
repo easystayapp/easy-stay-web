@@ -40,7 +40,7 @@ const OWNER_STEPS = ["Sign in", "Add your number", "Post your place"] as const;
 const SEGMENT =
   "flex min-h-14 min-w-0 items-center gap-3 rounded-2xl px-3 py-2 text-left transition-colors max-md:bg-surface md:hover:bg-surface md:focus-within:bg-surface";
 const SELECT_SEGMENT = "h-auto! border-0 shadow-none focus-visible:ring-2 focus-visible:ring-brand/30 data-[state=open]:bg-surface";
-const SEGMENT_LABEL = "text-[11px] leading-4 font-bold tracking-[0.06em] text-muted-foreground uppercase";
+const SEGMENT_LABEL = "text-xs leading-4 font-medium text-muted-foreground";
 const DIVIDER = "my-3 hidden w-px shrink-0 bg-line md:block";
 
 function SegmentIcon({ icon: Icon, className }: { icon: typeof MapPin; className?: string }) {
@@ -151,7 +151,7 @@ function AvailableNear({ city, areas, latest, failed, onRetry }: { city: string;
     <Reveal className="container-page pt-10 md:pt-12">
       <div className="mb-5 flex flex-col gap-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 className="text-[22px] font-extrabold tracking-tight text-balance md:text-[26px]">Available near {place}</h2>
+          <h2 className="type-section">Available near {place}</h2>
           <Link href={`/properties?${serializeFilters({ ...emptyFilters(city), q: area })}`} className="group inline-flex items-center gap-1 py-1 text-sm font-bold">
             <span>
               See all<span className="max-sm:sr-only"> properties</span>
@@ -264,7 +264,7 @@ export function HomeView() {
                 ))}
               </SelectContent>
             </Select>
-            <h1 className="text-[clamp(2.1rem,5vw,3.6rem)] leading-[1.08] font-extrabold tracking-[-0.03em]">
+            <h1 className="type-hero">
               Find your stay.
               <br />
               <span className="text-brand">Connect directly.</span>
@@ -405,7 +405,7 @@ export function HomeView() {
       {feed && feed.topRated.length > 0 && (
         <Reveal className="container-page pt-12 md:pt-14">
           <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-[22px] font-extrabold tracking-tight md:text-[26px]">
+            <h2 className="flex items-center gap-2 type-section">
               <Star aria-hidden className="size-6 fill-current text-brand" />
               Top rated in {city}
             </h2>
@@ -424,7 +424,7 @@ export function HomeView() {
       {feed && (
         <Reveal className="container-page pt-12 md:pt-14">
           <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-[22px] font-extrabold tracking-tight md:text-[26px]">Top rated owners in {city}</h2>
+            <h2 className="type-section">Top rated owners in {city}</h2>
             <span className="text-sm text-muted-foreground">Ranked by what their tenants say</span>
           </div>
           {feed.owners.length === 0 ? (
@@ -461,7 +461,7 @@ export function HomeView() {
       )}
 
       <Reveal className="container-page pt-12 md:pt-14">
-        <h2 className="mb-5 text-[22px] font-extrabold tracking-tight md:text-[26px]">Browse by type</h2>
+        <h2 className="mb-5 type-section">Browse by type</h2>
         <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-6">
           {home.categories.map((c) => {
             const Icon = CATEGORY_ICON[c.icon] ?? House;
@@ -484,7 +484,7 @@ export function HomeView() {
       {cities.length > 1 && (
         <Reveal className="container-page pt-14 md:pt-16">
           <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-[22px] font-extrabold tracking-tight md:text-[26px]">Explore cities</h2>
+            <h2 className="type-section">Explore cities</h2>
             <span className="text-sm text-muted-foreground">Stays near the main job hubs</span>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -541,7 +541,7 @@ export function HomeView() {
       )}
 
       <Reveal className="container-page pt-14 md:pt-16">
-        <h2 className="mb-5 text-[22px] font-extrabold tracking-tight md:text-[26px]">How EasyStay works</h2>
+        <h2 className="mb-5 type-section">How EasyStay works</h2>
         <ol className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-4">
           {home.steps.map((step, i) => (
             <li key={step.title} className="flex flex-col gap-2.5 rounded-[22px] bg-surface p-6">
@@ -557,8 +557,7 @@ export function HomeView() {
         <Reveal aria-label="For property owners" className="container-page pt-14 md:pt-16">
           <div className="grid gap-8 rounded-[28px] bg-blush p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-center lg:gap-12 lg:p-10">
             <div className="flex flex-col gap-5">
-              <span className="text-[11px] font-extrabold tracking-[0.14em] text-brand uppercase">For property owners</span>
-              <h2 className="text-[26px] leading-tight font-extrabold tracking-tight md:text-[32px]">
+              <h2 className="type-section">
                 Own a PG, room or flat? Fill it faster.
               </h2>
               <p className="max-w-md text-[15px] leading-relaxed text-muted-2">
@@ -604,7 +603,7 @@ export function HomeView() {
               <span className="mb-1 flex size-10 items-center justify-center rounded-xl bg-blush text-brand">
                 <CircleHelp aria-hidden className="size-5" />
               </span>
-              <h2 className="text-[22px] leading-tight font-extrabold tracking-tight md:text-[28px]">Questions, answered</h2>
+              <h2 className="type-section">Questions, answered</h2>
               <p className="text-sm leading-relaxed text-muted-foreground">
                 Quick answers about searching, contacting owners and listing a place on EasyStay.
               </p>

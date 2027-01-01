@@ -153,7 +153,7 @@ export function TrendChart({ trend, days, bucket }: { trend: AdminTrendDay[]; da
   return (
     <section className="mb-6" aria-labelledby="trend-title">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id="trend-title" className="text-base font-bold">
+        <h2 id="trend-title" className="dash-heading">
           Last {days} days{bucket === "week" && <span className="font-normal text-muted-2"> · by week</span>}
         </h2>
         <p className="text-xs text-muted-2">

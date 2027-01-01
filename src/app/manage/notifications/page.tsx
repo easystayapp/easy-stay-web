@@ -156,7 +156,7 @@ function Body() {
 
       {/* When the reminders above come. */}
       <section className="admin-card mb-4 rounded-2xl p-5">
-        <h2 className="text-sm font-bold">How long a listing stays online</h2>
+        <h2 className="dash-heading">How long a listing stays online</h2>
         <p className="mt-1 text-xs text-muted-2">Until you pause it or mark it as rented. A listing posted from the Android app can have an end date: you’re reminded 3 days and 1 day before it, and can repost it.</p>
       </section>
       {actions.dialog}

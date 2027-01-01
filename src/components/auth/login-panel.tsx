@@ -62,6 +62,9 @@ export function LoginPanel({
   const [copied, setCopied] = useState(false);
   const copyLink = () => void navigator.clipboard?.writeText(window.location.href).then(() => setCopied(true), () => {});
 
+  // On its own page this is the page's title; in the dialog, the page behind has one.
+  const Title = inDialog ? "h2" : "h1";
+
   const signIn = async (provider: "google" | "apple") => {
     setError(null);
     setBusy(provider);
@@ -94,7 +97,7 @@ export function LoginPanel({
     return (
       <form onSubmit={saveName} className="flex flex-col gap-5 pt-2" noValidate>
         <div className="flex flex-col gap-1.5">
-          <h2 className="text-[22px] font-extrabold tracking-tight">What should owners call you?</h2>
+          <Title className="type-section">What should owners call you?</Title>
           <p className="text-sm text-muted-foreground">Only your first name is shown on ratings.</p>
         </div>
         <Field>
@@ -113,9 +116,9 @@ export function LoginPanel({
     <div className="flex flex-col gap-5">
       <Image src="/brand/logo-mark.png" alt="EasyStay" width={44} height={39} className="h-auto w-11" />
       <div className="flex flex-col gap-2">
-        <h2 aria-hidden={inDialog || undefined} className="text-[24px] leading-tight font-extrabold tracking-tight">
+        <Title aria-hidden={inDialog || undefined} className="type-section">
           {copy?.title ?? "Login to connect directly with the property owner"}
-        </h2>
+        </Title>
         <p className="text-[15px] text-muted-foreground">{copy?.subtitle ?? "We'll bring you right back to this property."}</p>
       </div>
 

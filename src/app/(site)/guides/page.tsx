@@ -25,7 +25,7 @@ export default function GuidesIndex() {
         }}
       />
       <header className="flex max-w-2xl flex-col gap-2">
-        <h1 className="text-[30px] font-extrabold tracking-tight md:text-[40px]">Renting guides</h1>
+        <h1 className="type-article">Renting guides</h1>
         <p className="text-base leading-relaxed text-muted-2">Straight answers for finding a safe, fairly priced place to stay, written for people moving for work or study.</p>
       </header>
       <ul className="grid gap-4 sm:grid-cols-2">

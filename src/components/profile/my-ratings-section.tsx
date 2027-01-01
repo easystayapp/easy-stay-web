@@ -24,7 +24,7 @@ export function MyRatingsSection() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-[26px] font-extrabold tracking-tight md:text-[30px]">My ratings</h1>
+      <h1 className="type-page">My ratings</h1>
       {error ? (
         <ErrorNote>{error}</ErrorNote>
       ) : !items ? (

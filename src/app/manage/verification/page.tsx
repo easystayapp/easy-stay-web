@@ -83,7 +83,7 @@ function Body() {
       <Identity v={find("kyc")} now={now} onDone={reload} />
 
       <div className="mt-6 mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h2 className="flex items-center gap-2 text-base font-bold">
+        <h2 className="flex items-center gap-2 dash-heading">
           <ShieldCheck className="size-5 text-brand" aria-hidden /> Safety certificates (NOCs)
         </h2>
         {rows.length > 0 && (

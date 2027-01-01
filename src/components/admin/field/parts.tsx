@@ -115,7 +115,7 @@ export function BuildingsTable({ rows, owner = false }: { rows: FieldBuildingRow
           </td>
           {owner && (
             <td className={td()}>
-              <Link href={ownerHref(b.fieldOwnerId)} className="font-semibold">{b.ownerName}</Link>
+              <Link href={ownerHref(b.fieldOwnerId)} className="link-quiet">{b.ownerName}</Link>
             </td>
           )}
           <td className={`${td()} whitespace-nowrap tabular-nums`}>
@@ -330,7 +330,7 @@ export function ListingsTable({ rows, owner = false, onChanged }: { rows: FieldL
               </td>
               {owner && (
                 <td className={td()}>
-                  <Link href={ownerHref(l.fieldOwnerId)} className="font-semibold">{l.ownerName}</Link>
+                  <Link href={ownerHref(l.fieldOwnerId)} className="link-quiet">{l.ownerName}</Link>
                 </td>
               )}
               <td className={`${td()} whitespace-nowrap`}>
