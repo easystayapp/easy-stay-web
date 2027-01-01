@@ -53,7 +53,7 @@ export function Pill({ children, icon, className }: { children: ReactNode; icon?
 
 /* ------------------------------------------------------ status badge */
 
-const STATUS_STYLE: Record<ListingStatus, string> = {
+export const STATUS_STYLE: Record<ListingStatus, string> = {
   active: "bg-ok-bg text-ok",
   expired: "bg-warn-bg text-warn",
   rented: "bg-info-bg text-info",

@@ -15,6 +15,9 @@ import {
 import type { CardSafety } from "@/types/api";
 import { InfoTip } from "@/components/ui/info-tip";
 
+/** One shape for every badge about a place, on its card and its page; each adds its colours. */
+export const BADGE = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-sm leading-none font-bold whitespace-nowrap";
+
 const TIER_STYLE: Record<HealthTier, string> = {
   excellent: "bg-ok-bg text-ok",
   good: "bg-ok-bg text-ok",
@@ -28,7 +31,7 @@ export function HealthPill({ score, className }: { score: number; className?: st
   return (
     <span
       title={`EasyStay safety score ${score}/100 · ${HEALTH_TIER_LABEL[tier]}`}
-      className={cx("inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-sm font-extrabold", TIER_STYLE[tier], className)}
+      className={cx(BADGE, TIER_STYLE[tier], className)}
     >
       <ShieldCheck aria-hidden className="size-3.5" />
       <span className="sr-only">Safety score </span>
@@ -54,7 +57,7 @@ export function VerifiedTick({ className, label = "Verified by EasyStay" }: { cl
 /** "Verified by EasyStay" spelled out, for the listing's page. */
 export function VerifiedPill({ className }: { className?: string }) {
   return (
-    <span className={cx("inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 text-sm font-extrabold text-emerald-700", className)}>
+    <span className={cx(BADGE, "bg-emerald-50 text-emerald-700", className)}>
       <BadgeCheck aria-hidden className="size-3.5 fill-emerald-600 text-white" />
       Verified by EasyStay
     </span>
@@ -63,7 +66,7 @@ export function VerifiedPill({ className }: { className?: string }) {
 
 export function WomenFirstPill({ className }: { className?: string }) {
   return (
-    <span className={cx("inline-flex items-center gap-1 rounded-md bg-tag-bg px-1.5 py-0.5 text-sm font-extrabold text-tag-dark", className)}>
+    <span className={cx(BADGE, "bg-tag-bg text-tag-dark", className)}>
       <Sparkles aria-hidden className="size-3.5" />
       Women-First
     </span>

@@ -7,7 +7,7 @@ import { useHoverPopover } from "@/hooks/use-hover-popover";
 import { useSaved } from "@/hooks/use-saved";
 import { PhotoSlider } from "@/components/property/photo-slider";
 import { ContactButtons } from "@/components/property/contact-buttons";
-import { CardSafetyRow, VerifiedTick } from "@/components/property/safety-badges";
+import { BADGE, CardSafetyRow, VerifiedTick } from "@/components/property/safety-badges";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PropertyImage } from "@/components/ui/property-image";
 import { RatingPill, Tag } from "@/components/ui/primitives";
@@ -228,7 +228,7 @@ export function PropertyCard({ p, imageHeight = "h-[180px]", priority = false }:
           <MapPin aria-hidden className="size-3.5 shrink-0" />
           <span className="truncate">{areaName(p.locality)}, {p.city}</span>
         </span>
-        {roomsNote(p) && <span className="self-start rounded-full bg-emerald-50 px-2.5 py-1.5 text-sm leading-none font-bold text-emerald-700">{roomsNote(p)}</span>}
+        {roomsNote(p) && <span className={cx(BADGE, "self-start bg-emerald-50 text-emerald-700")}>{roomsNote(p)}</span>}
         <CardFacts p={p} />
         <CardSafetyRow safety={p.safety} />
         <div className="@container mt-auto border-t border-line pt-3.5">

@@ -17,7 +17,7 @@ import { LocationMap } from "@/components/property/location-map";
 import { OwnerCard } from "@/components/property/owner-card";
 import { RatingsSection } from "@/components/property/ratings-section";
 import { ReportDialog } from "@/components/property/report-dialog";
-import { FreshnessLabel, HealthPill, SafetySection, VerifiedPill, VerifiedTick, WomenFirstPill } from "@/components/property/safety-badges";
+import { BADGE, FreshnessLabel, HealthPill, SafetySection, VerifiedPill, WomenFirstPill } from "@/components/property/safety-badges";
 import { SaveButton } from "@/components/property/property-card";
 import { SosButton } from "@/components/safety/sos-button";
 import { useAuth } from "@/hooks/use-auth";
@@ -25,7 +25,7 @@ import { useBack } from "@/hooks/use-back";
 import { useSaved } from "@/hooks/use-saved";
 import { useToast } from "@/hooks/use-toast";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { EmptyState, ErrorNote, StarIcon, StatusBadge } from "@/components/ui/primitives";
+import { EmptyState, ErrorNote, StarIcon, STATUS_STYLE } from "@/components/ui/primitives";
 import { PropertyDetailSkeleton } from "@/components/ui/skeleton";
 import { api, ApiError, errorMessage } from "@/lib/client/api";
 import { cx } from "@/lib/client/cx";
@@ -39,6 +39,7 @@ import {
   MIN_RATINGS_TO_SHOW,
   PROPERTY_TYPE_SHORT,
   SHARING_LABEL,
+  STATUS_LABEL,
 } from "@/lib/domain/catalog";
 import type { ContactInfo, PropertyDetail, RatingsResponse, RoomOption } from "@/types/api";
 import { availabilityLabel, formatDate, formatRupees } from "@/lib/domain/format";
@@ -370,45 +371,47 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
       </>
     );
 
+  const hasStars = stars.count >= MIN_RATINGS_TO_SHOW && stars.average != null;
   /** Title, badges and freshness: above the gallery on desktop, below it on phones. */
   const titleBlock = (
     <div className="flex flex-col gap-2.5">
       <h1 className="type-title">
         {p.title}
-        {verified && <> <VerifiedTick /></>}
       </h1>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm text-muted-foreground">
         <span className="flex items-center gap-1">
           <MapPin aria-hidden className="size-4 text-brand" />
           {areaName(p.locality)}, {p.city}
         </span>
-        <span aria-hidden>·</span>
-        {stars.count >= MIN_RATINGS_TO_SHOW && stars.average != null ? (
-          <a href="#reviews" className="flex items-center gap-1 font-bold text-ink">
-            <StarIcon />
-            {stars.average.toFixed(1)}
-            <span className="font-semibold text-muted-foreground">({stars.count})</span>
-          </a>
-        ) : (
-          <span className="rounded-md bg-ok-bg px-1.5 py-0.5 text-sm font-extrabold text-ok">New</span>
+        {hasStars && (
+          <>
+            <span aria-hidden>·</span>
+            <a href="#reviews" className="flex items-center gap-1 font-bold text-ink">
+              <StarIcon />
+              {stars.average!.toFixed(1)}
+              <span className="font-semibold text-muted-foreground">({stars.count})</span>
+            </a>
+          </>
         )}
         {/* On a phone the date wraps to its own line: no dot left hanging at the end of this one. */}
         <span aria-hidden className="max-sm:hidden">·</span>
         <FreshnessLabel at={p.freshAt} />
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5">
         {live ? (
-          <span suppressHydrationWarning className="rounded-lg bg-ok-bg px-2.5 py-1 text-sm font-extrabold tracking-[0.06em] text-ok">
-            {avail === "Available now" ? "AVAILABLE NOW" : avail.toUpperCase()}
+          <span suppressHydrationWarning className={cx(BADGE, avail === "Available now" ? "bg-emerald-50 text-emerald-700" : "bg-warn-bg text-warn")}>
+            <span aria-hidden className={cx("size-1.5 rounded-full", avail === "Available now" ? "bg-emerald-500" : "bg-amber-500")} />
+            {avail === "Available now" ? avail : `Available ${avail.charAt(0).toLowerCase()}${avail.slice(1)}`}
           </span>
         ) : soldOut ? (
-          <span className="rounded-lg bg-blush px-2.5 py-1 text-sm font-extrabold tracking-[0.06em] text-brand-dark">SOLD OUT</span>
+          <span className={cx(BADGE, "bg-blush text-brand-dark")}>Sold out</span>
         ) : (
-          <StatusBadge status={p.status} />
+          <span className={cx(BADGE, STATUS_STYLE[p.status])}>{STATUS_LABEL[p.status].charAt(0) + STATUS_LABEL[p.status].slice(1).toLowerCase()}</span>
         )}
-        {verified && <VerifiedPill className="py-1" />}
-        {p.safety?.healthScore != null && <HealthPill score={p.safety.healthScore} className="py-1" />}
-        {p.safety?.womenFirst && <WomenFirstPill className="py-1" />}
+        {verified && <VerifiedPill />}
+        {p.safety?.healthScore != null && <HealthPill score={p.safety.healthScore} />}
+        {p.safety?.womenFirst && <WomenFirstPill />}
+        {!hasStars && <span className={cx(BADGE, "bg-surface text-muted-2")}>New</span>}
       </div>
     </div>
   );
