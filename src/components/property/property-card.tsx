@@ -3,10 +3,12 @@
 import { BedDouble, Heart, MapPin, Snowflake, Sofa, Sparkles, SquareParking, UserRound, Utensils, Wifi, type LucideIcon } from "lucide-react";
 import Link from "@/components/ui/link";
 import { useState } from "react";
+import { useHoverPopover } from "@/hooks/use-hover-popover";
 import { useSaved } from "@/hooks/use-saved";
 import { PhotoSlider } from "@/components/property/photo-slider";
 import { ContactButtons } from "@/components/property/contact-buttons";
 import { CardSafetyRow, VerifiedTick } from "@/components/property/safety-badges";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PropertyImage } from "@/components/ui/property-image";
 import { RatingPill, Tag } from "@/components/ui/primitives";
 import { cx } from "@/lib/client/cx";
@@ -16,11 +18,13 @@ import type { PropertyCard as Card } from "@/types/api";
 import { availabilityLabel, formatRupees } from "@/lib/domain/format";
 import { listingPath } from "@/lib/domain/slug";
 
-/** Facts a card has room for; the rest are counted ("+2 more") and listed on the place's page. */
+type Fact = { icon: LucideIcon; label: string };
+
+/** Facts a card has room for; the rest are counted ("+2 more") and shown in a popover. */
 const MAX_FACTS = 4;
 
 /** What decides a stay at a glance, most deciding first: what it is, who it is for, then what comes with it. */
-function cardFacts(p: Card): { icon: LucideIcon; label: string }[] {
+function cardFacts(p: Card): Fact[] {
   // A card for several rooms can't name one sharing: the rooms may differ.
   const kind = p.rooms && p.rooms.count > 1 ? PROPERTY_TYPE_SHORT[p.type] : `${PROPERTY_TYPE_SHORT[p.type]} · ${SHARING_LABEL[p.sharing]}`;
   const has = (a: Card["amenities"][number]) => p.amenities.includes(a);
@@ -35,19 +39,55 @@ function cardFacts(p: Card): { icon: LucideIcon; label: string }[] {
   ];
 }
 
+const CHIP = "inline-flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-1.5 text-sm leading-none font-semibold whitespace-nowrap text-muted-2";
+
+function FactChip({ icon: Icon, label }: Fact) {
+  return (
+    <li className={CHIP}>
+      <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+      {label}
+    </li>
+  );
+}
+
 function CardFacts({ p }: { p: Card }) {
   const facts = cardFacts(p);
-  const more = facts.length - MAX_FACTS;
+  const rest = facts.slice(MAX_FACTS);
   return (
-    <ul className="flex flex-wrap gap-x-3 gap-y-1 text-sm font-semibold text-muted-2">
-      {facts.slice(0, MAX_FACTS).map(({ icon: Icon, label }) => (
-        <li key={label} className="inline-flex items-center gap-1.5">
-          <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-          {label}
+    <ul className="flex flex-wrap gap-1.5">
+      {facts.slice(0, MAX_FACTS).map((f) => <FactChip key={f.label} {...f} />)}
+      {rest.length > 0 && (
+        <li className="inline-flex">
+          <MoreFacts facts={rest} />
         </li>
-      ))}
-      {more > 0 && <li className="font-medium text-muted-foreground">+{more} more</li>}
+      )}
     </ul>
+  );
+}
+
+/** "+2 more": the facts a card has no room for, on hover with a mouse and on tap or Enter otherwise. */
+function MoreFacts({ facts }: { facts: Fact[] }) {
+  const more = useHoverPopover();
+  return (
+    <Popover {...more.root}>
+      <PopoverTrigger
+        type="button"
+        aria-label={`+${facts.length} more: ${facts.map((f) => f.label).join(", ")}`}
+        {...more.trigger}
+        // Above the card's stretched link, with a taller area to tap than the chip itself.
+        className={cx(
+          CHIP,
+          "relative z-10 cursor-pointer transition-colors duration-200 before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] hover:bg-blush hover:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand data-[state=open]:bg-blush data-[state=open]:text-brand-dark",
+        )}
+      >
+        +{facts.length} more
+      </PopoverTrigger>
+      <PopoverContent side="bottom" sideOffset={6} collisionPadding={12} {...more.content} className="w-auto max-w-[260px] motion-reduce:zoom-in-100 motion-reduce:slide-in-from-bottom-0 motion-reduce:slide-in-from-top-0">
+        <ul className="flex flex-wrap gap-1.5">
+          {facts.map((f) => <FactChip key={f.label} {...f} />)}
+        </ul>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -188,7 +228,7 @@ export function PropertyCard({ p, imageHeight = "h-[180px]", priority = false }:
           <MapPin aria-hidden className="size-3.5 shrink-0" />
           <span className="truncate">{areaName(p.locality)}, {p.city}</span>
         </span>
-        {roomsNote(p) && <span className="text-sm font-bold text-emerald-700">{roomsNote(p)}</span>}
+        {roomsNote(p) && <span className="self-start rounded-full bg-emerald-50 px-2.5 py-1.5 text-sm leading-none font-bold text-emerald-700">{roomsNote(p)}</span>}
         <CardFacts p={p} />
         <CardSafetyRow safety={p.safety} />
         <div className="@container mt-auto border-t border-line pt-3.5">

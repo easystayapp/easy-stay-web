@@ -545,8 +545,10 @@ export function HomeView() {
         <ol className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-4">
           {home.steps.map((step, i) => (
             <li key={step.title} className="flex flex-col gap-2.5 rounded-[22px] bg-surface p-6">
-              <span className="flex size-10 items-center justify-center rounded-xl bg-brand font-extrabold text-white">{i + 1}</span>
-              <span className="text-base font-extrabold">{step.title}</span>
+              <span className="flex items-center gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand font-extrabold text-white">{i + 1}</span>
+                <span className="min-w-0 text-base leading-snug font-extrabold">{step.title}</span>
+              </span>
               <span className="text-sm leading-relaxed text-muted-2">{step.body}</span>
             </li>
           ))}
@@ -584,10 +586,12 @@ export function HomeView() {
             <ul className="grid gap-3 sm:grid-cols-2">
               {OWNER_BENEFITS.map(({ icon: Icon, title, body }) => (
                 <li key={title} className="flex flex-col gap-2.5 rounded-[20px] bg-white p-5 shadow-[var(--shadow-card)]">
-                  <span className="flex size-10 items-center justify-center rounded-xl bg-blush text-brand">
-                    <Icon aria-hidden className="size-5" />
+                  <span className="flex items-center gap-3">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blush text-brand">
+                      <Icon aria-hidden className="size-5" />
+                    </span>
+                    <span className="min-w-0 text-base leading-snug font-extrabold">{title}</span>
                   </span>
-                  <span className="text-base font-extrabold">{title}</span>
                   <span className="text-sm leading-relaxed text-muted-foreground">{body}</span>
                 </li>
               ))}

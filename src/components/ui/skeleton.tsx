@@ -28,7 +28,11 @@ export function PropertyCardSkeleton({ imageHeight = "h-[180px]" }: { imageHeigh
           <Skeleton className="h-5 w-10" />
         </div>
         <Skeleton className="h-3.5 w-2/5" />
-        <Skeleton className="h-3 w-4/5" />
+        <div className="flex flex-wrap gap-1.5">
+          <Skeleton className="h-[26px] w-16 rounded-full" />
+          <Skeleton className="h-[26px] w-20 rounded-full" />
+          <Skeleton className="h-[26px] w-18 rounded-full" />
+        </div>
         <div className="flex flex-wrap items-end justify-between gap-2 border-t border-line pt-3.5">
           <Skeleton className="h-10 w-20" />
           <div className="flex gap-1.5">

@@ -124,10 +124,12 @@ export default function OwnerLandingPage() {
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {BENEFITS.map(({ icon: Icon, title, body }) => (
             <li key={title} className="lift flex flex-col gap-3 rounded-[22px] border-[1.5px] border-line bg-white p-5 hover:border-blush-line hover:shadow-[var(--shadow-card)]">
-              <span className="flex size-11 items-center justify-center rounded-2xl bg-blush text-brand">
-                <Icon aria-hidden className="size-5" />
+              <span className="flex items-center gap-3">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-blush text-brand">
+                  <Icon aria-hidden className="size-5" />
+                </span>
+                <span className="min-w-0 text-base leading-snug font-extrabold">{title}</span>
               </span>
-              <span className="text-base font-extrabold">{title}</span>
               <span className="text-sm leading-relaxed text-muted-foreground">{body}</span>
             </li>
           ))}
