@@ -4,19 +4,15 @@ import type { OwnerProfile } from "@/types/api";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-4">
+    <div className="flex items-center justify-between gap-4 py-4 last:pb-0">
       <dt className="type-label">{label}</dt>
-      {/* The month's short name comes from the runtime's locale data, which a phone and the server may word differently. */}
-      <dd suppressHydrationWarning className="flex items-center gap-2 text-base font-bold">{children}</dd>
+      <dd className="flex items-center gap-2 text-base font-bold">{children}</dd>
     </div>
   );
 }
 
 /** Public owner facts. Phone and WhatsApp stay behind the login-gated contact flow. */
 export function OwnerCard({ owner, verified }: { owner: OwnerProfile; verified?: boolean }) {
-  const since = owner.memberSince
-    ? new Date(owner.memberSince).toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "Asia/Kolkata" })
-    : "—";
   const rated = owner.ownerRating != null;
   return (
     <div className="flex h-full flex-col gap-6 rounded-[22px] border border-line bg-white p-6 shadow-[var(--shadow-card)]">
@@ -49,7 +45,6 @@ export function OwnerCard({ owner, verified }: { owner: OwnerProfile; verified?:
           )}
         </Row>
         <Row label="Live listings">{owner.listings}</Row>
-        <Row label="On EasyStay since">{since}</Row>
       </dl>
     </div>
   );

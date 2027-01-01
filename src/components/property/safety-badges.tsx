@@ -13,6 +13,7 @@ import {
   type SafetyBadge,
 } from "@/lib/domain/ops";
 import type { CardSafety } from "@/types/api";
+import type { ReactNode } from "react";
 import { InfoTip } from "@/components/ui/info-tip";
 
 const TIER_STYLE: Record<HealthTier, string> = {
@@ -109,11 +110,10 @@ const NOC_ROWS: { key: keyof SafetyBadge["noc"]; label: string; icon: LucideIcon
   { key: "electrical", label: "Electrical safety", icon: Zap },
 ];
 
-const NOC_STATE: Record<NocState, { label: (d: string) => string; style: string }> = {
+const NOC_STATE: Record<Exclude<NocState, "missing">, { label: (d: string) => string; style: string }> = {
   valid: { label: (d) => `Valid till ${d}`, style: "text-ok" },
   expiring: { label: (d) => `Expires ${d}`, style: "text-warn" },
   expired: { label: (d) => `Expired ${d}`, style: "text-brand-dark" },
-  missing: { label: () => "Not submitted", style: "text-muted-foreground" },
 };
 
 function ScoreRing({ score }: { score: number }) {
@@ -140,16 +140,43 @@ function ScoreRing({ score }: { score: number }) {
   );
 }
 
+interface SafetyRow {
+  label: string;
+  icon: LucideIcon;
+  state: string;
+  style: string;
+  tip?: ReactNode;
+}
+
+/** What there is to show: a check nobody has done, or a certificate never sent in, has no row. An expired certificate keeps its row. */
+function safetyRows(safety: SafetyBadge): SafetyRow[] {
+  const verified = { state: "Verified", style: "text-ok" };
+  return [
+    ...NOC_ROWS.flatMap(({ key, label, icon }) => {
+      const n = safety.noc[key];
+      if (n.state === "missing") return [];
+      const st = NOC_STATE[n.state];
+      return [{ label, icon, state: st.label(n.expiresAt ? formatDate(new Date(n.expiresAt)) : ""), style: st.style }];
+    }),
+    ...(safety.verified
+      ? [
+          {
+            label: "Checked by the EasyStay team",
+            icon: ShieldCheck,
+            tip: <InfoTip label="What the green tick means">Our team visited this place or confirmed it with the owner on a call. Still see the room yourself before you pay.</InfoTip>,
+            ...verified,
+          },
+        ]
+      : []),
+    ...(safety.ownerKycVerified ? [{ label: "Owner identity (KYC)", icon: BadgeCheck, ...verified }] : []),
+    ...(safety.photosVerified ? [{ label: "Photos match the property", icon: Camera, ...verified }] : []),
+  ];
+}
+
 /** Safety Badge: health score, NOC expiry dates, owner KYC and Women-First checks. */
 export function SafetySection({ safety }: { safety: SafetyBadge | null }) {
-  const nothing =
-    !safety ||
-    (safety.healthScore == null &&
-      !safety.verified &&
-      !safety.ownerKycVerified &&
-      !safety.photosVerified &&
-      !safety.womenFirst.verified &&
-      NOC_ROWS.every((r) => safety.noc[r.key].state === "missing"));
+  const rows = safety ? safetyRows(safety) : [];
+  const nothing = !safety || (safety.healthScore == null && !safety.womenFirst.verified && rows.length === 0);
 
   return (
     <section aria-labelledby="safety-title" className="flex flex-col gap-4">
@@ -164,59 +191,30 @@ export function SafetySection({ safety }: { safety: SafetyBadge | null }) {
         </div>
       ) : (
         <div className="flex flex-col gap-4 rounded-2xl border border-line p-4">
-          <div className="flex items-center gap-4">
-            {safety.healthScore != null ? (
-              <>
-                <ScoreRing score={safety.healthScore} />
-                <div className="flex flex-col">
-                  <span className="flex items-center gap-1 text-base font-extrabold">
-                    Safety score · {HEALTH_TIER_LABEL[healthTier(safety.healthScore)]}
-                    <InfoTip label="About the safety score">Out of 100, from EasyStay&apos;s checks of fire, structure, wiring and security.</InfoTip>
-                  </span>
-                </div>
-              </>
-            ) : (
-              <span className="text-sm text-muted-2">Safety score not published yet.</span>
-            )}
-          </div>
+          {safety.healthScore != null && (
+            <div className="flex items-center gap-4">
+              <ScoreRing score={safety.healthScore} />
+              <span className="flex items-center gap-1 text-base font-extrabold">
+                Safety score · {HEALTH_TIER_LABEL[healthTier(safety.healthScore)]}
+                <InfoTip label="About the safety score">Out of 100, from EasyStay&apos;s checks of fire, structure, wiring and security.</InfoTip>
+              </span>
+            </div>
+          )}
 
-          <ul className="flex flex-col divide-y divide-line-3 border-t border-line-3">
-            {NOC_ROWS.map(({ key, label, icon: Icon }) => {
-              const n = safety.noc[key];
-              const st = NOC_STATE[n.state];
-              return (
-                <li key={key} className="flex items-center gap-4 py-3">
-                  <Icon aria-hidden className="size-4 text-brand" />
-                  <span className="flex-1 text-sm font-semibold">{label}</span>
-                  <span className={cx("text-sm font-bold", st.style)}>{st.label(n.expiresAt ? formatDate(new Date(n.expiresAt)) : "")}</span>
+          {rows.length > 0 && (
+            <ul className={cx("flex flex-col divide-y divide-line-3", safety.healthScore != null && "border-t border-line-3 pt-4")}>
+              {rows.map(({ label, icon: Icon, tip, state, style }) => (
+                <li key={label} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
+                  <Icon aria-hidden className="size-4 shrink-0 text-brand" />
+                  <span className="flex flex-1 items-center gap-1 text-sm font-semibold">
+                    {label}
+                    {tip}
+                  </span>
+                  <span className={cx("text-sm font-bold", style)}>{state}</span>
                 </li>
-              );
-            })}
-            <li className="flex items-center gap-4 py-3">
-              <ShieldCheck aria-hidden className="size-4 text-brand" />
-              <span className="flex flex-1 items-center gap-1 text-sm font-semibold">
-                Checked by the EasyStay team
-                <InfoTip label="What the green tick means">Our team visited this place or confirmed it with the owner on a call. Still see the room yourself before you pay.</InfoTip>
-              </span>
-              <span className={cx("text-sm font-bold", safety.verified ? "text-emerald-700" : "text-muted-foreground")}>
-                {safety.verified ? "Verified" : "Not yet"}
-              </span>
-            </li>
-            <li className="flex items-center gap-4 py-3">
-              <BadgeCheck aria-hidden className="size-4 text-brand" />
-              <span className="flex-1 text-sm font-semibold">Owner identity (KYC)</span>
-              <span className={cx("text-sm font-bold", safety.ownerKycVerified ? "text-ok" : "text-muted-foreground")}>
-                {safety.ownerKycVerified ? "Verified" : "Not verified"}
-              </span>
-            </li>
-            <li className="flex items-center gap-4 py-3">
-              <Camera aria-hidden className="size-4 text-brand" />
-              <span className="flex-1 text-sm font-semibold">Photos match the property</span>
-              <span className={cx("text-sm font-bold", safety.photosVerified ? "text-ok" : "text-muted-foreground")}>
-                {safety.photosVerified ? "Verified" : "Not checked"}
-              </span>
-            </li>
-          </ul>
+              ))}
+            </ul>
+          )}
 
           {safety.womenFirst.verified && (
             <div className="flex flex-col gap-2 rounded-xl bg-tag-bg p-4">
