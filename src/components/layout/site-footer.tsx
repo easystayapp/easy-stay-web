@@ -7,7 +7,7 @@ import { useStay } from "@/components/stay/stay-provider";
 import { useCatalog } from "@/hooks/use-catalog";
 import { useCity } from "@/hooks/use-city";
 
-const linkClass = "text-sm text-muted-foreground hover:text-brand";
+const linkClass = "text-sm text-muted-2 hover:text-brand-dark";
 
 function Column({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -30,17 +30,17 @@ export function SiteFooter() {
   const offerListing = ownerOn || !(living || (!!me && stayLoading));
 
   return (
-    <footer className="mt-4 border-t border-white bg-white/50 max-md:pb-20">
-      <div className="container-page grid gap-10 py-12 md:grid-cols-[1.4fr_repeat(3,1fr)] lg:grid-cols-[1.6fr_repeat(4,1fr)]">
-        <div className="flex flex-col gap-4 md:col-span-4 lg:col-span-1">
+    <footer className="container-page mt-8 max-md:pb-20">
+      {/* Two columns of links on phones, so the footer isn't two screens long. */}
+      <div className="grid grid-cols-2 gap-x-4 gap-y-8 border-t border-brand-dark/10 py-10 md:gap-10 md:py-12 md:grid-cols-[1.4fr_repeat(3,1fr)] lg:grid-cols-[1.6fr_repeat(4,1fr)]">
+        <div className="col-span-2 flex flex-col gap-4 md:col-span-4 lg:col-span-1">
           <Link href="/" aria-label="EasyStay home" className="flex items-center gap-2 text-ink hover:text-ink">
             <Image src="/brand/logo-mark.png" alt="" width={34} height={30} className="h-auto w-[34px]" />
             <span className="text-2xl font-extrabold tracking-tight">EasyStay</span>
           </Link>
-          <p className="max-w-[300px] text-sm leading-relaxed text-muted-foreground">
+          <p className="max-w-[300px] text-sm leading-relaxed text-muted-2">
             Find PGs, hostels, rooms and flats, and call or WhatsApp the owner directly. No brokers, no commission.
           </p>
-          <p className="text-sm font-bold text-brand-dark">Find your stay. Connect directly.</p>
         </div>
 
         <Column title="Find a stay">
@@ -93,11 +93,9 @@ export function SiteFooter() {
         </Column>
       </div>
 
-      <div className="border-t border-line">
-        <div className="container-page flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-6 text-sm text-muted-foreground">
-          <span>© {new Date().getFullYear()} EasyStay. All rights reserved.</span>
-          <span>EasyStay connects seekers and owners. It isn&apos;t a party to any rental agreement.</span>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-brand-dark/10 py-6 text-sm text-muted-2">
+        <span>© {new Date().getFullYear()} EasyStay. All rights reserved.</span>
+        <span>EasyStay connects seekers and owners. It isn&apos;t a party to any rental agreement.</span>
       </div>
     </footer>
   );

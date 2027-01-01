@@ -4,7 +4,7 @@ import { Heart, Plus } from "lucide-react";
 import Image from "next/image";
 import Link from "@/components/ui/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef, useSyncExternalStore } from "react";
 import { useStay } from "@/components/stay/stay-provider";
 import { useAuth } from "@/hooks/use-auth";
 import { markMovedInApp } from "@/hooks/use-back";
@@ -39,10 +39,17 @@ function LoginLink({ pathname }: { pathname: string }) {
 }
 
 const navLink = (active: boolean) =>
-  cx("text-sm font-semibold hover:text-brand", active ? "text-brand" : "text-ink");
+  cx("text-sm font-semibold hover:text-brand-dark", active ? "text-brand-dark" : "text-ink");
+
+const onScroll = (changed: () => void) => {
+  window.addEventListener("scroll", changed, { passive: true });
+  return () => window.removeEventListener("scroll", changed);
+};
 
 export function SiteHeader() {
   const pathname = usePathname();
+  // Clear at the top of a page; frosted once something passes under it.
+  const scrolled = useSyncExternalStore(onScroll, () => window.scrollY > 8, () => false);
   const { ready, user, me } = useAuth();
   const ownerOn = !!me?.ownerToolsOn;
   const { stay, living, caretaker, caretaking, loading: stayLoading } = useStay();
@@ -58,7 +65,7 @@ export function SiteHeader() {
   }, [pathname]);
 
   return (
-    <header className="sticky top-0 z-40 glass-bar border-b" style={{ viewTransitionName: "site-header" }}>
+    <header className={cx("sticky top-0 z-40 border-b transition-[background-color,border-color,box-shadow] duration-200", scrolled ? "glass-bar" : "border-transparent")} style={{ viewTransitionName: "site-header" }}>
       <div className="container-page flex items-center gap-x-4 gap-y-4 py-4 md:flex-wrap md:gap-x-8">
         <Logo />
         <nav aria-label="Main" className="hidden flex-1 flex-wrap gap-x-6 gap-y-2 md:flex">
@@ -95,8 +102,8 @@ export function SiteHeader() {
             aria-label="Saved properties"
             aria-current={pathname === "/saved" ? "page" : undefined}
             className={cx(
-              "hidden h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold transition-colors hover:text-brand sm:flex md:px-4",
-              pathname === "/saved" ? "bg-blush text-brand" : "text-ink hover:bg-surface",
+              "hidden h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold transition-colors hover:text-brand-dark sm:flex md:px-4",
+              pathname === "/saved" ? "bg-white/70 text-brand-dark" : "text-ink hover:bg-white/60",
             )}
           >
             <Heart aria-hidden className={cx("size-[18px]", pathname === "/saved" && "fill-current")} />
