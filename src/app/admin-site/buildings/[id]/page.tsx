@@ -35,11 +35,11 @@ function Summary({ d }: { d: Detail }) {
   const b = d.building;
   const owed = b.pending + b.overdue;
   return (
-    <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
       <div className="admin-card rounded-2xl p-4">
         <p className="mb-1 text-xs font-semibold text-muted-2">Occupied</p>
         <Occupancy occupied={b.occupied} spaces={b.spaces} />
-        <p className="mt-1.5 text-xs text-muted-2">{b.toLet} online · {b.vacant} free, not online</p>
+        <p className="mt-2 text-xs text-muted-2">{b.toLet} online · {b.vacant} free, not online</p>
       </div>
       <Figure label={`Rent received, ${monthName(b.month)}`} value={rupees(b.collected)} hint={`of ${rupees(b.expected)} due`} tone="ok" />
       <Figure
@@ -63,7 +63,7 @@ function OwnerPanel({ d, now }: { d: Detail; now: number }) {
   const trial = b.ownerTrialEndsAt && b.ownerTrialEndsAt > now ? b.ownerTrialEndsAt : null;
   return (
     <Panel icon={UserRound} title="Owner and caretakers">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <Link href={b.ownerId.startsWith("fo_") ? `/field/owners/${encodeURIComponent(b.ownerId)}` : `/users?uid=${encodeURIComponent(b.ownerId)}`} className="font-bold text-ink">{b.ownerName || "No name"}</Link>
           <p className="text-sm text-muted-2">
@@ -84,7 +84,7 @@ function OwnerPanel({ d, now }: { d: Detail; now: number }) {
         {d.caretakers.length === 0 && d.invites.length === 0 ? (
           <p className="text-sm text-muted-2">None. The owner manages this property alone.</p>
         ) : (
-          <ul className="space-y-1.5 text-sm">
+          <ul className="space-y-2 text-sm">
             {d.caretakers.map((c) => (
               <li key={c.uid} className="flex flex-wrap items-center gap-2">
                 <Link href={`/users?uid=${encodeURIComponent(c.uid)}`} className="font-semibold">{c.name}</Link>
@@ -111,7 +111,7 @@ function Space({ s }: { s: AdminRoom["spaces"][number] }) {
   const style =
     held ? "border-ink/10 bg-white text-ink" : s.status === "toLet" ? "border-ok/30 bg-ok-bg text-ok" : "border-dashed border-ink/20 text-muted-2";
   return (
-    <li className={`rounded-lg border px-2.5 py-1.5 text-xs ${style}`}>
+    <li className={`rounded-lg border px-3 py-2 text-xs ${style}`}>
       <span className="font-bold">{s.name}</span>
       <span className="block truncate">{held ? s.tenant ?? (s.tenancyId ? "Tenant record incomplete" : "Tenant record missing") : s.status === "toLet" ? "Online" : "Free"}</span>
     </li>
@@ -125,16 +125,16 @@ function Rooms({ d }: { d: Detail }) {
     <section className="admin-card mb-4 overflow-hidden rounded-2xl">
       <CardHead icon={BedDouble} title={`Rooms (${d.rooms.length})`} right={<span className="text-xs text-muted-2 tabular-nums">{d.building.spaces} beds and flats</span>} />
       {d.rooms.length === 0 ? (
-        <p className="px-5 py-4 text-sm text-muted-2">No rooms added yet.</p>
+        <p className="px-6 py-4 text-sm text-muted-2">No rooms added yet.</p>
       ) : (
         floors.map((f) => (
           <div key={f} className="border-b border-ink/[0.07] px-4 py-3 last:border-b-0">
             <p className="mb-2 text-xs font-bold text-muted-2">{floorName(f)}</p>
-            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {d.rooms.filter((r) => r.floor === f).map((r) => {
                 const listing = r.listingId ? listingOf.get(r.listingId) : undefined;
                 return (
-                  <li key={r.id} className="rounded-xl admin-well p-3">
+                  <li key={r.id} className="rounded-xl admin-well p-4">
                     <div className="mb-2 flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="font-bold">{r.name}</p>
@@ -147,7 +147,7 @@ function Rooms({ d }: { d: Detail }) {
                         </Link>
                       )}
                     </div>
-                    <ul className="grid grid-cols-2 gap-1.5">
+                    <ul className="grid grid-cols-2 gap-2">
                       {r.spaces.map((s) => <Space key={s.key} s={s} />)}
                     </ul>
                   </li>
@@ -163,7 +163,7 @@ function Rooms({ d }: { d: Detail }) {
 
 function TenantStatus({ t }: { t: AdminTenancyRow }) {
   return (
-    <span className="flex flex-wrap gap-1.5">
+    <span className="flex flex-wrap gap-2">
       {t.unpaid.length ? <Pill tone="red">{t.unpaid.length === 1 ? `${monthName(t.unpaid[0])} unpaid` : `${t.unpaid.length} months unpaid`}</Pill> : <Pill tone="green">Paid up</Pill>}
       {t.notice && <Pill tone="amber">Leaving {dateIN(t.notice.date)}</Pill>}
       {t.linkedUid && (
@@ -182,7 +182,7 @@ function Tenants({ d }: { d: Detail }) {
         icon={UserRound}
         title={`Tenants staying (${d.tenants.length})`}
         right={
-          <span className="flex items-center gap-3 text-xs">
+          <span className="flex items-center gap-4 text-xs">
             {d.pastTenants > 0 && <span className="text-muted-2 tabular-nums">{d.pastTenants} moved out</span>}
             <Link href={d.building.ownerId.startsWith("fo_") ? `/field/buildings/${encodeURIComponent(d.building.id)}` : `/buildings/${encodeURIComponent(d.building.id)}/edit`} className="text-sm font-bold">
               Edit tenants
@@ -191,7 +191,7 @@ function Tenants({ d }: { d: Detail }) {
         }
       />
       {d.tenants.length === 0 ? (
-        <p className="px-5 py-4 text-sm text-muted-2">No one is staying here right now.</p>
+        <p className="px-6 py-4 text-sm text-muted-2">No one is staying here right now.</p>
       ) : (
         <ul className="divide-y divide-ink/[0.07]">
           {d.tenants.map((t) => (
@@ -232,22 +232,22 @@ function Complaints({ d }: { d: Detail }) {
         }
       />
       {shown.length === 0 ? (
-        <p className="px-5 py-4 text-sm text-muted-2">{d.complaints.length ? "Nothing open. Every complaint is resolved." : "No complaints raised here."}</p>
+        <p className="px-6 py-4 text-sm text-muted-2">{d.complaints.length ? "Nothing open. Every complaint is resolved." : "No complaints raised here."}</p>
       ) : (
         <ul className="divide-y divide-ink/[0.07]">
           {shown.map((c) => (
             <li key={c.id} className="px-4 py-3 text-sm">
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="font-bold">{COMPLAINT_CATEGORY[c.category] ?? c.category}</span>
                 <Pill tone={complaintTone(c.status)}>{COMPLAINT_STATUS[c.status] ?? c.status}</Pill>
                 {c.waiting && <Pill tone="amber">Waiting for the owner</Pill>}
                 {c.aboutCaretaker && <Pill>About the caretaker</Pill>}
               </div>
-              <p className="mt-0.5 text-xs text-muted-2">
+              <p className="mt-1 text-xs text-muted-2">
                 {[c.tenant, c.room].filter(Boolean).join(", ") || "Tenant record missing"} · raised {dateIN(c.createdAt)}
                 {c.resolvedAt ? ` · resolved ${dateIN(c.resolvedAt)}` : c.updatedAt > c.createdAt ? ` · last reply ${dateIN(c.updatedAt)}` : ""}
               </p>
-              {c.text && <p className="mt-1.5 max-w-[70ch] whitespace-pre-line">{c.text}</p>}
+              {c.text && <p className="mt-2 max-w-[70ch] whitespace-pre-line">{c.text}</p>}
             </li>
           ))}
         </ul>
@@ -277,7 +277,7 @@ function BlockAll({ d, reload }: { d: Detail; reload: () => void }) {
       return r;
     }, `Blocked ${open} ${open === 1 ? "listing" : "listings"}. The owner is told within 15 minutes.`);
   return (
-    <div className="rounded-xl admin-well p-3">
+    <div className="rounded-xl admin-well p-4">
       <p className="mb-2 text-sm">
         <span className="font-bold">Block every listing of this property</span>
         <span className="block text-muted-2">
@@ -310,7 +310,7 @@ function Listings({ d, reload }: { d: Detail; reload: () => void }) {
           <ul className="mt-2 divide-y divide-ink/[0.07]">
             {d.listings.map((l) => (
               <li key={l.id} className="py-3">
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                   <div className="min-w-0 flex-1">
                     <Link href={`/listings?id=${encodeURIComponent(l.id)}`} className="font-bold text-ink">{l.name}</Link>
                     <p className="text-xs text-muted-2">
@@ -328,7 +328,7 @@ function Listings({ d, reload }: { d: Detail; reload: () => void }) {
                   </div>
                 </div>
                 {open === l.id && (
-                  <div className="mt-3 rounded-xl admin-well p-3">
+                  <div className="mt-4 rounded-xl admin-well p-4">
                     <BlockListing id={l.id} blocked={l.adminBlocked} reason={l.adminBlockReason} onDone={() => { setOpen(null); reload(); }} />
                   </div>
                 )}
@@ -358,7 +358,7 @@ export default function Page() {
         e.preventDefault();
         router.back();
       }}
-      className="mb-4 inline-flex items-center gap-1.5 text-sm font-bold"
+      className="mb-4 inline-flex items-center gap-2 text-sm font-bold"
     >
       <ArrowLeft className="size-4" aria-hidden /> PGs & buildings
     </Link>
@@ -382,7 +382,7 @@ export default function Page() {
           </>
         }
         actions={
-          <span className="flex flex-wrap items-center gap-3">
+          <span className="flex flex-wrap items-center gap-4">
             {b.ownerId.startsWith("fo_") ? (
               <Link href={`/field/buildings/${encodeURIComponent(b.id)}`} className="text-sm font-bold">Edit under Add properties</Link>
             ) : (

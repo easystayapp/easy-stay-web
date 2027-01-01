@@ -27,8 +27,8 @@ function daysFrom(at: number, now: number) {
 
 function Figure({ icon: Icon, label, value, note }: { icon: LucideIcon; label: string; value: string; note: string }) {
   return (
-    <li className="admin-card flex flex-col rounded-2xl px-4 py-3.5">
-      <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-2">
+    <li className="admin-card flex flex-col rounded-2xl px-4 py-4">
+      <span className="flex items-center gap-1 text-xs font-semibold text-muted-2">
         <Icon className="size-3.5 shrink-0 text-brand" aria-hidden />
         <span className="truncate">{label}</span>
       </span>
@@ -44,7 +44,7 @@ function Figures({ r }: { r: AdminRevenue }) {
   const owners = r.active.reduce((a, t) => a + t.owners, 0);
   const monthly = r.active.reduce((a, t) => a + t.monthly, 0);
   return (
-    <ul className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
+    <ul className="mb-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
       <Figure icon={IndianRupee} label={`${r.thisMonth.label} so far`} value={rupees(r.thisMonth.total)} note={paidNote(r.thisMonth)} />
       <Figure icon={IndianRupee} label={r.lastMonth.label} value={rupees(r.lastMonth.total)} note={paidNote(r.lastMonth)} />
       <Figure icon={ReceiptIndianRupee} label={`${r.financialYear.label} so far`} value={rupees(r.financialYear.total)} note={paidNote(r.financialYear)} />
@@ -73,15 +73,15 @@ function MonthTable({ r }: { r: AdminRevenue }) {
         <tbody className="divide-y divide-ink/[0.07] tabular-nums">
           {[...r.months].reverse().map((m) => (
             <tr key={m.month}>
-              <th scope="row" className="py-1.5 text-left font-semibold">
+              <th scope="row" className="py-2 text-left font-semibold">
                 {monthLong(m.month)}
                 {m.month === r.months.at(-1)?.month && <span className="font-normal text-muted-2">, so far</span>}
               </th>
-              <td className="py-1.5 text-right">{rupees(m.premium)}</td>
-              <td className="py-1.5 text-right">{rupees(m.multi)}</td>
-              {r.months.some((x) => x.other > 0) && <td className="py-1.5 text-right">{rupees(m.other)}</td>}
-              <td className="py-1.5 text-right">{m.payments}</td>
-              <td className="py-1.5 text-right font-bold">{rupees(monthTotal(m))}</td>
+              <td className="py-2 text-right">{rupees(m.premium)}</td>
+              <td className="py-2 text-right">{rupees(m.multi)}</td>
+              {r.months.some((x) => x.other > 0) && <td className="py-2 text-right">{rupees(m.other)}</td>}
+              <td className="py-2 text-right">{m.payments}</td>
+              <td className="py-2 text-right font-bold">{rupees(monthTotal(m))}</td>
             </tr>
           ))}
         </tbody>
@@ -100,7 +100,7 @@ function ChartCard({ r, month, setMonth }: { r: AdminRevenue; month: string | nu
         right={<Button size="xs" variant="ghost" aria-pressed={table} onClick={() => setTable(!table)}>{table ? "Show chart" : "Show as table"}</Button>}
       />
       <div className="p-4">
-        <p className="mb-3 text-sm text-muted-2">
+        <p className="mb-4 text-sm text-muted-2">
           {rupees(r.twelveMonths.total)} from {count(r.twelveMonths.payments, "payment")}, counted on the day each was paid (India time). Click a month to jump to its payments below.
         </p>
         {table ? <MonthTable r={r} /> : <RevenueChart months={r.months} selected={month} onSelect={setMonth} />}
@@ -117,10 +117,10 @@ function ActivePlans({ r }: { r: AdminRevenue }) {
       <CardHead icon={CalendarClock} title="Paid plans running" />
       <ul className="divide-y divide-ink/[0.07]">
         {r.active.map((t) => (
-          <li key={t.tier} className="flex items-start gap-3 px-4 py-3.5">
-            <span className="mt-1.5 size-2.5 shrink-0 rounded-[3px]" style={{ background: tierColor(t.tier) }} aria-hidden />
+          <li key={t.tier} className="flex items-start gap-4 px-4 py-4">
+            <span className="mt-2 size-2.5 shrink-0 rounded-[3px]" style={{ background: tierColor(t.tier) }} aria-hidden />
             <div className="min-w-0 flex-1">
-              <p className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <p className="flex flex-wrap items-baseline justify-between gap-x-4">
                 <span className="font-bold">{t.label}</span>
                 <span className="text-lg font-bold tabular-nums">{count(t.owners, "owner")}</span>
               </p>
@@ -164,12 +164,12 @@ function HolderRow({ h, now, ended }: { h: AdminPlanHolder; now: number; ended: 
     <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 py-3 text-sm">
       <div className="min-w-0">
         <Person uid={h.uid} name={h.name} role={h.role}>{h.asked && <Pill tone="blue">Asked for {planName(h.asked)}</Pill>}</Person>
-        <p className="mt-0.5 text-muted-2">
+        <p className="mt-1 text-muted-2">
           {planName(h.tier)} {ended ? "ended" : "ends"} <span className="font-semibold text-ink">{dateIN(h.activeUntil)}</span> ({daysFrom(h.activeUntil, now)})
           {h.lastAmount !== null && <>. Last paid {rupees(h.lastAmount)}{h.lastMonths ? ` for ${count(h.lastMonths, "month")}` : ""}{h.lastPaidOn ? ` on ${dateIN(h.lastPaidOn)}` : ""}</>}.
         </p>
       </div>
-      <div className="flex shrink-0 items-center gap-3">
+      <div className="flex shrink-0 items-center gap-4">
         <PhoneLink phone={h.phone} />
         <Link href={userHref(h.uid)} className="text-xs font-bold">Record a payment</Link>
       </div>
@@ -210,7 +210,7 @@ function Trials({ r }: { r: AdminRevenue }) {
             <li key={t.uid} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 py-3 text-sm">
               <div className="min-w-0">
                 <Person uid={t.uid} name={t.name} role={t.role}>{t.asked && <Pill tone="blue">Asked for {planName(t.asked)}</Pill>}</Person>
-                <p className="mt-0.5 text-muted-2">Ends <span className="font-semibold text-ink">{dateIN(t.trialEndsAt)}</span> ({daysFrom(t.trialEndsAt, r.now)}). No paid plan yet.</p>
+                <p className="mt-1 text-muted-2">Ends <span className="font-semibold text-ink">{dateIN(t.trialEndsAt)}</span> ({daysFrom(t.trialEndsAt, r.now)}). No paid plan yet.</p>
               </div>
               <PhoneLink phone={t.phone} />
             </li>
@@ -314,7 +314,7 @@ function Ledger({ r, month, setMonth, reload }: { r: AdminRevenue; month: string
         <label className="relative w-full sm:ml-auto sm:w-64">
           <span className="sr-only">Search payments</span>
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-2" aria-hidden />
-          <input className={`${field} pl-9`} type="search" placeholder="Owner, phone or UTR" value={filter} onChange={(e) => setFilter(e.target.value)} />
+          <input className={`${field} pl-10`} type="search" placeholder="Owner, phone or UTR" value={filter} onChange={(e) => setFilter(e.target.value)} />
         </label>
       </div>
       <p className="px-4 pt-3 text-sm text-muted-2" role="status">
@@ -330,20 +330,20 @@ function Ledger({ r, month, setMonth, reload }: { r: AdminRevenue; month: string
           <ul className="mt-2 divide-y divide-ink/[0.07] md:hidden">
             {paged.rows.map((p) => (
               <li key={p.id} className="px-4 py-3 text-sm">
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start justify-between gap-4">
                   <Link href={userHref(p.uid)} className="min-w-0 font-bold text-ink">{p.ownerName || "No name"}</Link>
                   <span className={`shrink-0 font-bold tabular-nums ${p.voided ? "text-muted-2 line-through" : ""}`}>{rupees(p.amount)}</span>
                 </div>
-                <p className="mt-0.5 text-muted-2">
+                <p className="mt-1 text-muted-2">
                   {planName(p.tier)} · {count(p.months, "month")} · paid {dateIN(p.paidOn)}{p.amount === 0 && " · given free"}
                 </p>
-                <div className="mt-1 flex items-center justify-between gap-3">
+                <div className="mt-1 flex items-center justify-between gap-4">
                   <p className="min-w-0 text-xs text-muted-2">
                     {p.utr ? <span className="font-mono">UTR {p.utr}</span> : "No UTR"} · by {p.byName ?? "the team"}
                   </p>
-                  <span className="flex shrink-0 items-center gap-1.5"><Marks p={p} /><FixButton p={p} open={open === p.id} onClick={() => toggle(p.id)} /></span>
+                  <span className="flex shrink-0 items-center gap-2"><Marks p={p} /><FixButton p={p} open={open === p.id} onClick={() => toggle(p.id)} /></span>
                 </div>
-                {open === p.id && <div className="mt-3">{fix(p)}</div>}
+                {open === p.id && <div className="mt-4">{fix(p)}</div>}
               </li>
             ))}
           </ul>
@@ -351,37 +351,37 @@ function Ledger({ r, month, setMonth, reload }: { r: AdminRevenue; month: string
             <table className="w-full min-w-[56rem] text-left text-sm">
               <thead>
                 <tr className="border-b border-ink/[0.07] text-xs text-muted-2">
-                  <th scope="col" className="px-4 py-2.5 font-semibold">Paid on</th>
-                  <th scope="col" className="px-3 py-2.5 font-semibold">Owner</th>
-                  <th scope="col" className="px-3 py-2.5 font-semibold">Plan</th>
-                  <th scope="col" className="px-3 py-2.5 text-right font-semibold">Amount</th>
-                  <th scope="col" className="px-3 py-2.5 font-semibold">UTR</th>
-                  <th scope="col" className="px-3 py-2.5 font-semibold">Active until</th>
-                  <th scope="col" className="px-3 py-2.5 font-semibold">Recorded by</th>
-                  <th scope="col" className="px-4 py-2.5"><span className="sr-only">Actions</span></th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Paid on</th>
+                  <th scope="col" className="px-3 py-3 font-semibold">Owner</th>
+                  <th scope="col" className="px-3 py-3 font-semibold">Plan</th>
+                  <th scope="col" className="px-3 py-3 text-right font-semibold">Amount</th>
+                  <th scope="col" className="px-3 py-3 font-semibold">UTR</th>
+                  <th scope="col" className="px-3 py-3 font-semibold">Active until</th>
+                  <th scope="col" className="px-3 py-3 font-semibold">Recorded by</th>
+                  <th scope="col" className="px-4 py-3"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink/[0.07]">
                 {paged.rows.map((p) => (
                   <Fragment key={p.id}>
                     <tr className={`align-top ${p.voided ? "text-muted-2" : ""}`}>
-                      <td className="px-4 py-2.5 tabular-nums whitespace-nowrap">{dateIN(p.paidOn)}</td>
-                      <td className="px-3 py-2.5">
+                      <td className="px-4 py-3 tabular-nums whitespace-nowrap">{dateIN(p.paidOn)}</td>
+                      <td className="px-3 py-3">
                         <Link href={userHref(p.uid)} className="block font-semibold text-ink">{p.ownerName || "No name"}</Link>
                         {p.ownerPhone && <span className="block text-xs text-muted-2">{formatPhone(p.ownerPhone)}</span>}
                       </td>
-                      <td className="px-3 py-2.5 whitespace-nowrap">
+                      <td className="px-3 py-3 whitespace-nowrap">
                         <span className="mr-1.5 inline-block size-2 rounded-[2px] align-middle" style={{ background: tierColor(p.tier) }} aria-hidden />
                         {planName(p.tier)} · {count(p.months, "month")}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-semibold tabular-nums">
+                      <td className="px-3 py-3 text-right font-semibold tabular-nums">
                         <span className={p.voided ? "line-through" : ""}>{rupees(p.amount)}</span>
                         {p.amount === 0 && <span className="block text-xs font-normal text-muted-2">given free</span>}
                         <span className="mt-1 block empty:hidden"><Marks p={p} /></span>
                       </td>
-                      <td className="px-3 py-2.5 font-mono text-xs">{p.utr ?? "—"}</td>
-                      <td className="px-3 py-2.5 tabular-nums whitespace-nowrap">{dateIN(p.activeUntil)}</td>
-                      <td className="px-3 py-2.5 text-muted-2">{p.byName ?? "—"}</td>
+                      <td className="px-3 py-3 font-mono text-xs">{p.utr ?? "—"}</td>
+                      <td className="px-3 py-3 tabular-nums whitespace-nowrap">{dateIN(p.activeUntil)}</td>
+                      <td className="px-3 py-3 text-muted-2">{p.byName ?? "—"}</td>
                       <td className="px-4 py-2 text-right"><FixButton p={p} open={open === p.id} onClick={() => toggle(p.id)} /></td>
                     </tr>
                     {open === p.id && (

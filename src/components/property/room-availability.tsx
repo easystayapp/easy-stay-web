@@ -30,13 +30,13 @@ function Room({ r, href, current, busy, onPick }: { r: RoomOption; href: string 
         <span className="text-sm text-muted-foreground">{SHARING_LABEL[r.sharing]}</span>
         {r.rent !== null && <span className="text-sm text-muted-foreground">{formatRupees(r.rent)}/month</span>}
       </span>
-      <span className="flex shrink-0 flex-col items-end gap-1.5">
-        <span className={cx("rounded-full px-2.5 py-1 text-sm leading-none font-bold", open ? "bg-emerald-50 text-emerald-700" : "bg-line-3 text-muted-foreground")}>{stateOf(r)}</span>
+      <span className="flex shrink-0 flex-col items-end gap-2">
+        <span className={cx("chip", open ? "bg-ok-bg text-ok" : "bg-line-3 text-muted-foreground")}>{stateOf(r)}</span>
         {when && when !== "Available now" && <span suppressHydrationWarning className="text-sm font-semibold text-warn">{when}</span>}
       </span>
     </>
   );
-  const box = "flex h-full items-center justify-between gap-3 rounded-2xl border px-4 py-3";
+  const box = "flex h-full items-center justify-between gap-4 rounded-2xl border px-4 py-4";
   if (!open || !href) return <div className={cx(box, "border-line-3 bg-surface")}>{body}</div>;
   // Still a link, so it can be opened in a new tab or copied; a plain click changes the page in place.
   const pick = (e: MouseEvent) => {
@@ -72,7 +72,7 @@ export function RoomAvailability({ rooms, path = null, current = null, pending =
   const shown = all || rooms.length <= SHOWN_FIRST ? rooms : rooms.filter((r) => first.includes(r) || (!!r.listingId && r.listingId === marked));
   const floors = [...new Set(shown.map((r) => r.floor))];
   return (
-    <section aria-labelledby="availability-heading" className="flex flex-col gap-5 rounded-[22px] border border-line bg-white p-5 shadow-[var(--shadow-card)]">
+    <section aria-labelledby="availability-heading" className="flex flex-col gap-6 rounded-[22px] border border-line bg-white p-6 shadow-[var(--shadow-card)]">
       <h2 id="availability-heading" className="type-group">Room availability</h2>
       {floors.map((floor) => (
         <section key={floor} aria-labelledby={`${headings}-${floor}`} className="flex flex-col gap-2">
@@ -101,17 +101,17 @@ export function RestingProperty({ p }: { p: PropertyPlace }) {
     <div className="container-page py-6 md:py-12">
       <article className="mx-auto max-w-2xl">
         <PhotoSlider photos={p.photos} alt={p.name} seed={p.id} priority sizes="(max-width: 703px) 100vw, 672px" className="aspect-[4/3] w-full rounded-[22px]" />
-        <h1 className="type-title mt-5">{p.name}</h1>
+        <h1 className="type-title mt-6">{p.name}</h1>
         {p.place && (
-          <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-2">
+          <p className="mt-1 flex items-center gap-2 text-sm text-muted-2">
             <MapPin className="size-4 shrink-0 text-brand" aria-hidden /> {p.place}
           </p>
         )}
-        <ul className="mt-4 mb-6 flex flex-wrap gap-2 text-sm font-semibold">
-          {p.facts.map((f) => <li key={f} className="rounded-full bg-surface px-3 py-1.5">{f}</li>)}
+        <ul className="mt-4 mb-6 flex flex-wrap gap-2">
+          {p.facts.map((f) => <li key={f} className="chip bg-surface font-semibold text-muted-2">{f}</li>)}
         </ul>
         <RoomAvailability rooms={p.rooms} />
-        <section className="mt-6 rounded-[22px] bg-surface p-5">
+        <section className="mt-6 rounded-[22px] bg-surface p-6">
           <h2 className="type-group">No rooms available right now</h2>
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Nothing at this property is free to book at the moment. Check back later, or see what else is free{p.city ? ` in ${p.city}` : ""}.</p>
           <ButtonLink href={p.city ? `/properties?${new URLSearchParams({ city: p.city })}` : "/properties"} size="sm" className="mt-4">Find another room</ButtonLink>

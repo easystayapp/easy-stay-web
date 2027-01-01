@@ -33,16 +33,16 @@ export function ContactSheet({
   const wa = info.channel === "whatsapp";
   return (
     <AppDialog open onClose={onClose} title={wa ? "Message the owner" : "Call the owner"}>
-      <div className="mt-3 flex flex-col gap-[18px]">
+      <div className="mt-4 flex flex-col gap-4">
         <p className="-mt-1 text-sm text-muted-foreground">
           {wa ? "WhatsApp opens with this message ready to send." : `The owner's number is ${formatPhone(info.phone)}.`}
         </p>
-        <p className="flex items-center gap-2 rounded-xl bg-ok-bg px-3 py-2.5 text-sm font-semibold text-ok">
+        <p className="flex items-center gap-2 rounded-xl bg-ok-bg px-4 py-3 text-sm font-semibold text-ok">
           <Check aria-hidden className="size-4" strokeWidth={2.6} />
           You&apos;re logged in — after you connect, you can rate this place.
         </p>
         {wa && (
-          <div className="max-w-[300px] self-end rounded-[16px_16px_4px_16px] bg-chat-bubble px-3.5 py-3 text-sm leading-normal whitespace-pre-line text-chat-ink">
+          <div className="max-w-[300px] self-end rounded-[16px_16px_4px_16px] bg-chat-bubble px-4 py-4 text-sm leading-normal whitespace-pre-line text-chat-ink">
             {info.message}
           </div>
         )}

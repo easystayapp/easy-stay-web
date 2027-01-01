@@ -45,7 +45,7 @@ function Body() {
   return (
     <>
       <PageHeader title={l?.title ?? "Property"} description="A property the team added for an owner." />
-      <Link href={owner ? ownerHref(owner.id) : FIELD} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold">
+      <Link href={owner ? ownerHref(owner.id) : FIELD} className="mb-4 inline-flex items-center gap-1 text-sm font-semibold">
         <ArrowLeft className="size-4" aria-hidden />
         {owner ? owner.name : "Add properties"}
       </Link>
@@ -56,7 +56,7 @@ function Body() {
         data && l && owner && backend && (
           <>
             {added && (
-              <p role="status" className="mb-4 flex items-start gap-2.5 rounded-2xl border border-ok/20 bg-ok-bg px-4 py-3 text-sm font-semibold text-ok">
+              <p role="status" className="mb-4 flex items-start gap-2 rounded-2xl border border-ok/20 bg-ok-bg px-4 py-3 text-sm font-semibold text-ok">
                 <PartyPopper className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <span>
                   It’s live on easystay.in. Print its To-Let board for the gate, and share the website link with {owner.name}.{" "}
@@ -72,7 +72,7 @@ function Body() {
               >
                 <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[7rem_1fr]">
                   <dt className="text-muted-2">Owner</dt>
-                  <dd className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <dd className="flex flex-wrap items-center gap-x-4 gap-y-1">
                     <Link href={ownerHref(owner.id)} className="font-bold">{owner.name}</Link>
                     <PhoneLink phone={owner.phone} />
                   </dd>
@@ -90,14 +90,14 @@ function Body() {
                   <dt className="text-muted-2">Views</dt>
                   <dd className="tabular-nums">{l.viewCount}</dd>
                 </dl>
-                {l.adminBlockReason && <p className="mt-3 text-sm font-semibold text-brand-dark">Blocked by EasyStay: {l.adminBlockReason}</p>}
+                {l.adminBlockReason && <p className="mt-4 text-sm font-semibold text-brand-dark">Blocked by EasyStay: {l.adminBlockReason}</p>}
                 {l.handedOver && (
-                  <p className="mt-3 max-w-[60ch] text-sm text-muted-2">
+                  <p className="mt-4 max-w-[60ch] text-sm text-muted-2">
                     This listing is in {owner.name}’s own account now. They edit, pause and repost it from Manage. <Link href={`/listings?id=${encodeURIComponent(l.id)}`} className="font-bold">Open it under Listings</Link>
                   </p>
                 )}
                 <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <a href={listingUrl(l)} target="_blank" rel="noreferrer noopener" className="inline-flex h-10 items-center gap-1.5 rounded-[10px] border-[1.5px] border-border bg-white px-3.5 text-[13px] font-bold text-ink no-underline hover:border-input">
+                  <a href={listingUrl(l)} target="_blank" rel="noreferrer noopener" className="inline-flex h-10 items-center gap-2 rounded-[10px] border-[1.5px] border-border bg-white px-4 text-[13px] font-bold text-ink no-underline hover:border-input">
                     <ExternalLink className="size-4" aria-hidden /> View on easystay.in<span className="sr-only"> (new tab)</span>
                   </a>
                   {live && (

@@ -52,13 +52,13 @@ function Details({ me }: { me: Me }) {
           title="Your details"
           icon={UserRound}
           right={
-            <span className="flex flex-wrap items-center justify-end gap-1.5">
+            <span className="flex flex-wrap items-center justify-end gap-2">
               <Pill tone={isOwner ? "green" : looksAfter > 0 ? "blue" : "gray"}>{isOwner ? "Owner" : looksAfter > 0 ? "Caretaker" : listed > 0 ? "Caretaker · paused" : "Seeker"}</Pill>
               {isOwner && listed > 0 && <Pill tone="blue">Also a caretaker</Pill>}
             </span>
           }
         />
-        <div className="flex items-start gap-4 px-5 py-4">
+        <div className="flex items-start gap-4 px-6 py-4">
           <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-brand text-xl font-bold text-white" aria-hidden>
             {(me.displayName || me.email || "E").charAt(0).toUpperCase()}
           </span>
@@ -88,7 +88,7 @@ function Details({ me }: { me: Me }) {
         </div>
         {editing && (
           <form
-            className="flex flex-wrap items-end gap-3 border-t border-ink/[0.07] px-5 py-4"
+            className="flex flex-wrap items-end gap-4 border-t border-ink/[0.07] px-6 py-4"
             onSubmit={(e) => {
               e.preventDefault();
               void save();
@@ -97,7 +97,7 @@ function Details({ me }: { me: Me }) {
             <Field label="Your name" hint="Tenants and seekers see this name." className="min-w-[14rem] flex-1">
               <input className={field} value={name} maxLength={60} autoComplete="name" onChange={(e) => setName(e.target.value)} />
             </Field>
-            <span className="flex gap-2 pb-5">
+            <span className="flex gap-2 pb-6">
               {me.displayName && (
                 <Button
                   size="sm"
@@ -114,7 +114,7 @@ function Details({ me }: { me: Me }) {
             </span>
           </form>
         )}
-        <dl className="grid gap-x-8 gap-y-3 border-t border-ink/[0.07] px-5 py-4 text-sm sm:grid-cols-2">
+        <dl className="grid gap-x-8 gap-y-4 border-t border-ink/[0.07] px-6 py-4 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-xs text-muted-2">Mobile number</dt>
             <dd className="font-semibold">{me.phone ? formatPhone(me.phone) : "Not added"}</dd>
@@ -136,7 +136,7 @@ function Details({ me }: { me: Me }) {
         </ul>
       </section>
 
-      <section className="admin-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-4">
+      <section className="admin-card flex flex-wrap items-center justify-between gap-4 rounded-2xl px-6 py-4">
         <span className="min-w-0 text-sm">
           <span className="block text-xs text-muted-2">Signed in as</span>
           <span className="block truncate font-semibold">{me.email ?? (me.phone ? formatPhone(me.phone) : me.displayName)}</span>

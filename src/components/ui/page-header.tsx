@@ -15,7 +15,7 @@ export function PageHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-4">
       {back && (
         <Link
           href={back}
@@ -27,7 +27,7 @@ export function PageHeader({
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         <h1 className="type-title">{title}</h1>
-        {subtitle && <span className="mt-0.5 text-sm text-muted-foreground">{subtitle}</span>}
+        {subtitle && <span className="mt-1 text-sm text-muted-foreground">{subtitle}</span>}
       </div>
       {action}
     </div>

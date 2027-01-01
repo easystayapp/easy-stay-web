@@ -56,7 +56,7 @@ export function useListingActions(onDone: () => void) {
       title={confirm?.kind === "repost" ? "Is this property still available?" : "Mark as rented?"}
     >
       {confirm && l && (
-        <div className="mt-2 flex flex-col gap-5">
+        <div className="mt-2 flex flex-col gap-6">
           <span className="flex size-14 items-center justify-center rounded-2xl bg-blush text-brand">
             {confirm.kind === "repost" ? <RotateCcw aria-hidden className="size-7" /> : <KeyRound aria-hidden className="size-7" />}
           </span>
@@ -65,7 +65,7 @@ export function useListingActions(onDone: () => void) {
               ? "Reposting makes it visible to seekers again, until you take it off."
               : "Congrats! The listing will be hidden from search and seekers can no longer contact you about it. You can repost it anytime from your dashboard."}
           </p>
-          <div className="flex gap-3 rounded-2xl border border-line p-3">
+          <div className="flex gap-4 rounded-2xl border border-line p-4">
             <PropertyImage src={l.coverUrl} alt={l.title} seed={l.id} className="size-16 shrink-0 rounded-xl" iconSize={22} />
             <div className="flex min-w-0 flex-col gap-1">
               <span className="truncate text-sm font-bold">{l.title}</span>
@@ -82,12 +82,12 @@ export function useListingActions(onDone: () => void) {
             </div>
           </div>
           {confirm.kind === "repost" && (
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-2xl bg-surface p-3.5">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="rounded-2xl bg-surface p-4">
                 <div className="text-xs text-muted-foreground">Goes live</div>
                 <div className="text-base font-extrabold">Today</div>
               </div>
-              <div className="rounded-2xl bg-surface p-3.5">
+              <div className="rounded-2xl bg-surface p-4">
                 <div className="text-xs text-muted-foreground">Stays online</div>
                 <div className="text-base font-extrabold">Until you take it off</div>
               </div>

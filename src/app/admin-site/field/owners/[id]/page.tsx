@@ -82,13 +82,13 @@ function GiveAccess({ o, listings, hasBuildings, onDone }: { o: FieldOwnerRow; l
   return (
     <Panel icon={KeyRound} title="Give owner access" right={<AccessPill o={o} />}>
       <ClaimLink o={o} listings={listings} hasBuildings={hasBuildings} onChanged={onDone} />
-      <details className="mt-5 border-t border-ink/[0.07] pt-4">
+      <details className="mt-6 border-t border-ink/[0.07] pt-4">
         <summary className="cursor-pointer text-sm font-bold">Or link an account yourself</summary>
         <p className="mt-2 max-w-[70ch] text-sm text-muted-2">
           For an owner who has already signed in at easystay.in: enter the email they used. Their account becomes an owner and the listings move to it.
         </p>
         <form
-          className="mt-3 flex flex-wrap items-start gap-2"
+          className="mt-4 flex flex-wrap items-start gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             if (!match) void find();
@@ -108,12 +108,12 @@ function GiveAccess({ o, listings, hasBuildings, onDone }: { o: FieldOwnerRow; l
             />
           </Field>
           {/* Lines up with the input: the label above it is one line of small text. */}
-          <Button type="submit" size="sm" variant="neutral" className="mt-5" loading={finding} disabled={!typed || !!match}>
+          <Button type="submit" size="sm" variant="neutral" className="mt-6" loading={finding} disabled={!typed || !!match}>
             Find the account
           </Button>
         </form>
         {match && (
-          <div className="mt-3 max-w-xl rounded-xl admin-well px-4 py-3 text-sm">
+          <div className="mt-4 max-w-xl rounded-xl admin-well px-4 py-3 text-sm">
             <p className="text-muted-2">{listings === 1 ? "The 1 listing here moves" : `The ${listings} listings here move`} to this account, which becomes an owner:</p>
             <dl className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-[5rem_1fr]">
               <dt className="text-muted-2">Name</dt>
@@ -126,7 +126,7 @@ function GiveAccess({ o, listings, hasBuildings, onDone }: { o: FieldOwnerRow; l
             {match.phone && match.phone.replace(/\D/g, "").slice(-10) !== o.phone.replace(/\D/g, "").slice(-10) && (
               <p className="mt-2 font-semibold text-warn">This is not the mobile number the team has for {o.name} ({formatPhone(o.phone)}). Check with them before going on.</p>
             )}
-            <div className="mt-3">
+            <div className="mt-4">
               <ConfirmButton confirmText="Yes, move the listings" disabled={act.busy} onConfirm={give}>
                 Give access to {match.name || "this account"}
               </ConfirmButton>
@@ -168,7 +168,7 @@ function ClaimLink({ o, listings, hasBuildings, onChanged }: { o: FieldOwnerRow;
   const out = link ?? o.claim;
   return (
     <div>
-      <ol className="max-w-[70ch] list-decimal space-y-1 pl-5 text-sm text-muted-2">
+      <ol className="max-w-[70ch] list-decimal space-y-1 pl-6 text-sm text-muted-2">
         <li>Make a link and send it to {o.name} on WhatsApp.</li>
         <li>They open it, log in with Google or their mobile number, and confirm their mobile number ({formatPhone(o.phone)}).</li>
         <li>
@@ -197,14 +197,14 @@ function ClaimLink({ o, listings, hasBuildings, onChanged }: { o: FieldOwnerRow;
             href={`https://wa.me/${(o.whatsapp ?? o.phone).replace(/\D/g, "")}?text=${encodeURIComponent(message)}`}
             target="_blank"
             rel="noreferrer noopener"
-            className="inline-flex h-10 items-center gap-1.5 rounded-[10px] bg-ok px-3.5 text-[13px] font-bold text-white no-underline hover:text-white"
+            className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-ok px-4 text-[13px] font-bold text-white no-underline hover:text-white"
           >
             <WhatsAppIcon className="size-4" /> Send on WhatsApp<span className="sr-only"> (new tab)</span>
           </a>
         </div>
       )}
       {out && (
-        <p className="mt-3 text-sm text-muted-2">
+        <p className="mt-4 text-sm text-muted-2">
           {link ? "Send it now: this page won’t show it again. " : `A link made ${o.claim ? `on ${dateIN(o.claim.createdAt)}` : "earlier"} is out. `}
           It works once, for {daysLeft(out.expiresAt)} more {daysLeft(out.expiresAt) === 1 ? "day" : "days"}.
         </p>
@@ -237,7 +237,7 @@ export default function FieldOwnerPage() {
   return (
     <>
       <PageHeader title={o?.name ?? "Owner"} description="An owner the team added, and the properties added for them." />
-      <Link href={FIELD} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold">
+      <Link href={FIELD} className="mb-4 inline-flex items-center gap-1 text-sm font-semibold">
         <ArrowLeft className="size-4" aria-hidden />
         Add properties
       </Link>
@@ -298,7 +298,7 @@ export default function FieldOwnerPage() {
                 }
               />
               {data.listings.length === 0 && data.buildings.length === 0 ? (
-                <p className="px-5 py-8 text-center text-sm text-muted-2">
+                <p className="px-6 py-8 text-center text-sm text-muted-2">
                   {o.linkedUid ? "No properties were added for this owner." : "No properties yet. Add the first one: a PG or building with its rooms, or a single listing."}
                 </p>
               ) : (
@@ -306,7 +306,7 @@ export default function FieldOwnerPage() {
                   {data.buildings.length > 0 && <BuildingsTable rows={data.buildings} />}
                   {data.listings.length > 0 && (
                     <>
-                      {data.buildings.length > 0 && <p className="border-t border-ink/[0.07] px-5 pt-4 text-xs font-bold text-muted-2">Single listings</p>}
+                      {data.buildings.length > 0 && <p className="border-t border-ink/[0.07] px-6 pt-4 text-xs font-bold text-muted-2">Single listings</p>}
                       <ListingsTable rows={data.listings} onChanged={() => void reload()} />
                     </>
                   )}
@@ -318,7 +318,7 @@ export default function FieldOwnerPage() {
 
             {!o.linkedUid && o.listings === 0 && data.buildings.length === 0 && (
               <Panel icon={Trash2} title="Remove">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-4">
                   <p className="max-w-[60ch] text-sm text-muted-2">Added by mistake? An owner with no properties can be removed.</p>
                   <ConfirmButton
                     confirmText="Yes, remove"

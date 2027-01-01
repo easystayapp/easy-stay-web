@@ -42,7 +42,7 @@ function FeatureForm({ feature, startIn, catalog, cat, onClose }: { feature: Pla
 
   return (
     <form
-      className="mt-5 space-y-5"
+      className="mt-6 space-y-6"
       onSubmit={(e) => {
         e.preventDefault();
         void save();
@@ -62,14 +62,14 @@ function FeatureForm({ feature, startIn, catalog, cat, onClose }: { feature: Pla
       </Field>
       <fieldset>
         <legend className="mb-1 text-xs font-bold text-ink">Listed on</legend>
-        <div className="admin-well rounded-xl p-1.5">
+        <div className="admin-well rounded-xl p-2">
           {catalog.plans.map((p) => (
             <CheckRow key={p.id} checked={planIds.includes(p.id)} hint={p.offered ? rupees(p.price) + (p.price ? " a month" : "") : "Not offered"} onChange={(on) => setPlanIds(on ? [...planIds, p.id] : planIds.filter((x) => x !== p.id))}>
               {p.name}
             </CheckRow>
           ))}
         </div>
-        <p className="mt-1.5 text-xs text-muted-2">Listing a feature doesn’t unlock it: a plan’s access level does that.</p>
+        <p className="mt-2 text-xs text-muted-2">Listing a feature doesn’t unlock it: a plan’s access level does that.</p>
       </fieldset>
       {problem && <p role="alert" className="text-sm font-semibold text-brand-dark">{problem}</p>}
       <div className="flex justify-end gap-2 border-t border-ink/[0.07] pt-4">
@@ -106,9 +106,9 @@ function ResetForm({ catalog, cat, onClose }: { catalog: PlanCatalog; cat: Catal
       <p className="text-muted-2">
         The {DEFAULT_PLAN_CATALOG.features.length} suggested features replace the ones here, grouped by category. Each plan then lists the suggested features of its access level:
       </p>
-      <ul className="admin-well space-y-1.5 rounded-xl p-3">
+      <ul className="admin-well space-y-2 rounded-xl p-4">
         {catalog.plans.map((p) => (
-          <li key={p.id} className="flex justify-between gap-3">
+          <li key={p.id} className="flex justify-between gap-4">
             <span className="font-semibold text-ink">{p.name}</span>
             <span className="text-muted-2">{suggestedFor(p.access).length} features</span>
           </li>
@@ -184,7 +184,7 @@ export default function PlanFeatures() {
       ) : !c ? null : c.features.length === 0 ? (
         <EmptyState title="No features">Add the first line plan cards will list.</EmptyState>
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-6">
           {groupFeatures(c.features).map((g) => (
             <section key={g.category} className="admin-card overflow-hidden rounded-2xl">
               <CardHead
@@ -209,7 +209,7 @@ export default function PlanFeatures() {
                         <p className="font-semibold text-ink">{x.name}</p>
                         {x.note && <p className="text-xs text-muted-2">{x.note}</p>}
                       </div>
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="flex flex-wrap gap-2">
                         {plans.length ? plans.map((p) => <Pill key={p.id} tone={p.offered ? "blue" : "gray"}>{p.name}</Pill>) : <span className="text-xs text-muted-2">On no plan</span>}
                       </div>
                       <div className="flex items-center gap-1 md:justify-end">

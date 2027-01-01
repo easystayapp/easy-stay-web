@@ -68,7 +68,7 @@ export function PlanLocked({ feature, team = false, records = true, cared = fals
   const ended = endedTitle(plan);
   const tier = team ? "MULTI" : "PREMIUM";
   return (
-    <section className="admin-card mb-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border-coral/30 bg-blush px-5 py-4">
+    <section className="admin-card mb-4 flex flex-wrap items-center gap-x-4 gap-y-4 rounded-2xl border-coral/30 bg-blush px-6 py-4">
       <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-brand" aria-hidden>
         <LockKeyhole className="size-4" />
       </span>
@@ -133,7 +133,7 @@ export function TrialBanner() {
   const justEnded = ended !== null && plan.now - ended.at < TRIAL_BANNER_DAYS * DAY_MS;
   if (!plan.trialEnding && !justEnded) return null;
   return (
-    <section className="admin-card mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border-star/30 bg-warn-bg px-5 py-4">
+    <section className="admin-card mb-6 flex flex-wrap items-center gap-x-4 gap-y-4 rounded-2xl border-star/30 bg-warn-bg px-6 py-4">
       <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-warn" aria-hidden>
         <Sparkles className="size-4" />
       </span>

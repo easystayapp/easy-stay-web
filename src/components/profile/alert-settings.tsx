@@ -45,7 +45,7 @@ const toggled = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => 
 /** A labelled group of buttons (not a single input, so the label names the group). */
 function Group({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
-    <div role="group" aria-label={label} className="flex flex-col gap-2.5">
+    <div role="group" aria-label={label} className="flex flex-col gap-2">
       <Label asChild>
         <span>{label}</span>
       </Label>
@@ -169,7 +169,7 @@ export function AlertSettings({ userId }: { userId: string }) {
         />
       </div>
 
-      <p className="flex items-start gap-3 rounded-2xl bg-surface p-4 text-sm leading-relaxed text-muted-2">
+      <p className="flex items-start gap-4 rounded-2xl bg-surface p-4 text-sm leading-relaxed text-muted-2">
         <BellRing aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
         <span>
           Alerts arrive as a notification in the EasyStay app, and in the notification list on this site. To get them on your phone,
@@ -268,7 +268,7 @@ export function AlertSettings({ userId }: { userId: string }) {
 
           <Field>
             <FieldLabel htmlFor={budgetId}>Budget (up to)</FieldLabel>
-            <InputGroup className="h-[50px]">
+            <InputGroup className="h-12">
               <InputGroupAddon>
                 <InputGroupText className="font-bold text-foreground">₹</InputGroupText>
               </InputGroupAddon>

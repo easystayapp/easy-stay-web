@@ -36,7 +36,7 @@ export default function Saved() {
             <CardHead title="Saved properties" icon={Heart} right={<span className="text-xs text-muted-2">{shown.length}</span>} />
             <ul className="divide-y divide-ink/[0.07]">
               {shown.map(({ property: p, available }) => (
-                <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
+                <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 py-3">
                   <PropertyImage src={p.coverUrl} alt="" seed={p.id} className="size-14 shrink-0 rounded-xl" iconSize={20} />
                   <div className="min-w-0 flex-1 text-sm">
                     {available ? (

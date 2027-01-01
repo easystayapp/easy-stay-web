@@ -38,7 +38,7 @@ function Request({ r, wanted, onDone }: { r: AdminPlanRequest; wanted: CatalogPl
       }
       right={r.createdAt && <span className="shrink-0 text-xs text-muted-2">Asked {ago(r.createdAt)}</span>}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <p className="text-sm text-muted-2">
           Wants {wanted.length > 1 ? "one of " : ""}
           {wanted.length ? (
@@ -55,7 +55,7 @@ function Request({ r, wanted, onDone }: { r: AdminPlanRequest; wanted: CatalogPl
           {r.trialEndsAt !== null && <> Free premium {r.trialEndsAt > now ? "runs until" : "ended on"} {dateIN(r.trialEndsAt)}.</>}
         </p>
         {r.phone && (
-          <a href={`tel:${r.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1.5 text-sm font-semibold">
+          <a href={`tel:${r.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-2 text-sm font-semibold">
             <Phone className="size-3.5" aria-hidden />{formatPhone(r.phone)}
           </a>
         )}
@@ -64,7 +64,7 @@ function Request({ r, wanted, onDone }: { r: AdminPlanRequest; wanted: CatalogPl
         {form ? (
           <ActivatePlan uid={r.uid} current={r.current} defaultTier={r.tier} more={open === "more"} onDone={onDone} onCancel={() => setOpen(null)} />
         ) : activated ? (
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <p className="max-w-[65ch] text-sm text-muted-2">
               <span className="font-semibold text-ink">Already activated{r.activatedAt ? ` ${ago(r.activatedAt)}` : ""}: {planText(r.current, now)}.</span> {ACTIVATED_NOTE[r.state as "clearing" | "activated"]}
             </p>

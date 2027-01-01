@@ -105,7 +105,7 @@ function Form({ owner }: { owner: OwnerSettingsDTO }) {
       >
         <section className="admin-card mb-4 rounded-2xl">
           <CardHead title="How seekers contact you" icon={PhoneCall} />
-          <div className="grid gap-4 p-5 *:min-w-0 sm:grid-cols-2">
+          <div className="grid gap-4 p-6 *:min-w-0 sm:grid-cols-2">
             <Field label="Listing contact number" hint="Seekers call this number. Hidden until they log in.">
               <PhoneField value={contact} onChange={setContact} required invalid={checked && !!problems.contact} />
               <Problem>{checked ? problems.contact : undefined}</Problem>
@@ -116,7 +116,7 @@ function Form({ owner }: { owner: OwnerSettingsDTO }) {
             </Field>
             <div className="sm:col-span-2">
               <span className="mb-1 block text-xs font-bold text-ink">Show these buttons on my listings</span>
-              <Segmented label="Contact buttons" options={CONTACT_METHODS.map((m) => [m, m === "whatsapp" ? <span key={m} className="inline-flex items-center gap-1.5"><WhatsAppIcon className="size-3.5" />{CONTACT_METHOD_LABEL[m]}</span> : CONTACT_METHOD_LABEL[m]] as const)} value={method} onChange={setMethod} />
+              <Segmented label="Contact buttons" options={CONTACT_METHODS.map((m) => [m, m === "whatsapp" ? <span key={m} className="inline-flex items-center gap-2"><WhatsAppIcon className="size-3.5" />{CONTACT_METHOD_LABEL[m]}</span> : CONTACT_METHOD_LABEL[m]] as const)} value={method} onChange={setMethod} />
             </div>
             <Field label={<WhatsAppLabel>Default WhatsApp greeting</WhatsAppLabel>} hint={`The message a seeker’s WhatsApp opens with. ${greeting.length} of 500 characters.`} className="sm:col-span-2">
               <Dictation value={greeting} onChange={setGreeting} maxLength={500}>
@@ -128,8 +128,8 @@ function Form({ owner }: { owner: OwnerSettingsDTO }) {
 
         <section className="admin-card mb-4 rounded-2xl">
           <CardHead title="Visit times" icon={CalendarClock} />
-          <div className="p-5">
-            <p className="mb-3 max-w-[60ch] text-sm text-muted-2">
+          <div className="p-6">
+            <p className="mb-4 max-w-[60ch] text-sm text-muted-2">
               Seekers can book a visit in these times, on any of the next 15 days. With none picked, they can choose any time from 8 AM to 8 PM. Used on every listing.
             </p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label="Visit times">
@@ -158,7 +158,7 @@ function Form({ owner }: { owner: OwnerSettingsDTO }) {
           <CardHead title="Notifications" icon={Bell} />
           <div className="divide-y divide-ink/[0.07]">
             {NOTIFY.map(([key, label, hint]) => (
-              <label key={key} className="flex items-start justify-between gap-4 px-5 py-4">
+              <label key={key} className="flex items-start justify-between gap-4 px-6 py-4">
                 <span className="min-w-0">
                   <span className="block text-sm font-bold">{label}</span>
                   <span className="block text-sm text-muted-2">{hint}</span>
@@ -170,7 +170,7 @@ function Form({ owner }: { owner: OwnerSettingsDTO }) {
         </section>
 
         {/* Stays in view while scrolling the form, so the change is never left unsaved by accident. */}
-        <div className="admin-card sticky bottom-4 z-10 mb-6 flex items-center justify-between gap-3 rounded-2xl px-5 py-3">
+        <div className="admin-card sticky bottom-4 z-10 mb-6 flex items-center justify-between gap-4 rounded-2xl px-6 py-3">
           <span className={`text-sm ${dirty ? "font-semibold text-ink" : "text-muted-2"}`} aria-live="polite">
             {dirty ? "You have unsaved changes." : "Everything is saved."}
           </span>
@@ -180,7 +180,7 @@ function Form({ owner }: { owner: OwnerSettingsDTO }) {
 
       <section className="admin-card mb-4 rounded-2xl border-brand/25">
         <CardHead title="Owner tools" icon={KeyRound} />
-        <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
           <span className="min-w-0">
             <span className="block text-sm font-bold">Turn off owner tools</span>
             <span className="block max-w-[60ch] text-sm text-muted-2">

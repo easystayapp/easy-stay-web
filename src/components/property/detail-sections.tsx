@@ -13,7 +13,7 @@ import type { PropertyCard as Card, PropertyDetail } from "@/types/api";
 /** A section title, with an optional ⓘ beside it for the supporting detail. */
 export function SectionHeading({ title, tip, id, className }: { title: string; tip?: ReactNode; id?: string; className?: string }) {
   return (
-    <div className={cx("flex items-center gap-1.5", className)}>
+    <div className={cx("flex items-center gap-2", className)}>
       <h2 id={id} className="type-section">{title}</h2>
       {tip}
     </div>
@@ -23,7 +23,7 @@ export function SectionHeading({ title, tip, id, className }: { title: string; t
 /** Anchor target that sits below the sticky header + tab bar. */
 export function Section({ id, children, className }: { id: string; children: ReactNode; className?: string }) {
   return (
-    <section id={id} className={cx("flex scroll-mt-36 flex-col gap-5", className)}>
+    <section id={id} className={cx("flex scroll-mt-36 flex-col gap-6", className)}>
       {children}
     </section>
   );
@@ -106,7 +106,7 @@ export function SectionTabs({ tabs }: { tabs: Tab[] }) {
               }}
               aria-current={active === t.id ? "true" : undefined}
               className={cx(
-                "relative flex h-12 items-center px-3.5 text-sm font-semibold transition-colors",
+                "relative flex h-12 items-center px-4 text-sm font-semibold transition-colors",
                 active === t.id ? "font-extrabold text-brand" : "text-muted-2 hover:text-ink",
               )}
             >
@@ -144,12 +144,12 @@ export function AboutCard({ text }: { text: string }) {
   }, [open, text, check]);
 
   return (
-    <div className="rounded-[20px] border border-line bg-white p-5 shadow-[var(--shadow-card)] md:p-6">
+    <div className="rounded-[20px] border border-line bg-white p-6 shadow-[var(--shadow-card)]">
       <p ref={ref} className={cx("text-base leading-relaxed whitespace-pre-line text-muted-2", !open && "line-clamp-6")}>
         {text}
       </p>
       {(clamped || open) && (
-        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="mt-3 inline-flex items-center gap-1 text-sm font-extrabold text-brand hover:text-brand-dark">
+        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="mt-4 inline-flex items-center gap-1 text-sm font-extrabold text-brand hover:text-brand-dark">
           {open ? "Show less" : "Read more"}
           <ChevronDown aria-hidden className={cx("size-4 transition-transform", open && "rotate-180")} />
         </button>
@@ -171,9 +171,9 @@ export function OfferGrid({ offers, initial = 6 }: { offers: Offer[]; initial?: 
   const shown = all ? offers : offers.slice(0, initial);
   return (
     <div className="flex flex-col gap-4">
-      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {shown.map((o) => (
-          <li key={o.label} className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-white px-3.5 py-2.5 shadow-[var(--shadow-card)]">
+          <li key={o.label} className="flex min-h-14 items-center gap-4 rounded-2xl border border-line bg-white px-4 py-3 shadow-[var(--shadow-card)]">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-blush text-brand [&_svg]:size-[18px]">{o.icon}</span>
             <span className="text-sm font-semibold">{o.label}</span>
           </li>
@@ -183,7 +183,7 @@ export function OfferGrid({ offers, initial = 6 }: { offers: Offer[]; initial?: 
         <button
           type="button"
           onClick={() => setAll((a) => !a)}
-          className="inline-flex h-11 items-center gap-1.5 self-start rounded-xl border-[1.5px] border-line px-4 text-sm font-bold hover:border-input"
+          className="inline-flex h-11 items-center gap-2 self-start rounded-xl border-[1.5px] border-line px-4 text-sm font-bold hover:border-input"
         >
           {all ? "Show fewer" : `Show all ${offers.length} amenities`}
           <ChevronDown aria-hidden className={cx("size-4 transition-transform", all && "rotate-180")} />
@@ -198,12 +198,12 @@ export function OfferGrid({ offers, initial = 6 }: { offers: Offer[]; initial?: 
 /** "Available from · 19 Jan" tile: icon, quiet label, value. */
 export function InfoTile({ icon, label, value, hint }: { icon: ReactNode; label: string; value: string; hint?: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-line bg-white p-4 shadow-[var(--shadow-card)]">
+    <div className="flex items-center gap-4 rounded-2xl border border-line bg-white p-4 shadow-[var(--shadow-card)]">
       <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-blush text-brand [&_svg]:size-5">{icon}</span>
       <span className="flex min-w-0 flex-col leading-tight">
         <span className="type-label">{label}</span>
         <span suppressHydrationWarning className="truncate text-base font-bold">{value}</span>
-        {hint && <span className="mt-0.5 truncate text-sm text-muted-foreground">{hint}</span>}
+        {hint && <span className="mt-1 truncate text-sm text-muted-foreground">{hint}</span>}
       </span>
     </div>
   );
@@ -269,7 +269,7 @@ export function ShareRow({ title, text, className }: { title: string; text: stri
   };
   const more = () => void navigator.share({ title, text, url: pageUrl() }).catch(() => {});
 
-  const btn = "inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[10px] border-[1.5px] border-line bg-white px-1.5 text-sm font-bold whitespace-nowrap text-ink min-[360px]:px-2.5 hover:border-input";
+  const btn = "inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-2 rounded-[10px] border-[1.5px] border-line bg-white px-2 text-sm font-bold whitespace-nowrap text-ink min-[360px]:px-3 hover:border-input";
   return (
     <div className={cx("flex flex-col gap-2", className)}>
       <span className="type-label">Share this place</span>
@@ -319,8 +319,8 @@ export function SimilarStays({ p }: { p: Pick<PropertyDetail, "id" | "city" | "l
   const scroll = (d: number) => row.current?.scrollBy({ left: d * (row.current.clientWidth * 0.8), behavior: "smooth" });
 
   return (
-    <section aria-labelledby="similar-title" className="flex flex-col gap-5 pt-4">
-      <div className="flex items-end justify-between gap-3">
+    <section aria-labelledby="similar-title" className="flex flex-col gap-6 pt-4">
+      <div className="flex items-end justify-between gap-4">
         <SectionHeading title={`More stays in ${area}`} id="similar-title" />
         <div className={cx("hidden gap-2", (items?.length ?? 0) > 3 && "lg:flex")}>
           <button type="button" aria-label="Scroll left" onClick={() => scroll(-1)} className="flex size-10 items-center justify-center rounded-full border-[1.5px] border-line bg-white hover:border-input">
@@ -331,7 +331,7 @@ export function SimilarStays({ p }: { p: Pick<PropertyDetail, "id" | "city" | "l
           </button>
         </div>
       </div>
-      <div ref={row} className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-3 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
+      <div ref={row} className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
         {(items ?? Array.from({ length: 4 })).map((c, i) => (
           <div key={c ? (c as Card).id : i} className="flex w-[270px] shrink-0 snap-start flex-col">
             {c ? <PropertyCard p={c as Card} /> : <div aria-hidden className="h-[340px] animate-pulse rounded-[20px] bg-line-3 motion-reduce:animate-none" />}

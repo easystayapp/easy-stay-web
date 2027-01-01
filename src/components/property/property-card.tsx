@@ -7,10 +7,10 @@ import { useHoverPopover } from "@/hooks/use-hover-popover";
 import { useSaved } from "@/hooks/use-saved";
 import { PhotoSlider } from "@/components/property/photo-slider";
 import { ContactButtons } from "@/components/property/contact-buttons";
-import { BADGE, CardSafetyRow, VerifiedTick } from "@/components/property/safety-badges";
+import { CardSafetyRow, VerifiedTick } from "@/components/property/safety-badges";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PropertyImage } from "@/components/ui/property-image";
-import { RatingPill, Tag } from "@/components/ui/primitives";
+import { RatingPill } from "@/components/ui/primitives";
 import { cx } from "@/lib/client/cx";
 import { areaName } from "@/lib/domain/landing";
 import { AMENITY_LABEL, FURNISHING_LABEL, GENDER_LABEL, PROPERTY_TYPE_SHORT, SHARING_LABEL } from "@/lib/domain/catalog";
@@ -19,9 +19,6 @@ import { availabilityLabel, formatRupees } from "@/lib/domain/format";
 import { listingPath } from "@/lib/domain/slug";
 
 type Fact = { icon: LucideIcon; label: string };
-
-/** Facts a card has room for; the rest are counted ("+2 more") and shown in a popover. */
-const MAX_FACTS = 4;
 
 /** What decides a stay at a glance, most deciding first: what it is, who it is for, then what comes with it. */
 function cardFacts(p: Card): Fact[] {
@@ -39,28 +36,33 @@ function cardFacts(p: Card): Fact[] {
   ];
 }
 
-const CHIP = "inline-flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-1.5 text-sm leading-none font-semibold whitespace-nowrap text-muted-2";
+const CHIP = "chip bg-surface font-semibold text-muted-2";
+
+/** Facts a card has room for; the rest are counted ("+2 more") and shown in a popover. */
+const MAX_FACTS = 4;
 
 function FactChip({ icon: Icon, label }: Fact) {
   return (
-    <li className={CHIP}>
+    <span className={CHIP}>
       <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
       {label}
-    </li>
+    </span>
   );
 }
 
 function CardFacts({ p }: { p: Card }) {
   const facts = cardFacts(p);
+  const shown = facts.slice(0, MAX_FACTS);
   const rest = facts.slice(MAX_FACTS);
   return (
-    <ul className="flex flex-wrap gap-1.5">
-      {facts.slice(0, MAX_FACTS).map((f) => <FactChip key={f.label} {...f} />)}
-      {rest.length > 0 && (
-        <li className="inline-flex">
-          <MoreFacts facts={rest} />
+    <ul className="flex flex-wrap gap-2">
+      {shown.map((f, i) => (
+        // "+2 more" wraps together with the last fact, so it is never alone on a line.
+        <li key={f.label} className="inline-flex gap-2">
+          <FactChip {...f} />
+          {rest.length > 0 && i === shown.length - 1 && <MoreFacts facts={rest} />}
         </li>
-      )}
+      ))}
     </ul>
   );
 }
@@ -83,8 +85,8 @@ function MoreFacts({ facts }: { facts: Fact[] }) {
         +{facts.length} more
       </PopoverTrigger>
       <PopoverContent side="bottom" sideOffset={6} collisionPadding={12} {...more.content} className="w-auto max-w-[260px] motion-reduce:zoom-in-100 motion-reduce:slide-in-from-bottom-0 motion-reduce:slide-in-from-top-0">
-        <ul className="flex flex-wrap gap-1.5">
-          {facts.map((f) => <FactChip key={f.label} {...f} />)}
+        <ul className="flex flex-wrap gap-2">
+          {facts.map((f) => <li key={f.label} className="inline-flex"><FactChip {...f} /></li>)}
         </ul>
       </PopoverContent>
     </Popover>
@@ -188,14 +190,14 @@ export function PropertyCard({ p, imageHeight = "h-[180px]", priority = false }:
           <PhotoSlider photos={p.photos} alt={p.title} seed={p.id} className="size-full" playing={hovered || focused} priority={priority} />
         </Link>
         {/* Info, not an action: flat translucent label with a status dot */}
-        <span className="pointer-events-none absolute top-3 left-3 z-10 flex flex-wrap items-center gap-1.5">
+        <span className="pointer-events-none absolute top-4 left-4 z-10 flex flex-wrap items-center gap-2">
           {p.featured && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-white py-1 pr-2.5 pl-2 text-sm leading-none font-bold text-brand-dark shadow-sm">
+            <span className="chip bg-white text-brand-dark shadow-sm">
               <Sparkles aria-hidden className="size-3" />
               Featured
             </span>
           )}
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-ink/75 py-1 pr-2.5 pl-2 text-sm leading-none font-semibold text-white backdrop-blur-sm">
+          <span className="chip bg-ink/75 font-semibold text-white backdrop-blur-sm">
             <span
               aria-hidden
               className={cx("size-1.5 rounded-full", avail === "Available now" ? "bg-emerald-400" : "bg-amber-400")}
@@ -206,11 +208,11 @@ export function PropertyCard({ p, imageHeight = "h-[180px]", priority = false }:
         {/* Action: solid round button that reacts to hover and press */}
         <SaveButton
           id={p.id}
-          className="absolute top-2.5 right-2.5 z-20 size-8 transition-transform hover:scale-110 [&_svg]:size-4"
+          className="absolute top-3 right-4 z-20 size-8 transition-transform hover:scale-110 [&_svg]:size-4"
         />
       </div>
       {/* Fills the card, so cards in a row are the same height with the price on the same line at the bottom. */}
-      <div className="flex flex-1 flex-col gap-2 px-4 pt-3.5 pb-4">
+      <div className="flex flex-1 flex-col gap-2 p-4">
         <div className="flex items-start justify-between gap-2">
           <h3 title={p.title} className="line-clamp-2 text-base leading-snug font-bold">
             {/* Stretched link: the whole card opens the place; the photos and the save button sit above it */}
@@ -222,17 +224,17 @@ export function PropertyCard({ p, imageHeight = "h-[180px]", priority = false }:
               {p.safety?.verified ? <TickedTitle title={p.title} /> : p.title}
             </Link>
           </h3>
-          <RatingPill average={p.rating.average} count={p.rating.count} withCount className="mt-0.5" />
+          <RatingPill average={p.rating.average} count={p.rating.count} withCount className="mt-1" />
         </div>
         <span className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
           <MapPin aria-hidden className="size-3.5 shrink-0" />
           <span className="truncate">{areaName(p.locality)}, {p.city}</span>
         </span>
-        {roomsNote(p) && <span className={cx(BADGE, "self-start bg-emerald-50 text-emerald-700")}>{roomsNote(p)}</span>}
+        {roomsNote(p) && <span className="chip self-start bg-ok-bg text-ok">{roomsNote(p)}</span>}
         <CardFacts p={p} />
         <CardSafetyRow safety={p.safety} />
-        <div className="@container mt-auto border-t border-line pt-3.5">
-          <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-3">
+        <div className="@container mt-auto border-t border-line pt-4">
+          <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-4">
             <CardRent {...rentOf(p)} />
             {/* An answer cached before cards carried the channels has none. */}
             <ContactButtons id={p.id} title={p.title} channels={p.contactChannels ?? []} />
@@ -248,13 +250,13 @@ export function PropertyRow({ p }: { p: Card }) {
   return (
     <Link
       href={listingPath(p)}
-      className="flex gap-4 rounded-[20px] border border-line bg-white p-3 text-ink shadow-[var(--shadow-card)] hover:text-ink"
+      className="flex gap-4 rounded-[20px] border border-line bg-white p-4 text-ink shadow-[var(--shadow-card)] hover:text-ink"
     >
       <PropertyImage src={p.coverUrl} alt={p.title} seed={p.id} className="size-[108px] shrink-0 rounded-[14px]" iconSize={28} />
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <Tag className="self-start">
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <span className="chip self-start bg-surface font-semibold text-muted-2">
           {PROPERTY_TYPE_SHORT[p.type]} · {GENDER_LABEL[p.availableFor]}
-        </Tag>
+        </span>
         <span className="flex min-w-0 items-center gap-1 text-base font-bold">
           <span className="truncate">{p.title}</span>
           {p.safety?.verified && <VerifiedTick />}

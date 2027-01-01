@@ -38,10 +38,10 @@ const OnlineState = ({ u }: { u: UnitView }) => (u.listing ? <ListingPill listin
 
 /** What the colours of the bed squares mean. */
 const BedKey = () => (
-  <p className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-muted-2">
+  <p className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-muted-2">
     <span>Each square is a bed:</span>
     {([["bg-ok-bg ring-ok/30", "taken"], ["bg-info-bg ring-info/30", "free, online"], ["bg-ink/[0.06] ring-ink/15", "free, not online"]] as const).map(([c, label]) => (
-      <span key={label} className="flex items-center gap-1.5">
+      <span key={label} className="flex items-center gap-2">
         <span className={`size-3 rounded-[4px] ring-1 ${c}`} aria-hidden />
         {label}
       </span>
@@ -59,7 +59,7 @@ function List({ d }: { d: Dashboard }) {
     return (
       <EmptyState title="No rooms yet">
         {d.buildings.length === 0 ? "Add a property first, then its rooms." : "Open a property and add its rooms, a floor at a time."}
-        <span className={d.buildings.length === 0 && !isOwner ? "hidden" : "mt-5 flex justify-center"}>
+        <span className={d.buildings.length === 0 && !isOwner ? "hidden" : "mt-6 flex justify-center"}>
           <ButtonLink href={d.buildings.length === 0 ? "/manage/properties/new" : `/manage/properties/${d.buildings[0].building.id}`} size="sm">
             {d.buildings.length === 0 ? "Add a property" : `Open ${d.buildings[0].building.name}`}
           </ButtonLink>
@@ -134,7 +134,7 @@ function List({ d }: { d: Dashboard }) {
                 {rows.map((u) => (
                   <li key={u.unit.id}>
                     <Link href={`/manage/rooms/${u.unit.id}`} className="block space-y-2 px-4 py-3 text-sm text-ink no-underline hover:bg-white/50 hover:text-ink">
-                      <span className="flex items-start justify-between gap-3">
+                      <span className="flex items-start justify-between gap-4">
                         <span className="min-w-0">
                           <span className="block font-bold">{roomName(u)}</span>
                           <span className="block truncate text-xs text-muted-2">{u.building.name} · {floorLabel(u.unit.floor)} · {sizeLabel(u.unit.size)}</span>

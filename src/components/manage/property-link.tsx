@@ -45,7 +45,7 @@ export function PropertyLinkCard({ building, link }: { building: Building; link:
   return (
     <section className="admin-card mb-4 rounded-2xl">
       <CardHead title="QR code & website link" icon={Globe} />
-      <div className="space-y-3 p-4">
+      <div className="space-y-4 p-4">
         {qr}
         <p className="mx-auto max-w-[65ch] text-center text-sm text-muted-2">
           The website link shows here when one of its rooms is online. Put a free room online from its page under Rooms & beds.

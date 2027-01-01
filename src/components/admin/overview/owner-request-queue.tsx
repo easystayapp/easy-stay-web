@@ -40,7 +40,7 @@ export function OwnerRequestCard({ data, error, loading }: { data: { items: Admi
           <span className="flex items-center gap-2">
             <span id="owner-queue-title">Owner requests</span>
             {data && waiting > 0 && (
-              <span className="rounded-full bg-blush px-2 py-0.5 text-xs font-bold tabular-nums text-brand-dark">
+              <span className="rounded-full bg-blush px-2 py-1 text-xs font-bold tabular-nums text-brand-dark">
                 {waiting}
                 <span className="sr-only"> waiting</span>
               </span>
@@ -56,7 +56,7 @@ export function OwnerRequestCard({ data, error, loading }: { data: { items: Admi
               <CircleHelp className="size-4" aria-hidden />
               <span className="sr-only">How to handle owner requests</span>
             </PopoverTrigger>
-            <PopoverContent align="end" className="w-64 gap-1 p-3.5">
+            <PopoverContent align="end" className="w-64 gap-1 p-4">
               <p className="font-semibold text-ink">Owner requests</p>
               <p className="text-muted-2">Call to check they own the property, then approve or reject. They hear back within 15 minutes.</p>
             </PopoverContent>
@@ -69,7 +69,7 @@ export function OwnerRequestCard({ data, error, loading }: { data: { items: Admi
           Couldn’t load the requests: {error}
         </p>
       ) : loading && !data ? (
-        <div aria-busy className="space-y-3 p-4">
+        <div aria-busy className="space-y-4 p-4">
           {[0, 1].map((i) => (
             <Skeleton key={i} className="h-16 rounded-xl bg-surface" />
           ))}
@@ -98,7 +98,7 @@ export function OwnerRequestCard({ data, error, loading }: { data: { items: Admi
 function OwnerRequestRow({ r, decided, onDone }: { r: AdminOwnerRequest; decided?: Decision; onDone: (d: Decision) => void }) {
   const name = r.name || r.accountName || "No name given";
   return (
-    <li className="flex flex-col gap-3 py-4 md:flex-row md:items-center md:gap-6">
+    <li className="flex flex-col gap-4 py-4 md:flex-row md:items-center md:gap-6">
       <div className="flex min-w-0 flex-1 items-center gap-4">
         <span
           className="flex size-12 shrink-0 items-center md:size-16 justify-center overflow-hidden rounded-xl border border-ink/[0.08] bg-surface"
@@ -119,9 +119,9 @@ function OwnerRequestRow({ r, decided, onDone }: { r: AdminOwnerRequest; decided
           >
             {name}
           </Link>
-          <p className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-2 md:flex-nowrap">
+          <p className="mt-2 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-2 md:flex-nowrap">
             {r.phone ? (
-              <a href={`tel:${r.phone.replace(/\s/g, "")}`} className="inline-flex shrink-0 items-center gap-1.5 font-semibold">
+              <a href={`tel:${r.phone.replace(/\s/g, "")}`} className="inline-flex shrink-0 items-center gap-2 font-semibold">
                 <Phone className="size-3.5" aria-hidden />
                 {formatPhone(r.phone)}
               </a>
@@ -129,7 +129,7 @@ function OwnerRequestRow({ r, decided, onDone }: { r: AdminOwnerRequest; decided
               <span className="shrink-0">No phone given</span>
             )}
             {r.requestedAt && <span className="shrink-0">Asked {ago(r.requestedAt)}</span>}
-            <span className="inline-flex min-w-0 basis-full items-center gap-1.5 md:basis-auto">
+            <span className="inline-flex min-w-0 basis-full items-center gap-2 md:basis-auto">
               <MapPin className="size-3.5 shrink-0" aria-hidden />
               <span className="truncate" title={r.address || undefined}>
                 {r.address || "No address given"}
@@ -146,7 +146,7 @@ function OwnerRequestRow({ r, decided, onDone }: { r: AdminOwnerRequest; decided
 
       <div className="md:w-64 md:shrink-0">
         {decided ? (
-          <p role="status" className={`flex items-center gap-1.5 text-sm font-semibold md:justify-end ${decided === "approve" ? "text-ok" : "text-muted-2"}`}>
+          <p role="status" className={`flex items-center gap-2 text-sm font-semibold md:justify-end ${decided === "approve" ? "text-ok" : "text-muted-2"}`}>
             {decided === "approve" ? <CircleCheck className="size-4 shrink-0" aria-hidden /> : <CircleX className="size-4 shrink-0" aria-hidden />}
             {decided === "approve" ? "Approved. They’re told within 15 minutes." : decided === "stop" ? "Stopped. They can’t ask again." : "Rejected. They see your reason."}
           </p>

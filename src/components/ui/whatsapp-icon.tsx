@@ -12,7 +12,7 @@ export function WhatsAppIcon({ className }: { className?: string }) {
 /** A label that names WhatsApp ("WhatsApp number"), with the green logo before it. */
 export function WhatsAppLabel({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <span className={cx("inline-flex items-center gap-1.5", className)}>
+    <span className={cx("inline-flex items-center gap-2", className)}>
       <WhatsAppIcon className="size-3.5 shrink-0 text-chat" />
       {children}
     </span>

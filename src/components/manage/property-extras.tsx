@@ -29,7 +29,7 @@ import { GateTimeField } from "./time-field";
 import { floorLabel } from "./ui";
 
 const Row = ({ title, children, action }: { title: string; children: React.ReactNode; action: React.ReactNode }) => (
-  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-4">
+  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-4">
     <span className="min-w-0 flex-1 basis-64 text-sm">
       <span className="block font-bold">{title}</span>
       <span className="block max-w-[60ch] text-muted-2">{children}</span>
@@ -98,7 +98,7 @@ function UpiDialog({ building, current, onClose, onSaved }: { building: Building
   return (
     <AppDialog open onClose={onClose} title="UPI ID for rent" description={`${building.name}. Rent goes straight to this UPI ID; EasyStay never holds the money.`}>
       <form
-        className="mt-5 grid gap-4"
+        className="mt-6 grid gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           void save();
@@ -149,7 +149,7 @@ function HouseDialog({ building, current, onClose, onSaved }: { building: Buildi
   return (
     <AppDialog open onClose={onClose} title="House info" description={`${building.name}. Only tenants living here now can read it.`} wide>
       <form
-        className="mt-5 grid gap-4 sm:grid-cols-2"
+        className="mt-6 grid gap-4 sm:grid-cols-2"
         onSubmit={(e) => {
           e.preventDefault();
           void save();
@@ -257,7 +257,7 @@ export function CaretakersCard({ building }: { building: Building }) {
           <PlanLocked feature="Caretakers" team />
         </div>
       )}
-      <div className="space-y-4 p-5 text-sm">
+      <div className="space-y-4 p-6 text-sm">
         <p className="max-w-[65ch] text-muted-2">
           A caretaker can add tenants, mark rent paid, answer complaints and put rooms online for this property. They can’t see your other properties, delete this one or change your plan.
           Someone living in a place as a tenant on EasyStay can’t be a caretaker.
@@ -265,7 +265,7 @@ export function CaretakersCard({ building }: { building: Building }) {
         {people.length + building.caretakerEmails.length > 0 && (
           <ul className="divide-y divide-ink/[0.07] rounded-xl border border-ink/[0.07] bg-white/50">
             {people.map(([uid, name]) => (
-              <li key={uid} className="flex items-center gap-3 px-3 py-2.5">
+              <li key={uid} className="flex items-center gap-4 px-3 py-3">
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-blush text-xs font-bold text-brand-dark" aria-hidden>
                   {(name || "C").trim().charAt(0).toUpperCase()}
                 </span>
@@ -279,7 +279,7 @@ export function CaretakersCard({ building }: { building: Building }) {
               </li>
             ))}
             {building.caretakerEmails.map((mail) => (
-              <li key={mail} className="flex items-center gap-3 px-3 py-2.5">
+              <li key={mail} className="flex items-center gap-4 px-3 py-3">
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-warn-bg text-warn" aria-hidden>
                   <Mail className="size-3.5" />
                 </span>

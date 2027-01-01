@@ -95,9 +95,9 @@ export function InviteBody({ t }: { t: Tenancy }) {
   if (isLinked(t)) return <p className="text-sm text-muted-2">{t.name} sees this stay in the app: rent due, Pay rent by UPI, the notice board, complaints and the food menu.</p>;
   if (open) {
     return (
-      <div className="space-y-3 text-sm">
+      <div className="space-y-4 text-sm">
         <p className="text-muted-2">Give {t.name || "the tenant"} this code. They enter it under My Stay in the EasyStay app.</p>
-        <p className="flex flex-wrap items-center gap-3">
+        <p className="flex flex-wrap items-center gap-4">
           <span className="rounded-xl bg-ink/[0.05] px-4 py-2 font-mono text-2xl font-bold tracking-[0.3em] tabular-nums">{open.code}</span>
           <span className="text-xs text-muted-2">Works once, for {INVITE_HOURS} hours: until {inviteUntil(open.expiresAt)}</span>
         </p>
@@ -114,7 +114,7 @@ export function InviteBody({ t }: { t: Tenancy }) {
     );
   }
   return (
-    <div className="space-y-3 text-sm">
+    <div className="space-y-4 text-sm">
       {expired ? (
         <p className="text-muted-2">The code <strong className="font-mono tabular-nums">{expired.code}</strong> ran out on {inviteUntil(expired.expiresAt)} without being used. Make a new one: it works once, for {INVITE_HOURS} hours.</p>
       ) : (
@@ -140,7 +140,7 @@ export function InviteCodeDialog({ t, onClose }: { t: Tenancy; onClose: () => vo
   return (
     <AppDialog open onClose={onClose} title={`Invite ${t.name.trim().split(" ")[0] || "the tenant"} to the EasyStay app`}>
       <div className="mt-4"><InviteBody t={t} /></div>
-      <div className="mt-5 flex justify-end border-t border-ink/[0.07] pt-4">
+      <div className="mt-6 flex justify-end border-t border-ink/[0.07] pt-4">
         <Button size="sm" variant="neutral" className="max-sm:flex-1" onClick={onClose}>Done</Button>
       </div>
     </AppDialog>
@@ -218,7 +218,7 @@ export function RemindersCard({ t }: { t: Tenancy }) {
   return (
     <section className="admin-card rounded-2xl">
       <CardHead title="Rent reminders" icon={BellRing} right={pause ? <Pill tone="amber">Paused</Pill> : undefined} />
-      <div className="space-y-3 p-4 text-sm">
+      <div className="space-y-4 p-4 text-sm">
         <p className="text-muted-2">
           {onApp ? "EasyStay reminds tenants on the app around their due day. You can also remind them now, once a day." : "This tenant isn’t on the app, so EasyStay can’t remind them there. Send the ready-made message on WhatsApp, or give them an invite code."}
         </p>
@@ -247,7 +247,7 @@ export function RemindersCard({ t }: { t: Tenancy }) {
               <ChevronDown className="size-4 text-muted-2 transition-transform group-open:rotate-180" aria-hidden />
             </summary>
             <form
-              className="mt-3 grid gap-3"
+              className="mt-4 grid gap-4"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (until && valid) void run(() => repo.pauseReminders(t, reason, until), `No reminders until ${dateIN(until.getTime())}.`);
@@ -448,7 +448,7 @@ function Stage({ t, stage, title, photos }: { t: Tenancy; stage: "IN" | "OUT"; t
             <a href={p.url} target="_blank" rel="noreferrer">
               <img src={p.url} alt={`${title} photo by ${p.byTenant ? "the tenant" : "you"}, ${dateIN(p.at)}`} loading="lazy" className="size-full object-cover" />
             </a>
-            <span className="absolute inset-x-0 bottom-0 bg-ink/65 px-1.5 py-0.5 text-[10px] font-semibold text-white">{p.byTenant ? "Tenant" : "You"} · {dateIN(p.at)}</span>
+            <span className="absolute inset-x-0 bottom-0 bg-ink/65 px-2 py-1 text-[10px] font-semibold text-white">{p.byTenant ? "Tenant" : "You"} · {dateIN(p.at)}</span>
             {p.uid === uid &&
               (asking === p.url ? (
                 // The second step covers the photo, so neither answer is a small target.

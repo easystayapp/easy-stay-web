@@ -155,7 +155,7 @@ function Change({ before, after }: { before: unknown; after: unknown }) {
     const keys = [...new Set([...Object.keys(b), ...Object.keys(a)])].filter((k) => JSON.stringify(b[k]) !== JSON.stringify(a[k]));
     if (!keys.length) return null;
     return (
-      <ul className="mt-1 space-y-0.5 wrap-anywhere">
+      <ul className="mt-1 space-y-1 wrap-anywhere">
         {keys.map((k) => (
           <li key={k}>
             <span className="text-muted-2">{k}:</span> {show(b[k], k)} <span className="text-muted-2">to</span> {show(a[k], k)}
@@ -214,12 +214,12 @@ function Audit() {
           <CardHead icon={History} title={target ? "Actions on this id" : "Latest actions"} />
           <ol className="divide-y divide-ink/[0.07]">
             {data?.items.map((a) => (
-              <li key={a.id} className="grid gap-1 px-5 py-3 text-sm sm:grid-cols-[9rem_1fr]">
-                <time dateTime={new Date(a.at).toISOString()} className="text-xs tabular-nums text-muted-2 sm:pt-0.5">
+              <li key={a.id} className="grid gap-1 px-6 py-3 text-sm sm:grid-cols-[9rem_1fr]">
+                <time dateTime={new Date(a.at).toISOString()} className="text-xs tabular-nums text-muted-2 sm:pt-1">
                   {when(a.at, now)}
                 </time>
                 <div className="min-w-0">
-                  <p className="flex flex-wrap items-center gap-1.5">
+                  <p className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold">{actionText(a.action)}</span>
                     {TARGET[a.targetType] && <Link href={TARGET[a.targetType](a.targetId)[0]} className="text-xs font-bold">{TARGET[a.targetType](a.targetId)[1]}</Link>}
                     <CopyId id={a.targetId} />
@@ -242,7 +242,7 @@ function Audit() {
             ))}
           </ol>
           {(after.length > 0 || data?.next) && (
-            <p className="flex items-center justify-between gap-3 border-t border-ink/[0.07] px-5 py-3">
+            <p className="flex items-center justify-between gap-4 border-t border-ink/[0.07] px-6 py-3">
               <Button size="sm" variant="neutral" disabled={loading || after.length === 0} onClick={() => setCursors({ target, after: after.slice(0, -1) })}>Newer</Button>
               <span className="text-xs text-muted-2" aria-live="polite">{loading ? "Loading…" : "50 at a time"}</span>
               <Button size="sm" variant="neutral" disabled={loading || !data?.next} onClick={older}>Older</Button>

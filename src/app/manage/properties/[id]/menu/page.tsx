@@ -70,7 +70,7 @@ function Editor({ building }: { building: Building }) {
   return (
     <>
       <Toolbar>
-        <Link href={back} onClick={confirmLeave} className="flex items-center gap-1.5 text-sm font-bold"><ArrowLeft className="size-4" aria-hidden /> {building.name}</Link>
+        <Link href={back} onClick={confirmLeave} className="flex items-center gap-2 text-sm font-bold"><ArrowLeft className="size-4" aria-hidden /> {building.name}</Link>
         <Button size="sm" loading={busy} onClick={() => void save()}>Save menu</Button>
       </Toolbar>
 
@@ -83,11 +83,11 @@ function Editor({ building }: { building: Building }) {
               type="button"
               aria-pressed={d === day}
               onClick={() => setDay(d)}
-              className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-bold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${d === day ? "bg-brand text-white" : "text-muted-2 hover:bg-blush hover:text-brand-dark"}`}
+              className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${d === day ? "bg-brand text-white" : "text-muted-2 hover:bg-blush hover:text-brand-dark"}`}
             >
               {DAY_LABEL[d].slice(0, 3)}
               <span className="sr-only">: {filled} of 4 meals set</span>
-              {filled > 0 && d !== day && <span aria-hidden className="ml-1.5 inline-block size-1.5 rounded-full bg-ok align-middle" />}
+              {filled > 0 && d !== day && <span aria-hidden className="ml-2 inline-block size-1.5 rounded-full bg-ok align-middle" />}
             </button>
           );
         })}
@@ -114,9 +114,9 @@ function Editor({ building }: { building: Building }) {
           {MEALS.map((meal) => {
             const entry = menu[day]?.[meal];
             return (
-              <li key={meal} className="px-5 py-4">
+              <li key={meal} className="px-6 py-4">
                 <p className="mb-2 text-sm font-bold">{MEAL_LABEL[meal]}</p>
-                <div className="grid items-start gap-3 md:grid-cols-[minmax(0,1fr)_17rem]">
+                <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_17rem]">
                   <label className="block min-w-0">
                     <span className="mb-1 block text-[11px] font-semibold text-muted-2">What is served</span>
                     <input
@@ -141,7 +141,7 @@ function Editor({ building }: { building: Building }) {
           })}
         </ul>
       </section>
-      <p className="mt-3 text-sm text-muted-2">A meal with nothing written is left off that day. Save when the week is done.</p>
+      <p className="mt-4 text-sm text-muted-2">A meal with nothing written is left off that day. Save when the week is done.</p>
 
       <FoodPhotosCard building={building} labels={MEAL_LABEL} />
     </>

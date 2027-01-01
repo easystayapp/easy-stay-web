@@ -39,7 +39,7 @@ function Detail({ t, u }: { t: Tenancy; u: UnitView | null }) {
   return (
     <>
       <Toolbar>
-        <Link href={staying ? "/manage/tenants" : "/manage/tenants/moved-out"} className="flex items-center gap-1.5 text-sm font-bold">
+        <Link href={staying ? "/manage/tenants" : "/manage/tenants/moved-out"} className="flex items-center gap-2 text-sm font-bold">
           <ArrowLeft className="size-4" aria-hidden /> {staying ? "Current tenants" : "Moved out"}
         </Link>
         {staying && u && (
@@ -55,12 +55,12 @@ function Detail({ t, u }: { t: Tenancy; u: UnitView | null }) {
         <div className="flex flex-col gap-4 max-xl:contents xl:col-span-2">
           <section className="admin-card @container rounded-2xl max-xl:order-1">
             <CardHead title="The stay" icon={UserRound} right={staying ? <RentPill t={t} now={now} /> : <Pill>Moved out</Pill>} />
-            <div className="space-y-3 p-4 text-sm">
+            <div className="space-y-4 p-4 text-sm">
               <p className="flex flex-wrap items-center gap-2">
                 {t.phone ? <a href={phoneHref(t.phone)} className="font-semibold">{formatPhone(t.phone)}</a> : <span className="text-muted-2">No phone</span>}
                 {staying && <StayPills t={t} now={now} />}
               </p>
-              <dl className="grid grid-cols-2 gap-3 @[36rem]:grid-cols-4">
+              <dl className="grid grid-cols-2 gap-4 @[36rem]:grid-cols-4">
                 {[
                   ["Where", u ? <RoomLink key="w" u={u} /> : "Room removed"],
                   ["Rent", `${rupees(t.rent)} a month`],
@@ -119,7 +119,7 @@ function Detail({ t, u }: { t: Tenancy; u: UnitView | null }) {
           {staying && (
             <section className="admin-card rounded-2xl max-xl:order-8">
               <CardHead title="Rent agreement" icon={FileSignature} right={premiumLocked ? <Pill>Premium</Pill> : undefined} />
-              <div className="space-y-3 p-4 text-sm">
+              <div className="space-y-4 p-4 text-sm">
                 <p className="text-muted-2">Fill in the terms and print an agreement for you and {t.name} to sign.</p>
                 <ButtonLink href={`/manage/agreement/${t.id}`} size="sm" variant="neutral">Make the agreement</ButtonLink>
               </div>

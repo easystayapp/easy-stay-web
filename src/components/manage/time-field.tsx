@@ -50,7 +50,7 @@ export function TimeField({ value, onChange, label, disabled, className }: { val
       aria-label={label}
       className={cn(
         field,
-        "flex min-w-0 items-center gap-0.5 px-2 focus-within:border-coral/60 focus-within:bg-white focus-within:ring-4 focus-within:ring-coral/15",
+        "flex min-w-0 items-center gap-1 px-2 focus-within:border-coral/60 focus-within:bg-white focus-within:ring-4 focus-within:ring-coral/15",
         disabled && "cursor-not-allowed opacity-60",
         className,
       )}
@@ -61,7 +61,7 @@ export function TimeField({ value, onChange, label, disabled, className }: { val
         :
       </span>
       {select("minute", "minutes", minuteOptions(draft.minute), "w-9")}
-      {select("period", "AM or PM", ["AM", "PM"], "ml-0.5 w-11")}
+      {select("period", "AM or PM", ["AM", "PM"], "ml-1 w-11")}
     </div>
   );
 }
@@ -73,7 +73,7 @@ const caption = "block text-[11px] font-semibold text-muted-2";
  * exactly as saved until a time is picked, or it is removed here.
  */
 const Kept = ({ text, onRemove, disabled }: { text: string; onRemove: () => void; disabled?: boolean }) => (
-  <span className="mt-1.5 flex flex-wrap items-baseline gap-x-2 text-xs text-muted-2">
+  <span className="mt-2 flex flex-wrap items-baseline gap-x-2 text-xs text-muted-2">
     <span className="min-w-0 break-words">
       Saved as <span className="font-semibold text-ink">“{text}”</span>. It stays until you pick a time.
     </span>

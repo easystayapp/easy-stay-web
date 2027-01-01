@@ -21,7 +21,7 @@ export default function EditBuilding() {
   return (
     <>
       <PageHeader title="Edit property details" description="The name, place, photos and what’s included. Every room’s page shows them." />
-      <Link href={buildingHref(id)} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold">
+      <Link href={buildingHref(id)} className="mb-4 inline-flex items-center gap-1 text-sm font-semibold">
         <ArrowLeft className="size-4" aria-hidden />
         {data?.building.name ?? "Back to the property"}
       </Link>

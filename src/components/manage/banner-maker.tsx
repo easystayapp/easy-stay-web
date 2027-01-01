@@ -51,15 +51,15 @@ const fileSlug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").repl
 function Pills({ legend, options, value, onChange }: { legend: string; options: [value: string, label: string][]; value: string; onChange: (v: string) => void }) {
   return (
     <fieldset>
-      <legend className="mb-1.5 block text-xs font-bold text-ink">{legend}</legend>
-      <div className="flex flex-wrap gap-1.5">
+      <legend className="mb-2 block text-xs font-bold text-ink">{legend}</legend>
+      <div className="flex flex-wrap gap-2">
         {options.map(([v, label]) => (
           <button
             key={v}
             type="button"
             aria-pressed={v === value}
             onClick={() => onChange(v)}
-            className={`rounded-full border-[1.5px] px-3.5 py-1.5 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
+            className={`rounded-full border-[1.5px] px-4 py-2 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
               v === value ? "border-brand bg-brand text-white" : "border-border bg-white text-muted-2 hover:border-blush-line hover:text-brand-dark"
             }`}
           >
@@ -162,7 +162,7 @@ export function BannerMaker({ about, url }: { about: BannerSubject; url: string 
             )}
           </div>
           {!about.online && (
-            <p className="flex gap-2 rounded-xl bg-warn-bg px-3 py-2.5 text-sm text-warn">
+            <p className="flex gap-2 rounded-xl bg-warn-bg px-3 py-3 text-sm text-warn">
               <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
               No room of this property is online, so people who scan the code see “No rooms available right now”. Put a room online before the banner goes up.
             </p>

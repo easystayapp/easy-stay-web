@@ -77,7 +77,7 @@ function WomenFirstPanel({ l, reload }: { l: Listing; reload: () => void }) {
         )
       }
     >
-      <p className="mb-3 text-sm text-muted-2">
+      <p className="mb-4 text-sm text-muted-2">
         Tick only what you confirmed on a site visit. All three earn the Women-First badge for {WOMEN_FIRST_VALID_DAYS} days, and saving restarts that clock.
       </p>
       <fieldset className="flex flex-col gap-2">
@@ -89,11 +89,11 @@ function WomenFirstPanel({ l, reload }: { l: Listing; reload: () => void }) {
           </label>
         ))}
       </fieldset>
-      <Field label="Visit notes" hint="Kept in the audit log." className="mt-3">
+      <Field label="Visit notes" hint="Kept in the audit log." className="mt-4">
         <input className={field} value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
       <Button
-        className="mt-3"
+        className="mt-4"
         size="sm"
         disabled={act.busy}
         onClick={() =>
@@ -126,7 +126,7 @@ function VerifiedPanel({ l, reload }: { l: Listing; reload: () => void }) {
       title="Verified by EasyStay"
       right={on ? <Pill tone="green">Tick showing{l.safety.verifiedAt ? ` since ${dateIN(l.safety.verifiedAt)}` : ""}</Pill> : <Pill tone="gray">No tick</Pill>}
     >
-      <p className="mb-3 text-sm text-muted-2">
+      <p className="mb-4 text-sm text-muted-2">
         A green tick beside the listing’s name on easystay.in. Give it only once the team has visited the place or confirmed it with the owner on a call.
       </p>
       {on ? (
@@ -144,7 +144,7 @@ function VerifiedPanel({ l, reload }: { l: Listing; reload: () => void }) {
         />
       )}
       <Button
-        className="mt-3"
+        className="mt-4"
         size="sm"
         variant={on ? "neutral" : "primary"}
         disabled={act.busy || needsNote}
@@ -195,11 +195,11 @@ function Detail({ l, reload }: { l: Listing; reload: () => void }) {
             <p className="text-sm text-muted-2">
               {PROPERTY_TYPE_LABEL[l.type.toLowerCase() as PropertyType] ?? sentence(l.type)} in {l.locality}, {l.city}
             </p>
-            <p className="mt-0.5 font-bold tabular-nums">
+            <p className="mt-1 font-bold tabular-nums">
               {rupees(l.rent)}
               <span className="font-normal text-muted-2"> a month</span>
             </p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
+            <div className="mt-2 flex flex-wrap gap-2">
               <Pill tone={listingStatusTone(l.status.toUpperCase())}>{LISTING_STATUS[l.status.toUpperCase()] ?? sentence(l.status)}</Pill>
               {l.featuredUntil && <Pill tone="amber">Featured until {dateIN(l.featuredUntil)}</Pill>}
               {l.adminBlocked && <Pill tone="red">Blocked by EasyStay</Pill>}
@@ -225,7 +225,7 @@ function Detail({ l, reload }: { l: Listing; reload: () => void }) {
             </Link>
             {l.addedByTeam && <span className="block text-muted-2">Added by the team. The owner has no account yet.</span>}
             {l.ownerEmail && <span className="block truncate text-muted-2">{l.ownerEmail}</span>}
-            <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
               <CopyId id={l.ownerId} />
               <Link href={`/listings?owner=${encodeURIComponent(l.ownerId)}`} className="font-semibold">All their listings</Link>
             </span>
@@ -242,7 +242,7 @@ function Detail({ l, reload }: { l: Listing; reload: () => void }) {
           )}
           <dt className="text-muted-2">NOCs</dt>
           <dd>
-            <ul className="space-y-0.5">
+            <ul className="space-y-1">
               {nocs.map(([name, ms]) => (
                 <li key={name} className="flex gap-2">
                   <span className="w-20 text-muted-2">{name}</span>
@@ -269,11 +269,11 @@ function Detail({ l, reload }: { l: Listing; reload: () => void }) {
             <input type="checkbox" className="size-4 accent-primary" checked={publish} onChange={(e) => setPublish(e.target.checked)} /> Show it to seekers
           </label>
         </div>
-        <Field label="Reason for the change" hint="Kept in the audit log." className="mt-3">
+        <Field label="Reason for the change" hint="Kept in the audit log." className="mt-4">
           <input className={field} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
         <Button
-          className="mt-3"
+          className="mt-4"
           size="sm"
           disabled={health.busy || score === ""}
           onClick={() =>
@@ -377,7 +377,7 @@ function Results() {
       <section className="admin-card mb-4 rounded-2xl">
         <CardHead icon={ListFilter} title="Filters" right={<OpenById className="hidden sm:flex" />} />
         <OpenById className="flex border-b border-ink/[0.07] p-4 sm:hidden" />
-        <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="City">
             <Select value={filters.city} onChange={(v) => set("city", v)} options={[["", "All cities"], ...cities.map((c) => [c.name, c.label] as const)]} />
           </Field>
@@ -394,7 +394,7 @@ function Results() {
               spellCheck={false}
             />
           </Field>
-          <label className="flex items-end gap-2 pb-2.5 text-sm font-semibold">
+          <label className="flex items-end gap-2 pb-3 text-sm font-semibold">
             <input
               type="checkbox"
               className="size-4 accent-primary"
@@ -412,7 +412,7 @@ function Results() {
         <>
           <EmptyState title="No listings match">Try another city or status, or clear the filters.</EmptyState>
           {qs.size > 0 && (
-            <p className="mt-3 text-center">
+            <p className="mt-4 text-center">
               <Button size="sm" variant="neutral" onClick={() => router.replace("/listings", { scroll: false })}>Clear filters</Button>
             </p>
           )}
@@ -428,19 +428,19 @@ function Results() {
             <table className={`w-full text-sm @[34rem]:min-w-[640px] ${stackTable}`}>
               <thead className="border-b admin-well text-left text-xs text-muted-2">
                 <tr>
-                  <th scope="col" className="px-4 py-2.5 font-semibold">
+                  <th scope="col" className="px-4 py-3 font-semibold">
                     Listing
                   </th>
-                  <th scope="col" className="px-4 py-2.5 font-semibold">
+                  <th scope="col" className="px-4 py-3 font-semibold">
                     Where
                   </th>
-                  <th scope="col" className="px-4 py-2.5 font-semibold">
+                  <th scope="col" className="px-4 py-3 font-semibold">
                     Status
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-semibold">
+                  <th scope="col" className="px-4 py-3 text-right font-semibold">
                     Rent
                   </th>
-                  <th scope="col" className="px-4 py-2.5 font-semibold">
+                  <th scope="col" className="px-4 py-3 font-semibold">
                     Posted
                   </th>
                 </tr>
@@ -448,7 +448,7 @@ function Results() {
               <tbody className="divide-y divide-ink/[0.07]">
                 {paged.rows.map((l) => (
                   <tr key={l.id} className="relative focus-within:bg-surface hover:bg-surface">
-                    <td className="px-4 py-2.5">
+                    <td className="px-4 py-3">
                       {/* The link's ::after covers the row, so the whole row opens the listing. */}
                       <Link
                         href={`/listings?${new URLSearchParams([...qs, ["id", l.id]])}`}
@@ -462,12 +462,12 @@ function Results() {
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-2.5 text-muted-2">{[l.locality, cityLabel(l.city)].filter(Boolean).join(", ")}</td>
-                    <td className="px-4 py-2.5">
+                    <td className="px-4 py-3 text-muted-2">{[l.locality, cityLabel(l.city)].filter(Boolean).join(", ")}</td>
+                    <td className="px-4 py-3">
                       <Pill tone={listingStatusTone(l.status)}>{LISTING_STATUS[l.status] ?? l.status}</Pill>
                     </td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">{l.rent != null ? rupees(l.rent) : "—"}</td>
-                    <td className="px-4 py-2.5 tabular-nums text-muted-2">{l.publishedAt ? dateIN(l.publishedAt) : "—"}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">{l.rent != null ? rupees(l.rent) : "—"}</td>
+                    <td className="px-4 py-3 tabular-nums text-muted-2">{l.publishedAt ? dateIN(l.publishedAt) : "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -501,7 +501,7 @@ function Listings() {
         <Results />
       ) : (
         <>
-          <Link href={list.size ? `/listings?${list}` : "/listings"} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold">
+          <Link href={list.size ? `/listings?${list}` : "/listings"} className="mb-4 inline-flex items-center gap-1 text-sm font-semibold">
             <ArrowLeft className="size-4" aria-hidden />
             {list.size ? "Back to the filtered list" : "All listings"}
           </Link>

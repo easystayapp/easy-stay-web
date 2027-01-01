@@ -9,10 +9,13 @@ import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 
 export function useHoverPopover() {
   const [open, setOpen] = useState(false);
   const pointer = useRef<string>("");
+  /** Opened from the keyboard: only then is the focus ring wanted back on the trigger. */
+  const byKey = useRef(false);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const show = () => {
     window.clearTimeout(timer.current);
+    byKey.current = false;
     setOpen(true);
   };
   // Late enough for the mouse to cross the gap between the two.
@@ -28,10 +31,14 @@ export function useHoverPopover() {
     root: { open, onOpenChange: setOpen },
     trigger: {
       ...hover,
-      onPointerDown: (e: PointerEvent) => void (pointer.current = e.pointerType),
+      onPointerDown: (e: PointerEvent) => {
+        pointer.current = e.pointerType;
+        byKey.current = false;
+      },
+      onKeyDown: () => void (byKey.current = true),
       // With a mouse, hover already opened it: a click shouldn't close it again.
       onClick: (e: MouseEvent) => void (pointer.current === "mouse" && e.detail > 0 && e.preventDefault()),
     },
-    content: { ...hover, onOpenAutoFocus: (e: Event) => e.preventDefault() },
+    content: { ...hover, onOpenAutoFocus: (e: Event) => e.preventDefault(), onCloseAutoFocus: (e: Event) => void (!byKey.current && e.preventDefault()) },
   };
 }

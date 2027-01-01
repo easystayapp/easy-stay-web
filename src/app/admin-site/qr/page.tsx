@@ -52,7 +52,7 @@ function Generate() {
           e.preventDefault();
           void make();
         }}
-        className="flex flex-wrap items-start gap-3"
+        className="flex flex-wrap items-start gap-4"
       >
         <Field label="How many" hint={`1 to ${QR_BATCH_MAX}, 12 to a page`} className="w-40">
           <input className={field} type="number" inputMode="numeric" min={1} max={QR_BATCH_MAX} value={count} onChange={(e) => setCount(e.target.value)} />
@@ -60,7 +60,7 @@ function Generate() {
         <Field label="Label" optional hint="To find them later: an area or a person." className="min-w-48 flex-1">
           <input className={field} maxLength={60} placeholder="Madhapur, January" value={label} onChange={(e) => setLabel(e.target.value)} />
         </Field>
-        <Button type="submit" size="sm" className="mt-5" loading={act.busy}>Generate</Button>
+        <Button type="submit" size="sm" className="mt-6" loading={act.busy}>Generate</Button>
       </form>
       <Note error={act.error} />
     </Panel>
@@ -80,7 +80,7 @@ function OpenCode() {
           if (code) router.push(qrHref(code));
           else setBad(true);
         }}
-        className="flex items-start gap-3"
+        className="flex items-start gap-4"
       >
         <Field label="Code under the QR" hint="Or scan it with your phone’s camera." error={bad && "That isn’t a QR code of ours: it has 10 letters and numbers."} className="min-w-0 flex-1">
           <input
@@ -96,7 +96,7 @@ function OpenCode() {
             }}
           />
         </Field>
-        <Button type="submit" size="sm" variant="neutral" className="mt-5">Open</Button>
+        <Button type="submit" size="sm" variant="neutral" className="mt-6">Open</Button>
       </form>
     </Panel>
   );
@@ -139,7 +139,7 @@ function Codes() {
             <section className="admin-card overflow-hidden rounded-2xl">
               <CardHead title="QR codes" icon={QrCode} />
               {paged.total === 0 ? (
-                <p className="px-5 py-8 text-center text-sm text-muted-2">Nothing matches.</p>
+                <p className="px-6 py-8 text-center text-sm text-muted-2">Nothing matches.</p>
               ) : (
                 <Table head={["Code", "Status", "Property", "Made", ""]} min="40rem">
                   {paged.rows.map((r) => (

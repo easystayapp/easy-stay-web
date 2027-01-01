@@ -59,7 +59,7 @@ function Details({ d, onDone }: { d: D; onDone: Done }) {
         void save();
       }}
     >
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Property name" error={why("name")} className="sm:col-span-2">
           <input className={field} maxLength={80} value={v.name} onChange={(e) => set({ name: e.target.value })} aria-invalid={bad("name")} />
         </Field>
@@ -85,7 +85,7 @@ function Details({ d, onDone }: { d: D; onDone: Done }) {
           <Select value={v.electricity ?? ""} onChange={(x) => set({ electricity: x || null })} options={[["", "Not set"], ...ELECTRICITY_CODES.map((x) => [x, ELECTRICITY_LABEL[x]] as const)]} />
         </Field>
         <fieldset className="sm:col-span-2 lg:col-span-4">
-          <legend className="mb-1.5 text-xs font-bold text-ink">What’s included</legend>
+          <legend className="mb-2 text-xs font-bold text-ink">What’s included</legend>
           <div className="flex flex-wrap gap-2">
             <Chip on={v.food} onClick={() => set({ food: !v.food })}>Food</Chip>
             {AMENITY_CODES.map((a) => (
@@ -96,7 +96,7 @@ function Details({ d, onDone }: { d: D; onDone: Done }) {
         <Field label="Description" optional className="sm:col-span-2 lg:col-span-4">
           <textarea className={`${field} h-24 resize-y py-2`} maxLength={1500} value={v.description} onChange={(e) => set({ description: e.target.value })} />
         </Field>
-        <label className="flex cursor-pointer gap-2.5 text-sm sm:col-span-2 lg:col-span-4">
+        <label className="flex cursor-pointer gap-2 text-sm sm:col-span-2 lg:col-span-4">
           <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={v.showWhenFull} onChange={(e) => set({ showWhenFull: e.target.checked })} />
           <span>
             <span className="block font-bold">Keep showing rooms online when full</span>
@@ -104,8 +104,8 @@ function Details({ d, onDone }: { d: D; onDone: Done }) {
           </span>
         </label>
       </div>
-      <p className="mt-3 text-xs text-muted-2">{v.photos} {v.photos === 1 ? "photo" : "photos"}. Photos, the food menu and caretakers are changed by the owner in Manage.</p>
-      <Button className="mt-3" type="submit" size="sm" loading={act.busy}>Save details</Button>
+      <p className="mt-4 text-xs text-muted-2">{v.photos} {v.photos === 1 ? "photo" : "photos"}. Photos, the food menu and caretakers are changed by the owner in Manage.</p>
+      <Button className="mt-4" type="submit" size="sm" loading={act.busy}>Save details</Button>
       <Note error={DETAIL_FIELDS.some((k) => problems[k]) ? null : act.error} done={act.done} />
     </form>
   );
@@ -173,7 +173,7 @@ function AddRooms({ d, onDone }: { d: D; onDone: Done }) {
         }, n === 1 ? "Room added." : `${n} rooms added.`);
       }}
     >
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Floor">
           <Select value={floor} onChange={setFloor} options={floorOptions} />
         </Field>
@@ -185,7 +185,7 @@ function AddRooms({ d, onDone }: { d: D; onDone: Done }) {
         </Field>
         <RoomFields kind={kind} type={type} setType={setType} size={size} setSize={setSize} rent={rent} setRent={setRent} deposit={deposit} setDeposit={setDeposit} why={why} />
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-3">
+      <div className="mt-4 flex flex-wrap items-center gap-4">
         <Button type="submit" size="sm" loading={act.busy}><Plus aria-hidden /> {n === 1 ? "Add room" : `Add ${n} rooms`}</Button>
         <span className="text-xs text-muted-2">New rooms start vacant and offline. Put a bed online from the room once it’s added.</span>
       </div>
@@ -220,8 +220,8 @@ function TenantForm({ room, bed, tenant, onDone, onCancel }: { room: OwnerRoomEd
       }
     }, "Saved.");
   return (
-    <div className="mt-2 rounded-xl admin-well p-3">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="mt-2 rounded-xl admin-well p-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Field label="Tenant’s name" error={why("name")}>
           <input className={field} maxLength={60} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={bad("name")} />
         </Field>
@@ -241,7 +241,7 @@ function TenantForm({ room, bed, tenant, onDone, onCancel }: { room: OwnerRoomEd
           <input className={field} type="number" inputMode="numeric" min={1} max={28} value={dueDay} onChange={(e) => setDueDay(e.target.value)} aria-invalid={bad("dueDay")} />
         </Field>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         <Button size="xs" loading={act.busy} onClick={() => void save()}>{tenant ? "Save tenant" : "Add tenant"}</Button>
         <Button size="xs" variant="ghost" disabled={act.busy} onClick={onCancel}>Cancel</Button>
       </div>
@@ -271,14 +271,14 @@ function JoinDate({ tenancyId, onDone, onCancel }: { tenancyId: string; onDone: 
       }
     }, "Saved.");
   return (
-    <div className="mt-2 rounded-xl admin-well p-3">
-      <p className="mb-3 max-w-[65ch] text-sm text-muted-2">
+    <div className="mt-2 rounded-xl admin-well p-4">
+      <p className="mb-4 max-w-[65ch] text-sm text-muted-2">
         This record has no joining date, so its name and rent can’t be shown. Enter the day the tenant joined to complete it. If nobody lives here, record the move-out instead.
       </p>
       <Field label="Joined on" error={fieldProblem(problems, "joinedAt", act.error)} className="max-w-xs">
         <input className={field} type="date" value={joined} onChange={(e) => setJoined(e.target.value)} />
       </Field>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         <Button size="xs" loading={act.busy} disabled={!joined} onClick={() => void save()}>Save joining date</Button>
         <Button size="xs" variant="ghost" disabled={act.busy} onClick={onCancel}>Cancel</Button>
       </div>
@@ -293,17 +293,17 @@ function MoveOut({ tenant, onDone, onCancel }: { tenant: Pick<Tenant, "id" | "na
   const [toLet, setToLet] = useState(true);
   const act = useAction();
   return (
-    <div className="mt-2 rounded-xl admin-well p-3">
-      <div className="grid gap-3 sm:grid-cols-2">
+    <div className="mt-2 rounded-xl admin-well p-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Why they left" optional>
           <Select value={reason} onChange={setReason} options={[["", "Not said"], ...END_REASONS.map((r) => [r, END_REASON_LABEL[r]] as const)]} />
         </Field>
-        <label className="flex cursor-pointer items-center gap-2.5 self-end pb-2 text-sm font-semibold">
+        <label className="flex cursor-pointer items-center gap-2 self-end pb-2 text-sm font-semibold">
           <input type="checkbox" className="size-4 accent-primary" checked={toLet} onChange={(e) => setToLet(e.target.checked)} />
           Put the bed online again
         </label>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         <ConfirmButton
           size="xs"
           confirmText={`Yes, ${tenant.name} has moved out`}
@@ -376,13 +376,13 @@ function Room({ d, r, onDone }: { d: D; r: OwnerRoomEdit; onDone: Done }) {
   const listing = r.listing && (LISTING[r.listing.status] ?? { label: r.listing.status, tone: "gray" as const });
   const empty = r.beds.every((b) => !b.tenancyId);
   return (
-    <li className="px-5 py-4">
+    <li className="px-6 py-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm">
           <span className="font-bold">{r.name}</span>
           <span className="text-muted-2"> · {sizeLabel(r.size)} · {rupees(r.rent)}{r.deposit != null ? ` · ${rupees(r.deposit)} deposit` : ""}</span>
         </p>
-        <span className="flex flex-wrap items-center gap-1.5">
+        <span className="flex flex-wrap items-center gap-2">
           {r.listing?.blocked ? <Pill tone="red">Listing blocked</Pill> : listing ? <Pill tone={listing.tone}>{listing.label}</Pill> : <Pill tone="gray">Never online</Pill>}
           {r.listing && <Link href={`/listings?id=${enc(r.listing.id)}`} className="text-xs font-bold">Listing</Link>}
           {can && r.listing?.status === "EXPIRED" && <Button size="xs" variant="soft" disabled={act.busy} onClick={() => void online("repost", undefined, "Online again.")}>Repost</Button>}
@@ -391,8 +391,8 @@ function Room({ d, r, onDone }: { d: D; r: OwnerRoomEdit; onDone: Done }) {
       </div>
 
       {open === "room" && (
-        <div className="mt-2 rounded-xl admin-well p-3">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="mt-2 rounded-xl admin-well p-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <Field label="Number" error={why("number")}>
               <input className={field} maxLength={12} value={number} onChange={(e) => setNumber(e.target.value)} aria-invalid={problems.number ? true : undefined} />
             </Field>
@@ -401,7 +401,7 @@ function Room({ d, r, onDone }: { d: D; r: OwnerRoomEdit; onDone: Done }) {
             </Field>
             <RoomFields kind={d.building.kind} type={r.type} setType={() => {}} size={size} setSize={setSize} rent={rent} setRent={setRent} deposit={deposit} setDeposit={setDeposit} fixedType why={why} />
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="mt-4 flex flex-wrap items-center gap-2">
             <Button
               size="xs"
               loading={act.busy}
@@ -427,7 +427,7 @@ function Room({ d, r, onDone }: { d: D; r: OwnerRoomEdit; onDone: Done }) {
         </div>
       )}
 
-      <ul className="mt-3 space-y-2">
+      <ul className="mt-4 space-y-2">
         {r.beds.map((b) => (
           <li key={b.key} className="rounded-xl border border-ink/[0.07] px-3 py-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -439,8 +439,8 @@ function Room({ d, r, onDone }: { d: D; r: OwnerRoomEdit; onDone: Done }) {
                     <span className="text-muted-2">
                       · {b.tenant.phone} · {rupees(b.tenant.rent)} · since {dateIN(b.tenant.joinedAt)} · rent due {b.tenant.dueDay ? `on the ${ordinal(b.tenant.dueDay)}` : "on the day they joined"}
                     </span>
-                    {b.tenant.linked && <span className="ml-1.5"><Pill tone="blue">Uses the app</Pill></span>}
-                    {b.tenant.noticeDate && <span className="ml-1.5"><Pill tone="amber">Leaving {dateIN(b.tenant.noticeDate)}</Pill></span>}
+                    {b.tenant.linked && <span className="ml-2"><Pill tone="blue">Uses the app</Pill></span>}
+                    {b.tenant.noticeDate && <span className="ml-2"><Pill tone="amber">Leaving {dateIN(b.tenant.noticeDate)}</Pill></span>}
                   </>
                 ) : b.tenancyId ? (
                   <span className="font-semibold text-warn">Tenant record incomplete</span>
@@ -449,7 +449,7 @@ function Room({ d, r, onDone }: { d: D; r: OwnerRoomEdit; onDone: Done }) {
                 )}
               </span>
               {can && (
-                <span className="flex flex-wrap items-center gap-1.5">
+                <span className="flex flex-wrap items-center gap-2">
                   {b.tenant ? (
                     <>
                       <Button size="xs" variant="neutral" onClick={() => setOpen(open === `tenant:${b.key}` ? null : `tenant:${b.key}`)}><Pencil aria-hidden /> Edit tenant</Button>
@@ -504,7 +504,7 @@ export default function EditOwnerBuilding() {
   return (
     <>
       <PageHeader title={d?.building.name ?? "Property"} description="An owner’s own property: its details, rooms, beds and tenants. Every change is kept in the audit log." />
-      <Link href={`/buildings/${enc(id)}`} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold">
+      <Link href={`/buildings/${enc(id)}`} className="mb-4 inline-flex items-center gap-1 text-sm font-semibold">
         <ArrowLeft className="size-4" aria-hidden /> Back to the property
       </Link>
       {error && (
@@ -539,7 +539,7 @@ export default function EditOwnerBuilding() {
                 </ul>
               </section>
             ))}
-            {d.floors.length === 0 && <p className="admin-card mb-4 rounded-2xl px-5 py-8 text-center text-sm text-muted-2">This property has no rooms yet.</p>}
+            {d.floors.length === 0 && <p className="admin-card mb-4 rounded-2xl px-6 py-8 text-center text-sm text-muted-2">This property has no rooms yet.</p>}
             {d.canEdit && (
               <Panel icon={Plus} title="Add rooms">
                 <AddRooms d={d} onDone={setChanged} />
@@ -562,7 +562,7 @@ export default function EditOwnerBuilding() {
             )}
             {d.canEdit && (
               <Panel icon={Trash2} title="Delete property">
-                <p className="mb-3 max-w-[65ch] text-sm text-muted-2">
+                <p className="mb-4 max-w-[65ch] text-sm text-muted-2">
                   Removes the property with every room and their pages on easystay.in. It is refused while anyone lives there. Records of tenants who moved out are kept, as when the owner deletes a property.
                 </p>
                 <DeleteWithReason label="Delete property" confirm="Yes, delete permanently" path={`/owner-buildings/${enc(id)}`} after={() => router.push("/buildings")} />

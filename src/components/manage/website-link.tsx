@@ -50,7 +50,7 @@ export function WebsiteLinkCard({ l, className = "", title = "Website link", chi
   return (
     <section className={`admin-card rounded-2xl text-left ${className}`}>
       <CardHead title={title} icon={Globe} />
-      <div className="space-y-3 p-4">
+      <div className="space-y-4 p-4">
         {children}
         <div className="flex flex-wrap items-center gap-2">
           <input
@@ -70,13 +70,13 @@ export function WebsiteLinkCard({ l, className = "", title = "Website link", chi
           >
             {copied ? <Check aria-hidden /> : <Copy aria-hidden />} {copied ? "Copied" : "Copy"}
           </Button>
-          <a href={url} target="_blank" rel="noreferrer noopener" className="inline-flex h-10 items-center gap-1.5 px-1 text-[13px] font-bold">
+          <a href={url} target="_blank" rel="noreferrer noopener" className="inline-flex h-10 items-center gap-2 px-1 text-[13px] font-bold">
             <ExternalLink className="size-4" aria-hidden /> Open<span className="sr-only"> (new tab)</span>
           </a>
         </div>
         <div className="text-sm text-muted-2">
           <p className="font-bold text-ink">Add it to Google Maps</p>
-          <ol className="mt-1 list-decimal space-y-0.5 pl-5">
+          <ol className="mt-1 list-decimal space-y-1 pl-6">
             <li>Open Google Maps signed in as the owner of the place’s Business Profile, and open the profile.</li>
             <li>Choose <span className="font-semibold text-ink">Edit profile</span>, then <span className="font-semibold text-ink">Contact</span>, then <span className="font-semibold text-ink">Website</span>.</li>
             <li>Paste this link and save. Google shows it after a short review.</li>

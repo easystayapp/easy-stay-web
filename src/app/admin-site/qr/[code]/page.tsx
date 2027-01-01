@@ -20,7 +20,7 @@ export default function QrCodePage() {
   return (
     <>
       <PageHeader title={`QR code ${data?.code ?? code}`} description="A scan opens the property this code is assigned to." />
-      <Link href={QR} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold">
+      <Link href={QR} className="mb-4 inline-flex items-center gap-1 text-sm font-semibold">
         <ArrowLeft className="size-4" aria-hidden /> QR codes
       </Link>
       {error && <ErrorCallout onRetry={() => void reload()}>Couldn’t open this QR code: {error}</ErrorCallout>}
@@ -69,7 +69,7 @@ function Details({ d, onDone }: { d: QrDetail; onDone: () => void }) {
         <dt className="text-muted-2">Made</dt>
         <dd>{dateIN(d.createdAt)}{d.label && ` · ${d.label}`}{d.assignedAt != null && ` · Assigned ${dateIN(d.assignedAt)}`}</dd>
       </dl>
-      {d.target && !p && <p className="mt-3 text-sm font-semibold text-brand-dark">Its property was deleted.{d.source === "batch" && (superAdmin ? " Unassign the code to use it for another one." : " Ask a super admin to unassign the code.")}</p>}
+      {d.target && !p && <p className="mt-4 text-sm font-semibold text-brand-dark">Its property was deleted.{d.source === "batch" && (superAdmin ? " Unassign the code to use it for another one." : " Ask a super admin to unassign the code.")}</p>}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <CopyLinkButton url={d.url} />
         <ButtonLink href={qrPrintHref({ code: d.code })} size="sm" variant="neutral"><Printer aria-hidden /> Print</ButtonLink>
@@ -132,17 +132,17 @@ function Assign({ code, onDone }: { code: string; onDone: () => void }) {
         />
         <Note error={act.error} />
         {error && (
-          <p role="alert" className="mt-3 text-sm font-semibold text-brand-dark">
+          <p role="alert" className="mt-4 text-sm font-semibold text-brand-dark">
             Couldn’t load the properties: {error}
             <button type="button" onClick={() => void reload()} className="ml-2 font-bold underline underline-offset-2">Try again</button>
           </p>
         )}
-        {loading && !data && <p className="mt-3 text-sm text-muted-2">Loading properties…</p>}
-        {data && rows.length === 0 && !loading && <p className="mt-3 text-sm text-muted-2">No property matches. {data.capped && "Paste its website link to find it. "}If it is new, add it below.</p>}
+        {loading && !data && <p className="mt-4 text-sm text-muted-2">Loading properties…</p>}
+        {data && rows.length === 0 && !loading && <p className="mt-4 text-sm text-muted-2">No property matches. {data.capped && "Paste its website link to find it. "}If it is new, add it below.</p>}
         <ul className="mt-2 divide-y divide-ink/[0.07]">
           {paged.rows.map((p) => (
-            <li key={keyOf(p)} className="py-2.5 text-sm">
-              <div className="flex items-center gap-3">
+            <li key={keyOf(p)} className="py-3 text-sm">
+              <div className="flex items-center gap-4">
                 {p.kind === "building" ? <Building2 className="size-4 shrink-0 text-muted-2" aria-hidden /> : <House className="size-4 shrink-0 text-muted-2" aria-hidden />}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-bold">{p.name}</span>
@@ -171,7 +171,7 @@ function Assign({ code, onDone }: { code: string; onDone: () => void }) {
       </Panel>
 
       <Panel icon={UserRoundPlus} title="Or add a new property">
-        <p className="mb-3 max-w-[65ch] text-sm text-muted-2">This code is assigned to the property as soon as you save it.</p>
+        <p className="mb-4 max-w-[65ch] text-sm text-muted-2">This code is assigned to the property as soon as you save it.</p>
         {newOwner ? (
           <OwnerForm onCancel={() => setNewOwner(false)} onSaved={(o) => router.push(newListingHref(o.id, code))} />
         ) : (

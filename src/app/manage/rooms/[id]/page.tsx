@@ -50,14 +50,14 @@ function RoomView({ u, deleting, onDelete }: { u: UnitView; deleting: boolean; o
   return (
     <>
       <Toolbar>
-        <Link href={`/manage/properties/${building.id}`} className="flex items-center gap-1.5 text-sm font-bold"><ArrowLeft className="size-4" aria-hidden /> {building.name}</Link>
+        <Link href={`/manage/properties/${building.id}`} className="flex items-center gap-2 text-sm font-bold"><ArrowLeft className="size-4" aria-hidden /> {building.name}</Link>
         <Button size="sm" variant="neutral" onClick={() => setOpen({ kind: "room" })}><Pencil aria-hidden /> Edit room</Button>
       </Toolbar>
 
       <div className="grid items-start gap-4 lg:grid-cols-3">
         <section className="admin-card rounded-2xl lg:col-span-2">
           <CardHead title={isPg(unit) ? "Beds" : "Tenant"} icon={BedDouble} right={<span className="text-xs text-muted-2">{u.spaces.filter((s) => s.status === "occupied").length} of {u.spaces.length} occupied</span>} />
-          {propertyFull && !isFull(unit) && <p className="border-b border-ink/[0.07] bg-warn-bg px-5 py-2.5 text-xs font-semibold text-warn">{TENANT_LIMIT_MESSAGE} Record a move-out before adding another.</p>}
+          {propertyFull && !isFull(unit) && <p className="border-b border-ink/[0.07] bg-warn-bg px-6 py-3 text-xs font-semibold text-warn">{TENANT_LIMIT_MESSAGE} Record a move-out before adding another.</p>}
           <ul className="divide-y divide-ink/[0.07]">
             {u.spaces.map((s) => <Space key={s.key} u={u} s={s} setOpen={setOpen} propertyFull={propertyFull} />)}
           </ul>
@@ -66,7 +66,7 @@ function RoomView({ u, deleting, onDelete }: { u: UnitView; deleting: boolean; o
         <div className="space-y-4">
           <section className="admin-card rounded-2xl">
             <CardHead title="About" icon={DoorOpen} />
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 p-4 text-sm">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-4 p-4 text-sm">
               {[
                 ["Type", TYPE_LABEL[unit.type]],
                 [isPg(unit) ? "Sharing" : "Size", sizeLabel(unit.size)],
@@ -83,7 +83,7 @@ function RoomView({ u, deleting, onDelete }: { u: UnitView; deleting: boolean; o
             </dl>
             {/* Out of the way, and saying why it can't be used yet. */}
             {mine ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ink/[0.07] px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-t border-ink/[0.07] px-4 py-3">
                 <span className="min-w-0 flex-1 basis-40 text-xs text-muted-2">
                   {isEmpty(unit) ? "Deleting removes the room and its listing. Past tenants’ records are kept." : "To delete this room, record every tenant’s move-out first."}
                 </span>
@@ -138,14 +138,14 @@ function PastTenants({ u }: { u: UnitView }) {
         <ul className="divide-y divide-ink/[0.07]">
           {u.past.map((t) => (
             <li key={t.id} className="px-4 py-3 text-sm">
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0"><TenantCell t={t} /></div>
                 <span className="shrink-0 text-right">
                   <span className="block font-semibold whitespace-nowrap tabular-nums">{received(t)}</span>
                   <span className="block text-xs text-muted-2">rent received</span>
                 </span>
               </div>
-              <p className="mt-1.5 text-xs text-muted-2">{stayed(t)}{pg && ` · Bed ${t.bed}`}</p>
+              <p className="mt-2 text-xs text-muted-2">{stayed(t)}{pg && ` · Bed ${t.bed}`}</p>
               <p className="text-xs"><span className="text-muted-2">Why they left: </span>{why(t)}</p>
             </li>
           ))}
@@ -169,7 +169,7 @@ function Space({ u, s, setOpen, propertyFull }: { u: UnitView; s: SpaceView; set
     // An occupied space whose tenant record is gone can only be freed.
     const lost = b && occupied(b) ? b.tenancyId : null;
     return (
-      <li className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+      <li className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
         <span className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="text-sm font-bold">{s.name}</span>
           {lost ? <Pill tone="red">Tenant record missing</Pill> : <SpacePill status={s.status} />}
@@ -198,8 +198,8 @@ function Space({ u, s, setOpen, propertyFull }: { u: UnitView; s: SpaceView; set
   const month = oldestUnpaid(t, now);
   const n = t.notice;
   return (
-    <li className="space-y-3 px-5 py-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <li className="space-y-4 px-6 py-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 text-sm">
           <span className="mb-1 flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold text-muted-2">{s.name}</span>
@@ -208,7 +208,7 @@ function Space({ u, s, setOpen, propertyFull }: { u: UnitView; s: SpaceView; set
             {b?.toLet && <Pill tone="blue">Listed from move-out</Pill>}
           </span>
           <TenantCell t={t} />
-          <span className="mt-1.5 block empty:hidden"><InviteLink t={t} /></span>
+          <span className="mt-2 block empty:hidden"><InviteLink t={t} /></span>
         </div>
         <div className="text-sm whitespace-nowrap sm:text-right">
           <span className="block font-semibold tabular-nums">{rupees(t.rent)} a month</span>
@@ -218,7 +218,7 @@ function Space({ u, s, setOpen, propertyFull }: { u: UnitView; s: SpaceView; set
       </div>
 
       {n && (
-        <p className="admin-well flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-3 py-2 text-sm">
+        <p className="admin-well flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl px-3 py-2 text-sm">
           <span className="w-full min-w-0 sm:w-auto sm:flex-1">
             {n.byTenant ? "The tenant said they are" : "You recorded they are"} leaving on <strong>{dateIN(n.date)}</strong>
             {n.confirmed ? "." : ". Agree to the date, or change it."}
@@ -248,7 +248,7 @@ function Space({ u, s, setOpen, propertyFull }: { u: UnitView; s: SpaceView; set
             const state = payState(t, m);
             const paid = isPaid(t, m);
             return (
-              <li key={m} className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5">
+              <li key={m} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                 <span className="min-w-0">
                   <span className="font-semibold">{monthShort(m)}</span>
                   <span className="ml-2 tabular-nums text-muted-2">{rupees(paid ? t.payments[m] : dueFor(t, m))}</span>
@@ -285,7 +285,7 @@ function Online({ u }: { u: UnitView }) {
   return (
     <section className="admin-card rounded-2xl">
       <CardHead title="On EasyStay" icon={Megaphone} right={<ListingPill listing={listing} />} />
-      <div className="space-y-3 p-4 text-sm">
+      <div className="space-y-4 p-4 text-sm">
         {blocked ? (
           <p className="font-semibold text-brand-dark">{listing?.adminBlockReason || "EasyStay has blocked this listing."} It can’t go online until that is lifted.</p>
         ) : live && listing ? (

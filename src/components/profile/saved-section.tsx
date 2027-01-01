@@ -6,7 +6,7 @@ import Link from "@/components/ui/link";
 import { useEffect, useState } from "react";
 import { RequireAuth } from "@/components/auth/guards";
 import { useSaved } from "@/hooks/use-saved";
-import { ButtonLink } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { EmptyState, ErrorNote } from "@/components/ui/primitives";
 import { PropertyImage } from "@/components/ui/property-image";
 import { PropertyGridSkeleton } from "@/components/ui/skeleton";
@@ -41,41 +41,47 @@ function SavedList() {
     );
   }
   return (
-    <ul className="grid gap-3.5 md:grid-cols-2">
+    <ul className="grid gap-4 md:grid-cols-2">
       {visible.map(({ property: p, available }) => (
-        <li key={p.id} className="flex gap-4 rounded-[20px] border border-line p-3 shadow-[var(--shadow-card)]">
-          <PropertyImage src={p.coverUrl} alt={p.title} seed={p.id} className="size-24 shrink-0 rounded-[14px]" iconSize={26} />
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className={`self-start rounded-md px-2 py-0.5 text-sm font-extrabold tracking-[0.06em] ${available ? "bg-ok-bg text-ok" : "bg-pause-bg text-pause"}`}>
-              {available ? "AVAILABLE" : "NO LONGER AVAILABLE"}
-            </span>
-            {available ? (
-              <Link href={listingPath(p)} className="truncate text-base font-bold text-ink hover:text-brand">
-                {p.title}
-                {p.safety?.verified && <> <VerifiedTick /></>}
-              </Link>
-            ) : (
-              <span className="truncate text-base font-bold text-muted-foreground">{p.title}</span>
-            )}
-            <span className="text-sm text-muted-foreground">
-              {p.locality}, {p.city}
-              {!available && " · rented or expired"}
-            </span>
-            {available ? (
-              <span className="text-base font-extrabold text-brand">
-                {formatRupees(p.rent)}
-                <span className="text-sm font-semibold text-muted-foreground">/month</span>
+        <li key={p.id} className="flex min-w-0 flex-col gap-4 rounded-[20px] border border-line p-4 shadow-[var(--shadow-card)]">
+          <div className="flex gap-4">
+            <PropertyImage src={p.coverUrl} alt={p.title} seed={p.id} className="size-24 shrink-0 rounded-[14px]" iconSize={26} />
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className={`chip mb-1 self-start ${available ? "bg-ok-bg text-ok" : "bg-pause-bg text-pause"}`}>
+                {available ? "Available" : "Unavailable"}
               </span>
-            ) : null}
+              {available ? (
+                <Link href={listingPath(p)} className="line-clamp-2 text-base leading-snug font-bold text-ink hover:text-brand">
+                  {p.title}
+                  {p.safety?.verified && <> <VerifiedTick /></>}
+                </Link>
+              ) : (
+                <span className="line-clamp-2 text-base leading-snug font-bold text-muted-foreground">{p.title}</span>
+              )}
+              <span className="text-sm text-muted-foreground">
+                {p.locality}, {p.city}
+                {!available && " · rented or expired"}
+              </span>
+              {available ? (
+                <span className="text-base font-extrabold text-brand">
+                  {formatRupees(p.rent)}
+                  <span className="text-sm font-semibold text-muted-foreground">/month</span>
+                </span>
+              ) : null}
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => toggle(p.id)}
-            aria-label={available ? `Remove ${p.title} from saved` : `Remove ${p.title}`}
-            className="flex h-10 shrink-0 items-center self-start rounded-full px-2 text-brand hover:text-brand-dark"
-          >
-            {available ? <Heart aria-hidden className="size-5 fill-brand" /> : <span className="text-sm font-bold">Remove</span>}
-          </button>
+          {/* Held to the bottom, so the buttons of cards side by side line up. */}
+          <div className="mt-auto flex gap-2 border-t border-line pt-4">
+            <Button variant="neutral" size="sm" className="flex-1" onClick={() => toggle(p.id)} aria-label={`Remove ${p.title} from saved`}>
+              <Heart aria-hidden className={`size-4 text-brand ${available ? "fill-brand" : ""}`} />
+              Remove
+            </Button>
+            {available && (
+              <ButtonLink href={listingPath(p)} size="sm" className="flex-1" aria-label={`View ${p.title}`}>
+                View place
+              </ButtonLink>
+            )}
+          </div>
         </li>
       ))}
     </ul>

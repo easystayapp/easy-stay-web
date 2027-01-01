@@ -37,7 +37,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             key={toast.id}
             role="status"
             data-leaving={toast.leaving || undefined}
-            className="pointer-events-auto flex max-w-md items-center gap-2.5 rounded-[14px] bg-ink px-4 py-3 text-sm font-semibold text-white shadow-[var(--shadow-sheet)] animate-in fade-in-0 zoom-in-95 slide-in-from-bottom-4 duration-[420ms] ease-emphasized data-leaving:animate-out data-leaving:fade-out-0 data-leaving:slide-out-to-bottom-2 data-leaving:duration-180 data-leaving:ease-exit data-leaving:fill-mode-forwards motion-reduce:zoom-in-100 motion-reduce:slide-in-from-bottom-0 motion-reduce:data-leaving:slide-out-to-bottom-0"
+            className="pointer-events-auto flex max-w-md items-center gap-2 rounded-[14px] bg-ink px-4 py-4 text-sm font-semibold text-white shadow-[var(--shadow-sheet)] animate-in fade-in-0 zoom-in-95 slide-in-from-bottom-4 duration-[420ms] ease-emphasized data-leaving:animate-out data-leaving:fade-out-0 data-leaving:slide-out-to-bottom-2 data-leaving:duration-180 data-leaving:ease-exit data-leaving:fill-mode-forwards motion-reduce:zoom-in-100 motion-reduce:slide-in-from-bottom-0 motion-reduce:data-leaving:slide-out-to-bottom-0"
           >
             {toast.tone === "success" ? (
               <Check aria-hidden className="size-[18px] text-[#6EE7A8]" strokeWidth={2.6} />

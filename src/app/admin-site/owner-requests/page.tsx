@@ -22,11 +22,11 @@ function Request({ r, onDone }: { r: AdminOwnerRequest; onDone: (what: string) =
         <Link href={`/users?uid=${encodeURIComponent(r.uid)}&from=owner-requests`}>{r.accountName && r.accountName !== r.name ? r.accountName : "Open account"}</Link>
         {r.email && <> ({r.email})</>}
       </p>
-      <dl className="mt-3 grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[6rem_1fr]">
+      <dl className="mt-4 grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[6rem_1fr]">
         <dt className="text-muted-2">Phone</dt>
         <dd>
           {r.phone ? (
-            <a href={`tel:${r.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1.5 font-semibold">
+            <a href={`tel:${r.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-2 font-semibold">
               <Phone className="size-3.5" aria-hidden />{formatPhone(r.phone)}
             </a>
           ) : "Not given"}

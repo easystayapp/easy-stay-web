@@ -30,7 +30,7 @@ export function VisitPicker({ value, onChange }: { value: number | null; onChang
   const [day, setDay] = useState(() => (value ? dayKey(new Date(value)) : firstOpenDay));
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <div role="radiogroup" aria-label="Visit day" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
         {days.map((k, i) => {
           const { top, bottom } = dayLabel(k, i);

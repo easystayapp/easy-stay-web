@@ -82,12 +82,12 @@ function Body() {
       )}
       <Identity v={find("kyc")} now={now} onDone={reload} />
 
-      <div className="mt-6 mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="mt-6 mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h2 className="flex items-center gap-2 dash-heading">
           <ShieldCheck className="size-5 text-brand" aria-hidden /> Safety certificates (NOCs)
         </h2>
         {rows.length > 0 && (
-          <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-2">
+          <p className="flex flex-wrap items-center gap-1 text-xs text-muted-2">
             <span className="mr-1 font-semibold text-ink tabular-nums">{tally("valid")} of {rows.length * NOCS.length} valid</span>
             {tally("attention") > 0 && <Pill tone="red">{tally("attention")} need a new upload</Pill>}
             {tally("review") > 0 && <Pill tone="amber">{tally("review")} under review</Pill>}
@@ -133,7 +133,7 @@ function FileField({ label, hint, accept = DOCUMENT, photo, file, onFile }: { la
       <button
         type="button"
         onClick={() => input.current?.click()}
-        className={`flex w-full items-center gap-3 rounded-xl border border-dashed px-3 py-2.5 text-left transition-colors hover:border-coral/60 hover:bg-white focus-visible:ring-4 focus-visible:ring-coral/15 focus-visible:outline-none ${file ? "border-ok/40 bg-ok-bg/40" : "border-ink/20 bg-white/60"}`}
+        className={`flex w-full items-center gap-4 rounded-xl border border-dashed px-3 py-3 text-left transition-colors hover:border-coral/60 hover:bg-white focus-visible:ring-4 focus-visible:ring-coral/15 focus-visible:outline-none ${file ? "border-ok/40 bg-ok-bg/40" : "border-ink/20 bg-white/60"}`}
       >
         <span className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${file ? "bg-ok-bg text-ok" : "bg-blush text-brand"}`} aria-hidden>
           {file ? <CheckCircle2 className="size-4" /> : photo ? <Camera className="size-4" /> : <FileUp className="size-4" />}
@@ -167,9 +167,9 @@ function Identity({ v, now, onDone }: { v: MyVerification | undefined; now: numb
   return (
     <section className="admin-card mb-4 rounded-2xl">
       <CardHead title="Identity (KYC)" icon={BadgeCheck} right={<Pill tone={s.tone}>{s.label}</Pill>} />
-      <div className="p-5">
+      <div className="p-6">
         <p className="max-w-[65ch] text-sm text-muted-2">Verified owners get a badge on every listing and rank higher in search.</p>
-        {s.note && <p role="alert" className="mt-3 text-sm font-semibold text-brand-dark">Reviewer note: {s.note}</p>}
+        {s.note && <p role="alert" className="mt-4 text-sm font-semibold text-brand-dark">Reviewer note: {s.note}</p>}
         {!v || v.status === "rejected" ? (
           <form
             className="mt-4 grid gap-4 border-t border-ink/[0.07] pt-4 sm:grid-cols-2"
@@ -189,14 +189,14 @@ function Identity({ v, now, onDone }: { v: MyVerification | undefined; now: numb
               onFile={setDoc}
             />
             <FileField label="Selfie" hint="Face the camera in good light. We match it to your ID." accept="image/*" photo file={selfie} onFile={setSelfie} />
-            <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+            <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
               <Button type="submit" size="sm" loading={busy} disabled={!doc || !selfie}>Submit for verification</Button>
               <span className="text-xs text-muted-2">Documents are stored privately and only seen by EasyStay reviewers.</span>
             </div>
           </form>
         ) : (
           v.status === "pending" && (
-            <p className="mt-3 flex items-center gap-2 text-sm text-muted-2">
+            <p className="mt-4 flex items-center gap-2 text-sm text-muted-2">
               <Clock className="size-4" aria-hidden /> We usually review within 2 working days.
             </p>
           )
@@ -232,14 +232,14 @@ function Certificate({ listingId, kind, label, icon: Icon, v, now, onDone }: { l
   const act = s.tone !== "green";
 
   return (
-    <li className="px-5 py-3.5">
-      <div className="flex items-center gap-3">
+    <li className="px-6 py-4">
+      <div className="flex items-center gap-4">
         <span className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${chip}`} aria-hidden>
           <Icon className="size-4" />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold">{label}</span>
-          <span className="mt-0.5 block"><Pill tone={s.tone}>{s.label}</Pill></span>
+          <span className="mt-1 block"><Pill tone={s.tone}>{s.label}</Pill></span>
         </span>
         {v?.status !== "pending" && (
           <Button size="xs" variant={open ? "ghost" : act ? "soft" : "neutral"} className="shrink-0" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
@@ -251,7 +251,7 @@ function Certificate({ listingId, kind, label, icon: Icon, v, now, onDone }: { l
       {s.note && <p className="mt-2 pl-12 text-xs font-semibold text-brand-dark">Reviewer note: {s.note}</p>}
       {open && (
         <form
-          className="admin-well mt-3 grid gap-4 rounded-xl p-4 @lg:grid-cols-[1fr_11rem] @[60rem]:grid-cols-1"
+          className="admin-well mt-4 grid gap-4 rounded-xl p-4 @lg:grid-cols-[1fr_11rem] @[60rem]:grid-cols-1"
           onSubmit={(e) => {
             e.preventDefault();
             void submit();

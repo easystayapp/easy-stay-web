@@ -40,7 +40,7 @@ function Board({ d }: { d: Dashboard }) {
     return (
       <EmptyState title="Add a property first">
         A notice goes to the tenants of one property.
-        <span className="mt-5 flex justify-center"><ButtonLink href="/manage/properties" size="sm">Go to properties</ButtonLink></span>
+        <span className="mt-6 flex justify-center"><ButtonLink href="/manage/properties" size="sm">Go to properties</ButtonLink></span>
       </EmptyState>
     );
   }
@@ -67,23 +67,23 @@ function Board({ d }: { d: Dashboard }) {
           return (
             <section key={building.id} className="admin-card @container rounded-2xl">
               <CardHead title={building.name} icon={Pin} right={<span className="text-xs text-muted-2">{notices.length === 1 ? "1 notice" : `${notices.length} notices`}</span>} />
-              <ul className="grid gap-3 p-4 @[40rem]:grid-cols-2 @[66rem]:grid-cols-3">
+              <ul className="grid gap-4 p-4 @[40rem]:grid-cols-2 @[66rem]:grid-cols-3">
                 {notices.map((n) => {
                   // Whole days from today to the last day it shows (it ends at that day's midnight).
                   const left = Math.round((startOfDay(n.expiresAt - 1) - startOfDay(now)) / DAY_MS);
                   return (
                     <li key={n.id} className={`flex flex-col rounded-xl border p-4 text-sm ${n.pinned ? "border-info/30 bg-info-bg/50" : "border-ink/[0.08] bg-white/60"}`}>
                       {n.pinned && (
-                        <span className="mb-2 flex items-center gap-1.5 text-xs font-bold text-info">
+                        <span className="mb-2 flex items-center gap-1 text-xs font-bold text-info">
                           <Pin className="size-3.5" aria-hidden /> Pinned to the top
                         </span>
                       )}
                       <p className="flex-1 whitespace-pre-wrap">{n.text}</p>
-                      <span className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-2">
+                      <span className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-2">
                         Posted {dateIN(n.createdAt)} · until {dateIN(n.expiresAt)}
                         {left <= 2 && <Pill tone="amber">{left <= 0 ? "Last day today" : left === 1 ? "Ends tomorrow" : "Ends in 2 days"}</Pill>}
                       </span>
-                      <span className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-ink/[0.07] pt-3">
+                      <span className="mt-4 flex flex-wrap items-center gap-2 border-t border-ink/[0.07] pt-3">
                         <Button size="xs" variant="neutral" disabled={busy} onClick={() => void run(() => tools.setNoticePinned(n, !n.pinned), n.pinned ? "Unpinned." : "Pinned to the top.")}>
                           {n.pinned ? <PinOff aria-hidden /> : <Pin aria-hidden />} {n.pinned ? "Unpin" : "Pin"}
                         </Button>
@@ -132,8 +132,8 @@ function PostDialog({ d, onClose }: { d: Dashboard; onClose: () => void }) {
     </Field>
   );
   const pinBox = (
-    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-ink/10 bg-white/60 p-3 text-sm">
-      <Checkbox checked={pinned} onCheckedChange={(v) => setPinned(v === true)} className="mt-0.5" />
+    <label className="flex cursor-pointer items-start gap-4 rounded-xl border border-ink/10 bg-white/60 p-4 text-sm">
+      <Checkbox checked={pinned} onCheckedChange={(v) => setPinned(v === true)} className="mt-1" />
       <span>
         <span className="block font-semibold">Pin to the top</span>
         <span className="block text-xs text-muted-2">It stays above newer notices.</span>
@@ -146,7 +146,7 @@ function PostDialog({ d, onClose }: { d: Dashboard; onClose: () => void }) {
       <form
         ref={form}
         noValidate
-        className="mt-5 grid gap-4"
+        className="mt-6 grid gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           void post();
@@ -171,7 +171,7 @@ function PostDialog({ d, onClose }: { d: Dashboard; onClose: () => void }) {
         ) : (
           <div className="grid items-start gap-4 sm:grid-cols-2">
             {untilField}
-            <div className="sm:pt-5">{pinBox}</div>
+            <div className="sm:pt-6">{pinBox}</div>
           </div>
         )}
         <DialogActions onClose={onClose} busy={busy}>Post notice</DialogActions>

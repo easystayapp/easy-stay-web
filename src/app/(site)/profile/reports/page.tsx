@@ -30,11 +30,11 @@ function Reports() {
   }, [load]);
 
   return (
-    <div className="container-page flex max-w-3xl flex-col gap-5 py-6 md:py-10">
+    <div className="container-page flex max-w-3xl flex-col gap-6 py-6 md:py-10">
       <Link href="/profile" className="inline-flex items-center gap-1 self-start text-sm font-bold">
         <ChevronLeft aria-hidden className="size-4" /> Profile
       </Link>
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="type-title">Reports & grievances</h1>
           <p className="text-sm text-muted-foreground">We acknowledge within 24 hours and resolve within 15 days.</p>
@@ -49,7 +49,7 @@ function Reports() {
       ) : items.length === 0 ? (
         <EmptyState icon={<Flag className="size-7" />} title="Nothing reported" body="Reports you make on listings, and grievances you raise, show up here with their status." />
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col gap-4">
           {items.map((c) => (
             <CaseCard key={c.id} c={c} />
           ))}

@@ -59,7 +59,7 @@ const AREAS_IN_ROW = 12;
 /** With fewer listings than a row holds, an invitation to owners fills it. By how many there are: the columns left. */
 const OWNER_TILE_COLUMNS: Record<number, string> = { 1: "lg:[grid-column:2/-1]", 2: "lg:[grid-column:3/-1]" };
 
-const PILL = "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-bold whitespace-nowrap transition-colors md:min-h-10";
+const PILL = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-bold whitespace-nowrap transition-colors md:min-h-10";
 const PILL_OFF = "border-line-2 bg-white text-ink hover:border-blush-line hover:bg-blush hover:text-brand-dark";
 const H2 = "text-2xl font-extrabold tracking-tight text-balance";
 
@@ -92,7 +92,7 @@ function AreaPill({ href, name, count, current }: { href: string; name: string; 
 function OwnerTile({ city, className }: { city: string; className?: string }) {
   return (
     <div className={cx("flex flex-col items-start justify-center gap-4 rounded-[20px] bg-blush p-6 md:p-8", className)}>
-      <div className="flex max-w-md flex-col gap-1.5">
+      <div className="flex max-w-md flex-col gap-2">
         <h3 className="text-base leading-snug font-extrabold text-balance">Own a place in {city}?</h3>
         <p className="text-sm leading-relaxed text-muted-2">List at no cost. Seekers call or WhatsApp you themselves.</p>
       </div>
@@ -147,7 +147,7 @@ export function LandingPage({ l }: { l: Landing }) {
 
       <header className="relative bg-blush">
         <AmbientLight open />
-        <div className="container-page relative flex flex-col gap-4 pt-5 pb-8 md:pt-7 md:pb-11">
+        <div className="container-page relative flex flex-col gap-4 pt-6 pb-8 md:pt-8 md:pb-12">
           <nav aria-label="Breadcrumb">
             <ol className="flex flex-wrap items-center gap-1 text-sm text-muted-2">
               {crumbs.map((c, i) => (
@@ -184,8 +184,8 @@ export function LandingPage({ l }: { l: Landing }) {
       </header>
 
       <div className="container-page flex flex-col gap-12 pt-8 pb-12 md:gap-16 md:pt-10 md:pb-16">
-        <section aria-labelledby="listings-title" className="flex flex-col gap-5">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <section aria-labelledby="listings-title" className="flex flex-col gap-6">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-4">
             <h2 id="listings-title" className={H2}>Available in {place}</h2>
             {l.listings.length > 0 && (
               <ButtonLink href={searchHref()} variant="neutral" size="sm">
@@ -218,7 +218,7 @@ export function LandingPage({ l }: { l: Landing }) {
               <p className="max-w-md text-base leading-relaxed text-muted-2">
                 Nothing listed in {place} right now. {l.area ? `See what is available in the rest of ${l.city.label}` : "Look in another city"}, or list your own place.
               </p>
-              <div className="flex flex-wrap justify-center gap-2.5">
+              <div className="flex flex-wrap justify-center gap-2">
                 {l.area ? <ButtonLink href={cityPath} size="sm">See all of {l.city.label}</ButtonLink> : <ButtonLink href="/" size="sm">Choose another city</ButtonLink>}
                 <ButtonLink href="/owner" variant="outline" size="sm">List your property</ButtonLink>
               </div>
@@ -234,7 +234,7 @@ export function LandingPage({ l }: { l: Landing }) {
         </section>
 
         {moreAreas.length > 0 && (
-          <section aria-labelledby="areas-title" className="flex flex-col gap-5">
+          <section aria-labelledby="areas-title" className="flex flex-col gap-6">
             <h2 id="areas-title" className={H2}>More areas in {l.city.label}</h2>
             <ul className="grid grid-cols-2 gap-x-6 sm:grid-cols-3 lg:grid-cols-4">
               {moreAreas.map((a) => (
@@ -255,21 +255,21 @@ export function LandingPage({ l }: { l: Landing }) {
             <h2 id="faq-title" className={H2}>Renting in {place}: common questions</h2>
             <div className="divide-y divide-line-2 border-y border-line-2">
               {faqs.map((f) => (
-                <div key={f.q} className="py-5">
+                <div key={f.q} className="py-6">
                   <h3 className="text-base leading-snug font-bold">{f.q}</h3>
-                  <p className="mt-1.5 max-w-[70ch] text-base leading-relaxed text-muted-2">{f.a}</p>
+                  <p className="mt-2 max-w-[70ch] text-base leading-relaxed text-muted-2">{f.a}</p>
                 </div>
               ))}
             </div>
           </section>
         )}
 
-        <section aria-labelledby="guides-title" className="flex flex-col gap-5">
+        <section aria-labelledby="guides-title" className="flex flex-col gap-6">
           <h2 id="guides-title" className={H2}>Before you rent</h2>
           <ul className={cx("grid gap-4 sm:grid-cols-2", guides.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4")}>
             {guides.map((g) => (
               <li key={g.slug}>
-                <Link href={`/guides/${g.slug}`} className="lift flex h-full flex-col gap-3 rounded-[20px] border border-line bg-white p-5 text-ink hover:border-blush-line hover:text-ink hover:shadow-[var(--shadow-card)]">
+                <Link href={`/guides/${g.slug}`} className="lift flex h-full flex-col gap-4 rounded-[20px] border border-line bg-white p-6 text-ink hover:border-blush-line hover:text-ink hover:shadow-[var(--shadow-card)]">
                   <span className="text-base leading-snug font-extrabold text-balance">{g.title}</span>
                   <span className="mt-auto text-sm font-semibold text-muted-foreground">{g.readMinutes} min read</span>
                 </Link>

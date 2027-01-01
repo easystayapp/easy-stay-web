@@ -23,7 +23,7 @@ export function Tooltip({ text, children }: { text: string; children: ReactEleme
             side="top"
             sideOffset={6}
             collisionPadding={12}
-            className="pointer-events-none z-[80] rounded-lg bg-ink px-2.5 py-1.5 text-xs font-semibold text-white shadow-[var(--shadow-sheet)] duration-150 ease-emphasized animate-in fade-in-0 slide-in-from-bottom-1 motion-reduce:slide-in-from-bottom-0"
+            className="pointer-events-none z-[80] rounded-lg bg-ink px-3 py-2 text-xs font-semibold text-white shadow-[var(--shadow-sheet)] duration-150 ease-emphasized animate-in fade-in-0 slide-in-from-bottom-1 motion-reduce:slide-in-from-bottom-0"
           >
             {text}
             <TooltipPrimitive.Arrow className="fill-ink" width={10} height={5} />

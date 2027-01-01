@@ -22,20 +22,20 @@ export function PropertyCardSkeleton({ imageHeight = "h-[180px]" }: { imageHeigh
   return (
     <div className="flex flex-col overflow-hidden rounded-[20px] border border-line bg-white">
       <Skeleton className={cx("rounded-none", imageHeight)} />
-      <div className="flex flex-col gap-2.5 px-4 pt-3.5 pb-4">
-        <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-col gap-4 px-4 pt-4 pb-4">
+        <div className="flex items-start justify-between gap-4">
           <Skeleton className="h-5 w-3/5" />
           <Skeleton className="h-5 w-10" />
         </div>
         <Skeleton className="h-3.5 w-2/5" />
-        <div className="flex flex-wrap gap-1.5">
-          <Skeleton className="h-[26px] w-16 rounded-full" />
-          <Skeleton className="h-[26px] w-20 rounded-full" />
-          <Skeleton className="h-[26px] w-18 rounded-full" />
+        <div className="flex flex-wrap gap-2">
+          <Skeleton className="h-6 w-16 rounded-full" />
+          <Skeleton className="h-6 w-20 rounded-full" />
+          <Skeleton className="h-6 w-18 rounded-full" />
         </div>
-        <div className="flex flex-wrap items-end justify-between gap-2 border-t border-line pt-3.5">
+        <div className="flex flex-wrap items-end justify-between gap-2 border-t border-line pt-4">
           <Skeleton className="h-10 w-20" />
-          <div className="flex gap-1.5">
+          <div className="flex gap-2">
             <Skeleton className="size-10 rounded-[14px]" />
             <Skeleton className="size-10 rounded-[14px]" />
             <Skeleton className="size-10 rounded-[14px]" />
@@ -47,9 +47,9 @@ export function PropertyCardSkeleton({ imageHeight = "h-[180px]" }: { imageHeigh
 }
 
 /** Property cards in a full-width section: three to a row on desktop, two on tablets, one on phones. */
-export const CARD_GRID = "grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-5";
+export const CARD_GRID = "grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-6";
 
-export function PropertyGridSkeleton({ count = 6, label = "Loading properties", imageHeight, grid = "grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-5" }: { count?: number; label?: string; imageHeight?: string; /** The grid the cards will sit in. */ grid?: string }) {
+export function PropertyGridSkeleton({ count = 6, label = "Loading properties", imageHeight, grid = "grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-6" }: { count?: number; label?: string; imageHeight?: string; /** The grid the cards will sit in. */ grid?: string }) {
   return (
     <SkeletonRegion label={label} className={grid}>
       {Array.from({ length: count }, (_, i) => (
@@ -63,16 +63,16 @@ export function PropertyGridSkeleton({ count = 6, label = "Loading properties", 
 export function ResultsPageSkeleton() {
   return (
     <div className="container-page grid gap-8 py-6 md:py-8 lg:grid-cols-[280px_1fr]">
-      <aside className="hidden self-start rounded-[20px] border border-line p-5 lg:block">
+      <aside className="hidden self-start rounded-[20px] border border-line p-6 lg:block">
         <Skeleton className="mb-6 h-6 w-24" />
         {Array.from({ length: 5 }, (_, i) => (
-          <div key={i} className="mb-6 flex flex-col gap-3">
+          <div key={i} className="mb-6 flex flex-col gap-4">
             <Skeleton className="h-4 w-28" />
             <Skeleton className="h-12 w-full rounded-[14px]" />
           </div>
         ))}
       </aside>
-      <section className="flex min-w-0 flex-col gap-5">
+      <section className="flex min-w-0 flex-col gap-6">
         <Skeleton className="hidden h-14 w-full rounded-full md:block" />
         <Skeleton className="h-9 w-72" />
         <PropertyGridSkeleton />
@@ -87,8 +87,8 @@ export function PropertyDetailSkeleton() {
   return (
     <SkeletonRegion label="Loading property" className="container-page pb-32 md:py-6 md:pb-16">
       {/* Title block (above the photos on desktop) */}
-      <div className="mb-5 hidden items-end justify-between gap-6 md:flex">
-        <div className="flex flex-col gap-3">
+      <div className="mb-6 hidden items-end justify-between gap-6 md:flex">
+        <div className="flex flex-col gap-4">
           <Skeleton className="h-3 w-40" />
           <Skeleton className="h-9 w-96 max-w-full" />
           <Skeleton className="h-4 w-64" />
@@ -99,12 +99,12 @@ export function PropertyDetailSkeleton() {
         </div>
       </div>
       <Skeleton className="h-[280px] w-full rounded-none sm:rounded-[24px] md:h-[420px]" />
-      <div className="mt-3 hidden grid-cols-8 gap-2 md:grid">
+      <div className="mt-4 hidden grid-cols-8 gap-2 md:grid">
         {Array.from({ length: 8 }, (_, i) => (
           <Skeleton key={i} className="aspect-[4/3] rounded-xl" />
         ))}
       </div>
-      <div className="mt-5 flex flex-col gap-3 md:hidden">
+      <div className="mt-6 flex flex-col gap-4 md:hidden">
         <Skeleton className="h-3 w-40" />
         <Skeleton className="h-8 w-3/4" />
         <Skeleton className="h-4 w-1/2" />
@@ -112,20 +112,20 @@ export function PropertyDetailSkeleton() {
       <div className="mt-6 grid gap-10 md:mt-8 lg:grid-cols-[1fr_360px]">
         <div className="flex min-w-0 flex-col gap-10">
           <Skeleton className="h-[150px] w-full rounded-[22px]" />
-          <div className="flex gap-4 border-b border-line pb-3.5">
+          <div className="flex gap-4 border-b border-line pb-4">
             {Array.from({ length: 5 }, (_, i) => (
               <Skeleton key={i} className="h-5 w-16" />
             ))}
           </div>
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-4">
             <Skeleton className="h-3 w-20" />
             <Skeleton className="h-7 w-52" />
             <Skeleton className="h-[170px] w-full rounded-[20px]" />
           </div>
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-4">
             <Skeleton className="h-3 w-24" />
             <Skeleton className="h-7 w-60" />
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {Array.from({ length: 6 }, (_, i) => (
                 <Skeleton key={i} className="h-14 rounded-2xl" />
               ))}
@@ -136,9 +136,9 @@ export function PropertyDetailSkeleton() {
           <div className="flex flex-col gap-4 rounded-[24px] border border-line p-6">
             <Skeleton className="h-9 w-40" />
             <Skeleton className="h-12 w-full rounded-xl" />
-            <Skeleton className="h-[54px] w-full rounded-[14px]" />
-            <Skeleton className="h-[54px] w-full rounded-[14px]" />
-            <Skeleton className="h-[54px] w-full rounded-[14px]" />
+            <Skeleton className="h-14 w-full rounded-[14px]" />
+            <Skeleton className="h-14 w-full rounded-[14px]" />
+            <Skeleton className="h-14 w-full rounded-[14px]" />
           </div>
         </aside>
       </div>
@@ -153,10 +153,10 @@ export function ListRowsSkeleton({ rows = 4, label = "Loading" }: { rows?: numbe
   return (
     <SkeletonRegion label={label} className="divide-y divide-line overflow-hidden rounded-[20px] border border-line">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex gap-3.5 px-4 py-3.5">
+        <div key={i} className="flex gap-4 px-4 py-4">
           <Skeleton className="size-14 shrink-0 rounded-xl" />
-          <div className="flex flex-1 flex-col gap-2 pt-0.5">
-            <div className="flex justify-between gap-3">
+          <div className="flex flex-1 flex-col gap-2 pt-1">
+            <div className="flex justify-between gap-4">
               <Skeleton className="h-4 w-1/3" />
               <Skeleton className="h-3 w-8" />
             </div>
@@ -172,10 +172,10 @@ export function ListRowsSkeleton({ rows = 4, label = "Loading" }: { rows?: numbe
 /** Stand-alone cards (reports, verification). */
 export function CardListSkeleton({ rows = 3, label = "Loading" }: { rows?: number; label?: string }) {
   return (
-    <SkeletonRegion label={label} className="flex flex-col gap-3">
+    <SkeletonRegion label={label} className="flex flex-col gap-4">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex flex-col gap-3 rounded-[20px] border border-line p-4">
-          <div className="flex justify-between gap-3">
+        <div key={i} className="flex flex-col gap-4 rounded-[20px] border border-line p-4">
+          <div className="flex justify-between gap-4">
             <Skeleton className="h-5 w-2/5" />
             <Skeleton className="h-6 w-20" />
           </div>
@@ -193,7 +193,7 @@ export function ThreadSkeleton() {
   const bubbles = ["w-3/5 self-end", "w-2/5 self-start", "w-1/2 self-end", "w-3/5 self-start"];
   return (
     <SkeletonRegion label="Loading conversation" className="container-page flex max-w-3xl flex-col gap-4 py-4 md:py-8">
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-4">
         <Skeleton className="size-11 rounded-[14px]" />
         <Skeleton className="size-11 rounded-xl" />
         <div className="flex flex-1 flex-col gap-2">
@@ -202,7 +202,7 @@ export function ThreadSkeleton() {
         </div>
       </div>
       <Skeleton className="h-24 w-full rounded-[20px]" />
-      <div className="flex flex-col gap-3 py-2">
+      <div className="flex flex-col gap-4 py-2">
         {bubbles.map((c) => (
           <Skeleton key={c} className={`h-12 rounded-[16px] ${c}`} />
         ))}

@@ -77,7 +77,7 @@ function Access({ u, caretakerOf, reload }: { u: AdminUserDetail["user"]; careta
           <h3 className="text-sm font-bold">Caretaker of</h3>
           <ul className="mt-1 divide-y divide-ink/[0.07] text-sm">
             {caretakerOf.map((c) => (
-              <li key={c.buildingId} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+              <li key={c.buildingId} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="min-w-0">
                   <Link href={`/buildings/${encodeURIComponent(c.buildingId)}`} className="font-semibold">{c.name || "Unnamed building"}</Link>
                   <span className="text-muted-2">, owned by </span>
@@ -127,7 +127,7 @@ function Access({ u, caretakerOf, reload }: { u: AdminUserDetail["user"]; careta
         </div>
       )}
 
-      <div className={hasOwnerTools(u.role, u.requestsStopped) || caretakerOf.length > 0 ? "mt-5 border-t border-ink/[0.07] pt-4" : "mt-4"}>
+      <div className={hasOwnerTools(u.role, u.requestsStopped) || caretakerOf.length > 0 ? "mt-6 border-t border-ink/[0.07] pt-4" : "mt-4"}>
         <h3 className="text-sm font-bold">Account</h3>
         {u.banned ? (
           <Button className="mt-2" size="sm" variant="neutral" disabled={ban.busy} onClick={() => setBan(false)}>
@@ -172,12 +172,12 @@ function Plan({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
   return (
     <Panel icon={CreditCard} title="Plan and free premium">
       {u.access === "superAdmin" && (
-        <p className="mb-3 text-sm text-muted-2">This plan only switches on their owner tools. The admin console needs no plan.</p>
+        <p className="mb-4 text-sm text-muted-2">This plan only switches on their owner tools. The admin console needs no plan.</p>
       )}
       {u.access === "caretaker" && (
-        <p className="mb-3 text-sm text-muted-2">Caretakers work under their owner’s plan. A plan here would only be for owner tools of their own.</p>
+        <p className="mb-4 text-sm text-muted-2">Caretakers work under their owner’s plan. A plan here would only be for owner tools of their own.</p>
       )}
-      <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[9rem_1fr]">
+      <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[9rem_1fr]">
         <dt className="text-muted-2">Paid plan</dt>
         <dd className="font-semibold">{planText(u.plan, now)}</dd>
         <dt className="text-muted-2">Free premium</dt>
@@ -223,7 +223,7 @@ function Plan({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
       </form>
       <Note error={t.error} done={t.done} />
 
-      <div className="mt-5 border-t border-ink/[0.07] pt-4">
+      <div className="mt-6 border-t border-ink/[0.07] pt-4">
         {open === "activate" ? (
           <ActivatePlan uid={u.id} current={u.plan} defaultTier={d.planRequest?.tier ?? u.plan?.tier ?? "PREMIUM"} onDone={reload} onCancel={() => setOpen(null)} />
         ) : open === "dates" && u.plan ? (
@@ -255,8 +255,8 @@ function Plan({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
       </div>
 
       {d.payments.length > 0 && (
-        <div className="mt-5 overflow-x-auto border-t border-ink/[0.07] pt-4">
-          <div className="mb-2 flex items-baseline justify-between gap-3">
+        <div className="mt-6 overflow-x-auto border-t border-ink/[0.07] pt-4">
+          <div className="mb-2 flex items-baseline justify-between gap-4">
             <h3 className="text-sm font-bold">Payments</h3>
             <Link href={`/revenue?q=${encodeURIComponent(ledgerSearch(u))}`} className="text-xs font-bold">Correct or void in Payments &amp; revenue</Link>
           </div>
@@ -273,16 +273,16 @@ function Plan({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
             <tbody className="divide-y divide-ink/[0.07]">
               {d.payments.map((p) => (
                 <tr key={p.id}>
-                  <td className="py-1.5 tabular-nums">{dateIN(p.paidOn)}</td>
-                  <td className="py-1.5">
+                  <td className="py-2 tabular-nums">{dateIN(p.paidOn)}</td>
+                  <td className="py-2">
                     {planName(p.tier)}, {p.months} {p.months === 1 ? "month" : "months"}
                   </td>
-                  <td className="py-1.5 text-right tabular-nums">
+                  <td className="py-2 text-right tabular-nums">
                     <span className={p.voided ? "text-muted-2 line-through" : ""}>{rupees(p.amount)}</span>
-                    {(p.voided || p.corrected) && <span className="ml-1.5"><Pill tone={p.voided ? "red" : "amber"}>{p.voided ? "Voided" : "Corrected"}</Pill></span>}
+                    {(p.voided || p.corrected) && <span className="ml-2"><Pill tone={p.voided ? "red" : "amber"}>{p.voided ? "Voided" : "Corrected"}</Pill></span>}
                   </td>
-                  <td className="py-1.5 pl-4 font-mono text-xs">{p.utr ?? "—"}</td>
-                  <td className="py-1.5 tabular-nums">{dateIN(p.activeUntil)}</td>
+                  <td className="py-2 pl-4 font-mono text-xs">{p.utr ?? "—"}</td>
+                  <td className="py-2 tabular-nums">{dateIN(p.activeUntil)}</td>
                 </tr>
               ))}
             </tbody>
@@ -303,7 +303,7 @@ function Listings({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
       title={`Listings (${d.listings.length})`}
       right={
         d.user.role && d.user.role !== "pending" ? (
-          <span className="flex flex-wrap gap-x-3 gap-y-1 text-sm font-bold">
+          <span className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-bold">
             <Link href={`/buildings?owner=${encodeURIComponent(d.user.id)}`}>PGs & buildings</Link>
             <Link href={`/listings?owner=${encodeURIComponent(d.user.id)}`}>All listings</Link>
             <Link href={`/visits?ownerId=${encodeURIComponent(d.user.id)}`}>Visit requests</Link>
@@ -317,7 +317,7 @@ function Listings({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
         <ul className="divide-y divide-ink/[0.07]">
           {d.listings.map((l) => (
             <li key={l.id} className="py-3">
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0 flex-1">
                   <Link href={`/listings?id=${encodeURIComponent(l.id)}`} className="font-bold text-ink">
                     {l.name}
@@ -333,7 +333,7 @@ function Listings({ d, reload }: { d: AdminUserDetail; reload: () => void }) {
                 </div>
               </div>
               {open === l.id && (
-                <div className="mt-3 rounded-xl admin-well p-3">
+                <div className="mt-4 rounded-xl admin-well p-4">
                   <BlockListing id={l.id} blocked={l.adminBlocked} reason={l.adminBlockReason} onDone={reload} />
                 </div>
               )}
@@ -391,7 +391,7 @@ function Detail({ uid }: { uid: string }) {
           <AccountEdit key={u.id} uid={u.id} onSaved={reload} />
           {r && (
             <Panel icon={UserRoundPlus} title="Owner request">
-              <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[6rem_1fr]">
+              <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[6rem_1fr]">
                 <dt className="text-muted-2">Name</dt>
                 <dd className="font-semibold">{r.name || "Not given"}</dd>
                 <dt className="text-muted-2">Phone</dt>
@@ -438,7 +438,7 @@ function Results({ q, back }: { q: string; back: string }) {
   const { data, error, loading, reload } = useAdminGet<{ items: AdminUserWithAccess[] }>(`/users?q=${encodeURIComponent(q)}`, { keepPrevious: false });
   const now = useNow();
   const again = (
-    <p className="mt-3 text-sm">
+    <p className="mt-4 text-sm">
       <Link href={back} className="font-semibold">Back to all users</Link>
     </p>
   );
@@ -459,7 +459,7 @@ function Results({ q, back }: { q: string; back: string }) {
           <li key={u.id}>
             <Link
               href={`/users?q=${encodeURIComponent(q)}&uid=${encodeURIComponent(u.id)}`}
-              className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-ink no-underline hover:bg-surface"
+              className="flex flex-wrap items-center justify-between gap-2 px-6 py-3 text-ink no-underline hover:bg-surface"
             >
               <span className="min-w-0">
                 <span className="block font-semibold">{u.name || "No name"}</span>
@@ -473,7 +473,7 @@ function Results({ q, back }: { q: string; back: string }) {
           </li>
         ))}
       </ul>
-      <p className="border-t border-ink/[0.07] px-5 py-3 text-sm">
+      <p className="border-t border-ink/[0.07] px-6 py-3 text-sm">
         <Link href={back} className="font-semibold">Back to all users</Link>
       </p>
     </section>
@@ -590,7 +590,7 @@ function PlanCell({ u, now }: { u: AdminUserListRow; now: number }) {
 /** The person's role, then anything else true of the account (an owner request, owner tools off, caretaking, a ban). */
 function RolePills({ u }: { u: Parameters<typeof accountTags>[0] & { access: AdminAccess } }) {
   return (
-    <span className="flex flex-wrap items-center gap-1.5">
+    <span className="flex flex-wrap items-center gap-2">
       <Pill tone={accessTone(u.access)}>{ACCESS_LABEL[u.access]}</Pill>
       {accountTags(u).map(([label, tone]) => <Pill key={label} tone={tone}>{label}</Pill>)}
     </span>
@@ -603,18 +603,18 @@ function UserTable({ rows, now, href }: { rows: AdminUserListRow[]; now: number;
       <table className="w-full min-w-[56rem] text-left text-sm">
         <thead>
           <tr className="border-b border-ink/[0.07] text-xs text-muted-2">
-            <th scope="col" className="px-5 py-3 font-semibold">Person</th>
+            <th scope="col" className="px-6 py-3 font-semibold">Person</th>
             <th scope="col" className="px-3 py-3 font-semibold">Phone</th>
             <th scope="col" className="px-3 py-3 font-semibold">Role</th>
             <th scope="col" className="px-3 py-3 font-semibold">Plan</th>
             <th scope="col" className="px-3 py-3 font-semibold">Joined</th>
-            <th scope="col" className="px-5 py-3 font-semibold">Last sign-in</th>
+            <th scope="col" className="px-6 py-3 font-semibold">Last sign-in</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-ink/[0.07]">
           {rows.map((u) => (
             <tr key={u.id} className="relative focus-within:bg-surface hover:bg-surface">
-              <td className="max-w-[18rem] px-5 py-3">
+              <td className="max-w-[18rem] px-6 py-3">
                 <Link
                   href={href(u.id)}
                   className="block truncate font-bold text-ink no-underline after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand"
@@ -627,7 +627,7 @@ function UserTable({ rows, now, href }: { rows: AdminUserListRow[]; now: number;
               <td className="px-3 py-3"><RolePills u={u} /></td>
               <td className="px-3 py-3 whitespace-nowrap"><PlanCell u={u} now={now} /></td>
               <td className="px-3 py-3 whitespace-nowrap tabular-nums">{u.joinedAt ? dateIN(u.joinedAt) : <span className="text-muted-2">Unknown</span>}</td>
-              <td className="px-5 py-3 whitespace-nowrap tabular-nums">{ago(u.lastSignInAt, now) ?? <span className="text-muted-2">Never</span>}</td>
+              <td className="px-6 py-3 whitespace-nowrap tabular-nums">{ago(u.lastSignInAt, now) ?? <span className="text-muted-2">Never</span>}</td>
             </tr>
           ))}
         </tbody>
@@ -712,7 +712,7 @@ function AllUsers() {
 
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         <input
           type="search"
           aria-label="Filter by name, email, phone or user id"
@@ -741,7 +741,7 @@ function AllUsers() {
           </Button>
         )}
       </div>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
         <Segmented
           label="Role"
           options={WHO}
@@ -780,13 +780,13 @@ function AllUsers() {
             <Pager page={page} pages={pages} size={PAGE_SIZE} total={rows.length} setPage={(p) => set({ page: String(p) })} />
           </section>
           {data.capped && (
-            <p className="mt-3 px-1 text-xs text-muted-2">
+            <p className="mt-4 px-1 text-xs text-muted-2">
               Only the first {data.items.length.toLocaleString("en-IN")} accounts are listed. Find anyone else by typing their email, phone or user id above and choosing the lookup.
               {lookup && <> {lookup}.</>}
             </p>
           )}
           {data.rolesCapped && (
-            <p className="mt-3 px-1 text-xs text-muted-2">
+            <p className="mt-4 px-1 text-xs text-muted-2">
               There are too many buildings or stays to read at once, so some caretakers and tenants may show as another role here. Open a person to see their role for sure.
             </p>
           )}
@@ -827,7 +827,7 @@ function Users() {
       />
       {uid ? (
         <>
-          <Link href={origin ? origin[0] : q ? `/users?q=${encodeURIComponent(q)}` : back} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold">
+          <Link href={origin ? origin[0] : q ? `/users?q=${encodeURIComponent(q)}` : back} className="mb-4 inline-flex items-center gap-1 text-sm font-semibold">
             <ArrowLeft className="size-4" aria-hidden />
             {origin ? `Back to ${origin[1]}` : q ? "Back to lookup" : "Back to all users"}
           </Link>

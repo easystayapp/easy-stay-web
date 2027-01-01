@@ -39,19 +39,19 @@ function Visit({ v, now, onDeleted }: { v: AdminVisit; now: number; onDeleted: (
   const missed = v.status === "REQUESTED" && visitEndsAt(v) <= now;
   return (
     <li className="admin-card rounded-2xl p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="font-bold text-ink">
             <Link href={`/listings?id=${enc(v.propertyId)}`}>{v.propertyName || "A listing"}</Link>
           </p>
-          <p className="mt-0.5 text-sm text-ink">
+          <p className="mt-1 text-sm text-ink">
             {dayIN(v.date)}
             {v.slot && `, ${slotLabel(v.slot)}`}
           </p>
         </div>
         <Pill tone={missed ? "red" : s.tone}>{missed ? "Never answered" : s.label}</Pill>
       </div>
-      <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+      <dl className="mt-4 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
         <div>
           <dt className="inline text-muted-2">Asked by </dt>
           <dd className="inline">
@@ -103,11 +103,11 @@ function Visits() {
         description={narrowed ? (propertyId ? "Visits asked for at one listing." : "Visits asked for at one owner’s places.") : "Everyone who asked to see a place, newest first. Seekers and owners settle the time between themselves; “Never answered” shows owners who let a request lapse."}
       />
       {narrowed && (
-        <p className="mb-3 text-sm">
+        <p className="mb-4 text-sm">
           <Link href="/visits" className="font-bold">Show every visit request</Link>
         </p>
       )}
-      <div className="mb-4 flex flex-wrap items-center gap-3">
+      <div className="mb-4 flex flex-wrap items-center gap-4">
         <Segmented label="Show" options={FILTERS} value={FILTERS.some(([f]) => f === filter) ? filter : "all"} onChange={setFilter} counts={counts} />
         <input className={`${field} max-w-xs`} type="search" placeholder="Search place, person or phone" aria-label="Search visit requests" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
@@ -120,13 +120,13 @@ function Visits() {
           <EmptyState title={data.items.length ? "No visit matches" : "No visit requests yet"}>{data.items.length ? "Try another filter or search." : "They appear here when a seeker asks to see a place."}</EmptyState>
         ) : (
           <section>
-            <ul className="space-y-3">
+            <ul className="space-y-4">
               {paged.rows.map((v) => (
                 <Visit key={v.id} v={v} now={now} onDeleted={() => void reload()} />
               ))}
             </ul>
             <Pager page={paged.page} pages={paged.pages} size={20} total={rows.length} setPage={paged.setPage} />
-            {data.capped && <p className="mt-3 text-xs text-muted-2">Showing the latest {data.items.length}. Open a listing’s or an owner’s visits to see older ones.</p>}
+            {data.capped && <p className="mt-4 text-xs text-muted-2">Showing the latest {data.items.length}. Open a listing’s or an owner’s visits to see older ones.</p>}
           </section>
         ))
       )}

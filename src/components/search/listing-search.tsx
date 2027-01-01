@@ -71,7 +71,7 @@ function ListingSearchForm({ params }: { params: URLSearchParams }) {
           placeholder={`Search area, PG, room or flat in ${city}`}
           inputSlot="input-group-control"
           className="static flex h-full min-w-0 flex-1 items-center"
-          inputClassName="h-full truncate pr-3 pl-1.5 text-sm"
+          inputClassName="h-full truncate pr-4 pl-2 text-sm"
           listClassName="top-[calc(100%+8px)] left-0 w-full"
         />
       </InputGroup>

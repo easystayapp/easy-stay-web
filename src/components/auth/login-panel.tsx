@@ -95,8 +95,8 @@ export function LoginPanel({
 
   if (step === "name") {
     return (
-      <form onSubmit={saveName} className="flex flex-col gap-5 pt-2" noValidate>
-        <div className="flex flex-col gap-1.5">
+      <form onSubmit={saveName} className="flex flex-col gap-6 pt-2" noValidate>
+        <div className="flex flex-col gap-2">
           <Title className="type-section">What should owners call you?</Title>
           <p className="text-sm text-muted-foreground">Only your first name is shown on ratings.</p>
         </div>
@@ -113,7 +113,7 @@ export function LoginPanel({
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <Image src="/brand/logo-mark.png" alt="EasyStay" width={44} height={39} className="h-auto w-11" />
       <div className="flex flex-col gap-2">
         <Title aria-hidden={inDialog || undefined} className="type-section">
@@ -127,7 +127,7 @@ export function LoginPanel({
       ) : (
         <>
           {embedded && (
-            <div role="note" className="rounded-xl border border-line-2 bg-secondary/60 p-3 text-sm">
+            <div role="note" className="rounded-xl border border-line-2 bg-secondary/60 p-4 text-sm">
               <p className="font-semibold">Open this page in Chrome or Safari to sign in.</p>
               <p className="mt-1 text-muted-foreground">
                 Google doesn&apos;t allow sign-in inside {embedded === "this app" ? "an app" : embedded}&apos;s built-in browser. Use the menu (⋮ or ···) and choose “Open in browser”, or copy the link.

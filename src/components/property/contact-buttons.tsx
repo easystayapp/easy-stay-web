@@ -60,7 +60,7 @@ export function ContactButtons({ id, title, channels }: { id: string; title: str
 
   return (
     // Above the card's stretched link, so a tap here doesn't open the listing.
-    <div className="relative z-10 flex gap-1.5">
+    <div className="relative z-10 flex gap-2">
       {canCall && (
         <Tooltip text="Call the owner">
           <Button variant="dark" size="icon" className={ICON_BUTTON} aria-label={`Call the owner of ${title}`} loading={busy === "call"} disabled={busy !== null} onClick={() => connect("call")}>

@@ -31,7 +31,7 @@ export function CityTable({ cities }: { cities: AdminOverview["cities"] }) {
           <span className="flex items-center gap-2">
             <span id="city-title">Cities</span>
             {cities.length > 0 && (
-              <span className="rounded-full bg-blush px-2 py-0.5 text-xs font-bold tabular-nums text-brand-dark">
+              <span className="rounded-full bg-blush px-2 py-1 text-xs font-bold tabular-nums text-brand-dark">
                 {withListings}/{cities.length}
                 <span className="sr-only"> cities have listings</span>
               </span>
@@ -40,9 +40,9 @@ export function CityTable({ cities }: { cities: AdminOverview["cities"] }) {
         }
         right={
           <span className="flex shrink-0 items-center gap-4">
-            <ul className="hidden items-center gap-3 text-xs text-muted-2 sm:flex" aria-label="Bar colours">
+            <ul className="hidden items-center gap-4 text-xs text-muted-2 sm:flex" aria-label="Bar colours">
               {PARTS.map((p) => (
-                <li key={p.key} className="flex items-center gap-1.5">
+                <li key={p.key} className="flex items-center gap-2">
                   <span className="size-2 rounded-full" style={{ background: p.color }} aria-hidden />
                   {p.label}
                 </li>
@@ -56,7 +56,7 @@ export function CityTable({ cities }: { cities: AdminOverview["cities"] }) {
                 <CircleHelp className="size-4" aria-hidden />
                 <span className="sr-only">About this card</span>
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-72 gap-1 p-3.5">
+              <PopoverContent align="end" className="w-72 gap-1 p-4">
                 <p className="font-semibold text-ink">Cities</p>
                 <p className="text-muted-2">
                   Every listing in each city, split by status. The longest bar is the city with the most listings. Cities with the most live listings come
@@ -87,7 +87,7 @@ function CityRow({ c, top }: { c: City; top: number }) {
 
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3 md:grid-cols-[13rem_minmax(0,1fr)_6rem]">
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 items-center gap-4">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-ink/[0.08] bg-surface text-muted-2" aria-hidden>
           <MapPin className="size-4" />
         </span>
@@ -103,7 +103,7 @@ function CityRow({ c, top }: { c: City; top: number }) {
       <div className="col-span-2 row-start-2 md:col-span-1 md:row-start-1 md:col-start-2">
         <div className="h-2 rounded-full bg-ink/[0.05]">
           {total > 0 && (
-            <div className="flex h-2 gap-0.5" style={{ width: `${(total / top) * 100}%` }}>
+            <div className="flex h-2 gap-1" style={{ width: `${(total / top) * 100}%` }}>
               {parts.map((p) => (
                 <span
                   key={p.key}

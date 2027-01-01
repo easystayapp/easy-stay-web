@@ -42,7 +42,7 @@ export function TickSwitch({ on, about, save }: { on: boolean; about: string; sa
     }, verified ? "Seekers now see the green tick." : "Tick removed.");
   return (
     <div>
-      <label className="flex cursor-pointer gap-2.5 text-sm">
+      <label className="flex cursor-pointer gap-2 text-sm">
         <input
           type="checkbox"
           className="mt-0.5 size-4 shrink-0 accent-primary"
@@ -64,7 +64,7 @@ export function TickSwitch({ on, about, save }: { on: boolean; about: string; sa
       {asking && !on && (
         <form
           noValidate
-          className="mt-3 max-w-xl"
+          className="mt-4 max-w-xl"
           onSubmit={(e) => {
             e.preventDefault();
             if (note.trim()) void send(true);
@@ -72,7 +72,7 @@ export function TickSwitch({ on, about, save }: { on: boolean; about: string; sa
           }}
         >
           <TickNoteField value={note} onChange={setNote} error={problem} autoFocus />
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="mt-4 flex flex-wrap items-center gap-2">
             <Button type="submit" size="sm" loading={act.busy}>Give the green tick</Button>
             <Button size="sm" variant="ghost" disabled={act.busy} onClick={() => { setAsking(false); setProblem(null); }}>Cancel</Button>
             <span className="text-xs text-muted-2">Not given yet: seekers see the tick once this is saved.</span>

@@ -78,11 +78,11 @@ export default function OwnerSetupPage() {
   const showForm = !!me && (status === "none" || approvedOff || editing);
 
   return (
-    <div className="mx-auto flex max-w-[560px] flex-col gap-7 px-5 py-6 md:py-12">
+    <div className="mx-auto flex max-w-[560px] flex-col gap-8 px-6 py-6 md:py-12">
       <PageHeader back="/owner" title={approvedOff ? "Turn on owner tools" : "Become an owner"} />
 
       {user && me && (
-        <div className="flex items-center gap-3 rounded-2xl bg-surface p-3.5">
+        <div className="flex items-center gap-4 rounded-2xl bg-surface p-4">
           <Avatar name={me.displayName || "E"} />
           <div className="flex flex-col">
             <span className="text-sm font-bold">Signed in with Google</span>
@@ -96,7 +96,7 @@ export default function OwnerSetupPage() {
       ) : !user || !me ? (
         <>
           <Intro step={1} title="Sign in to continue" body="Owner tools live on your regular EasyStay account." />
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-4">
             <Button variant="neutral" size="lg" block onClick={google} loading={busy} className="border-line-2">
               {!busy && <GoogleMark />}
               Continue with Google
@@ -211,7 +211,7 @@ function RequestForm({
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
+    <form onSubmit={submit} className="flex flex-col gap-6" noValidate>
       <Field>
         <FieldLabel htmlFor="owner-name">Your name</FieldLabel>
         <Input
@@ -227,9 +227,9 @@ function RequestForm({
 
       <Field>
         <FieldLabel htmlFor="owner-phone">Mobile number</FieldLabel>
-        <InputGroup className="h-[54px]">
+        <InputGroup className="h-14">
           <InputGroupAddon>
-            <InputGroupText className="border-r border-input pr-3 text-base font-bold text-foreground">+91</InputGroupText>
+            <InputGroupText className="border-r border-input pr-4 text-base font-bold text-foreground">+91</InputGroupText>
           </InputGroupAddon>
           <InputGroupInput
             id="owner-phone"
@@ -293,8 +293,8 @@ function RequestForm({
 function PendingCard({ me, onEdit }: { me: Me; onEdit: () => void }) {
   const r = me.ownerRequest;
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-3 rounded-[24px] border border-[#F5E2B8] bg-warn-bg p-5">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-4 rounded-[24px] border border-[#F5E2B8] bg-warn-bg p-6">
         <span className="flex items-center gap-2 text-sm font-semibold text-warn">
           <Clock aria-hidden className="size-4" /> Step 3 of 3
         </span>
@@ -308,13 +308,13 @@ function PendingCard({ me, onEdit }: { me: Me; onEdit: () => void }) {
         )}
       </div>
 
-      <ol className="flex flex-col gap-3 text-sm">
+      <ol className="flex flex-col gap-4 text-sm">
         {[
           { icon: Check, text: "Request sent", done: true },
           { icon: PhoneCall, text: "EasyStay calls you and checks proof of ownership on WhatsApp", done: false },
           { icon: ShieldCheck, text: "Listing tools unlock here and in the app", done: false },
         ].map(({ icon: Icon, text, done }) => (
-          <li key={text} className="flex items-center gap-3">
+          <li key={text} className="flex items-center gap-4">
             <span
               className={cx(
                 "flex size-8 shrink-0 items-center justify-center rounded-full",
@@ -329,13 +329,13 @@ function PendingCard({ me, onEdit }: { me: Me; onEdit: () => void }) {
       </ol>
 
       {r && (
-        <dl className="grid gap-3 rounded-[20px] border border-line p-4 text-sm">
+        <dl className="grid gap-4 rounded-[20px] border border-line p-4 text-sm">
           {[
             ["Name", r.name],
             ["Mobile", formatPhone(r.phone)],
             ["Property address", r.address],
           ].map(([k, v]) => (
-            <div key={k} className="flex flex-col gap-0.5">
+            <div key={k} className="flex flex-col gap-1">
               <dt className="text-sm font-semibold text-muted-foreground">{k}</dt>
               <dd className="font-semibold break-words">{v}</dd>
             </div>

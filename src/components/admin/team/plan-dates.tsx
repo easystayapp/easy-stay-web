@@ -65,7 +65,7 @@ export function PlanDates({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-sm text-muted-2">
           {name} {running ? "runs until" : "ended on"} <span className="font-semibold text-ink">{dateIN(plan.activeUntil)}</span>.
         </p>
@@ -79,13 +79,13 @@ export function PlanDates({
       )}
 
       {target !== null && valid && (
-        <div className="rounded-xl bg-ink/[0.03] px-3.5 py-3 text-sm">
+        <div className="rounded-xl bg-ink/[0.03] px-4 py-3 text-sm">
           <p className="font-semibold text-ink">
             {ending ? `${name} ends now.` : `${name} will run until ${dateIN(target)}`}
             {diff !== null && diff !== 0 && <span className="font-normal text-muted-2"> ({days(Math.abs(diff))} {diff > 0 ? "longer" : "shorter"} than now)</span>}
             {!ending && "."}
           </p>
-          <ul className="mt-1.5 list-disc space-y-1 pl-5 text-muted-2">
+          <ul className="mt-2 list-disc space-y-1 pl-6 text-muted-2">
             <li>
               Premium features follow the new date straight away.
               {trialCovers && ` Their free premium runs until ${dateIN(trialEndsAt!)}, so premium stays on until then anyway.`}

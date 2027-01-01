@@ -48,7 +48,7 @@ export function MyStayView({ tab }: { tab: StayTab }) {
 
   return (
     <div className="container-page py-6 md:py-10">
-      <div className="mx-auto flex max-w-2xl flex-col gap-5">
+      <div className="mx-auto flex max-w-2xl flex-col gap-6">
         <div className="flex flex-col gap-1">
           <h1 className="type-title">{title}</h1>
           <span className="text-sm font-medium text-muted-foreground">{subtitle}</span>
@@ -72,7 +72,7 @@ export function MyStayView({ tab }: { tab: StayTab }) {
           caretaker ? (
             <CaretakerNoStay />
           ) : tab === "rent" ? (
-            <Panel tone="soft" className="flex flex-col items-start gap-3.5">
+            <Panel tone="soft" className="flex flex-col items-start gap-4">
               <p className="text-sm leading-relaxed font-medium text-muted-2">Link your stay in My Stay with your owner’s invite code to pay rent and see your payments here.</p>
               <ButtonLink href="/my-stay" size="sm">
                 Open My Stay
@@ -119,7 +119,7 @@ function Intro({ action, children, again = false }: { action?: React.ReactNode; 
       <span className="flex size-12 items-center justify-center rounded-2xl bg-white text-brand">
         <KeyRound aria-hidden className="size-6" />
       </span>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <h2 className="type-group">{again ? "Moved into a new place?" : "Living in a PG or rented place?"}</h2>
         <p className="text-sm leading-relaxed text-muted-2">
           {again ? "Ask your new owner for their EasyStay invite code. Your last stay’s records stay with you." : "Ask your owner for your EasyStay invite code. Once linked, you see your room, rent and payments here."}
@@ -134,11 +134,11 @@ function Intro({ action, children, again = false }: { action?: React.ReactNode; 
 /** In place of the invite code, for someone who looks after a place for its owner. */
 function CaretakerNoStay() {
   return (
-    <Panel tone="soft" className="flex flex-col items-start gap-3.5">
+    <Panel tone="soft" className="flex flex-col items-start gap-4">
       <span className="flex size-12 items-center justify-center rounded-2xl bg-white text-brand">
         <Building2 aria-hidden className="size-6" />
       </span>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <h2 className="type-group">You’re a caretaker</h2>
         <p className="text-sm leading-relaxed text-muted-2">{IS_CARETAKER}</p>
       </div>
@@ -218,7 +218,7 @@ function LinkStay({ repo, again = false }: { repo: StayRepo; again?: boolean }) 
         <p className="text-sm leading-relaxed font-medium text-muted-foreground">Linking shows you this stay’s rent, payments and notices, and lets your owner see that you joined EasyStay. Your owner is told.</p>
         {error && <ErrorNote>{error}</ErrorNote>}
         {note && <InfoNote>{note}</InfoNote>}
-        <div className="flex flex-col gap-2.5 sm:flex-row-reverse">
+        <div className="flex flex-col gap-2 sm:flex-row-reverse">
           <Button className="sm:flex-1" loading={busy} onClick={accept}>
             Yes, link my account
           </Button>
@@ -241,7 +241,7 @@ function LinkStay({ repo, again = false }: { repo: StayRepo; again?: boolean }) 
 
   return (
     <Intro again={again}>
-      <form onSubmit={check} className="flex flex-col gap-3" noValidate>
+      <form onSubmit={check} className="flex flex-col gap-4" noValidate>
         <label htmlFor="invite-code" className="text-sm font-bold">
           Invite code
         </label>

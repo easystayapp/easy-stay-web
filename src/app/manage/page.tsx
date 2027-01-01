@@ -53,7 +53,7 @@ function Overview({ d }: { d: Dashboard }) {
     ) : (
       <EmptyState title="Add your first property">
         Start with the PG or building, then add its rooms and tenants. Rent, move-outs and To-Let listings follow from there.
-        <span className="mt-5 flex justify-center">
+        <span className="mt-6 flex justify-center">
           <ButtonLink href="/manage/properties/new" size="sm"><Plus aria-hidden /> Add a property</ButtonLink>
         </span>
       </EmptyState>
@@ -145,7 +145,7 @@ function Overview({ d }: { d: Dashboard }) {
             icon={IndianRupee}
             right={
               toCollect.length > 0 ? (
-                <span className="flex items-center gap-3">
+                <span className="flex items-center gap-4">
                   {/* What everyone listed owes in all, earlier months included, so the card's total matches its rows. */}
                   <span className="text-xs whitespace-nowrap text-muted-2 tabular-nums">{rupees(toCollect.reduce((sum, t) => sum + amountOwed(t, now), 0))} owed</span>
                   {toCollect.length > 5 && <Link href="/manage/rent" className="text-sm font-bold whitespace-nowrap">See all {toCollect.length}</Link>}
@@ -154,7 +154,7 @@ function Overview({ d }: { d: Dashboard }) {
             }
           />
           {toCollect.length === 0 ? (
-            <p className="px-5 py-8 text-center text-sm text-muted-2">{current.length === 0 ? "Rent shows here once you add tenants." : "Everyone is paid up."}</p>
+            <p className="px-6 py-8 text-center text-sm text-muted-2">{current.length === 0 ? "Rent shows here once you add tenants." : "Everyone is paid up."}</p>
           ) : (
             <div className="@container">
               <TableOrCards
@@ -188,8 +188,8 @@ function Overview({ d }: { d: Dashboard }) {
                       const u = findUnit(d, t.unitId);
                       const month = oldestUnpaid(t, now);
                       return (
-                        <li key={t.id} className="space-y-2 px-5 py-3 text-sm">
-                          <div className="flex items-start justify-between gap-3">
+                        <li key={t.id} className="space-y-2 px-6 py-3 text-sm">
+                          <div className="flex items-start justify-between gap-4">
                             <span className="min-w-0">
                               <span className="block truncate font-bold">{t.name}</span>
                               <span className="block truncate text-xs text-muted-2">{u ? <RoomLink u={u} /> : "Room removed"}</span>
@@ -246,7 +246,7 @@ function Overview({ d }: { d: Dashboard }) {
                     const s = buildingStats(b, now);
                     return (
                       <li key={b.building.id}>
-                        <Link href={`/manage/properties/${b.building.id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-5 py-3.5 text-ink no-underline hover:bg-white/50 hover:text-ink">
+                        <Link href={`/manage/properties/${b.building.id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-6 py-4 text-ink no-underline hover:bg-white/50 hover:text-ink">
                           <span className="col-span-2 min-w-0">
                             <span className="block truncate font-bold">{b.building.name}</span>
                             <span className="block truncate text-xs text-muted-2">{KIND_LABEL[b.building.kind]} · {b.building.location.locality} · {roomsLabel(b.building.kind, s.units)}</span>

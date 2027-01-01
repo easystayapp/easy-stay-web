@@ -71,15 +71,15 @@ export function MonthChart({ months, partial }: { months: MonthStats[]; partial?
 
   return (
     <div>
-      <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-2">
+      <ul className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-2">
         {MONEY_SERIES.map((s) => (
-          <li key={s.key} className="flex items-center gap-1.5">
+          <li key={s.key} className="flex items-center gap-2">
             <span className="size-2.5 rounded-[3px]" style={{ background: s.color }} aria-hidden />
             {s.label}
           </li>
         ))}
         {months.some((m) => m.month === partial) && (
-          <li className="flex items-center gap-1.5">
+          <li className="flex items-center gap-2">
             <span className="size-2.5 rounded-[3px] border border-dashed border-muted-2" aria-hidden />
             {letter(partial!)} so far
           </li>
@@ -142,7 +142,7 @@ export function MonthChart({ months, partial }: { months: MonthStats[]; partial?
             <p className="mb-1 text-muted-2">{monthShort(h.month)}{h.month === partial ? ", so far" : ""}</p>
             {MONEY_SERIES.map((s) => (
               <p key={s.key} className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-muted-2">
+                <span className="flex items-center gap-2 text-muted-2">
                   <span className="h-0.5 w-3 rounded-full" style={{ background: s.color }} aria-hidden />
                   {s.label}
                 </span>

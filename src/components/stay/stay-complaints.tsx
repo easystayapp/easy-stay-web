@@ -27,7 +27,7 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something w
 const timeLabel = (ms: number) => upperMeridiem(new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }));
 
 function StatusPill({ status }: { status: ComplaintStatus }) {
-  return <span className={cx("inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-sm font-extrabold", STATUS[status].style)}>{STATUS[status].label}</span>;
+  return <span className={cx("chip shrink-0", STATUS[status].style)}>{STATUS[status].label}</span>;
 }
 
 /**
@@ -62,7 +62,7 @@ export function StayComplaints({ stay, repo, uid, now }: { stay: MyStay; repo: S
   const open = mine.find((c) => c.id === openId) ?? null;
 
   return (
-    <section aria-labelledby="complaints" className="flex flex-col gap-3">
+    <section aria-labelledby="complaints" className="flex flex-col gap-4">
       <SectionTitle
         id="complaints"
         action={
@@ -102,7 +102,7 @@ export function StayComplaints({ stay, repo, uid, now }: { stay: MyStay; repo: S
       ) : (
         <Panel className="divide-y divide-line py-1">
           {mine.map((c) => (
-            <button key={c.id} type="button" onClick={() => setOpenId(c.id)} className="flex w-full items-center gap-3 py-3 text-left hover:opacity-80">
+            <button key={c.id} type="button" onClick={() => setOpenId(c.id)} className="flex w-full items-center gap-4 py-4 text-left hover:opacity-80">
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-extrabold">{c.aboutCaretaker ? "About the caretaker" : CATEGORY[c.category]}</span>
@@ -194,7 +194,7 @@ function RaiseDialog({ stay, repo, onClose, onPending }: { stay: MyStay; repo: S
 
   return (
     <AppDialog open onClose={onClose} title="Raise issue" wide>
-      <form onSubmit={send} className="mt-4 flex flex-col gap-5" noValidate>
+      <form onSubmit={send} className="mt-4 flex flex-col gap-6" noValidate>
         {stay.hasCaretaker && (
           <div className="flex flex-col gap-2">
             <span className="text-sm font-bold">What is it about?</span>
@@ -208,7 +208,7 @@ function RaiseDialog({ stay, repo, onClose, onPending }: { stay: MyStay; repo: S
               ]}
             />
             {aboutCaretaker && (
-              <p className="flex items-start gap-2 rounded-xl bg-info-bg px-3.5 py-3 text-sm leading-relaxed font-semibold text-info">
+              <p className="flex items-start gap-2 rounded-xl bg-info-bg px-4 py-4 text-sm leading-relaxed font-semibold text-info">
                 <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0" />
                 Only your owner sees this. The caretaker can’t see it and isn’t told.
               </p>
@@ -229,7 +229,7 @@ function RaiseDialog({ stay, repo, onClose, onPending }: { stay: MyStay; repo: S
           </div>
         )}
 
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <label htmlFor="complaint-text" className="text-sm font-bold">
             {aboutCaretaker ? "What happened?" : "What’s the problem?"}
           </label>
@@ -264,7 +264,7 @@ function RaiseDialog({ stay, repo, onClose, onPending }: { stay: MyStay; repo: S
               e.target.value = "";
             }}
           />
-          <div className="flex flex-wrap gap-2.5">
+          <div className="flex flex-wrap gap-2">
             {photos.map((p, i) => (
               <span key={p.url} className="relative">
                 {/* eslint-disable-next-line @next/next/no-img-element -- a local preview of the chosen file */}
@@ -293,7 +293,7 @@ function RaiseDialog({ stay, repo, onClose, onPending }: { stay: MyStay; repo: S
         </div>
 
         {error && <ErrorNote>{error}</ErrorNote>}
-        <div className="flex flex-col gap-2.5 sm:flex-row-reverse">
+        <div className="flex flex-col gap-2 sm:flex-row-reverse">
           <Button type="submit" className="sm:flex-1" loading={busy}>
             {aboutCaretaker ? "Send to owner" : "Raise issue"}
           </Button>
@@ -381,7 +381,7 @@ function ThreadDialog({ complaint: c, repo, now, ended, onClose }: { complaint: 
         </div>
         <p className="text-sm leading-relaxed whitespace-pre-wrap">{c.text}</p>
         {c.photos.length > 0 && (
-          <div className="flex flex-wrap gap-2.5">
+          <div className="flex flex-wrap gap-2">
             {c.photos.map((url, i) => (
               <a key={url} href={url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl border border-line">
                 {/* eslint-disable-next-line @next/next/no-img-element -- a remote photo from the tenant's upload folder */}
@@ -395,9 +395,9 @@ function ThreadDialog({ complaint: c, repo, now, ended, onClose }: { complaint: 
           <div className="h-12 animate-pulse rounded-xl bg-surface" role="status" aria-label="Loading replies" />
         ) : (
           messages.length > 0 && (
-            <ul className="flex flex-col gap-2.5 border-t border-line pt-4">
+            <ul className="flex flex-col gap-2 border-t border-line pt-4">
               {messages.map((m) => (
-                <li key={m.id} className={cx("flex max-w-[88%] flex-col gap-1 rounded-2xl px-3.5 py-2.5", m.fromOwner ? "self-start bg-surface" : "self-end bg-blush")}>
+                <li key={m.id} className={cx("flex max-w-[88%] flex-col gap-1 rounded-2xl px-4 py-3", m.fromOwner ? "self-start bg-surface" : "self-end bg-blush")}>
                   <span className="text-sm font-extrabold text-muted-2">
                     {m.fromOwner ? "Owner’s side" : "You"} · {timeLabel(m.at)}
                   </span>
@@ -413,7 +413,7 @@ function ThreadDialog({ complaint: c, repo, now, ended, onClose }: { complaint: 
 
         {resolved ? (
           canReopen(c, now) ? (
-            <div className="flex flex-col gap-2.5 rounded-2xl bg-surface-2 p-4">
+            <div className="flex flex-col gap-4 rounded-2xl bg-surface-2 p-4">
               <p className="text-sm leading-relaxed font-medium text-muted-2">
                 Not fixed? You can reopen it until {dateLabel((c.resolvedAt ?? now) + REOPEN_DAYS * DAY_MS)}.
               </p>
@@ -427,7 +427,7 @@ function ThreadDialog({ complaint: c, repo, now, ended, onClose }: { complaint: 
             </p>
           )
         ) : (
-          <form onSubmit={reply} className="flex flex-col gap-2.5 border-t border-line pt-4">
+          <form onSubmit={reply} className="flex flex-col gap-2 border-t border-line pt-4">
             <label htmlFor="complaint-reply" className="text-sm font-bold">
               Reply
             </label>

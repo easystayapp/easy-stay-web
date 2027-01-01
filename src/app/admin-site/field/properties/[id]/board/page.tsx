@@ -15,7 +15,7 @@ export default function ToLetBoard() {
   return (
     <>
       <PageHeader title="To-Let board" description="An A4 board for the gate. Its QR code opens this property on easystay.in." />
-      <Link href={listingHref(id)} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold">
+      <Link href={listingHref(id)} className="mb-4 inline-flex items-center gap-1 text-sm font-semibold">
         <ArrowLeft className="size-4" aria-hidden />
         {data?.listing.title ?? "Back to the property"}
       </Link>

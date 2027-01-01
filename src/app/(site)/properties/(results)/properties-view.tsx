@@ -124,24 +124,24 @@ function ResultsView({ initial, serverCity }: { initial: InitialResults | null; 
     <div className="container-page grid gap-8 py-6 md:py-8 lg:grid-cols-[264px_1fr]">
       {/* Web sidebar */}
       <aside className="hidden self-start rounded-[20px] border border-line lg:sticky lg:top-24 lg:block lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-white px-4 pt-4 pb-2.5">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-white px-4 pt-4 pb-3">
           <span className="text-base font-extrabold">Filters</span>
           <button type="button" className="text-sm font-bold text-brand hover:text-brand-dark" onClick={() => apply(resetFilters(filters))}>
             Reset
           </button>
         </div>
-        <div className="px-4 pt-3 pb-4">
+        <div className="px-4 pt-4 pb-4">
           <FiltersPanel filters={filters} onChange={apply} variant="list" />
         </div>
       </aside>
 
-      <section className="flex min-w-0 flex-col gap-5">
+      <section className="flex min-w-0 flex-col gap-6">
         {/* Desktop search lives in the page, not the header (phones have the bar below). */}
         <div className="hidden md:block">
           <ListingSearch />
         </div>
 
-        <div className="flex items-center gap-3 md:hidden">
+        <div className="flex items-center gap-4 md:hidden">
           {/* Back when the page before is ours; from a shared link or a search engine, home. */}
           <Link
             href={back.href}
@@ -166,7 +166,7 @@ function ResultsView({ initial, serverCity }: { initial: InitialResults | null; 
               setSheet(filters);
               setSheetOpen(true);
             }}
-            className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-brand px-3.5 text-sm font-bold text-white lg:hidden"
+            className="flex h-9 shrink-0 items-center gap-2 rounded-full bg-brand px-4 text-sm font-bold text-white lg:hidden"
           >
             <SlidersHorizontal aria-hidden className="size-3.5" />
             Filters{count ? ` · ${count}` : ""}
@@ -175,7 +175,7 @@ function ResultsView({ initial, serverCity }: { initial: InitialResults | null; 
             <button
               type="button"
               onClick={() => apply({ ...filters, womenFirst: true, page: 1 })}
-              className="flex h-8 shrink-0 items-center gap-1.5 rounded-full border-[1.5px] border-tag-line bg-white px-3 text-sm font-bold text-tag-dark hover:bg-tag-bg lg:hidden"
+              className="flex h-8 shrink-0 items-center gap-2 rounded-full border-[1.5px] border-tag-line bg-white px-3 text-sm font-bold text-tag-dark hover:bg-tag-bg lg:hidden"
             >
               <Sparkles aria-hidden className="size-3.5" />
               Women-First
@@ -187,7 +187,7 @@ function ResultsView({ initial, serverCity }: { initial: InitialResults | null; 
               type="button"
               onClick={c.remove}
               aria-label={`Remove filter ${c.label}`}
-              className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-tag-bg px-3 text-sm font-semibold text-tag-dark hover:bg-tag-bg-hover"
+              className="flex h-8 shrink-0 items-center gap-2 rounded-full bg-tag-bg px-3 text-sm font-semibold text-tag-dark hover:bg-tag-bg-hover"
             >
               {c.label}
               <X aria-hidden className="size-3" />
@@ -195,7 +195,7 @@ function ResultsView({ initial, serverCity }: { initial: InitialResults | null; 
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div ref={heading} className="flex min-w-0 scroll-mt-24 flex-col gap-1">
             <h1 className="type-title">{searchHeading(search, areas)}</h1>
             <p aria-live="polite" className="min-h-5 text-sm text-muted-foreground">
@@ -235,8 +235,8 @@ function ResultsView({ initial, serverCity }: { initial: InitialResults | null; 
             }
           />
         ) : (
-          <div aria-busy={pending} className={cx("flex flex-col gap-5 transition-opacity", pending && "opacity-50")}>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-5">
+          <div aria-busy={pending} className={cx("flex flex-col gap-6 transition-opacity", pending && "opacity-50")}>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-6">
               {/* Results arrive as a list: a short stagger, capped so the last card waits under 0.25s. */}
               {data.items.map((p, i) => (
                 <div
@@ -286,11 +286,11 @@ function ResultsView({ initial, serverCity }: { initial: InitialResults | null; 
 
       {/* 04 · Mobile filters sheet: the shared dialog, so focus moves in and stays, and Esc closes it */}
       <AppDialog open={sheetOpen} onClose={() => setSheetOpen(false)} title="Filters">
-        <div className="pt-5 pb-6">
+        <div className="pt-6 pb-6">
           <FiltersPanel filters={sheet} onChange={setSheet} variant="chips" />
         </div>
         {/* Stays in view while the filters scroll. The negative margins undo the sheet's own padding so the bar reaches its edges. */}
-        <div className="sticky bottom-0 -mx-[22px] -mb-[max(1.75rem,env(safe-area-inset-bottom))] flex gap-3 border-t border-line bg-white px-[22px] pt-3.5 pb-[max(1.75rem,env(safe-area-inset-bottom))] md:-mx-8 md:-mb-8 md:px-8 md:pb-8">
+        <div className="sticky -bottom-[max(2rem,env(safe-area-inset-bottom))] -mx-6 -mb-[max(2rem,env(safe-area-inset-bottom))] flex gap-4 border-t border-line bg-white px-6 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] md:-bottom-8 md:-mx-8 md:-mb-8 md:px-8 md:pb-8">
           <Button variant="neutral" size="lg" className="shrink-0" onClick={() => setSheet(resetFilters(sheet))}>
             Reset
           </Button>

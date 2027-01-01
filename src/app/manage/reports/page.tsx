@@ -26,7 +26,7 @@ export default function Reports() {
         d.buildings.length === 0 ? (
           <EmptyState title="Add a property first">
             Reports come from your tenants’ rent and your expenses.
-            <span className="mt-5 flex justify-center"><ButtonLink href="/manage/properties" size="sm">Go to properties</ButtonLink></span>
+            <span className="mt-6 flex justify-center"><ButtonLink href="/manage/properties" size="sm">Go to properties</ButtonLink></span>
           </EmptyState>
         ) : (
           <Body d={d} locked={locked} />
@@ -90,9 +90,9 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
       </Toolbar>
       <LiveNote live={live} what="the expenses" />
 
-      <section className="admin-card mb-4 rounded-2xl p-5">
+      <section className="admin-card mb-4 rounded-2xl p-6">
         <h2 className="mb-4 dash-heading">{title}</h2>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4">
           <Figure compact label="Rent received" value={rupees(r.totalIncome)} hint={count(r.income.length, "payment", "payments")} tone="ok" />
           <Figure compact label="Expenses" value={rupees(r.totalExpenses)} hint={count(r.expenses.length, "entry", "entries")} />
           <Figure compact label={r.profit < 0 ? "Loss" : "Profit"} value={rupees(Math.abs(r.profit))} hint="rent received minus expenses" tone={r.profit < 0 ? "brand" : "ink"} />
@@ -185,7 +185,7 @@ function Section({ title, icon, tint, summary, total, empty, rows, children }: {
         right={rows.length > 0 && <span className="text-xs text-muted-2">{summary} · <span className="font-semibold text-ink tabular-nums">{rupees(total)}</span></span>}
       />
       {rows.length === 0 ? (
-        <p className="px-5 py-6 text-center text-sm text-muted-2">{empty}</p>
+        <p className="px-6 py-6 text-center text-sm text-muted-2">{empty}</p>
       ) : wide ? (
         children
       ) : (
@@ -198,7 +198,7 @@ function Section({ title, icon, tint, summary, total, empty, rows, children }: {
 /** A report row on a phone: who or what and the amount, then the details underneath. */
 const Row = ({ main, amount, lines }: { main: string; amount: number; lines: (string | false | null)[] }) => (
   <li className="px-4 py-3 text-sm">
-    <div className="flex items-baseline justify-between gap-3">
+    <div className="flex items-baseline justify-between gap-4">
       <span className="min-w-0 font-semibold">{main}</span>
       <span className="shrink-0 font-semibold tabular-nums">{rupees(amount)}</span>
     </div>

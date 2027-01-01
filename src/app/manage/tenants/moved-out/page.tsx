@@ -79,7 +79,7 @@ function List({ d }: { d: Dashboard }) {
         </p>
         <label className="relative block w-full sm:w-64">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-2" aria-hidden />
-          <input type="search" aria-label="Search past tenants" placeholder="Name or phone" className={`${field} pl-9`} value={q} onChange={(e) => setQ(e.target.value)} />
+          <input type="search" aria-label="Search past tenants" placeholder="Name or phone" className={`${field} pl-10`} value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
       </Toolbar>
       {rows.length === 0 ? (
@@ -92,7 +92,7 @@ function List({ d }: { d: Dashboard }) {
                 {groups.map((g) => (
                   <Fragment key={g.month}>
                     <tr className="bg-ink/[0.025]">
-                      <th colSpan={5} scope="colgroup" className="px-5 py-2 text-left text-xs font-semibold text-muted-2">
+                      <th colSpan={5} scope="colgroup" className="px-6 py-2 text-left text-xs font-semibold text-muted-2">
                         Left in {g.month} <span className="font-normal">· {plural(g.rows.length, "tenant")}</span>
                       </th>
                     </tr>
@@ -119,10 +119,10 @@ function List({ d }: { d: Dashboard }) {
               {groups.map((g) => (
                 <section key={g.month} aria-label={`Left in ${g.month}`}>
                   <h2 className="mb-2 px-1 text-xs font-semibold text-muted-2">Left in {g.month} · {plural(g.rows.length, "tenant")}</h2>
-                  <ul className="grid gap-3 @[36rem]:grid-cols-2">
+                  <ul className="grid gap-4 @[36rem]:grid-cols-2">
                     {g.rows.map((t) => (
-                      <li key={t.id} className="admin-card flex flex-col gap-3 rounded-2xl p-4 text-sm">
-                        <div className="flex items-start justify-between gap-3">
+                      <li key={t.id} className="admin-card flex flex-col gap-4 rounded-2xl p-4 text-sm">
+                        <div className="flex items-start justify-between gap-4">
                           <div className="min-w-0"><TenantCell t={t} /></div>
                           <span className="text-right text-base font-bold whitespace-nowrap tabular-nums">
                             {rupees(received(t))}

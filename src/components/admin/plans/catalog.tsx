@@ -43,7 +43,7 @@ export function Rupees({ value, placeholder, invalid, onChange, label }: { value
     <span className="relative block">
       <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-2" aria-hidden>₹</span>
       <input
-        className={`${field} pl-7 tabular-nums`}
+        className={`${field} pl-8 tabular-nums`}
         type="number"
         inputMode="numeric"
         min={1}
@@ -63,7 +63,7 @@ export const FieldError = ({ children }: { children?: string }) => (children ? <
 /** A check row for lists of options (features on a plan, plans on a feature). */
 export function CheckRow({ checked, onChange, children, hint }: { checked: boolean; onChange: (on: boolean) => void; children: React.ReactNode; hint?: React.ReactNode }) {
   return (
-    <label className="flex cursor-pointer items-start gap-2.5 rounded-lg px-2 py-1.5 text-sm hover:bg-surface">
+    <label className="flex cursor-pointer items-start gap-2 rounded-lg px-2 py-2 text-sm hover:bg-surface">
       <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span className="min-w-0">
         <span className="block text-ink">{children}</span>

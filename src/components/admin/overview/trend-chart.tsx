@@ -152,7 +152,7 @@ export function TrendChart({ trend, days, bucket }: { trend: AdminTrendDay[]; da
   const period = bucket === "week" ? `${trend.length} weeks` : `${days} days`;
   return (
     <section className="mb-6" aria-labelledby="trend-title">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id="trend-title" className="dash-heading">
           Last {days} days{bucket === "week" && <span className="font-normal text-muted-2"> · by week</span>}
         </h2>
@@ -263,7 +263,7 @@ function MiniTrend({
               <CircleHelp className="size-4" aria-hidden />
               <span className="sr-only">About {label.toLowerCase()}</span>
             </PopoverTrigger>
-            <PopoverContent align="end" className="w-64 gap-1 p-3.5">
+            <PopoverContent align="end" className="w-64 gap-1 p-4">
               <p className="font-semibold text-ink">{label}</p>
               <p className="text-muted-2">{about}</p>
             </PopoverContent>
@@ -272,7 +272,7 @@ function MiniTrend({
       />
       <div className="px-4 pt-3 pb-4">
         {/* The count and what it covers read together: "2 in 28 days". */}
-        <p className="mb-2 flex items-baseline gap-1.5">
+        <p className="mb-2 flex items-baseline gap-2">
           <span className="text-[1.625rem] leading-tight font-bold tracking-tight tabular-nums text-ink">{fmtCount(sum)}</span>
           <span className="text-sm text-muted-2">in {period}</span>
         </p>
@@ -365,7 +365,7 @@ function MiniTrend({
 
           {hover != null && (
             <div
-              className="admin-float pointer-events-none absolute top-2 rounded-lg px-2.5 py-1.5 text-xs leading-tight"
+              className="admin-float pointer-events-none absolute top-2 rounded-lg px-3 py-2 text-xs leading-tight"
               style={{ left: tipLeft, width: TIP_W }}
             >
               <p className="text-muted-2">{tip(days[hover])}</p>

@@ -50,7 +50,7 @@ function Body() {
     <>
       <section className="admin-card mb-4 rounded-2xl">
         <CardHead title="Your plan" icon={BadgeCheck} right={<Pill tone={plan.premiumOn ? "green" : "gray"}>{mineName ?? (plan.inTrial ? "Free premium" : (catalog && planById(catalog, FREE_PLAN_ID)?.name) || "Free")}</Pill>} />
-        <div className="space-y-2 p-5 text-sm">
+        <div className="space-y-2 p-6 text-sm">
           {active ? (
             <p>
               <strong>{mineName}</strong> is active until <strong>{dateIN(active.activeUntil)}</strong>.
@@ -94,7 +94,7 @@ function Body() {
       </section>
 
       {planRequest && (
-        <section className="admin-card mb-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border-info/20 bg-info-bg px-5 py-4">
+        <section className="admin-card mb-4 flex flex-wrap items-center gap-x-4 gap-y-4 rounded-2xl border-info/20 bg-info-bg px-6 py-4">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-info" aria-hidden>
             <PhoneCall className="size-4" />
           </span>
@@ -111,7 +111,7 @@ function Body() {
         (catalog ? (
           <PlanCards catalog={catalog} premiumOn={plan.premiumOn} busy={busy} doing={doing} asked={asked} onAsk={ask} />
         ) : failed ? (
-          <section role="alert" className="admin-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-4 text-sm">
+          <section role="alert" className="admin-card flex flex-wrap items-center justify-between gap-4 rounded-2xl px-6 py-4 text-sm">
             <span className="font-semibold text-brand-dark">Couldn’t load the plans. Check your connection.</span>
             <Button size="sm" variant="neutral" onClick={retry}>Try again</Button>
           </section>
@@ -120,7 +120,7 @@ function Body() {
             {[0, 1, 2].map((i) => <div key={i} className="admin-card h-80 animate-pulse rounded-2xl" />)}
           </div>
         ))}
-      <section className="admin-card mt-4 flex items-start gap-3 rounded-2xl px-5 py-4">
+      <section className="admin-card mt-4 flex items-start gap-4 rounded-2xl px-6 py-4">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-blush text-brand" aria-hidden>
           <PhoneCall className="size-4" />
         </span>
@@ -144,7 +144,7 @@ function PlanCards({ catalog, premiumOn, busy, doing, asked, onAsk }: { catalog:
         const off = discountPercent(p);
         const free = p.access === "FREE";
         return (
-          <section key={p.id} className={`admin-card flex flex-col rounded-2xl p-5 ${p.id === featured ? "border-coral/50 ring-4 ring-coral/10" : ""}`}>
+          <section key={p.id} className={`admin-card flex flex-col rounded-2xl p-6 ${p.id === featured ? "border-coral/50 ring-4 ring-coral/10" : ""}`}>
             <h2 className="dash-heading flex items-center justify-between gap-2">
               {p.name}
               {free && !premiumOn && <Pill tone="green">Your plan now</Pill>}
@@ -159,10 +159,10 @@ function PlanCards({ catalog, premiumOn, busy, doing, asked, onAsk }: { catalog:
             </p>
             <Includes items={cardLines(catalog, p)} />
             {free ? (
-              <p className="mt-auto pt-5 text-center text-xs text-muted-2">Included with every account</p>
+              <p className="mt-auto pt-6 text-center text-xs text-muted-2">Included with every account</p>
             ) : (
               <>
-                <span className="block pt-5" aria-hidden />
+                <span className="block pt-6" aria-hidden />
                 <Button size="sm" variant={p.id === featured ? "primary" : "neutral"} className="mt-auto w-full" loading={doing === p.id} disabled={busy || asked(p)} onClick={() => onAsk(p)}>
                   {asked(p) ? "Requested" : `Ask for ${p.name}`}
                 </Button>
@@ -177,7 +177,7 @@ function PlanCards({ catalog, premiumOn, busy, doing, asked, onAsk }: { catalog:
 
 /** Everything the owner's plan includes, under its category headings. */
 const ByCategory = ({ catalog, plan }: { catalog: PlanCatalog; plan: CatalogPlan }) => (
-  <div className="mt-4 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+  <div className="mt-4 grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
     {groupFeatures(planFeatures(catalog, plan)).map((g) => (
       <div key={g.category}>
         <h3 className="text-xs font-semibold text-muted-2">{g.name}</h3>

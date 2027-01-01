@@ -48,7 +48,7 @@ export function MultiSelect<T extends string>({
       <div
         className={cn(
           "relative flex w-full items-center gap-2 border-[1.5px] border-input bg-white font-semibold transition-colors has-[[data-slot=popover-trigger]:focus-visible]:border-ring has-[[data-slot=popover-trigger]:focus-visible]:ring-3 has-[[data-slot=popover-trigger]:focus-visible]:ring-ring/15 has-[[data-slot=popover-trigger][aria-expanded=true]]:border-ring",
-          compact ? "min-h-10 rounded-xl py-1.5 pr-2.5 pl-2.5 text-sm" : "min-h-[50px] rounded-[14px] py-2 pr-3 pl-3 text-sm",
+          compact ? "min-h-10 rounded-xl py-2 pr-3 pl-3 text-sm" : "min-h-12 rounded-[14px] py-2 pr-3 pl-3 text-sm",
           className,
         )}
       >
@@ -61,12 +61,12 @@ export function MultiSelect<T extends string>({
             className="absolute -inset-[1.5px] cursor-pointer rounded-[inherit] outline-none"
           />
         </PopoverTrigger>
-        <span className="pointer-events-none relative flex min-w-0 flex-1 flex-wrap gap-1.5">
+        <span className="pointer-events-none relative flex min-w-0 flex-1 flex-wrap gap-2">
           {selected.length === 0 ? (
-            <span className="px-0.5 font-medium text-muted-foreground">{placeholder}</span>
+            <span className="px-1 font-medium text-muted-foreground">{placeholder}</span>
           ) : (
             selected.map((o) => (
-              <span key={o.value} className="inline-flex max-w-full items-center gap-0.5 rounded-full bg-secondary py-0.5 pr-0.5 pl-2.5 text-xs font-bold text-secondary-foreground">
+              <span key={o.value} className="inline-flex max-w-full items-center gap-1 rounded-full bg-secondary py-1 pr-1 pl-3 text-xs font-bold text-secondary-foreground">
                 <span className="truncate">{o.label}</span>
                 <button
                   type="button"
@@ -87,7 +87,7 @@ export function MultiSelect<T extends string>({
       </div>
       <PopoverContent
         align="start"
-        className="w-(--radix-popover-trigger-width) min-w-56 gap-0 p-1.5"
+        className="w-(--radix-popover-trigger-width) min-w-56 gap-0 p-2"
         // Without a search box nothing inside takes focus, and the arrow keys only work from inside the list.
         onOpenAutoFocus={(e) => {
           if (searchable) return;
@@ -103,7 +103,7 @@ export function MultiSelect<T extends string>({
               {options.map((o) => {
                 const on = value.includes(o.value);
                 return (
-                  <CommandItem key={o.value} value={o.label} aria-checked={on} onSelect={() => toggle(o.value)} className={cn("gap-2.5 py-2 text-sm font-semibold", on && "font-bold text-brand-dark")}>
+                  <CommandItem key={o.value} value={o.label} aria-checked={on} onSelect={() => toggle(o.value)} className={cn("gap-2 py-2 text-sm font-semibold", on && "font-bold text-brand-dark")}>
                     <Checkbox checked={on} tabIndex={-1} aria-hidden className="pointer-events-none" />
                     {o.label}
                   </CommandItem>
@@ -112,7 +112,7 @@ export function MultiSelect<T extends string>({
             </CommandGroup>
           </CommandList>
           {value.length > 0 && (
-            <div className="mx-1 mt-1.5 border-t border-border pt-1.5">
+            <div className="mx-1 mt-2 border-t border-border pt-2">
               <button
                 type="button"
                 onClick={() => {

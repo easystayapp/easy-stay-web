@@ -27,7 +27,7 @@ export function NotFoundLinks() {
     );
   }
   return (
-    <nav aria-label="Where to go next" className="flex w-full flex-col gap-2.5">
+    <nav aria-label="Where to go next" className="flex w-full flex-col gap-2">
       {city && (
         <ButtonLink href={`/pg/${city.id}`} size="lg" block>
           See places in {city.label}

@@ -69,7 +69,7 @@ export function Select<T extends string>({
       {/* Above the dashboards' dialogs (z-60), which many of these sit in. */}
       <SelectContent className="z-[70] max-w-[min(26rem,calc(100vw-1rem))]" sideOffset={6}>
         {options.map(([v, label]) => (
-          <SelectItem key={v} value={v || NONE} className="min-h-9 py-1.5 font-medium">
+          <SelectItem key={v} value={v || NONE} className="min-h-9 py-2 font-medium">
             {label}
           </SelectItem>
         ))}

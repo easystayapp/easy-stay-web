@@ -15,9 +15,6 @@ import {
 import type { CardSafety } from "@/types/api";
 import { InfoTip } from "@/components/ui/info-tip";
 
-/** One shape for every badge about a place, on its card and its page; each adds its colours. */
-export const BADGE = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-sm leading-none font-bold whitespace-nowrap";
-
 const TIER_STYLE: Record<HealthTier, string> = {
   excellent: "bg-ok-bg text-ok",
   good: "bg-ok-bg text-ok",
@@ -31,7 +28,7 @@ export function HealthPill({ score, className }: { score: number; className?: st
   return (
     <span
       title={`EasyStay safety score ${score}/100 · ${HEALTH_TIER_LABEL[tier]}`}
-      className={cx(BADGE, TIER_STYLE[tier], className)}
+      className={cx("chip", TIER_STYLE[tier], className)}
     >
       <ShieldCheck aria-hidden className="size-3.5" />
       <span className="sr-only">Safety score </span>
@@ -57,7 +54,7 @@ export function VerifiedTick({ className, label = "Verified by EasyStay" }: { cl
 /** "Verified by EasyStay" spelled out, for the listing's page. */
 export function VerifiedPill({ className }: { className?: string }) {
   return (
-    <span className={cx(BADGE, "bg-emerald-50 text-emerald-700", className)}>
+    <span className={cx("chip bg-ok-bg text-ok", className)}>
       <BadgeCheck aria-hidden className="size-3.5 fill-emerald-600 text-white" />
       Verified by EasyStay
     </span>
@@ -66,7 +63,7 @@ export function VerifiedPill({ className }: { className?: string }) {
 
 export function WomenFirstPill({ className }: { className?: string }) {
   return (
-    <span className={cx(BADGE, "bg-tag-bg text-tag-dark", className)}>
+    <span className={cx("chip bg-tag-bg text-tag-dark", className)}>
       <Sparkles aria-hidden className="size-3.5" />
       Women-First
     </span>
@@ -77,7 +74,7 @@ export function WomenFirstPill({ className }: { className?: string }) {
 export function CardSafetyRow({ safety }: { safety: CardSafety | null }) {
   if (!safety || (safety.healthScore == null && !safety.womenFirst && !safety.ownerVerified)) return null;
   return (
-    <span className="flex flex-wrap items-center gap-1.5">
+    <span className="flex flex-wrap items-center gap-2">
       {safety.healthScore != null && <HealthPill score={safety.healthScore} />}
       {safety.womenFirst && <WomenFirstPill />}
       {safety.ownerVerified && (
@@ -158,7 +155,7 @@ export function SafetySection({ safety }: { safety: SafetyBadge | null }) {
     <section aria-labelledby="safety-title" className="flex flex-col gap-4">
       <h2 id="safety-title" className="type-group">Safety & verification</h2>
       {nothing || !safety ? (
-        <div className="flex items-start gap-3 rounded-2xl bg-surface p-4">
+        <div className="flex items-start gap-4 rounded-2xl bg-surface p-4">
           <ShieldQuestion aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
           <p className="flex items-center gap-1 text-sm text-muted-2">
             Not verified by EasyStay yet.
@@ -188,14 +185,14 @@ export function SafetySection({ safety }: { safety: SafetyBadge | null }) {
               const n = safety.noc[key];
               const st = NOC_STATE[n.state];
               return (
-                <li key={key} className="flex items-center gap-3 py-2.5">
+                <li key={key} className="flex items-center gap-4 py-3">
                   <Icon aria-hidden className="size-4 text-brand" />
                   <span className="flex-1 text-sm font-semibold">{label}</span>
                   <span className={cx("text-sm font-bold", st.style)}>{st.label(n.expiresAt ? formatDate(new Date(n.expiresAt)) : "")}</span>
                 </li>
               );
             })}
-            <li className="flex items-center gap-3 py-2.5">
+            <li className="flex items-center gap-4 py-3">
               <ShieldCheck aria-hidden className="size-4 text-brand" />
               <span className="flex flex-1 items-center gap-1 text-sm font-semibold">
                 Checked by the EasyStay team
@@ -205,14 +202,14 @@ export function SafetySection({ safety }: { safety: SafetyBadge | null }) {
                 {safety.verified ? "Verified" : "Not yet"}
               </span>
             </li>
-            <li className="flex items-center gap-3 py-2.5">
+            <li className="flex items-center gap-4 py-3">
               <BadgeCheck aria-hidden className="size-4 text-brand" />
               <span className="flex-1 text-sm font-semibold">Owner identity (KYC)</span>
               <span className={cx("text-sm font-bold", safety.ownerKycVerified ? "text-ok" : "text-muted-foreground")}>
                 {safety.ownerKycVerified ? "Verified" : "Not verified"}
               </span>
             </li>
-            <li className="flex items-center gap-3 py-2.5">
+            <li className="flex items-center gap-4 py-3">
               <Camera aria-hidden className="size-4 text-brand" />
               <span className="flex-1 text-sm font-semibold">Photos match the property</span>
               <span className={cx("text-sm font-bold", safety.photosVerified ? "text-ok" : "text-muted-foreground")}>
@@ -222,8 +219,8 @@ export function SafetySection({ safety }: { safety: SafetyBadge | null }) {
           </ul>
 
           {safety.womenFirst.verified && (
-            <div className="flex flex-col gap-2 rounded-xl bg-tag-bg p-3.5">
-              <span className="flex items-center gap-1.5 text-sm font-extrabold text-tag-dark">
+            <div className="flex flex-col gap-2 rounded-xl bg-tag-bg p-4">
+              <span className="flex items-center gap-2 text-sm font-extrabold text-tag-dark">
                 <Sparkles aria-hidden className="size-4" />
                 Women-First verified
               </span>

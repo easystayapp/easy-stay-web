@@ -46,17 +46,17 @@ export default function Published() {
               </span>
             )}
           </div>
-          <div className={`px-6 pb-6 ${state ? "pt-6" : "pt-11"}`}>
+          <div className={`px-6 pb-6 ${state ? "pt-6" : "pt-12"}`}>
             <h2 className="dash-title">{state ? state.title : "Your property is live"}</h2>
             <p className="mt-1 text-sm text-muted-2">{state ? state.text : "Seekers can now find it in search, nearby and category listings."}</p>
 
-            <div className="admin-well mt-5 rounded-xl px-4 py-3 text-sm">
+            <div className="admin-well mt-6 rounded-xl px-4 py-3 text-sm">
               <span className="block truncate font-bold">{p.input.title}</span>
               <span className="block truncate text-muted-2">{p.input.locality} · <span className="font-semibold text-ink tabular-nums">{rupees(p.input.rent ?? 0)}</span> a month</span>
             </div>
 
             {p.publishedAt && (
-              <dl className="mt-5 grid grid-cols-2 gap-4 text-left">
+              <dl className="mt-6 grid grid-cols-2 gap-4 text-left">
                 <Figure label="Published" value={dateIN(new Date(p.publishedAt).getTime())} />
                 <Figure label={p.status === "expired" ? "Expired" : "Expires"} value={p.expiresAt ? dateIN(new Date(p.expiresAt).getTime()) : "Never"} hint={live ? (p.expiresAt ? "We remind you 3 days and 1 day before" : "Online until you take it off") : undefined} />
               </dl>

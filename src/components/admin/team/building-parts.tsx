@@ -23,7 +23,7 @@ export function Occupancy({ occupied, spaces }: { occupied: number; spaces: numb
         {occupied} <span className="font-normal text-muted-2">of {spaces}</span>
       </span>
       <span
-        className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-ink/[0.08]"
+        className="mt-2 block h-1.5 overflow-hidden rounded-full bg-ink/[0.08]"
         role="img"
         aria-label={spaces ? `${Math.round(share * 100)}% occupied` : "No rooms added"}
       >

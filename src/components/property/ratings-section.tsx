@@ -21,7 +21,7 @@ function breakdown(r: RatingItem) {
 /** Shown on ratings the Worker marked `verified` (a stay of a month or more with rent paid). */
 export function VerifiedTenantBadge() {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-ok-bg px-2 py-0.5 align-middle text-sm font-extrabold whitespace-nowrap text-ok">
+    <span className="chip bg-ok-bg align-middle text-ok">
       <BadgeCheck aria-hidden className="size-3.5" /> Verified tenant
     </span>
   );
@@ -51,8 +51,8 @@ export function RatingsSection({
   const [shown, setShown] = useState(REVIEWS_STEP);
   const more = ratings.items.length - shown;
   return (
-    <section id="ratings" className="flex scroll-mt-24 flex-col gap-5">
-      <div className="flex items-center justify-between gap-3">
+    <section id="ratings" className="flex scroll-mt-24 flex-col gap-6">
+      <div className="flex items-center justify-between gap-4">
         <h3 className="flex items-center gap-1 text-base font-extrabold">
           Overall rating
           <InfoTip label="Who can rate">
@@ -65,8 +65,8 @@ export function RatingsSection({
         </button>
       </div>
 
-      <div className="grid gap-6 rounded-[20px] bg-surface p-5 sm:grid-cols-[160px_1fr] md:p-6">
-        <div className="flex flex-col items-start gap-1.5">
+      <div className="grid gap-6 rounded-[20px] bg-surface p-6 sm:grid-cols-[160px_1fr]">
+        <div className="flex flex-col items-start gap-2">
           {hasScore ? (
             <>
               <span className="text-title leading-none font-extrabold">{ratings.average!.toFixed(1)}</span>
@@ -77,14 +77,14 @@ export function RatingsSection({
             </>
           ) : (
             <>
-              <span className="rounded-lg bg-ok-bg px-2.5 py-1 text-sm font-extrabold text-ok">New</span>
+              <span className="chip bg-surface text-muted-2">New</span>
               <span className="text-sm font-semibold text-muted-foreground">
                 {ratings.count === 0 ? "No ratings yet." : `${ratings.count} of ${MIN_RATINGS_TO_SHOW} ratings needed to show a score.`}
               </span>
             </>
           )}
         </div>
-        <div className="flex flex-col justify-center gap-3">
+        <div className="flex flex-col justify-center gap-4">
           {RATING_FACTORS.filter((f) => f !== "food" || foodServed).map((f) => (
             <FactorBar key={f} label={RATING_FACTOR_LABEL[f]} value={hasScore ? ratings.factors[f] : null} />
           ))}
@@ -96,8 +96,8 @@ export function RatingsSection({
           {ratings.items.slice(0, shown).map((r) => {
             const on = reviewedOn(r);
             return (
-            <li key={r.id} className="flex flex-col gap-1.5 py-4">
-              <div className="flex items-center justify-between gap-3">
+            <li key={r.id} className="flex flex-col gap-2 py-4">
+              <div className="flex items-center justify-between gap-4">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-bold">
                   <span>
                     {r.authorName} <span className="font-semibold text-muted-foreground">· {RATING_RELATION_LABEL[r.relation]}</span>
@@ -127,7 +127,7 @@ export function RatingsSection({
         <button
           type="button"
           onClick={() => setShown((n) => n + REVIEWS_STEP)}
-          className="inline-flex h-11 items-center gap-1.5 self-start rounded-xl border-[1.5px] border-line px-4 text-sm font-bold hover:border-input"
+          className="inline-flex h-11 items-center gap-2 self-start rounded-xl border-[1.5px] border-line px-4 text-sm font-bold hover:border-input"
         >
           Show {Math.min(more, REVIEWS_STEP)} more {Math.min(more, REVIEWS_STEP) === 1 ? "review" : "reviews"}
           <ChevronDown aria-hidden className="size-4" />

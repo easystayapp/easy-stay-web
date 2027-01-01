@@ -129,7 +129,7 @@ export function ManageShell({ children }: { children: React.ReactNode }) {
 
 const Gate = ({ children }: { children: React.ReactNode }) => (
   <main className="flex min-h-screen items-center justify-center p-4">
-    <div className="admin-float w-full max-w-md rounded-2xl p-7">{children}</div>
+    <div className="admin-float w-full max-w-md rounded-2xl p-8">{children}</div>
   </main>
 );
 
@@ -157,7 +157,7 @@ function Admit({ me, children }: { me: Me; children: React.ReactNode }) {
           <NotOwnerYet me={me} />
         </div>
       )}
-      <Link href={livingAsTenant ? "/my-stay" : "/"} className="flex items-center justify-center gap-1.5 text-sm font-bold">
+      <Link href={livingAsTenant ? "/my-stay" : "/"} className="flex items-center justify-center gap-2 text-sm font-bold">
         <ArrowLeft className="size-4" aria-hidden /> {livingAsTenant ? "Back to My Stay" : "Back to EasyStay"}
       </Link>
     </main>
@@ -195,19 +195,19 @@ function Frame({ me, children }: { me: Me; children: React.ReactNode }) {
         }`}
         style={{ viewTransitionName: "dash-side" }}
       >
-        <div className={`flex h-16 shrink-0 items-center border-b border-white/70 ${collapsed ? "justify-center" : "justify-between pr-2.5 pl-5"}`}>
+        <div className={`flex h-16 shrink-0 items-center border-b border-white/70 ${collapsed ? "justify-center" : "justify-between pr-3 pl-6"}`}>
           <Brand compact={collapsed} />
           {!collapsed && <CollapseButton collapsed={false} onClick={toggle} />}
         </div>
         <NavList compact={collapsed} path={path} tenant={tenantCaretaker} className="min-h-0 flex-1 overflow-y-auto px-3 py-3 [scrollbar-width:thin]" />
-        <div className={`shrink-0 border-t border-white/70 ${collapsed ? "space-y-1 py-3" : "p-3"}`}>
+        <div className={`shrink-0 border-t border-white/70 ${collapsed ? "space-y-1 py-3" : "p-4"}`}>
           <AccountChip me={me} compact={collapsed} />
           {collapsed && <CollapseButton collapsed onClick={toggle} />}
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col gap-4">
-        <header className="admin-chrome sticky top-2 z-30 flex h-16 items-center gap-3 rounded-2xl px-3 md:top-4 md:px-4" style={{ viewTransitionName: "dash-bar" }}>
+        <header className="admin-chrome sticky top-2 z-30 flex h-16 items-center gap-2 rounded-2xl px-3 md:top-4 md:px-4" style={{ viewTransitionName: "dash-bar" }}>
           <DialogPrimitive.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
             <DialogPrimitive.Trigger asChild>
               <button type="button" className={`press flex size-10 shrink-0 items-center justify-center rounded-xl text-ink hover:bg-white/60 lg:hidden ${focusRing}`}>
@@ -222,7 +222,7 @@ function Frame({ me, children }: { me: Me; children: React.ReactNode }) {
                 className="admin-float fixed inset-y-2 left-2 z-50 flex w-[min(20rem,85vw)] flex-col rounded-2xl text-ink outline-none duration-[380ms] ease-emphasized data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=closed]:duration-200 data-[state=closed]:ease-exit data-[state=open]:animate-in data-[state=open]:slide-in-from-left motion-reduce:fade-in-0 motion-reduce:fade-out-0 motion-reduce:[--tw-enter-translate-x:0] motion-reduce:[--tw-exit-translate-x:0]"
               >
                 <DialogPrimitive.Title className="sr-only">Menu</DialogPrimitive.Title>
-                <div className="flex h-16 items-center justify-between border-b border-line pr-2.5 pl-5">
+                <div className="flex h-16 items-center justify-between border-b border-line pr-3 pl-6">
                   <Brand />
                   <DialogPrimitive.Close className={`press flex size-10 items-center justify-center rounded-xl text-muted-2 hover:bg-white/60 hover:text-ink ${focusRing}`}>
                     <X className="size-5" aria-hidden />
@@ -230,7 +230,7 @@ function Frame({ me, children }: { me: Me; children: React.ReactNode }) {
                   </DialogPrimitive.Close>
                 </div>
                 <NavList path={path} tenant={tenantCaretaker} className="flex-1 overflow-y-auto px-3 py-4" />
-                <div className="border-t border-line p-3">
+                <div className="border-t border-line p-4">
                   <AccountChip me={me} />
                 </div>
               </DialogPrimitive.Content>
@@ -243,7 +243,7 @@ function Frame({ me, children }: { me: Me; children: React.ReactNode }) {
             {barTitle && (
               <div className="hidden md:block">
                 <h1 className="dash-title truncate">{barTitle.title}</h1>
-                {barTitle.description && <p className="mt-0.5 truncate text-sm text-muted-2">{barTitle.description}</p>}
+                {barTitle.description && <p className="mt-1 truncate text-sm text-muted-2">{barTitle.description}</p>}
               </div>
             )}
           </div>
@@ -273,13 +273,13 @@ function Brand({ compact = false }: { compact?: boolean }) {
       href="/manage"
       aria-label={compact ? "EasyStay Manage" : undefined}
       title={compact ? "EasyStay Manage" : undefined}
-      className={`flex shrink-0 items-center gap-2.5 rounded-lg whitespace-nowrap text-ink no-underline hover:text-ink ${focusRing}`}
+      className={`flex shrink-0 items-center gap-2 rounded-lg whitespace-nowrap text-ink no-underline hover:text-ink ${focusRing}`}
     >
       <Image src="/brand/logo-mark.png" alt="" width={34} height={30} className="h-auto w-[30px]" priority />
       {!compact && (
         <>
           <span className="text-[18px] font-extrabold tracking-tight">EasyStay</span>
-          <span className="rounded-full bg-blush px-2 py-0.5 text-[11px] font-bold text-brand-dark">Manage</span>
+          <span className="rounded-full bg-blush px-2 py-1 text-[11px] font-bold text-brand-dark">Manage</span>
         </>
       )}
     </Link>
@@ -330,10 +330,10 @@ function NavList({ path, compact = false, tenant = false, className = "" }: { pa
   return (
     <nav aria-label="Manage" className={className}>
       {SECTIONS.filter((s) => s.items.some(shown)).map((section) => (
-        <div key={section.title ?? "home"} className="mb-3 last:mb-0">
+        <div key={section.title ?? "home"} className="mb-4 last:mb-0">
           {section.title &&
-            (compact ? <hr className="mx-3 mb-2 border-line" /> : <p className="px-3 pb-1.5 text-xs font-semibold text-muted-2">{section.title}</p>)}
-          <ul className="space-y-0.5">
+            (compact ? <hr className="mx-4 mb-2 border-line" /> : <p className="px-3 pb-2 text-xs font-semibold text-muted-2">{section.title}</p>)}
+          <ul className="space-y-1">
             {section.items.filter(shown).map(({ href, label, icon: Icon, premium, whole }) => {
               const active = isActive(here, href);
               const badge = badges[href];
@@ -344,7 +344,7 @@ function NavList({ path, compact = false, tenant = false, className = "" }: { pa
                     href={href}
                     aria-current={active ? "page" : undefined}
                     title={compact ? (badge ? `${label} (${badge.text} waiting)` : label) : undefined}
-                    className={`relative flex h-9 items-center gap-3 rounded-xl text-sm font-medium whitespace-nowrap no-underline ${compact ? "justify-center" : "px-3"} ${
+                    className={`relative flex h-9 items-center gap-2 rounded-xl text-sm font-medium whitespace-nowrap no-underline ${compact ? "justify-center" : "px-3"} ${
                       active
                         ? "bg-white text-brand-dark shadow-[0_6px_16px_-10px_rgb(168_30_51/0.5)] before:absolute before:top-2 before:bottom-2 before:left-0 before:w-[3px] before:rounded-full before:bg-brand before:animate-in before:zoom-in-0 before:duration-300 before:ease-emphasized motion-reduce:before:animate-none hover:text-brand-dark"
                         : "text-ink/80 hover:bg-white/55 hover:text-ink"
@@ -360,9 +360,9 @@ function NavList({ path, compact = false, tenant = false, className = "" }: { pa
                     ) : (
                       <>
                         <span className="min-w-0 flex-1 truncate">{label}</span>
-                        {locked && <span className="rounded-full bg-ink/[0.07] px-1.5 py-0.5 text-[10px] font-bold text-muted-2">Premium</span>}
+                        {locked && <span className="rounded-full bg-ink/[0.07] px-2 py-1 text-[10px] font-bold text-muted-2">Premium</span>}
                         {badge && (
-                          <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${badge.urgent ? "bg-brand text-white" : "bg-ink/10 text-ink"}`}>
+                          <span className={`rounded-full px-2 py-1 text-[11px] font-bold tabular-nums ${badge.urgent ? "bg-brand text-white" : "bg-ink/10 text-ink"}`}>
                             {badge.text}
                             <span className="sr-only"> waiting</span>
                           </span>
@@ -412,7 +412,7 @@ function AccountChip({ me, compact = false }: { me: Me; compact?: boolean }) {
     );
   }
   return (
-    <div className="flex items-center gap-2.5 rounded-xl bg-white/45 p-1.5">
+    <div className="flex items-center gap-2 rounded-xl bg-white/45 p-2">
       {initial}
       <Link href="/manage/profile" className={`min-w-0 flex-1 rounded-lg leading-tight text-ink no-underline hover:text-brand-dark ${focusRing}`}>
         <span className="block truncate text-sm font-bold" title={shown}>{shown}</span>

@@ -60,7 +60,7 @@ function Item({ v, onDone }: { v: Verification; onDone: (what: string) => void }
       }
       right={<span className="shrink-0 text-xs text-muted-2">Submitted {ago(v.submittedAt)}</span>}
     >
-      <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-2">
+      <p className="flex flex-wrap items-center gap-2 text-sm text-muted-2">
         {v.kind === "kyc" ? (
           <Link href={`/users?uid=${encodeURIComponent(v.subjectId)}&from=verifications`}>Open the owner</Link>
         ) : (
@@ -86,7 +86,7 @@ function Item({ v, onDone }: { v: Verification; onDone: (what: string) => void }
       </ul>
       {openError && <p role="alert" className="-mt-2 mb-4 text-sm font-semibold text-brand-dark">Couldn’t open the document: {openError}</p>}
 
-      <div className={`grid gap-3 ${isNoc ? "sm:grid-cols-[180px_1fr]" : ""}`}>
+      <div className={`grid gap-4 ${isNoc ? "sm:grid-cols-[180px_1fr]" : ""}`}>
         {isNoc && (
           <Field label="Valid until">
             <DatePicker className={field} value={exp} onChange={setExp} />
@@ -96,7 +96,7 @@ function Item({ v, onDone }: { v: Verification; onDone: (what: string) => void }
           <input className={field} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </div>
-      <div className="mt-3 flex gap-2">
+      <div className="mt-4 flex gap-2">
         <Button size="sm" disabled={busy} onClick={() => review("approve")}>Approve</Button>
         <Button size="sm" variant="destructive" disabled={busy || !note.trim()} onClick={() => review("reject")}>Reject</Button>
       </div>

@@ -15,11 +15,11 @@ export default function PageError({ error, retry }: { error: unknown; retry: () 
   }, [error]);
 
   return (
-    <main className="mx-auto flex min-h-[70dvh] max-w-[440px] flex-col items-center justify-center gap-5 px-6 py-12 text-center">
+    <main className="mx-auto flex min-h-[70dvh] max-w-[440px] flex-col items-center justify-center gap-6 px-6 py-12 text-center">
       <Image src="/brand/logo-mark.png" alt="" width={72} height={64} className="h-auto w-[72px]" />
       <h1 className="type-title">Something went wrong</h1>
       <p className="text-base text-muted-foreground">This page didn&apos;t load. It&apos;s us, not you. Try again in a moment.</p>
-      <div className="flex w-full flex-col gap-2.5">
+      <div className="flex w-full flex-col gap-2">
         {/* Fetches and renders the page again. */}
         <Button size="lg" block onClick={() => retry()}>
           Try again

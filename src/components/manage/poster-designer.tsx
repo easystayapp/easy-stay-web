@@ -109,9 +109,9 @@ export function PosterDesigner({ l, lead }: { l: PosterSubject; lead?: string })
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
       <section className="admin-card rounded-2xl">
         <CardHead title="What it says" icon={Printer} />
-        <div className="space-y-5 p-4 sm:p-5">
+        <div className="space-y-6 p-4 sm:p-6">
           {!live && (
-            <p className="flex gap-2 rounded-xl bg-warn-bg px-3 py-2.5 text-sm text-warn">
+            <p className="flex gap-2 rounded-xl bg-warn-bg px-3 py-3 text-sm text-warn">
               <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
               <span>
                 {l.adminBlockReason ? "EasyStay has blocked this listing" : "This listing isn’t live"}, so its QR code opens a page seekers can’t use yet.
@@ -121,8 +121,8 @@ export function PosterDesigner({ l, lead }: { l: PosterSubject; lead?: string })
           )}
 
           <fieldset>
-            <legend className="mb-1.5 block text-xs font-bold text-ink">Headline</legend>
-            <div className="flex flex-wrap gap-1.5">
+            <legend className="mb-2 block text-xs font-bold text-ink">Headline</legend>
+            <div className="flex flex-wrap gap-2">
               {[...headlines, CUSTOM].map((h) => {
                 const on = choice === h;
                 return (
@@ -131,7 +131,7 @@ export function PosterDesigner({ l, lead }: { l: PosterSubject; lead?: string })
                     type="button"
                     aria-pressed={on}
                     onClick={() => setChoice(h)}
-                    className={`rounded-full px-3.5 py-1.5 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
+                    className={`rounded-full px-4 py-2 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
                       on ? "bg-brand text-white" : "border-[1.5px] border-border bg-white text-muted-2 hover:border-blush-line hover:text-brand-dark"
                     }`}
                   >
@@ -157,22 +157,22 @@ export function PosterDesigner({ l, lead }: { l: PosterSubject; lead?: string })
             <input className={field} type="tel" inputMode="tel" autoComplete="off" maxLength={PHONE_MAX} placeholder="98765 43210" value={phone} onChange={(e) => setPhone(e.target.value)} />
           </Field>
 
-          <div className="space-y-3 text-sm">
-            <label className="flex gap-2.5">
+          <div className="space-y-4 text-sm">
+            <label className="flex gap-2">
               <input type="checkbox" className={check} checked={showRent} onChange={(e) => setShowRent(e.target.checked)} />
               <span>
                 <span className="block font-bold">Show the rent</span>
                 <span className="block text-muted-2">{l.type === "pg" ? "As “from” this listing’s rent" : "This listing’s rent"}, a month.</span>
               </span>
             </label>
-            <label className="flex gap-2.5">
+            <label className="flex gap-2">
               <input type="checkbox" className={check} checked={tabs} onChange={(e) => setTabs(e.target.checked)} />
               <span>
                 <span className="block font-bold">Tear-off slips</span>
                 <span className="block text-muted-2">Seven slips along the bottom, each with a small QR code, for passers-by to take.</span>
               </span>
             </label>
-            <label className="flex gap-2.5">
+            <label className="flex gap-2">
               <input type="checkbox" className={check} checked={inkSaver} onChange={(e) => setInkSaver(e.target.checked)} />
               <span>
                 <span className="block font-bold">Save ink</span>

@@ -62,7 +62,7 @@ export function LocationMap({ title, address, locality, city, geo }: Props) {
   }
 
   return (
-    <section className="flex flex-col gap-3" aria-label={`Map of ${title}`}>
+    <section className="flex flex-col gap-4" aria-label={`Map of ${title}`}>
       <div className="overflow-hidden rounded-[20px] border border-line">
         <iframe
           title={`Map showing ${title}`}
@@ -73,7 +73,7 @@ export function LocationMap({ title, address, locality, city, geo }: Props) {
           allowFullScreen
         />
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="flex items-start gap-2 text-sm text-muted-2">
           <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
           <span>{[address, locality, city].filter(Boolean).join(", ")}</span>

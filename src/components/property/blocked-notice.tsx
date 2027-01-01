@@ -6,7 +6,7 @@ export function BlockedNotice({ reason, className = "" }: { reason: string | nul
   return (
     <p
       role="status"
-      className={`flex items-start gap-2 rounded-[14px] border border-blush-line bg-blush px-3 py-2.5 text-sm font-semibold text-brand-dark ${className}`}
+      className={`flex items-start gap-2 rounded-[14px] border border-blush-line bg-blush px-4 py-3 text-sm font-semibold text-brand-dark ${className}`}
     >
       <ShieldAlert aria-hidden className="mt-px size-4 shrink-0" />
       <span>Blocked by EasyStay: {reason}</span>

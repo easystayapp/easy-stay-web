@@ -63,7 +63,7 @@ export function RentConfirmPopup({ d }: { d: Dashboard }) {
       <ul className="mt-4 divide-y divide-ink/[0.07] rounded-2xl border border-ink/[0.07]">
         {rentToConfirm.map((r) => <Report key={r.id} r={r} d={d} onLeave={later} onAnswer={() => setAnswering(true)} />)}
       </ul>
-      <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-ink/[0.07] pt-4">
+      <div className="mt-6 flex flex-wrap items-center justify-end gap-2 border-t border-ink/[0.07] pt-4">
         <ButtonLink href="/manage/rent" size="sm" variant="ghost" className="max-sm:flex-1" onClick={later}>Open Rent</ButtonLink>
         <Button size="sm" variant="neutral" className="max-sm:flex-1" onClick={later}>Later</Button>
       </div>
@@ -92,8 +92,8 @@ function Report({ r, d, onLeave, onAnswer }: { r: RentMonth; d: Dashboard; onLea
   };
 
   return (
-    <li className="space-y-3 px-4 py-3 text-sm">
-      <div className="flex items-start justify-between gap-3">
+    <li className="space-y-4 px-4 py-3 text-sm">
+      <div className="flex items-start justify-between gap-4">
         <span className="min-w-0">
           <span className="block font-bold">
             {t ? <Link href={`/manage/tenants/${t.id}`} className="text-ink hover:text-brand-dark" onClick={onLeave}>{t.name || "No name"}</Link> : "A tenant"}
@@ -106,13 +106,13 @@ function Report({ r, d, onLeave, onAnswer }: { r: RentMonth; d: Dashboard; onLea
         </span>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 text-xs">
+      <div className="flex flex-wrap items-center gap-4 text-xs">
         {r.proof && (
           <a href={r.proof} target="_blank" rel="noreferrer" className="block size-14 shrink-0 overflow-hidden rounded-lg border border-ink/10 bg-ink/[0.04]" title="See the screenshot">
             <img src={r.proof} alt={`Payment screenshot for ${monthLabel(r.month)}`} loading="lazy" className="size-full object-cover" />
           </a>
         )}
-        <span className="min-w-0 space-y-0.5">
+        <span className="min-w-0 space-y-1">
           {r.utr ? <span className="block">UPI reference <strong className="font-mono tracking-wide tabular-nums">{r.utr}</strong></span> : <span className="block text-muted-2">No reference number</span>}
           {r.proof && <a href={r.proof} target="_blank" rel="noreferrer" className="block font-bold">See the screenshot</a>}
         </span>
@@ -129,7 +129,7 @@ function Report({ r, d, onLeave, onAnswer }: { r: RentMonth; d: Dashboard; onLea
 
       {step === "reject" && (
         <form
-          className="admin-well grid gap-3 rounded-xl p-3"
+          className="admin-well grid gap-4 rounded-xl p-4"
           onSubmit={(e) => {
             e.preventDefault();
             reject();

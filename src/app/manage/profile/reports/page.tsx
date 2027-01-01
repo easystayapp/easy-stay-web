@@ -31,7 +31,7 @@ export default function Reports() {
         ) : (
           <ul className="space-y-4">
             {cases.data.map((c) => (
-              <CaseCard key={c.id} c={c} className="admin-card rounded-2xl p-5" />
+              <CaseCard key={c.id} c={c} className="admin-card rounded-2xl p-6" />
             ))}
           </ul>
         ))}

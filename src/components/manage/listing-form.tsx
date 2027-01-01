@@ -342,7 +342,7 @@ export function ListingForm({
             right={input.photos.length >= MIN_PHOTOS ? <Pill tone="green">{input.photos.length} added</Pill> : <Pill tone="amber">{input.photos.length} of {MIN_PHOTOS} needed</Pill>}
           />
           <div className="p-4">
-            <p className="mb-3 text-sm text-muted-2">
+            <p className="mb-4 text-sm text-muted-2">
               Add {MIN_PHOTOS} to {MAX_PHOTOS} clear, well-lit photos. The first one is the cover; tap the star on another to make it the cover.
             </p>
             <PhotoUploader photos={input.photos} onChange={(photos) => set({ photos })} invalid={!!errors.photos} upload={backend.upload} />
@@ -369,7 +369,7 @@ export function ListingForm({
             <Select value={input.electricity ?? ""} onChange={(v) => set({ electricity: v || null })} options={[["", "Not set"], ...ELECTRICITY_BILLING.map((x) => [x, ELECTRICITY_LABEL[x]] as const)]} />
           </Field>
           <fieldset className="sm:col-span-2">
-            <legend className="mb-1.5 text-xs font-bold text-ink">What’s included</legend>
+            <legend className="mb-2 text-xs font-bold text-ink">What’s included</legend>
             <div className="flex flex-wrap gap-2">
               <Chip on={input.food} onClick={() => set({ food: !input.food })}>Food</Chip>
               {AMENITIES.map((a) => (
@@ -400,7 +400,7 @@ export function ListingForm({
               </span>
             </p>
             {!shared && (
-            <label className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold">
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
               <Checkbox
                 checked={otherWhatsapp}
                 onCheckedChange={(v) => {
@@ -424,7 +424,7 @@ export function ListingForm({
         {existing && !shared && !backend.noDelete && (
           <section className="admin-card rounded-2xl">
             <CardHead title="Delete" icon={Trash2} />
-            <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
               <span className="min-w-0">
                 <span className="block text-sm font-bold">Delete this listing</span>
                 <span className="block max-w-[60ch] text-sm text-muted-2">
@@ -452,7 +452,7 @@ export function ListingForm({
               <ChecklistSteps steps={steps} />
             </>
           )}
-          <div className={`hidden space-y-2 p-3 @4xl:block ${pending ? "border-t border-ink/[0.07]" : ""}`}>
+          <div className={`hidden space-y-2 p-4 @4xl:block ${pending ? "border-t border-ink/[0.07]" : ""}`}>
             {fixNote && <p role="alert" className="text-xs font-semibold text-brand-dark">{fixNote}</p>}
             {failure && !fixNote && <p role="alert" className="text-xs font-semibold text-brand-dark">{failure}</p>}
             {publishable && <Button size="sm" block loading={busy === "publish"} disabled={busy !== null} onClick={() => void save(true)}>Publish property</Button>}
@@ -467,7 +467,7 @@ export function ListingForm({
         ) : (
           <section className="admin-card rounded-2xl">
             <CardHead title="As seekers will see it" icon={Eye} />
-            <div className="space-y-3 p-4">
+            <div className="space-y-4 p-4">
               <ListingPreviewCard input={input} />
               {pending && <LiveWindowNote />}
             </div>
@@ -478,7 +478,7 @@ export function ListingForm({
 
       {/* On a narrower screen the same buttons ride along the bottom. */}
       <div className="sticky bottom-2 z-20 mt-4 @4xl:hidden">
-        <div className="admin-float flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl p-2">
+        <div className="admin-float flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl p-2">
           <p className={`min-w-0 px-2 text-xs font-semibold ${barNote ? "w-full pt-1 text-brand-dark sm:w-auto sm:flex-1 sm:pt-0" : "hidden flex-1 text-muted-2 sm:block"}`} role={barNote ? "alert" : undefined}>
             {barNote ?? (pending ? (stepsDone === steps.length ? (shared ? "Ready to save." : "Ready to publish.") : `${stepsDone} of ${steps.length} done for publishing.`) : "")}
           </p>

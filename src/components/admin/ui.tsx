@@ -29,7 +29,7 @@ export const CardHead = ({
   right?: React.ReactNode;
   as?: "h2" | "h3";
 }) => (
-  <div className="flex min-h-12 items-center gap-2.5 border-b border-ink/[0.07] px-4 py-2">
+  <div className="flex min-h-12 items-center gap-2 border-b border-ink/[0.07] px-4 py-2">
     {Icon && (
       <span
         className={`flex size-6 shrink-0 items-center justify-center rounded-md ${tint ? "" : "bg-blush text-brand"}`}
@@ -69,10 +69,10 @@ export function PageHeader({
   useBarTitle(title, description);
   return (
     <>
-      <header className={`mb-7 flex flex-wrap items-end justify-between gap-3 md:hidden ${className}`}>
+      <header className={`mb-8 flex flex-wrap items-end justify-between gap-4 md:hidden ${className}`}>
         <div className="min-w-0">
           <h1 className="text-[1.5rem] leading-tight font-extrabold tracking-tight text-balance">{title}</h1>
-          {description && <p className="mt-1.5 max-w-[65ch] text-base text-muted-2">{description}</p>}
+          {description && <p className="mt-2 max-w-[65ch] text-base text-muted-2">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </header>
@@ -173,7 +173,7 @@ export function CopyId({ id }: { id: string }) {
       type="button"
       onClick={copy}
       title={copied ? "Copied" : "Copy id"}
-      className="inline-flex max-w-full items-center gap-1 rounded-md bg-ink/[0.06] px-1.5 py-0.5 align-middle font-mono text-xs text-muted-2 hover:bg-ink/10 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
+      className="inline-flex max-w-full items-center gap-1 rounded-md bg-ink/[0.06] px-2 py-1 align-middle font-mono text-xs text-muted-2 hover:bg-ink/10 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
     >
       <span className="truncate">{id}</span>
       {copied ? <Check className="size-3 shrink-0 text-ok" aria-hidden /> : <Copy className="size-3 shrink-0" aria-hidden />}
@@ -241,7 +241,7 @@ export function ConfirmButton({ children, confirmText, onConfirm, disabled, size
 /** Violet is the site's tag family (globals.css --color-tag-*), kept for a role no other tone means. */
 export const Pill = ({ children, tone = "gray" }: { children: React.ReactNode; tone?: "gray" | "red" | "green" | "amber" | "blue" | "violet" | "ink" }) => (
   <span
-    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+    className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-bold ${
       { gray: "bg-pause-bg text-pause", red: "bg-blush-2 text-brand-dark", green: "bg-ok-bg text-ok", amber: "bg-warn-bg text-warn", blue: "bg-info-bg text-info", violet: "bg-tag-bg text-tag-dark", ink: "bg-ink text-white" }[tone]
     }`}
   >
@@ -277,14 +277,14 @@ export function Segmented<T extends string>({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(v)}
-            className={`group inline-flex shrink-0 items-center gap-2 rounded-full py-1.5 text-sm font-bold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
-              n === undefined ? "px-3 sm:px-4" : "pr-1.5 pl-3 sm:pl-4"
+            className={`group inline-flex shrink-0 items-center gap-2 rounded-full py-2 text-sm font-bold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
+              n === undefined ? "px-3 sm:px-4" : "pr-2 pl-3 sm:pl-4"
             } ${on ? "bg-brand text-white shadow-[0_6px_14px_-8px_rgb(214_40_67/0.7)]" : "text-muted-2 hover:bg-blush hover:text-brand-dark"}`}
           >
             {text}
             {n !== undefined && (
               <span
-                className={`inline-flex h-5 min-w-6 items-center justify-center rounded-full px-1.5 text-[11px] leading-none font-bold tabular-nums transition-colors ${
+                className={`inline-flex h-5 min-w-6 items-center justify-center rounded-full px-2 text-[11px] leading-none font-bold tabular-nums transition-colors ${
                   on
                     ? "bg-white text-brand shadow-[0_1px_2px_rgb(0_0_0/0.12)]"
                     : n === 0
@@ -454,7 +454,7 @@ export function Pager({ page, pages, size, total, setPage }: { page: number; pag
   };
   const from = (page - 1) * size + 1;
   return (
-    <nav ref={ref} aria-label="Pages" className="flex flex-wrap items-center justify-between gap-3 border-t border-ink/[0.07] px-5 py-3">
+    <nav ref={ref} aria-label="Pages" className="flex flex-wrap items-center justify-between gap-4 border-t border-ink/[0.07] px-6 py-3">
       <span className="text-xs text-muted-2 tabular-nums">
         {from.toLocaleString("en-IN")}–{Math.min(total, page * size).toLocaleString("en-IN")} of {total.toLocaleString("en-IN")}
       </span>

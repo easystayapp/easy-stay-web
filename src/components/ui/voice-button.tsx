@@ -58,7 +58,7 @@ export function Dictation({ children, className, ...speech }: SpeechToTextOption
   return (
     <div
       ref={box}
-      className={cx("relative", supported && "[&>textarea]:pe-11", className)}
+      className={cx("relative", supported && "[&>textarea]:pe-12", className)}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) stop();
       }}

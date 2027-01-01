@@ -45,10 +45,10 @@ export default function OwnerLandingPage() {
     me?.ownerStatus === "pending" ? "See your verification status" : me?.ownerStatus === "approved" ? "Turn on owner tools" : "Continue: your details";
 
   const cta = (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       {error && <ErrorNote>{error}</ErrorNote>}
       {!ready ? (
-        <div className="h-[54px] animate-pulse rounded-[14px] bg-surface" />
+        <div className="h-14 animate-pulse rounded-[14px] bg-surface" />
       ) : user ? (
         <ButtonLink href="/owner/setup" size="lg" block>
           {continueLabel}
@@ -74,11 +74,11 @@ export default function OwnerLandingPage() {
         <div aria-hidden className="pointer-events-none absolute -top-32 -right-24 size-[420px] rounded-full bg-blush-2/70 blur-3xl" />
         <div className="container-page relative grid items-center gap-10 py-10 md:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] lg:gap-16">
           <div className="flex flex-col gap-6">
-            <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-sm font-bold text-brand-dark shadow-[var(--shadow-card)]">
+            <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-bold text-brand-dark shadow-[var(--shadow-card)]">
               <Image src="/brand/logo-mark.png" alt="" width={20} height={18} className="h-auto w-5" />
               For property owners
             </span>
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-4">
               <h1 className="type-title">
                 List your property in <span className="text-brand">about 2 minutes</span>
               </h1>
@@ -87,7 +87,7 @@ export default function OwnerLandingPage() {
               </p>
             </div>
 
-            <div className="max-w-md rounded-[24px] border border-blush-line bg-white p-5 shadow-[var(--shadow-pop)]">
+            <div className="max-w-md rounded-[24px] border border-blush-line bg-white p-6 shadow-[var(--shadow-pop)]">
               <p className="mb-4 flex items-center gap-2 text-sm font-extrabold">
                 <BadgeCheck aria-hidden className="size-5 text-brand" />
                 Start listing for free
@@ -104,7 +104,7 @@ export default function OwnerLandingPage() {
             <div className="absolute bottom-0 left-0 h-[220px] w-[62%] overflow-hidden rounded-[28px] border-4 border-white shadow-[var(--shadow-pop)]">
               <Image src="/demo/photos/hostel-bunk-room.jpg" alt="" fill sizes="290px" className="object-cover" />
             </div>
-            <div className="absolute bottom-10 right-0 flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-[var(--shadow-pop)]">
+            <div className="absolute bottom-10 right-0 flex items-center gap-4 rounded-2xl bg-white px-4 py-4 shadow-[var(--shadow-pop)]">
               <span className="flex size-10 items-center justify-center rounded-xl bg-blush text-brand"><PhoneCall className="size-5" /></span>
               <span className="flex flex-col leading-tight">
                 <span className="text-sm font-extrabold">Direct enquiries</span>
@@ -119,12 +119,12 @@ export default function OwnerLandingPage() {
       </section>
 
       {/* Benefits */}
-      <section className="container-page pt-12 md:pt-16">
-        <h2 className="mb-5 type-section">Why owners list on EasyStay</h2>
+      <section className="container-page pt-14 md:pt-16">
+        <h2 className="mb-6 type-section">Why owners list on EasyStay</h2>
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {BENEFITS.map(({ icon: Icon, title, body }) => (
-            <li key={title} className="lift flex flex-col gap-3 rounded-[22px] border-[1.5px] border-line bg-white p-5 hover:border-blush-line hover:shadow-[var(--shadow-card)]">
-              <span className="flex items-center gap-3">
+            <li key={title} className="lift flex flex-col gap-4 rounded-[22px] border-[1.5px] border-line bg-white p-6 hover:border-blush-line hover:shadow-[var(--shadow-card)]">
+              <span className="flex items-center gap-4">
                 <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-blush text-brand">
                   <Icon aria-hidden className="size-5" />
                 </span>
@@ -137,24 +137,24 @@ export default function OwnerLandingPage() {
       </section>
 
       {/* Steps */}
-      <section className="container-page pt-12 md:pt-16">
-        <h2 className="mb-5 type-section">Live in three steps</h2>
+      <section className="container-page pt-14 md:pt-16">
+        <h2 className="mb-6 type-section">Live in three steps</h2>
         <ol className="grid gap-4 md:grid-cols-3">
           {STEPS.map((t, i) => (
-            <li key={t} className="flex items-center gap-4 rounded-[22px] bg-surface p-5">
+            <li key={t} className="flex items-center gap-4 rounded-[22px] bg-surface p-6">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand font-extrabold text-white">{i + 1}</span>
               <span className="text-base font-bold">{t}</span>
             </li>
           ))}
         </ol>
-        <p className="mt-4 flex gap-2.5 rounded-2xl bg-surface p-4 text-sm leading-relaxed text-muted-2">
+        <p className="mt-4 flex gap-2 rounded-2xl bg-surface p-4 text-sm leading-relaxed text-muted-2">
           <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
           We verify every owner before they can list: we call you and ask for proof of ownership on WhatsApp. Meanwhile you can still browse and contact other owners.
         </p>
       </section>
 
       {/* Closing call to action */}
-      <section className="container-page py-12 md:py-16">
+      <section className="container-page py-14 md:py-16">
         <div className="flex flex-wrap items-center justify-between gap-6 rounded-[28px] bg-ink p-8 text-white md:p-10">
           <div className="flex flex-[1_1_380px] flex-col gap-2">
             <h2 className="type-section">Ready to fill your rooms?</h2>

@@ -46,7 +46,7 @@ function Form({ a, onSaved }: { a: AdminAccountEdit; onSaved: () => void }) {
         void save();
       }}
     >
-      <div className="grid gap-3 *:min-w-0 sm:grid-cols-2">
+      <div className="grid gap-4 *:min-w-0 sm:grid-cols-2">
         <Field label="Name" error={why("name")}>
           <input className={field} maxLength={60} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={bad("name")} />
         </Field>
@@ -61,7 +61,7 @@ function Form({ a, onSaved }: { a: AdminAccountEdit; onSaved: () => void }) {
             <Field label={<WhatsAppLabel>WhatsApp number</WhatsAppLabel>} optional error={why("whatsappPhone")} hint="Only if it differs from the contact number.">
               <input className={field} type="tel" inputMode="tel" autoComplete="off" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} aria-invalid={bad("whatsappPhone")} />
             </Field>
-            <label className="flex cursor-pointer gap-2.5 text-sm sm:col-span-2">
+            <label className="flex cursor-pointer gap-2 text-sm sm:col-span-2">
               <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
               <span>
                 <span className="block font-bold">Owner tools on</span>
@@ -114,11 +114,11 @@ export function DeleteAccount({ uid, name }: { uid: string; name: string }) {
         Removes {name || "this person"}’s profile, their listings and their sign-in for good, the same as when someone deletes their own account. Chats keep the other person’s side under “Deleted user”. To only stop someone using EasyStay, ban the account under Access instead.
       </p>
       {open ? (
-        <div className="mt-3">
+        <div className="mt-4">
           <Field label="Reason" hint="Kept in the audit log. For example: asked by phone on 25 Dec.">
             <input className={field} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
           </Field>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="mt-4 flex flex-wrap items-center gap-2">
             <ConfirmButton
               confirmText="Yes, delete permanently"
               disabled={act.busy || !reason.trim()}
@@ -135,7 +135,7 @@ export function DeleteAccount({ uid, name }: { uid: string; name: string }) {
           </div>
         </div>
       ) : (
-        <Button className="mt-3" size="sm" variant="neutral" onClick={() => setOpen(true)}>Delete this account…</Button>
+        <Button className="mt-4" size="sm" variant="neutral" onClick={() => setOpen(true)}>Delete this account…</Button>
       )}
       <Note error={act.error} />
     </Panel>

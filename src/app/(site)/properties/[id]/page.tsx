@@ -167,7 +167,7 @@ export default async function PropertyPage({ params, searchParams }: Props) {
       <PropertyDetails key={listingId} id={listingId} rooms={whole?.rooms} path={`/properties/${id}`} initial={p} backHref={areaPath ?? (city ? `/pg/${city.id}` : "/properties")} />
       {city && (
         <nav aria-label="More places nearby" className="container-page pb-10">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-surface px-5 py-4 text-sm">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-surface px-6 py-4 text-sm">
             <span className="font-bold">Explore more:</span>
             {areaPath && <Link href={areaPath}>PGs & hostels in {area}</Link>}
             <Link href={`/pg/${city.id}`}>All PGs in {city.label}</Link>

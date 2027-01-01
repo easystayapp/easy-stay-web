@@ -84,7 +84,7 @@ function AddRooms({ d, onDone }: { d: FieldBuildingDetail; onDone: Reload }) {
         void add();
       }}
     >
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Floor">
           <Select value={floor} onChange={setFloor} options={floorOptions} aria-invalid={problems.floor ? true : undefined} />
         </Field>
@@ -128,7 +128,7 @@ function AddRooms({ d, onDone }: { d: FieldBuildingDetail; onDone: Reload }) {
         </Field>
       </div>
       {firstRooms && (
-        <label className="mt-3 flex cursor-pointer gap-2.5 text-sm">
+        <label className="mt-4 flex cursor-pointer gap-2 text-sm">
           <input
             type="checkbox"
             className="mt-0.5 size-4 shrink-0 accent-primary"
@@ -145,9 +145,9 @@ function AddRooms({ d, onDone }: { d: FieldBuildingDetail; onDone: Reload }) {
         </label>
       )}
       {firstRooms && verified && (
-        <TickNoteField className="mt-3 max-w-xl" value={verifiedNote} onChange={setVerifiedNote} error={fieldProblem(problems, "verifiedNote", act.error)} />
+        <TickNoteField className="mt-4 max-w-xl" value={verifiedNote} onChange={setVerifiedNote} error={fieldProblem(problems, "verifiedNote", act.error)} />
       )}
-      <div className="mt-4 flex flex-wrap items-center gap-3">
+      <div className="mt-4 flex flex-wrap items-center gap-4">
         <Button type="submit" size="sm" loading={act.busy}><Plus aria-hidden /> {n === 1 ? "Add room" : `Add ${n} rooms`}</Button>
         <span className="text-xs text-muted-2">{freeNow > 0 ? "Rooms with a free bed go online at once." : "With nothing free, the rooms are saved but stay offline."}</span>
       </div>
@@ -211,7 +211,7 @@ function RoomRow({ r, locked, onDone, card = false }: { r: FieldRoom; locked: bo
   if (editing) {
     const form = (
       <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <Field label="Number" error={why("number")}>
               <input className={field} maxLength={12} value={number} onChange={(e) => setNumber(e.target.value)} aria-invalid={problems.number ? true : undefined} />
             </Field>
@@ -228,7 +228,7 @@ function RoomRow({ r, locked, onDone, card = false }: { r: FieldRoom; locked: bo
               <Select value={String(Math.min(beds, Number(free)))} onChange={setFree} options={bedOptions(beds, whole)} />
             </Field>
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="mt-4 flex flex-wrap items-center gap-2">
             <Button size={size} loading={act.busy} onClick={() => void save()}>Save room</Button>
             <Button size={size} variant="ghost" disabled={act.busy} onClick={() => setEditing(false)}>Cancel</Button>
           </div>
@@ -236,17 +236,17 @@ function RoomRow({ r, locked, onDone, card = false }: { r: FieldRoom; locked: bo
       </>
     );
     return card ? (
-      <li className="px-5 py-4">{form}</li>
+      <li className="px-6 py-4">{form}</li>
     ) : (
       <tr>
-        <td colSpan={6} className="px-5 py-4">{form}</td>
+        <td colSpan={6} className="px-6 py-4">{form}</td>
       </tr>
     );
   }
   if (card) {
     return (
-      <li className="px-5 py-4 text-sm">
-        <div className="flex items-start justify-between gap-3">
+      <li className="px-6 py-4 text-sm">
+        <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <span className="block font-bold">{r.name}</span>
             <span className="block text-muted-2">{SHARING_LABEL[r.sharing]}</span>
@@ -257,7 +257,7 @@ function RoomRow({ r, locked, onDone, card = false }: { r: FieldRoom; locked: bo
           <span className="font-semibold">{rupees(r.rent)}</span><span className="text-muted-2">/month{r.deposit != null && ` · ${rupees(r.deposit)} deposit`}</span>
           <span className="text-muted-2"> · </span>{freeText}
         </p>
-        {tools && <div className="mt-3 flex flex-wrap items-center gap-1.5">{tools}</div>}
+        {tools && <div className="mt-4 flex flex-wrap items-center gap-2">{tools}</div>}
       </li>
     );
   }
@@ -291,7 +291,7 @@ function Floor({ d, floor, rooms, onDone }: { d: FieldBuildingDetail; floor: num
         title={floorLabel(floor)}
         icon={Layers}
         right={
-          <span className="flex items-center gap-3">
+          <span className="flex items-center gap-4">
             <span className="text-xs text-muted-2 tabular-nums">{rooms.length} {rooms.length === 1 ? "room" : "rooms"} · {free} free</span>
             {!locked && (
               <ConfirmButton
@@ -306,7 +306,7 @@ function Floor({ d, floor, rooms, onDone }: { d: FieldBuildingDetail; floor: num
           </span>
         }
       />
-      {act.error && <p role="alert" className="px-5 pt-3 text-sm font-semibold text-brand-dark">{act.error}</p>}
+      {act.error && <p role="alert" className="px-6 pt-3 text-sm font-semibold text-brand-dark">{act.error}</p>}
       <div ref={box}>
         {wide ? (
           <Table head={["Room", "Size", "Rent", "Free now", "Online", ""]} min="42rem">
@@ -349,7 +349,7 @@ export default function FieldBuilding() {
   return (
     <>
       <PageHeader title={b?.name ?? "Property"} description="A property the team added for an owner, with its floors, rooms and beds." />
-      <Link href={owner ? ownerHref(owner.id) : FIELD} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold">
+      <Link href={owner ? ownerHref(owner.id) : FIELD} className="mb-4 inline-flex items-center gap-1 text-sm font-semibold">
         <ArrowLeft className="size-4" aria-hidden />
         {owner ? owner.name : "Add properties"}
       </Link>
@@ -363,7 +363,7 @@ export default function FieldBuilding() {
               <Panel icon={Building2} title="This property" right={locked ? <Pill tone="blue">With the owner</Pill> : b.onlineRooms > 0 ? <Pill tone="green">Online</Pill> : <Pill tone="gray">Not online</Pill>}>
                 <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[7rem_1fr]">
                   <dt className="text-muted-2">Owner</dt>
-                  <dd className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <dd className="flex flex-wrap items-center gap-x-4 gap-y-1">
                     <Link href={ownerHref(owner.id)} className="font-bold">{owner.name}</Link>
                     <PhoneLink phone={owner.phone} />
                   </dd>
@@ -375,7 +375,7 @@ export default function FieldBuilding() {
                   <dd className="tabular-nums">{b.rooms} <span className="text-muted-2">· {b.beds} beds · {b.freeBeds} free · {b.onlineRooms} online</span></dd>
                 </dl>
                 {locked && (
-                  <p className="mt-3 max-w-[60ch] text-sm text-muted-2">
+                  <p className="mt-4 max-w-[60ch] text-sm text-muted-2">
                     This property is in {owner.name}’s own account now. They manage its rooms and tenants from Manage. <Link href={`/buildings/${encodeURIComponent(id)}`} className="font-bold">Open it under PGs & buildings</Link>
                   </p>
                 )}
@@ -383,7 +383,7 @@ export default function FieldBuilding() {
                   {!locked && <ButtonLink href={`${buildingHref(id)}/edit`} size="sm" variant="neutral"><Pencil aria-hidden /> Edit details</ButtonLink>}
                   {data.link && (
                     <>
-                      <a href={listingUrl(data.link)} target="_blank" rel="noreferrer noopener" className="inline-flex h-10 items-center gap-1.5 rounded-[10px] border-[1.5px] border-border bg-white px-3.5 text-[13px] font-bold text-ink no-underline hover:border-input">
+                      <a href={listingUrl(data.link)} target="_blank" rel="noreferrer noopener" className="inline-flex h-10 items-center gap-2 rounded-[10px] border-[1.5px] border-border bg-white px-4 text-[13px] font-bold text-ink no-underline hover:border-input">
                         <ExternalLink className="size-4" aria-hidden /> View on easystay.in<span className="sr-only"> (new tab)</span>
                       </a>
                       <ButtonLink href={`${buildingHref(id)}/board`} size="sm"><Printer aria-hidden /> To-Let board</ButtonLink>
@@ -432,7 +432,7 @@ export default function FieldBuilding() {
 
             {!locked && (
               <Panel icon={Trash2} title="Delete">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-4">
                   <p className="max-w-[60ch] text-sm text-muted-2">Removes the property with every floor and room, their pages on easystay.in and its photos, for good.</p>
                   <ConfirmButton
                     confirmText="Yes, delete permanently"

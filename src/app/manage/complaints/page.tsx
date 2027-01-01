@@ -95,7 +95,7 @@ function List({ d }: { d: Dashboard }) {
       <section className="admin-card overflow-hidden rounded-2xl">
         <CardHead title={view === "open" ? "Open complaints" : view === "resolved" ? "Resolved" : "All complaints"} icon={MessageSquareWarning} right={<span className="text-xs text-muted-2">{shown.length}</span>} />
         {shown.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-muted-2">{view === "open" ? "Nothing is open." : "Nothing here yet."}</p>
+          <p className="px-6 py-8 text-center text-sm text-muted-2">{view === "open" ? "Nothing is open." : "Nothing here yet."}</p>
         ) : (
           <div className="@container">
             {/* A table where there is room for the text; on a phone or a narrow column, a list where a tap opens the complaint. */}
@@ -114,15 +114,15 @@ function List({ d }: { d: Dashboard }) {
                     const { t, place } = who(c);
                     return (
                       <li key={c.id}>
-                        <button type="button" onClick={() => setOpenId(c.id)} className="flex w-full items-start gap-3 px-4 py-3.5 text-left text-sm hover:bg-white/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
+                        <button type="button" onClick={() => setOpenId(c.id)} className="flex w-full items-start gap-4 px-4 py-4 text-left text-sm hover:bg-white/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
                           <KindIcon c={c} />
                           <span className="min-w-0 flex-1">
-                            <span className="flex items-start justify-between gap-3">
+                            <span className="flex items-start justify-between gap-4">
                               <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-bold">
                                 {CATEGORY[c.category]}
                                 <StatusPills c={c} />
                               </span>
-                              <span className="pt-0.5 text-xs whitespace-nowrap text-muted-2">{ago(c.updatedAt || c.createdAt, now)}</span>
+                              <span className="pt-1 text-xs whitespace-nowrap text-muted-2">{ago(c.updatedAt || c.createdAt, now)}</span>
                             </span>
                             <span className="mt-1 line-clamp-2 block text-ink/80">{c.text}</span>
                             <span className="mt-1 block text-xs text-muted-2">{t?.name || "A tenant"} · {place}</span>
@@ -164,7 +164,7 @@ function Row({ c, t, place, onOpen }: { c: Complaint; t: { id: string; name: str
   return (
     <tr>
       <td className={`${td("first")} max-w-md`}>
-        <span className="flex items-start gap-3">
+        <span className="flex items-start gap-4">
           <KindIcon c={c} />
           <span className="min-w-0">
             <span className="block font-bold">{CATEGORY[c.category]}</span>
@@ -177,7 +177,7 @@ function Row({ c, t, place, onOpen }: { c: Complaint; t: { id: string; name: str
         <span className="block text-xs text-muted-2">{place}</span>
       </td>
       <td className={td()}>
-        <span className="flex flex-wrap gap-1.5">
+        <span className="flex flex-wrap gap-2">
           <StatusPills c={c} />
         </span>
       </td>
@@ -186,7 +186,7 @@ function Row({ c, t, place, onOpen }: { c: Complaint; t: { id: string; name: str
         <span className="block text-xs text-muted-2">raised {dateIN(c.createdAt)}</span>
       </td>
       <td className={td("last")}>
-        <span className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+        <span className="flex items-center justify-end gap-2 whitespace-nowrap">
           <Button size="xs" variant={isOpen ? "soft" : "neutral"} onClick={onOpen}>{isOpen ? "Reply" : "Open"}</Button>
           <ResolveButton c={c} size="xs" />
         </span>
@@ -224,18 +224,18 @@ function Thread({ c, tenantId, tenantName, place, onClose }: { c: Complaint; ten
   return (
     <AppDialog open onClose={onClose} title={`${CATEGORY[c.category]} complaint`} description={`${tenantName} · ${place} · raised ${dateIN(c.createdAt)}`} wide>
       <div className="mt-4 space-y-4 text-sm">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span className="text-xs font-bold" aria-hidden>Status</span>
             <Segmented label="Status" options={COMPLAINT_STATUSES.map((s) => [s, STATUS[s].label] as const)} value={c.status} onChange={(s) => void run(() => tools.setComplaintStatus(c, s), `Marked ${STATUS[s].label.toLowerCase()}.`)} />
           </span>
           {tenantId && <Link href={`/manage/tenants/${tenantId}`} className="text-xs font-bold">Open the tenant</Link>}
         </div>
 
-        <div className="admin-well rounded-xl p-3">
+        <div className="admin-well rounded-xl p-4">
           <p className="whitespace-pre-wrap">{c.text}</p>
           {c.photos.length > 0 && (
-            <ul className="mt-3 flex flex-wrap gap-2">
+            <ul className="mt-4 flex flex-wrap gap-2">
               {c.photos.map((p) => (
                 <li key={p}>
                   <a href={p} target="_blank" rel="noreferrer"><img src={p} alt="Photo with the complaint" className="size-20 rounded-lg object-cover" loading="lazy" /></a>
@@ -253,7 +253,7 @@ function Thread({ c, tenantId, tenantName, place, onClose }: { c: Complaint; ten
               <li key={m.id} ref={i === count - 1 ? latest : undefined} className={`flex scroll-mb-4 ${m.fromOwner ? "justify-end" : "justify-start"}`}>
                 <span className={`max-w-[85%] rounded-2xl px-3 py-2 ${m.fromOwner ? "bg-brand text-white" : "bg-ink/[0.06] text-ink"}`}>
                   <span className="block whitespace-pre-wrap">{m.text}</span>
-                  <span className={`mt-0.5 block text-[11px] ${m.fromOwner ? "text-white/80" : "text-muted-2"}`}>{m.fromOwner ? "Your side" : tenantName} · {time(m.at)}</span>
+                  <span className={`mt-1 block text-[11px] ${m.fromOwner ? "text-white/80" : "text-muted-2"}`}>{m.fromOwner ? "Your side" : tenantName} · {time(m.at)}</span>
                 </span>
               </li>
             ))}
@@ -294,7 +294,7 @@ function Thread({ c, tenantId, tenantName, place, onClose }: { c: Complaint; ten
             {problem ? (
               <Problem>{problem}</Problem>
             ) : (
-              <span className="mt-1 flex justify-between gap-3 text-xs text-muted-2">
+              <span className="mt-1 flex justify-between gap-4 text-xs text-muted-2">
                 <span>{tenantName} sees it in the EasyStay app.</span>
                 {text.trim().length > 0 && <span className="shrink-0 tabular-nums">{text.trim().length} of {MAX_COMPLAINT_TEXT.toLocaleString("en-IN")}</span>}
               </span>

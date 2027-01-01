@@ -24,7 +24,7 @@ export default function StaffPage() {
         d.buildings.length === 0 ? (
           <EmptyState title="Add a property first">
             Staff work at a property.
-            <span className="mt-5 flex justify-center"><ButtonLink href="/manage/properties" size="sm">Go to properties</ButtonLink></span>
+            <span className="mt-6 flex justify-center"><ButtonLink href="/manage/properties" size="sm">Go to properties</ButtonLink></span>
           </EmptyState>
         ) : (
           <Body d={d} locked={locked} />
@@ -132,7 +132,7 @@ function StaffRow({ s, place, locked, onEdit, onAdvance, onHistory }: { s: Staff
         )}
       </td>
       <td className={td("last")}>
-        <span className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+        <span className="flex items-center justify-end gap-2 whitespace-nowrap">
           <StaffActions s={s} locked={locked} onEdit={onEdit} onAdvance={onAdvance} onHistory={onHistory} />
         </span>
       </td>
@@ -216,8 +216,8 @@ function StaffCard({ s, place, locked, onEdit, onAdvance, onHistory }: { s: Staf
 
   return (
     <section className="admin-card overflow-hidden rounded-2xl">
-      <header className="flex items-start justify-between gap-3 px-4 pt-4 pb-3">
-        <span className="flex min-w-0 items-start gap-3">
+      <header className="flex items-start justify-between gap-4 px-4 pt-4 pb-3">
+        <span className="flex min-w-0 items-start gap-4">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface text-ink" aria-hidden><ContactRound className="size-4" /></span>
           <span className="min-w-0">
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-bold">
@@ -225,7 +225,7 @@ function StaffCard({ s, place, locked, onEdit, onAdvance, onHistory }: { s: Staf
               <Pill>{ROLE_LABEL[s.role]}</Pill>
               {!working && <Pill tone="amber">Left {dateIN(s.leftAt!)}</Pill>}
             </span>
-            <span className="mt-0.5 block text-xs text-muted-2">{place} · since {dateIN(s.joinedAt)}</span>
+            <span className="mt-1 block text-xs text-muted-2">{place} · since {dateIN(s.joinedAt)}</span>
             {s.phone ? <a href={phoneHref(appPhone(s.phone))} className="link-quiet block text-xs whitespace-nowrap">{appPhone(s.phone)}</a> : <span className="block text-xs text-muted-2">No phone</span>}
           </span>
         </span>
@@ -236,7 +236,7 @@ function StaffCard({ s, place, locked, onEdit, onAdvance, onHistory }: { s: Staf
       </header>
 
       {due > 0 && (
-        <p className="mx-4 mb-3 rounded-xl bg-warn-bg px-3 py-2 text-xs text-warn">
+        <p className="mx-4 mb-4 rounded-xl bg-warn-bg px-3 py-2 text-xs text-warn">
           <strong className="tabular-nums">{rupees(due)}</strong> advance still to recover. The next salary pays {rupees(next.amount)} in hand.
         </p>
       )}
@@ -250,7 +250,7 @@ function StaffCard({ s, place, locked, onEdit, onAdvance, onHistory }: { s: Staf
         ) : (
           <ul className="divide-y divide-ink/[0.07]">
             {unpaid.map((m) => (
-              <li key={m} className="flex items-center justify-between gap-3 px-4 py-2.5">
+              <li key={m} className="flex items-center justify-between gap-4 px-4 py-3">
                 <span className="flex min-w-0 flex-wrap items-center gap-2">
                   <span className="font-semibold">{monthShort(m)}</span>
                   <Pill tone="amber">Not paid</Pill>
@@ -262,7 +262,7 @@ function StaffCard({ s, place, locked, onEdit, onAdvance, onHistory }: { s: Staf
         )}
       </div>
 
-      <footer className="flex flex-wrap items-center gap-1.5 border-t border-ink/[0.07] bg-ink/[0.02] px-4 py-3">
+      <footer className="flex flex-wrap items-center gap-2 border-t border-ink/[0.07] bg-ink/[0.02] px-4 py-3">
         <StaffActions card s={s} locked={locked} onEdit={onEdit} onAdvance={onAdvance} onHistory={onHistory} />
       </footer>
     </section>
@@ -314,7 +314,7 @@ function StaffDialog({ d, existing, startBuilding, onClose }: { d: Dashboard; ex
     <Field label="Phone" optional>
       <span className="relative block">
         <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm font-semibold text-muted-2" aria-hidden>+91</span>
-        <input className={`${field} pl-11 tabular-nums`} type="tel" inputMode="numeric" autoComplete="off" placeholder="10 digits" value={phone} onChange={(e) => setPhone(mobileDigits(e.target.value))} aria-invalid={!!errors.phone || undefined} />
+        <input className={`${field} pl-12 tabular-nums`} type="tel" inputMode="numeric" autoComplete="off" placeholder="10 digits" value={phone} onChange={(e) => setPhone(mobileDigits(e.target.value))} aria-invalid={!!errors.phone || undefined} />
       </span>
       <Problem>{errors.phone}</Problem>
     </Field>
@@ -325,7 +325,7 @@ function StaffDialog({ d, existing, startBuilding, onClose }: { d: Dashboard; ex
       <form
         ref={form}
         noValidate
-        className="mt-5 grid gap-4"
+        className="mt-6 grid gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           void save();
@@ -382,13 +382,13 @@ function AdvanceDialog({ s, onClose }: { s: Staff; onClose: () => void }) {
       <form
         ref={form}
         noValidate
-        className="mt-5 grid gap-4"
+        className="mt-6 grid gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           void save();
         }}
       >
-        <dl className="grid grid-cols-2 gap-3 rounded-xl border border-ink/[0.08] bg-white/60 px-3 py-2.5 text-sm">
+        <dl className="grid grid-cols-2 gap-4 rounded-xl border border-ink/[0.08] bg-white/60 px-3 py-3 text-sm">
           <div>
             <dt className="text-xs text-muted-2">Salary a month</dt>
             <dd className="font-semibold tabular-nums">{rupees(s.salary)}</dd>

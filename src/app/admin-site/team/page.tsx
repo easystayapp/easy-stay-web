@@ -58,7 +58,7 @@ export default function Team() {
                     {m.name && m.email && <span className="block text-muted-2">{m.email}</span>}
                   </td>
                   <td className={td()}>
-                    <span className="flex flex-wrap gap-1.5">
+                    <span className="flex flex-wrap gap-2">
                       {m.kind === "super" ? <Pill tone="violet">Super admin</Pill> : <Pill tone="blue">Admin</Pill>}
                       {m.banned && <Pill tone="red">Banned: no access</Pill>}
                     </span>
@@ -80,7 +80,7 @@ export default function Team() {
                 </tr>
               ))}
             </Table>
-            <p className="border-t border-ink/[0.07] px-5 py-3 text-xs text-muted-2">
+            <p className="border-t border-ink/[0.07] px-6 py-3 text-xs text-muted-2">
               {data.canManage ? "Super admins are set in the Firebase console and can’t be removed here." : "Only a super admin can add or remove admins."}
             </p>
           </section>

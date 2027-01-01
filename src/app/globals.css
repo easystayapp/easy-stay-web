@@ -245,6 +245,24 @@
   font-weight: 500;
   color: var(--color-muted-foreground);
 }
+/* Spacing is an 8-point grid: gaps, margins and the padding of cards and sections are 8, 16, 24, 32,
+   40... (gap-2, p-4, p-6, mt-8). The half steps 4 and 12 are only for the inside of small things:
+   chips, buttons, fields, and the rows of a dashboard table. A nudge that lines an icon up with its
+   text (mt-0.5) is not spacing. */
+
+/* Every small label on the public site (a status, a fact, a count) has this one shape; each adds only
+   its colours. Buttons and filters are bigger, to be tapped. */
+@utility chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 9999px;
+  padding: 0.25rem 0.75rem;
+  font-size: var(--text-sm);
+  line-height: 1rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
 @utility dash-title {
   font-size: 1.375rem;
   line-height: 1.2;

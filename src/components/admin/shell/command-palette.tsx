@@ -18,7 +18,7 @@ export function ShortcutHint({ className = "" }: { className?: string }) {
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setMac(isMac()), []);
   return (
-    <kbd className={`rounded-md border border-current/20 px-1.5 py-0.5 font-sans text-[11px] font-semibold ${className}`}>
+    <kbd className={`rounded-md border border-current/20 px-2 py-1 font-sans text-[11px] font-semibold ${className}`}>
       {mac ? "⌘K" : "Ctrl K"}
     </kbd>
   );
@@ -39,8 +39,8 @@ export function useCommandShortcut(setOpen: (fn: (open: boolean) => boolean) => 
 }
 
 const itemClass =
-  "flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold text-ink select-none data-[selected=true]:bg-blush data-[selected=true]:text-brand-dark data-[selected=true]:**:[svg]:text-brand";
-const groupClass = "p-1.5 **:[[cmdk-group-heading]]:px-3 **:[[cmdk-group-heading]]:pt-2 **:[[cmdk-group-heading]]:pb-1 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-semibold **:[[cmdk-group-heading]]:text-muted-2";
+  "flex min-h-10 cursor-pointer items-center gap-4 rounded-lg px-3 py-2 text-sm font-semibold text-ink select-none data-[selected=true]:bg-blush data-[selected=true]:text-brand-dark data-[selected=true]:**:[svg]:text-brand";
+const groupClass = "p-2 **:[[cmdk-group-heading]]:px-3 **:[[cmdk-group-heading]]:pt-2 **:[[cmdk-group-heading]]:pb-1 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-semibold **:[[cmdk-group-heading]]:text-muted-2";
 
 /** Jump to any page, or look up a user (email, phone, name) or a listing (id). */
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -70,7 +70,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             // Look-ups are built from what was typed, so they always match; pages use cmdk's fuzzy score.
             filter={(value, search, keywords) => paletteScore(value, () => defaultFilter(value, search, keywords))}
           >
-            <div className="flex items-center gap-3 border-b border-ink/[0.07] px-4">
+            <div className="flex items-center gap-4 border-b border-ink/[0.07] px-4">
               <Search className="size-4 shrink-0 text-muted-2" aria-hidden />
               <CommandPrimitive.Input
                 value={q}
@@ -90,7 +90,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                       <Icon className="size-4 shrink-0 text-muted-2" aria-hidden />
                       <span className="flex-1">{label}</span>
                       {badges[href] && (
-                        <span className={`rounded-full px-1.5 text-[11px] font-bold tabular-nums ${badges[href]!.urgent ? "bg-brand text-white" : "bg-blush text-brand-dark"}`}>
+                        <span className={`rounded-full px-2 text-[11px] font-bold tabular-nums ${badges[href]!.urgent ? "bg-brand text-white" : "bg-blush text-brand-dark"}`}>
                           {badges[href]!.text} waiting
                         </span>
                       )}

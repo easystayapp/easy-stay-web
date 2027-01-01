@@ -26,7 +26,7 @@ export default function ListingStats() {
   const { isOwner } = useManage();
   return (
     <AccountScreen title="Listing statistics" description="How many people opened this listing, and what they rated it.">
-      <Link href="/manage/listings" className="mb-4 inline-flex items-center gap-1.5 text-sm font-bold">
+      <Link href="/manage/listings" className="mb-4 inline-flex items-center gap-2 text-sm font-bold">
         <ArrowLeft className="size-4" aria-hidden /> My listings
       </Link>
       {isOwner ? <Body id={id} /> : <OwnerOnly title="Listings are the owner’s">Only the owner sees how a listing is doing.</OwnerOnly>}
@@ -54,7 +54,7 @@ function Body({ id }: { id: string }) {
 
   return (
     <>
-      <section className="admin-card mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-2xl px-5 py-4">
+      <section className="admin-card mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-4 rounded-2xl px-6 py-4">
         <div className="min-w-0">
           <span className="flex flex-wrap items-center gap-2">
             <Link href={listingPath(s)} className="truncate text-base font-bold text-ink hover:text-brand-dark">{s.title}</Link>
@@ -65,10 +65,10 @@ function Body({ id }: { id: string }) {
         <ButtonLink href={listingPath(s)} size="xs" variant="neutral"><ExternalLink aria-hidden /> View as seekers see it</ButtonLink>
       </section>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+      <div className="mb-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
         <Tile icon={Eye} label="Total views" value={String(s.totalViews)} hint="Since it was first published" brand />
         <Tile icon={Eye} label="Last 30 days" value={String(s.last30Views)} hint="Views, today included" />
-        <section className="admin-card col-span-2 rounded-2xl p-5 sm:col-span-1">
+        <section className="admin-card col-span-2 rounded-2xl p-6 sm:col-span-1">
           <p className="flex items-center gap-2 text-xs text-muted-2"><CalendarClock className="size-3.5 text-brand" aria-hidden /> On EasyStay</p>
           <p className={`mt-1 text-[1.75rem] leading-tight font-bold tracking-tight ${s.daysLeft != null && s.daysLeft <= 3 ? "text-brand-dark" : "text-ink"}`}>{online}</p>
           <p className="mt-1 text-xs text-muted-2">
@@ -98,7 +98,7 @@ function Body({ id }: { id: string }) {
             }
           />
           {rated ? (
-            <dl className="grid grid-cols-3 gap-2 p-5 sm:grid-cols-5 lg:grid-cols-3 xl:grid-cols-5">
+            <dl className="grid grid-cols-3 gap-2 p-6 sm:grid-cols-5 lg:grid-cols-3 xl:grid-cols-5">
               {factors.map(([label, v]) => (
                 <div key={label} className="admin-well rounded-xl px-2 py-3 text-center">
                   <dd className="text-lg font-bold tabular-nums">{v != null ? v.toFixed(1) : "–"}</dd>
@@ -107,18 +107,18 @@ function Body({ id }: { id: string }) {
               ))}
             </dl>
           ) : (
-            <div className="p-5">
-              <ol className="flex gap-1.5" aria-label={`${s.rating.count} of ${MIN_RATINGS_TO_SHOW} ratings so far`}>
+            <div className="p-6">
+              <ol className="flex gap-2" aria-label={`${s.rating.count} of ${MIN_RATINGS_TO_SHOW} ratings so far`}>
                 {Array.from({ length: MIN_RATINGS_TO_SHOW }, (_, i) => (
                   <li key={i} className={`h-2 flex-1 rounded-full ${i < s.rating.count ? "bg-star" : "bg-ink/[0.08]"}`} />
                 ))}
               </ol>
-              <p className="mt-3 max-w-[50ch] text-sm text-muted-2">
+              <p className="mt-4 max-w-[50ch] text-sm text-muted-2">
                 Your rating, and how people scored the {factors.map(([l]) => l.toLowerCase()).join(", ").replace(/, ([^,]*)$/, " and $1")}, shows here once {MIN_RATINGS_TO_SHOW} people have rated it.
               </p>
             </div>
           )}
-          <p className="border-t border-ink/[0.07] px-5 py-3 text-xs text-muted-2">Ratings stay with your property across reposts.</p>
+          <p className="border-t border-ink/[0.07] px-6 py-3 text-xs text-muted-2">Ratings stay with your property across reposts.</p>
         </section>
       </div>
 
@@ -136,7 +136,7 @@ function Body({ id }: { id: string }) {
 
 /** One number in a card of its own, with what it counts. */
 const Tile = ({ icon: Icon, label, value, hint, brand = false }: { icon: typeof Eye; label: string; value: string; hint: string; brand?: boolean }) => (
-  <section className="admin-card rounded-2xl p-5">
+  <section className="admin-card rounded-2xl p-6">
     <p className="flex items-center gap-2 text-xs text-muted-2"><Icon className="size-3.5 text-brand" aria-hidden /> {label}</p>
     <p className={`mt-1 text-[1.75rem] leading-tight font-bold tracking-tight tabular-nums ${brand ? "text-brand" : "text-ink"}`}>{value}</p>
     <p className="mt-1 text-xs text-muted-2">{hint}</p>
@@ -147,12 +147,12 @@ const Tile = ({ icon: Icon, label, value, hint, brand = false }: { icon: typeof 
 function Week({ days }: { days: PropertyStats["last7"] }) {
   const max = Math.max(1, ...days.map((d) => d.count));
   return (
-    <div className="p-5">
+    <div className="p-6">
       <ol className="flex h-44 items-stretch gap-2" aria-label="Views per day">
         {days.map((d, i) => {
           const today = i === days.length - 1;
           return (
-            <li key={d.date} className="flex min-w-0 flex-1 flex-col items-center gap-1.5" title={`${dayOf(d.date, "long")}: ${d.count} ${d.count === 1 ? "view" : "views"}`}>
+            <li key={d.date} className="flex min-w-0 flex-1 flex-col items-center gap-2" title={`${dayOf(d.date, "long")}: ${d.count} ${d.count === 1 ? "view" : "views"}`}>
               <span className="flex w-full flex-1 flex-col items-center justify-end gap-1 border-b border-ink/20">
                 <span className={`text-xs tabular-nums ${d.count === 0 ? "text-muted-2" : "font-bold"}`}>{d.count}</span>
                 <span className={`w-full max-w-10 rounded-t-[4px] ${today ? "bg-brand" : "bg-ink/25"}`} style={{ height: `${d.count === 0 ? 0 : Math.max(3, (d.count / max) * 80)}%` }} aria-hidden />
@@ -166,7 +166,7 @@ function Week({ days }: { days: PropertyStats["last7"] }) {
         })}
       </ol>
       {/* Views are counted per UTC day, as the app counts them: in India that day turns over at 5:30 am. */}
-      <p className="mt-3 text-xs text-muted-2">Each day runs from 5:30 am to 5:30 am.</p>
+      <p className="mt-4 text-xs text-muted-2">Each day runs from 5:30 am to 5:30 am.</p>
     </div>
   );
 }

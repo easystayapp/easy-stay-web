@@ -22,7 +22,7 @@ export function Chip({
       type="button"
       aria-pressed={selected}
       className={cx(
-        "inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm transition-colors",
+        "inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm transition-colors",
         selected ? "bg-brand font-bold text-white" : "bg-tag-bg font-semibold text-tag-dark hover:bg-tag-bg-hover",
         className,
       )}
@@ -44,7 +44,7 @@ export function Tag({ children, className }: { children: ReactNode; className?: 
 /** Small rounded label on the tag colour: roles, counts, categories. */
 export function Pill({ children, icon, className }: { children: ReactNode; icon?: ReactNode; className?: string }) {
   return (
-    <span className={cx("inline-flex items-center gap-1 rounded-full bg-tag-bg px-2 py-0.5 text-xs font-bold text-tag-dark", className)}>
+    <span className={cx("inline-flex items-center gap-1 rounded-full bg-tag-bg px-2 py-1 text-xs font-bold text-tag-dark", className)}>
       {icon}
       {children}
     </span>
@@ -65,7 +65,7 @@ export function StatusBadge({ status, className }: { status: ListingStatus; clas
   return (
     <span
       className={cx(
-        "inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-extrabold tracking-[0.06em]",
+        "inline-flex items-center rounded-lg px-3 py-1 text-xs font-extrabold tracking-[0.06em]",
         STATUS_STYLE[status],
         className,
       )}
@@ -89,7 +89,7 @@ export function StarIcon({ className, filled = true }: { className?: string; fil
 
 export function StarRow({ value, className }: { value: number; className?: string }) {
   return (
-    <span role="img" aria-label={`${value.toFixed(1)} out of 5`} className={cx("inline-flex gap-0.5", className)}>
+    <span role="img" aria-label={`${value.toFixed(1)} out of 5`} className={cx("inline-flex gap-1", className)}>
       {[1, 2, 3, 4, 5].map((n) => (
         <StarIcon key={n} filled={value >= n - 0.25} className="size-4" />
       ))}
@@ -113,7 +113,7 @@ export function RatingPill({
   return (
     <span className={cx("inline-flex items-center gap-1 whitespace-nowrap text-sm font-extrabold", className)}>
       {isNew ? (
-        <span className="rounded-md bg-ok-bg px-1.5 py-0.5 text-xs font-extrabold text-ok">New</span>
+        <span className="chip bg-surface text-muted-2">New</span>
       ) : (
         <>
           <StarIcon />
@@ -127,7 +127,7 @@ export function RatingPill({
 
 export function FactorBar({ label, value }: { label: string; value: number | null }) {
   return (
-    <div className="grid grid-cols-[110px_1fr_32px] items-center gap-3 text-sm">
+    <div className="grid grid-cols-[110px_1fr_32px] items-center gap-4 text-sm">
       <span className="font-semibold text-muted-2">{label}</span>
       <span aria-hidden className="h-2 overflow-hidden rounded-full bg-line-3">
         <span className="block h-full rounded-full bg-star" style={{ width: `${((value ?? 0) / 5) * 100}%` }} />
@@ -169,7 +169,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-[22px] bg-surface px-6 py-12 text-center">
+    <div className="flex flex-col items-center gap-4 rounded-[22px] bg-surface px-6 py-12 text-center">
       <span className="flex size-14 items-center justify-center rounded-2xl bg-white text-brand">{icon}</span>
       <h2 className="type-group">{title}</h2>
       <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">{body}</p>
@@ -180,7 +180,7 @@ export function EmptyState({
 
 export function ErrorNote({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <p role="alert" className={cx("flex items-start gap-2 rounded-xl bg-blush px-3.5 py-3 text-sm font-semibold text-brand-dark", className)}>
+    <p role="alert" className={cx("flex items-start gap-2 rounded-xl bg-blush px-4 py-4 text-sm font-semibold text-brand-dark", className)}>
       <TriangleAlert aria-hidden className="mt-px size-4 shrink-0" />
       <span>{children}</span>
     </p>
@@ -274,8 +274,8 @@ export function SwitchRow({
 }) {
   const id = useId();
   return (
-    <div className="flex items-center justify-between gap-4 py-3">
-      <label htmlFor={id} className="flex cursor-pointer flex-col gap-0.5">
+    <div className="flex items-center justify-between gap-4 py-4">
+      <label htmlFor={id} className="flex cursor-pointer flex-col gap-1">
         <span className="text-sm font-bold">{label}</span>
         {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
       </label>

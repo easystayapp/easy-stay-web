@@ -22,7 +22,7 @@ function LoginView() {
 
   return (
     <main className="flex min-h-dvh items-end justify-center bg-ink/45 md:items-center md:bg-blush md:p-6">
-      <div role="dialog" aria-modal="true" aria-label="Log in" className="relative w-full rounded-t-[28px] bg-white px-[22px] pt-6 pb-8 md:max-w-[460px] md:rounded-[28px] md:px-8 md:pt-8">
+      <div role="dialog" aria-modal="true" aria-label="Log in" className="relative w-full rounded-t-[28px] bg-white px-6 pt-6 pb-8 md:max-w-[460px] md:rounded-[28px] md:px-8 md:pt-8">
         <Link
           href={next}
           aria-label="Close"

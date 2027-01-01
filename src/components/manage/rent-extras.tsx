@@ -56,7 +56,7 @@ function Row({ r, d }: { r: RentMonth; d: Dashboard }) {
   const t = d.tenancies.find((x) => x.id === r.tenancyId) ?? null;
   const u = t ? findUnit(d, t.unitId) : null;
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+    <li className="flex flex-wrap items-center justify-between gap-4 px-4 py-3">
       <span className="min-w-0">
         <span className="block font-bold">
           {t ? <Link href={`/manage/tenants/${t.id}`} className="text-ink hover:text-brand-dark">{t.name || "No name"}</Link> : "A tenant"}
@@ -66,7 +66,7 @@ function Row({ r, d }: { r: RentMonth; d: Dashboard }) {
         <span className="block text-xs text-muted-2">
           {[u ? `${u.building.name}, ${spaceTitle(u.unit, t!.bed)}` : null, r.sentAt ? `reported ${dateIN(r.sentAt)}` : null].filter(Boolean).join(" · ")}
         </span>
-        <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        <span className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
           {r.utr ? <span>UPI reference <strong className="font-mono tracking-wide tabular-nums">{r.utr}</strong></span> : <span className="text-muted-2">No reference number</span>}
           {r.proof && <a href={r.proof} target="_blank" rel="noreferrer" className="font-bold">See the screenshot</a>}
         </span>
@@ -98,7 +98,7 @@ function NotReceivedDialog({ r, who, onClose }: { r: RentMonth; who: string; onC
   return (
     <AppDialog open onClose={onClose} title="Payment not received?" description={`${rupees(r.amount)} for ${monthLabel(r.month)} from ${who}. The tenant is told and can send it again.`}>
       <form
-        className="mt-5 grid gap-4"
+        className="mt-6 grid gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           void save();

@@ -160,7 +160,7 @@ export function RoomDialog({
       <form
         ref={form}
         noValidate
-        className="mt-5 grid gap-4"
+        className="mt-6 grid gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           void save();

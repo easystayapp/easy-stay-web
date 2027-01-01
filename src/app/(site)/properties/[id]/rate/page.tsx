@@ -87,7 +87,7 @@ function RateForm({ id }: { id: string }) {
   };
 
   return (
-    <form onSubmit={submit} className="mx-auto flex max-w-[640px] flex-col gap-6 px-4 pt-5 pb-32 sm:px-6 md:py-10" noValidate>
+    <form onSubmit={submit} className="mx-auto flex max-w-[640px] flex-col gap-6 px-4 pt-6 pb-32 sm:px-6 md:py-10" noValidate>
       <PageHeader back={`/properties/${id}`} title={data.rating ? "Edit your rating" : "Rate this property"} subtitle={`${data.property.title} · ${data.property.locality}`} />
 
       <div className="flex items-center gap-4 rounded-[20px] bg-blush p-4">
@@ -101,7 +101,7 @@ function RateForm({ id }: { id: string }) {
         </div>
       </div>
 
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-2">
         <Label>How do you know this place?</Label>
         <OptionGrid
           label="How do you know this place?"
@@ -113,7 +113,7 @@ function RateForm({ id }: { id: string }) {
 
       <div className="flex flex-col divide-y divide-line-3 rounded-[20px] border border-line">
         {factors.map((f) => (
-          <div key={f} className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div key={f} className="flex flex-wrap items-center justify-between gap-4 p-4">
             <div className="flex flex-col">
               <span className="text-base font-bold">{RATING_FACTOR_LABEL[f]}</span>
               <span className="text-sm text-muted-foreground">{RATING_FACTOR_HINT[f]}</span>
@@ -171,7 +171,7 @@ function RateForm({ id }: { id: string }) {
       </p>
       {error && <ErrorNote>{error}</ErrorNote>}
 
-      <div className="fixed inset-x-0 bottom-0 border-t border-line bg-white px-5 pt-3.5 pb-6 md:static md:border-0 md:p-0">
+      <div className="fixed inset-x-0 bottom-0 border-t border-line bg-white px-6 pt-4 pb-6 md:static md:border-0 md:p-0">
         <Button type="submit" size="lg" block loading={busy}>
           {data.rating ? "Update rating" : "Submit rating"}
         </Button>

@@ -52,7 +52,7 @@ export function SosButton({ place, className, compact }: { place: string; classN
         type="button"
         onClick={() => setOpen(true)}
         className={cx(
-          "inline-flex items-center gap-1.5 rounded-full bg-brand font-extrabold text-white shadow-[0_2px_10px_rgba(214,40,67,0.35)] transition-colors hover:bg-brand-dark",
+          "inline-flex items-center gap-2 rounded-full bg-brand font-extrabold text-white shadow-[0_2px_10px_rgba(214,40,67,0.35)] transition-colors hover:bg-brand-dark",
           compact ? "h-9 px-3 text-sm" : "h-11 px-4 text-sm",
           className,
         )}
@@ -61,7 +61,7 @@ export function SosButton({ place, className, compact }: { place: string; classN
         SOS
       </button>
       <AppDialog open={open} onClose={() => setOpen(false)} title="Emergency help" description="Use this if you feel unsafe during a visit.">
-        <div className="mt-4 flex flex-col gap-3">
+        <div className="mt-4 flex flex-col gap-4">
           <a href="tel:112" className={buttonClass("primary", "lg", "w-full")}>
             <Phone aria-hidden className="size-5" />
             Call 112 · Emergency

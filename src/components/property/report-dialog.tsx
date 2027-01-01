@@ -40,7 +40,7 @@ export function ReportDialog({ propertyId, onClose }: { propertyId: string; onCl
     <AppDialog open onClose={onClose} title={sent ? "Thanks for telling us" : "Report this listing"}>
       {sent ? (
         <div className="mt-4 flex flex-col gap-4">
-          <p className="flex items-start gap-2.5 rounded-xl bg-ok-bg px-3.5 py-3 text-sm font-semibold text-ok">
+          <p className="flex items-start gap-2 rounded-xl bg-ok-bg px-4 py-4 text-sm font-semibold text-ok">
             <CircleCheck aria-hidden className="mt-px size-5 shrink-0" />
             {sent === "duplicate"
               ? "You've already reported this listing. We're on it."
@@ -50,10 +50,10 @@ export function ReportDialog({ propertyId, onClose }: { propertyId: string; onCl
           <Button variant="neutral" block onClick={onClose}>Done</Button>
         </div>
       ) : (
-        <div className="mt-4 flex flex-col gap-5">
-          <RadioGroup value={reason ?? ""} onValueChange={(v) => setReason(v as ReportReason)} aria-label="Reason" className="gap-3">
+        <div className="mt-4 flex flex-col gap-6">
+          <RadioGroup value={reason ?? ""} onValueChange={(v) => setReason(v as ReportReason)} aria-label="Reason" className="gap-4">
             {REPORT_REASONS.map((r) => (
-              <div key={r} className="flex min-h-6 items-center gap-3">
+              <div key={r} className="flex min-h-6 items-center gap-4">
                 <RadioGroupItem id={`${id}-${r}`} value={r} />
                 <Label htmlFor={`${id}-${r}`} className="cursor-pointer text-sm font-semibold">
                   {REPORT_REASON_LABEL[r]}
@@ -75,7 +75,7 @@ export function ReportDialog({ propertyId, onClose }: { propertyId: string; onCl
             </Dictation>
           </div>
           {error && <ErrorNote>{error}</ErrorNote>}
-          <div className="flex flex-col gap-2.5 sm:flex-row-reverse">
+          <div className="flex flex-col gap-2 sm:flex-row-reverse">
             <Button size="lg" className="sm:flex-1" loading={busy} onClick={submit}>Send report</Button>
             <Button size="lg" variant="neutral" className="sm:flex-1" disabled={busy} onClick={onClose}>Cancel</Button>
           </div>

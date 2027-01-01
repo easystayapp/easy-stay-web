@@ -186,9 +186,9 @@ export function FeaturedCarousel({ items, city }: { items: FeaturedStay[]; city:
                 aria-roledescription="slide"
                 aria-label={`${i + 1} of ${n}: ${p.title}`}
                 inert={!active}
-                className="relative w-full shrink-0 bg-white p-3"
+                className="relative w-full shrink-0 bg-white p-4"
               >
-                <div className="flex items-center gap-3.5">
+                <div className="flex items-center gap-4">
                   <PhotoCarousel
                     id={p.id}
                     title={p.title}
@@ -199,7 +199,7 @@ export function FeaturedCarousel({ items, city }: { items: FeaturedStay[]; city:
                     reducedMotion={reducedMotion}
                     onPick={showPhoto}
                   />
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="text-sm font-semibold text-muted-2">
                       {PROPERTY_TYPE_SHORT[p.type]} · {SHARING_LABEL[p.sharing]} · {GENDER_LABEL[p.availableFor]}
                     </span>
@@ -236,7 +236,7 @@ export function FeaturedCarousel({ items, city }: { items: FeaturedStay[]; city:
 
       {/* Stay dots; the active one fills over the stay's whole photo run */}
       {n > 1 && (
-        <div className="absolute inset-x-0 bottom-5 flex justify-center gap-1.5">
+        <div className="absolute inset-x-0 bottom-5 flex justify-center gap-2">
           {items.map((p, i) => (
             <button
               key={p.id}

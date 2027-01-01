@@ -94,7 +94,7 @@ export function TenantDialog({ view, bedKey, tenancy, onClose }: { view: UnitVie
       <AppDialog open onClose={onClose} title={`${f.name.trim()} added`} description={`${view.building.name}, ${spaceTitle(unit, bedKey)}`}>
         <p className="mt-4 text-sm font-bold">Invite {first} to the EasyStay app?</p>
         <div className="mt-2">{fresh ? <InviteBody t={fresh} /> : <Spinner className="size-5 text-brand" aria-label="Loading" />}</div>
-        <div className="mt-5 flex justify-end border-t border-ink/[0.07] pt-4">
+        <div className="mt-6 flex justify-end border-t border-ink/[0.07] pt-4">
           <Button size="sm" variant="neutral" className="max-sm:flex-1" onClick={onClose}>Done</Button>
         </div>
       </AppDialog>
@@ -105,7 +105,7 @@ export function TenantDialog({ view, bedKey, tenancy, onClose }: { view: UnitVie
     return (
       <AppDialog open onClose={onClose} title="This property is full" description={`${view.building.name}, ${spaceTitle(unit, bedKey)}`}>
         <p className="mt-4 text-sm">{TENANT_LIMIT_MESSAGE} Record a move-out first, or add this tenant to another property.</p>
-        <div className="mt-5 flex justify-end border-t border-ink/[0.07] pt-4">
+        <div className="mt-6 flex justify-end border-t border-ink/[0.07] pt-4">
           <Button size="sm" variant="neutral" className="max-sm:flex-1" onClick={onClose}>Close</Button>
         </div>
       </AppDialog>
@@ -117,7 +117,7 @@ export function TenantDialog({ view, bedKey, tenancy, onClose }: { view: UnitVie
       <form
         ref={form}
         noValidate
-        className="mt-5 grid gap-4"
+        className="mt-6 grid gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           void save();
@@ -145,7 +145,7 @@ export function TenantDialog({ view, bedKey, tenancy, onClose }: { view: UnitVie
           </Field>
         </div>
         {repriced.length > 0 && (
-          <p role="note" className="-mt-2 rounded-xl border border-star/40 bg-star/10 p-3 text-sm text-muted-2">
+          <p role="note" className="-mt-2 rounded-xl border border-star/40 bg-star/10 p-4 text-sm text-muted-2">
             <strong className="text-ink">{repriced.map((m) => monthLabel(m).split(" ")[0]).join(", ")} {repriced.length === 1 ? "is" : "are"} still unpaid</strong> and will show at the new rent too. If {repriced.length === 1 ? "it was" : "they were"} at {rupees(tenancy!.rent)}, mark {repriced.length === 1 ? "it" : "them"} paid before changing the rent.
           </p>
         )}
@@ -186,14 +186,14 @@ export function VacateDialog({ view, tenancy, onClose }: { view: UnitView; tenan
   return (
     <AppDialog open onClose={onClose} title={`${tenancy.name} has moved out?`} description={`${view.building.name}, ${spaceTitle(view.unit, tenancy.bed)}. Their rent history is kept.`}>
       <form
-        className="mt-5 grid gap-4"
+        className="mt-6 grid gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           void save();
         }}
       >
         {unpaid.length > 0 && (
-          <div role="note" className="rounded-xl border border-star/40 bg-star/10 p-3 text-sm">
+          <div role="note" className="rounded-xl border border-star/40 bg-star/10 p-4 text-sm">
             <p className="font-semibold text-ink">
               {tenancy.name || "This tenant"} hasn’t paid {rupees(owedForStay(tenancy, now))} ({[...unpaid].reverse().map((m) => monthLabel(m).split(" ")[0]).join(", ")}).
             </p>
@@ -205,8 +205,8 @@ export function VacateDialog({ view, tenancy, onClose }: { view: UnitView; tenan
         <Field label="Why they left" optional hint="Only you see this.">
           <Select value={reason} onChange={setReason} options={[["", "Not recorded"], ...END_REASONS.map((r) => [r, END_REASON_LABEL[r]] as const)]} />
         </Field>
-        <label className={`flex items-start gap-3 rounded-xl border border-ink/10 bg-white/60 p-3 text-sm ${canList ? "" : "opacity-60"}`}>
-          <Checkbox checked={toLet} disabled={!canList} onCheckedChange={(v) => setToLet(v === true)} className="mt-0.5" />
+        <label className={`flex items-start gap-4 rounded-xl border border-ink/10 bg-white/60 p-4 text-sm ${canList ? "" : "opacity-60"}`}>
+          <Checkbox checked={toLet} disabled={!canList} onCheckedChange={(v) => setToLet(v === true)} className="mt-1" />
           <span>
             <span className="block font-semibold">Put it online as To-Let</span>
             <span className="block text-xs text-muted-2">
@@ -242,7 +242,7 @@ export function NoticeDialog({ view, tenancy, onClose }: { view: UnitView; tenan
       <form
         ref={form}
         noValidate
-        className="mt-5 grid gap-4"
+        className="mt-6 grid gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           void save();

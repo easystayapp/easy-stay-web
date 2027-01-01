@@ -35,7 +35,7 @@ function YourCaretakers({ d }: { d: Dashboard }) {
   return (
     <section className="admin-card mb-4 rounded-2xl">
       <CardHead title="Caretakers of your properties" icon={UsersRound} right={!plan.teamOn ? <Pill>Pro</Pill> : undefined} />
-      <div className="border-b border-ink/[0.07] px-5 py-3">
+      <div className="border-b border-ink/[0.07] px-6 py-3">
         <p className="max-w-[65ch] text-sm text-muted-2">To let someone look after one of your properties, open it and invite their email under Caretakers.</p>
       </div>
       <ul className="divide-y divide-ink/[0.07]">
@@ -44,7 +44,7 @@ function YourCaretakers({ d }: { d: Dashboard }) {
           const waiting = b.caretakerEmails.length;
           const who = [names.length === 0 ? "" : plan.teamOn ? `${names.join(", ")} ${names.length === 1 ? "has" : "have"} access` : `Access paused for ${names.join(", ")}`, waiting > 0 ? `${count(waiting, "invite", "invites")} waiting` : ""].filter(Boolean).join(" · ");
           return (
-            <li key={b.id} className="flex items-center gap-3 px-5 py-3.5 text-sm">
+            <li key={b.id} className="flex items-center gap-4 px-6 py-4 text-sm">
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-bold">{b.name}</span>
                 <span className="block text-muted-2">{who || "No caretakers yet"}</span>

@@ -67,8 +67,8 @@ export function ElectricityOwed({ t, month, size = "sm" }: { t: Tenancy; month: 
   const owed = electricityNotCollected(t, month);
   if (owed <= 0) return null;
   return (
-    <span className="inline-flex flex-wrap items-center gap-1.5">
-      <span className="rounded-full bg-star/15 px-2 py-0.5 text-xs font-semibold text-[#92400e]">{rupees(owed)} electricity not collected</span>
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <span className="rounded-full bg-star/15 px-2 py-1 text-xs font-semibold text-[#92400e]">{rupees(owed)} electricity not collected</span>
       <Button size={size} variant="soft" loading={busy} onClick={() => void run(() => repo.collectElectricity(t, month), `${rupees(owed)} electricity for ${monthShort(month)} from ${t.name} marked collected.`)}>
         Mark collected
       </Button>
@@ -113,7 +113,7 @@ export const BedChips = ({ u }: { u: UnitView }) => (
       const text = s.key === WHOLE_UNIT ? (s.status === "occupied" ? "Occupied" : s.status === "toLet" ? "To-Let" : "Vacant") : s.key;
       const about = `${s.name}: ${CHIP_WORD[s.status]}${s.tenancy ? `, ${s.tenancy.name}` : ""}`;
       return (
-        <span key={s.key} title={about} className={`flex h-6 min-w-6 items-center justify-center rounded-md px-1.5 text-[11px] font-bold ${CHIP[s.status]}`}>
+        <span key={s.key} title={about} className={`flex h-6 min-w-6 items-center justify-center rounded-md px-2 text-[11px] font-bold ${CHIP[s.status]}`}>
           <span aria-hidden>{text}</span>
           <span className="sr-only">{about}</span>
         </span>
@@ -150,7 +150,7 @@ export function AttentionList({ items, className = "" }: { items: AttentionItem[
     <section aria-labelledby="attention-title" className={`admin-card overflow-hidden rounded-2xl ${className}`}>
       <CardHead title={<span id="attention-title">Needs attention</span>} icon={ListTodo} />
       {waiting.length === 0 ? (
-        <p className="flex items-center gap-3 px-5 py-6 text-sm font-semibold text-ok">
+        <p className="flex items-center gap-4 px-6 py-6 text-sm font-semibold text-ok">
           <CircleCheck className="size-5 shrink-0" aria-hidden />
           Nothing is waiting for you.
         </p>
@@ -160,7 +160,7 @@ export function AttentionList({ items, className = "" }: { items: AttentionItem[
             <li key={key}>
               <Link
                 href={href}
-                className="group flex items-center gap-3.5 px-4 py-3 text-ink no-underline hover:bg-white/50 hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
+                className="group flex items-center gap-4 px-4 py-3 text-ink no-underline hover:bg-white/50 hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
               >
                 <span className={`flex h-10 min-w-10 shrink-0 items-center justify-center rounded-xl px-2 text-lg font-bold tabular-nums ${urgent ? "bg-blush-2 text-brand-dark" : "bg-ink/[0.06] text-ink"}`}>
                   {count}

@@ -85,15 +85,15 @@ export function RevenueChart({ months, selected, onSelect }: { months: AdminReve
 
   return (
     <div>
-      <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-2" aria-label="Legend">
+      <ul className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-2" aria-label="Legend">
         {series.map((s) => (
-          <li key={s.key} className="flex items-center gap-1.5">
+          <li key={s.key} className="flex items-center gap-2">
             <span className="size-2.5 rounded-[3px]" style={{ background: s.color }} aria-hidden />
             {s.label}
           </li>
         ))}
         {current >= 0 && (
-          <li className="flex items-center gap-1.5">
+          <li className="flex items-center gap-2">
             <span className="size-2.5 rounded-[3px]" style={{ background: STRIPES }} aria-hidden />
             {monthShort(months[current].month)}, so far
           </li>
@@ -181,23 +181,23 @@ function Tooltip({ m, soFar, series, left, width, top }: { m: AdminRevenueMonth;
   return (
     <div
       role="presentation"
-      className="pointer-events-none absolute z-10 rounded-xl border border-ink/[0.08] bg-white px-3 py-2.5 text-xs shadow-[0_12px_28px_-12px_rgb(30_27_31/0.35)]"
+      className="pointer-events-none absolute z-10 rounded-xl border border-ink/[0.08] bg-white px-3 py-3 text-xs shadow-[0_12px_28px_-12px_rgb(30_27_31/0.35)]"
       style={{ left: x, width: W, top: Math.max(0, top - 104) }}
     >
-      <p className="mb-1.5 font-bold text-ink">
+      <p className="mb-2 font-bold text-ink">
         {monthLong(m.month)}
         {soFar && <span className="font-normal text-muted-2"> · so far</span>}
       </p>
       {series.map((s) => (
         <p key={s.key} className="flex items-center justify-between gap-2 text-muted-2">
-          <span className="flex items-center gap-1.5">
+          <span className="flex items-center gap-2">
             <span className="size-2 rounded-[2px]" style={{ background: s.color }} aria-hidden />
             {s.label}
           </span>
           <span className="font-semibold text-ink tabular-nums">{rupees(m[s.key])}</span>
         </p>
       ))}
-      <p className="mt-1.5 flex justify-between border-t border-ink/[0.07] pt-1.5 text-muted-2">
+      <p className="mt-2 flex justify-between border-t border-ink/[0.07] pt-2 text-muted-2">
         {m.payments} {m.payments === 1 ? "payment" : "payments"}
         <span className="font-bold text-ink tabular-nums">{rupees(monthTotal(m))}</span>
       </p>

@@ -84,7 +84,7 @@ export function ActivatePlan({ uid, current, defaultTier = "PREMIUM", more = fal
         }, "Activated. The owner is told within 15 minutes.");
       }}
     >
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Field label="Plan">
           {chosen ? (
             <Select value={chosen.id} onChange={(id) => pick(id, months)} options={paid.map((p) => [p.id, `${p.name} (₹${p.price} a month${p.offered ? "" : ", not offered"})`] as const)} />
@@ -108,19 +108,19 @@ export function ActivatePlan({ uid, current, defaultTier = "PREMIUM", more = fal
       </div>
 
       {owner.error ? (
-        <p role="alert" className="mt-3 text-sm font-semibold text-brand-dark">
+        <p role="alert" className="mt-4 text-sm font-semibold text-brand-dark">
           Couldn’t read this owner’s free premium and plan: {owner.error}{" "}
           <button type="button" className="underline" onClick={() => void owner.reload()}>Try again</button>
         </p>
       ) : !o || trialEnd === null ? (
-        <p className="mt-3 text-sm text-muted-2">Checking this owner’s free premium and plan…</p>
+        <p className="mt-4 text-sm text-muted-2">Checking this owner’s free premium and plan…</p>
       ) : !o.owner ? (
-        <p role="alert" className="mt-3 text-sm font-semibold text-brand-dark">
+        <p role="alert" className="mt-4 text-sm font-semibold text-brand-dark">
           A plan can only be activated for a verified owner. This person is: {roleLabel(o.role)}. Approve or unblock them first.
         </p>
       ) : (
         <>
-          <dl className="admin-well mt-3 grid gap-x-6 gap-y-1.5 rounded-xl px-4 py-3 text-sm sm:grid-cols-[auto_1fr]">
+          <dl className="admin-well mt-4 grid gap-x-6 gap-y-2 rounded-xl px-4 py-3 text-sm sm:grid-cols-[auto_1fr]">
             <dt className="text-muted-2">Free premium</dt>
             <dd>
               {trialEnd > now ? <>runs until <span className="font-bold text-ink">{dateIN(trialEnd)}</span></> : <>ended on {dateIN(trialEnd)}</>}
@@ -146,9 +146,9 @@ export function ActivatePlan({ uid, current, defaultTier = "PREMIUM", more = fal
           </dl>
 
           {change && replaces && (
-            <div className="mt-3 rounded-xl border border-star/30 bg-warn-bg px-4 py-3 text-sm">
+            <div className="mt-4 rounded-xl border border-star/30 bg-warn-bg px-4 py-3 text-sm">
               <p className="font-bold text-ink">This replaces the {planName(replaces.tier)} plan they are on</p>
-              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-ink">
+              <ul className="mt-1 list-disc space-y-1 pl-6 text-ink">
                 <li>Now: {planName(replaces.tier)}, paid until {dateIN(replaces.activeUntil)} ({Math.max(1, Math.ceil((replaces.activeUntil - now) / DAY))} days left).</li>
                 <li>After: {tierName} until {dateIN(change.activeUntil)}. The {planName(replaces.tier)} time left is not carried over or added on.</li>
                 {change.caretakersPausedAt !== null && (
@@ -165,7 +165,7 @@ export function ActivatePlan({ uid, current, defaultTier = "PREMIUM", more = fal
           )}
 
           {askAgain && (
-            <div className="mt-3 rounded-xl border border-star/30 bg-warn-bg px-4 py-3 text-sm">
+            <div className="mt-4 rounded-xl border border-star/30 bg-warn-bg px-4 py-3 text-sm">
               <p className="font-bold text-ink">
                 {justActivated ? `A plan was activated for this owner in the last 15 minutes: ${planText(plan, now)}.` : `This request is already activated: ${planText(plan, now)}.`}
               </p>
@@ -179,7 +179,7 @@ export function ActivatePlan({ uid, current, defaultTier = "PREMIUM", more = fal
         </>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         <Button type="submit" size="sm" disabled={busy || !ready}>
         {askAgain && plan?.tier === tier ? `Add ${monthsText(months)} of ${tierName}` : `Activate ${tierName}`}
       </Button>

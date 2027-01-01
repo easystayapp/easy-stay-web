@@ -11,9 +11,9 @@ const linkClass = "text-sm text-muted-foreground hover:text-brand";
 
 function Column({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <nav aria-label={title} className="flex flex-col gap-3">
+    <nav aria-label={title} className="flex flex-col gap-4">
       <h2 className="text-sm font-bold text-ink">{title}</h2>
-      <ul className="flex flex-col gap-2.5">{children}</ul>
+      <ul className="flex flex-col gap-4">{children}</ul>
     </nav>
   );
 }
@@ -30,10 +30,10 @@ export function SiteFooter() {
   const offerListing = ownerOn || !(living || (!!me && stayLoading));
 
   return (
-    <footer className="mt-4 border-t border-line bg-surface max-md:pb-[76px]">
+    <footer className="mt-4 border-t border-line bg-surface max-md:pb-20">
       <div className="container-page grid gap-10 py-12 md:grid-cols-[1.4fr_repeat(3,1fr)] lg:grid-cols-[1.6fr_repeat(4,1fr)]">
         <div className="flex flex-col gap-4 md:col-span-4 lg:col-span-1">
-          <Link href="/" aria-label="EasyStay home" className="flex items-center gap-2.5 text-ink hover:text-ink">
+          <Link href="/" aria-label="EasyStay home" className="flex items-center gap-2 text-ink hover:text-ink">
             <Image src="/brand/logo-mark.png" alt="" width={34} height={30} className="h-auto w-[34px]" />
             <span className="text-2xl font-extrabold tracking-tight">EasyStay</span>
           </Link>
@@ -94,7 +94,7 @@ export function SiteFooter() {
       </div>
 
       <div className="border-t border-line">
-        <div className="container-page flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-5 text-sm text-muted-foreground">
+        <div className="container-page flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-6 text-sm text-muted-foreground">
           <span>© {new Date().getFullYear()} EasyStay. All rights reserved.</span>
           <span>EasyStay connects seekers and owners. It isn&apos;t a party to any rental agreement.</span>
         </div>

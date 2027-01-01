@@ -18,7 +18,7 @@ export default function WelcomePage() {
   const { welcome } = useCatalog();
   return (
     <main className="mx-auto flex min-h-dvh max-w-[480px] flex-col gap-8 px-6 py-10">
-      <div className="flex flex-col items-center gap-5 rounded-[28px] bg-blush px-6 py-10 text-center">
+      <div className="flex flex-col items-center gap-6 rounded-[28px] bg-blush px-6 py-10 text-center">
         <Image src="/brand/logo-full.png" alt="EasyStay" width={170} height={155} priority className="h-auto w-[150px]" />
         <p className="text-base font-bold text-brand-dark">Find your stay. Connect directly.</p>
       </div>
@@ -26,7 +26,7 @@ export default function WelcomePage() {
         <h1 className="type-title">Welcome to EasyStay</h1>
         <p className="text-base text-muted-foreground">Find your perfect place or list your property.</p>
       </div>
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-4">
         {welcome.roles.map((r) => {
           // A card for an audience this build doesn't know (added in the database first) opens the seeker's home.
           const { href, icon: Icon } = DESTINATION[r.audience] ?? DESTINATION.seeker;
@@ -40,7 +40,7 @@ export default function WelcomePage() {
               <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-blush text-brand">
                 <Icon aria-hidden className="size-[22px]" />
               </span>
-              <span className="flex flex-1 flex-col gap-0.5">
+              <span className="flex flex-1 flex-col gap-1">
                 <span className="text-base font-extrabold">{r.title}</span>
                 <span className="text-sm text-muted-foreground">{r.body}</span>
               </span>

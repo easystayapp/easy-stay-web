@@ -103,7 +103,7 @@ export function ClaimView({ token }: { token: string }) {
 
       <ul className="flex flex-col divide-y divide-line-3 rounded-[20px] border border-line bg-white">
         {preview.listings.map((l) => (
-          <li key={l.id} className="flex items-center gap-3 p-3.5">
+          <li key={l.id} className="flex items-center gap-4 p-4">
             <PropertyImage src={l.coverUrl} alt="" seed={l.id} className="size-14 shrink-0 rounded-xl" iconSize={20} />
             <span className="flex min-w-0 flex-col leading-snug">
               <span className="truncate text-base font-bold">{l.title}</span>
@@ -114,7 +114,7 @@ export function ClaimView({ token }: { token: string }) {
       </ul>
 
       {!user ? (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-4">
           <Button size="lg" block onClick={() => void requireLogin(LOGIN_COPY)}>Log in to continue</Button>
           <p className="text-center text-sm text-muted-foreground">New to EasyStay? Logging in creates your account.</p>
         </div>

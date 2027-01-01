@@ -64,7 +64,7 @@ function OverviewBody() {
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
         <Segmented
           label="Period"
           options={RANGES}
@@ -115,7 +115,7 @@ function OverviewSkeleton() {
   return (
     <div aria-busy className="space-y-4">
       <Skeleton className="h-48 rounded-2xl bg-surface" />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28 rounded-2xl bg-surface" />)}</div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28 rounded-2xl bg-surface" />)}</div>
       <Skeleton className="h-72 rounded-2xl bg-surface" />
       <div className="grid gap-4 lg:grid-cols-3">
         <Skeleton className="h-56 rounded-2xl bg-surface lg:col-span-2" />

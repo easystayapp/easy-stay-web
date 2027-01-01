@@ -23,7 +23,7 @@ function Review({ r, canDelete, onDeleted }: { r: AdminReview; canDelete: boolea
   const low = r.combined <= 2;
   return (
     <li className="admin-card rounded-2xl p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="font-bold text-ink">
             {r.listingName ? (
@@ -33,7 +33,7 @@ function Review({ r, canDelete, onDeleted }: { r: AdminReview; canDelete: boolea
             )}
             {r.city && <span className="font-medium text-muted-2"> · {r.city}</span>}
           </p>
-          <p className="mt-0.5 text-sm text-muted-2">
+          <p className="mt-1 text-sm text-muted-2">
             By <Link href={`/users?uid=${enc(r.userId)}`} className="font-semibold">{r.authorName || "Someone"}</Link> · {RATING_RELATION_LABEL[r.relation as RatingRelation] ?? r.relation} · {dateIN(r.at)}
           </p>
         </div>
@@ -49,7 +49,7 @@ function Review({ r, canDelete, onDeleted }: { r: AdminReview; canDelete: boolea
           </Pill>
         </div>
       </div>
-      {r.review ? <p className="mt-3 max-w-[80ch] text-sm whitespace-pre-line text-ink">{r.review}</p> : <p className="mt-3 text-sm text-muted-2">Stars only, nothing written.</p>}
+      {r.review ? <p className="mt-4 max-w-[80ch] text-sm whitespace-pre-line text-ink">{r.review}</p> : <p className="mt-4 text-sm text-muted-2">Stars only, nothing written.</p>}
       {canDelete && <SuperDelete path={`/reviews/${enc(r.propertyId)}/${enc(r.userId)}`} what="this review" onDone={onDeleted} />}
     </li>
   );
@@ -77,11 +77,11 @@ function Reviews() {
         description={propertyId ? "Every review of one listing." : "The latest reviews across EasyStay, newest first. A super admin can remove one that is abusive, fake or about the wrong place."}
       />
       {propertyId && (
-        <p className="mb-3 text-sm">
+        <p className="mb-4 text-sm">
           <Link href="/reviews" className="font-bold">Show reviews of every listing</Link>
         </p>
       )}
-      <div className="mb-4 flex flex-wrap items-center gap-3">
+      <div className="mb-4 flex flex-wrap items-center gap-4">
         <Segmented label="Show" options={FILTERS} value={FILTERS.some(([f]) => f === filter) ? filter : "all"} onChange={setFilter} />
         <input className={`${field} max-w-xs`} type="search" placeholder="Search listing, person or words" aria-label="Search reviews" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
@@ -94,13 +94,13 @@ function Reviews() {
           <EmptyState title={data.items.length ? "No review matches" : "No reviews yet"}>{data.items.length ? "Try another filter or search." : "Reviews appear here as tenants and visitors rate listings."}</EmptyState>
         ) : (
           <section>
-            <ul className="space-y-3">
+            <ul className="space-y-4">
               {paged.rows.map((r) => (
                 <Review key={`${r.propertyId}_${r.userId}`} r={r} canDelete={data.canDelete} onDeleted={() => void reload()} />
               ))}
             </ul>
             <Pager page={paged.page} pages={paged.pages} size={20} total={rows.length} setPage={paged.setPage} />
-            {data.capped && <p className="mt-3 text-xs text-muted-2">Showing the latest {data.items.length}. Open a listing’s reviews to see older ones.</p>}
+            {data.capped && <p className="mt-4 text-xs text-muted-2">Showing the latest {data.items.length}. Open a listing’s reviews to see older ones.</p>}
           </section>
         ))
       )}

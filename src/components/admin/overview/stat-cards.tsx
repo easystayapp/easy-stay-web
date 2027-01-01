@@ -96,26 +96,26 @@ export function StatGrid({ stats, compactWhenNarrow = false }: { stats: Stat[]; 
 /** The same totals small enough for all four to fit one phone screen: the split is a bar, with the first part spelled out. Sits in StatGrid's container. */
 function StatTiles({ stats }: { stats: Stat[] }) {
   return (
-    <ul className="mb-5 grid grid-cols-2 gap-2.5 @xl:hidden">
+    <ul className="mb-6 grid grid-cols-2 gap-4 @xl:hidden">
       {stats.map(({ href, label, icon: Icon, total, slices, format: fmt = fmtCount }) => {
         const shown = slices.filter((s) => (s.value ?? 0) > 0);
         const lead = slices[0];
         return (
           <li key={href}>
-            <Link href={href} className="admin-card flex h-full flex-col rounded-2xl px-3.5 py-3 text-ink no-underline hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-2">
+            <Link href={href} className="admin-card flex h-full flex-col rounded-2xl px-4 py-3 text-ink no-underline hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+              <span className="flex items-center gap-1 text-xs font-semibold text-muted-2">
                 <Icon className="size-3.5 shrink-0 text-brand" aria-hidden />
                 <span className="truncate">{label}</span>
               </span>
               <span className="mt-1 text-[1.375rem] leading-tight font-bold tracking-tight tabular-nums">{fmt(total)}</span>
-              <span className="mt-2 flex h-1.5 gap-0.5" aria-hidden>
+              <span className="mt-2 flex h-1.5 gap-1" aria-hidden>
                 {shown.length === 0 && <span className="flex-1 rounded-full bg-ink/[0.08]" />}
                 {shown.map((s) => (
                   <span key={s.label} className="min-w-1.5 rounded-full" style={{ flexGrow: s.value ?? 0, flexBasis: 0, background: s.color }} />
                 ))}
               </span>
               {lead && (
-                <span className="mt-1.5 truncate text-xs text-muted-2">
+                <span className="mt-2 truncate text-xs text-muted-2">
                   <span className="font-semibold text-ink">{fmt(lead.value)}</span> {lead.label.toLowerCase()}
                 </span>
               )}
@@ -129,7 +129,7 @@ function StatTiles({ stats }: { stats: Stat[] }) {
 
 function StatCardList({ stats, className }: { stats: Stat[]; className: string }) {
   return (
-    <ul className={`mb-6 gap-3 ${className}`}>
+    <ul className={`mb-6 gap-4 ${className}`}>
       {stats.map(({ href, label, icon, total, slices, format: fmt = fmtCount }) => (
         <li key={href}>
           <Link
@@ -137,7 +137,7 @@ function StatCardList({ stats, className }: { stats: Stat[]; className: string }
             className="group admin-card flex h-full flex-col rounded-2xl text-ink no-underline hover:border-blush-line hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           >
             <CardHead as="h3" icon={icon} title={label} right={<ArrowUpRight className="size-4 text-muted-2 group-hover:text-brand" aria-hidden />} />
-            <span className="@container flex flex-1 items-center gap-3 px-4 py-3">
+            <span className="@container flex flex-1 items-center gap-4 px-4 py-3">
               <Gauge total={total} slices={slices} format={fmt} />
               <span className="min-w-0 flex-1 space-y-1">
                 <span className="sr-only">Total {fmt(total)}.</span>
@@ -199,7 +199,7 @@ function Gauge({ total, slices, format: fmt = fmtCount }: { total: Count; slices
       </svg>
       <span className="absolute inset-x-0 bottom-0 text-center leading-none">
         <span className="block text-[10px] text-muted-2">Total</span>
-        <span className="mt-0.5 block text-[1.0625rem] font-bold tracking-tight tabular-nums text-ink @[15rem]:text-[1.25rem]">{fmt(total)}</span>
+        <span className="mt-1 block text-[1.0625rem] font-bold tracking-tight tabular-nums text-ink @[15rem]:text-[1.25rem]">{fmt(total)}</span>
       </span>
     </span>
   );

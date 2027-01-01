@@ -26,7 +26,7 @@ export default function Expenses() {
         d.buildings.length === 0 ? (
           <EmptyState title="Add a property first">
             Expenses belong to a property.
-            <span className="mt-5 flex justify-center"><ButtonLink href="/manage/properties" size="sm">Go to properties</ButtonLink></span>
+            <span className="mt-6 flex justify-center"><ButtonLink href="/manage/properties" size="sm">Go to properties</ButtonLink></span>
           </EmptyState>
         ) : (
           <Body d={d} locked={locked} />
@@ -90,30 +90,30 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
       </Toolbar>
       <LiveNote live={live} what="the expenses" />
 
-      <section className="admin-card @container mb-4 rounded-2xl p-5">
+      <section className="admin-card @container mb-4 rounded-2xl p-6">
         <h2 className="mb-4 dash-heading">{title}</h2>
         {/* Two across on a phone, the result under them; three across from a tablet up. */}
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
           <Figure compact label="Rent received" value={rupees(s.income)} hint={building ? "at this property" : "at all properties"} tone="ok" />
           <Figure compact label="Spent" value={rupees(s.spent)} hint={`${s.expenses.length} ${s.expenses.length === 1 ? "expense" : "expenses"}`} />
           <Figure compact label={s.profit < 0 ? "Loss" : "Profit"} value={rupees(Math.abs(s.profit))} hint="rent received minus expenses" tone={s.profit < 0 ? "brand" : "ink"} />
         </dl>
         {categories.length > 0 && (
-          <div className="mt-5 border-t border-ink/[0.07] pt-4">
-            <h3 className="mb-3 text-xs font-bold text-muted-2">Where the money went</h3>
+          <div className="mt-6 border-t border-ink/[0.07] pt-4">
+            <h3 className="mb-4 text-xs font-bold text-muted-2">Where the money went</h3>
             {/* Biggest first, down the first column and then the second. */}
-            <ul className="grid gap-x-8 gap-y-2.5 text-sm @[44rem]:grid-flow-col @[44rem]:grid-cols-2 @[44rem]:grid-rows-[repeat(var(--rows),auto)]" style={{ "--rows": Math.ceil(categories.length / 2) } as React.CSSProperties}>
+            <ul className="grid gap-x-8 gap-y-4 text-sm @[44rem]:grid-flow-col @[44rem]:grid-cols-2 @[44rem]:grid-rows-[repeat(var(--rows),auto)]" style={{ "--rows": Math.ceil(categories.length / 2) } as React.CSSProperties}>
               {categories.map((c) => {
                 const share = Math.round(((s.byCategory[c] ?? 0) / s.spent) * 100);
                 return (
-                  <li key={c} className="grid grid-cols-[6.5rem_minmax(0,1fr)_auto] items-center gap-3">
+                  <li key={c} className="grid grid-cols-[6.5rem_minmax(0,1fr)_auto] items-center gap-4">
                     <span className="truncate text-muted-2">{EXPENSE_LABEL[c]}</span>
                     <span className="h-2 overflow-hidden rounded-full bg-ink/[0.08]" aria-hidden>
                       <span className="block h-full rounded-full bg-coral" style={{ width: `${Math.max(share, 2)}%` }} />
                     </span>
                     <span className="text-right whitespace-nowrap tabular-nums">
                       <span className="font-semibold">{rupees(s.byCategory[c] ?? 0)}</span>
-                      <span className="ml-1.5 inline-block w-9 text-xs text-muted-2">{share}%</span>
+                      <span className="ml-2 inline-block w-9 text-xs text-muted-2">{share}%</span>
                     </span>
                   </li>
                 );
@@ -126,7 +126,7 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
       <section className="admin-card rounded-2xl">
         <CardHead title="Expenses" icon={ReceiptIndianRupee} right={<span className="text-xs text-muted-2">{s.expenses.length > 0 ? `${s.expenses.length} ${s.expenses.length === 1 ? "entry" : "entries"}` : title}</span>} />
         {s.expenses.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-muted-2">{live.data === null ? "Loading…" : "Nothing recorded for this period. Salaries you pay under Staff and services under Inventory are added here for you."}</p>
+          <p className="px-6 py-8 text-center text-sm text-muted-2">{live.data === null ? "Loading…" : "Nothing recorded for this period. Salaries you pay under Staff and services under Inventory are added here for you."}</p>
         ) : (
           <div className="@container">
             <TableOrCards
@@ -138,7 +138,7 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
                       <Fragment key={g.month}>
                       {grouped && (
                         <tr className="bg-ink/[0.025]">
-                          <th colSpan={5} scope="colgroup" className="px-5 py-2 text-left text-xs font-semibold text-muted-2">{groupLabel(g)}</th>
+                          <th colSpan={5} scope="colgroup" className="px-6 py-2 text-left text-xs font-semibold text-muted-2">{groupLabel(g)}</th>
                         </tr>
                       )}
                       {g.items.map((e) => (
@@ -151,7 +151,7 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
                         <td className={`${td()} text-muted-2`}>{where(e)}</td>
                         <td className={`${td()} font-semibold whitespace-nowrap tabular-nums`}>{rupees(e.amount)}</td>
                         <td className={td("last")}>
-                          <span className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                          <span className="flex items-center justify-end gap-2 whitespace-nowrap">
                             <Button size="xs" variant="neutral" disabled={locked} onClick={() => setEditing(e)}>Edit</Button>
                             <ConfirmButton size="xs" confirmText="Yes, delete" disabled={busy} onConfirm={() => void run(() => tools.deleteExpense(e.id), "Expense deleted.")}>Delete</ConfirmButton>
                           </span>
@@ -170,7 +170,7 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
                     {grouped && <li className="bg-ink/[0.025] px-4 py-2 text-xs font-semibold text-muted-2">{groupLabel(g)}</li>}
                     {g.items.map((e) => (
                     <li key={e.id} className="px-4 py-3 text-sm">
-                      <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start justify-between gap-4">
                         <span className="min-w-0">
                           <span className="block font-semibold">{EXPENSE_LABEL[e.category]}</span>
                           {e.note && <span className="block">{e.note}</span>}
@@ -178,7 +178,7 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
                         </span>
                         <span className="font-semibold whitespace-nowrap tabular-nums">{rupees(e.amount)}</span>
                       </div>
-                      <div className="mt-2.5 flex gap-1.5">
+                      <div className="mt-2 flex gap-2">
                         <Button size="xs" variant="neutral" disabled={locked} onClick={() => setEditing(e)}>Edit</Button>
                         <ConfirmButton size="xs" confirmText="Yes, delete" disabled={busy} onConfirm={() => void run(() => tools.deleteExpense(e.id), "Expense deleted.")}>Delete</ConfirmButton>
                       </div>
@@ -258,7 +258,7 @@ function ExpenseDialog({ d, existing, startBuilding, onClose }: { d: Dashboard; 
       <form
         ref={form}
         noValidate
-        className="mt-5 grid gap-4"
+        className="mt-6 grid gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           void save();

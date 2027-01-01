@@ -36,28 +36,28 @@ export function ControlCentre({ superAdmin }: { superAdmin: boolean }) {
   const shown = MODULES.filter((m) => superAdmin || !m.superOnly);
   return (
     <section aria-labelledby="control-title">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="control-title" className="dash-heading">What you can do here</h2>
         <p className="text-xs text-muted-2">{superAdmin ? "You are a super admin: deleting records and editing owners’ rooms and tenants are open to you." : "Deleting records and editing owners’ rooms and tenants are for super admins."}</p>
       </div>
-      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {shown.map((m) => {
           const nav = NAV_ITEMS.find((i) => i.href === m.href);
           if (!nav) return null;
           return (
             <li key={m.href} className="admin-card flex flex-col rounded-2xl p-4">
-              <Link href={m.href} className={`group flex min-w-0 items-center gap-2.5 self-start font-bold text-ink no-underline ${ring}`}>
+              <Link href={m.href} className={`group flex min-w-0 items-center gap-2 self-start font-bold text-ink no-underline ${ring}`}>
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-blush text-brand-dark" aria-hidden>
                   <nav.icon className="size-[1.125rem]" />
                 </span>
                 <span className="truncate group-hover:underline">{nav.label}</span>
               </Link>
-              <p className="mt-2.5 text-sm text-muted-2">
+              <p className="mt-2 text-sm text-muted-2">
                 {m.can}
                 {superAdmin && m.superCan ? ` ${m.superCan}` : ""}
               </p>
               {m.actions.length > 0 && (
-                <p className="mt-auto flex flex-wrap gap-x-3 gap-y-1 pt-3 text-sm font-bold">
+                <p className="mt-auto flex flex-wrap gap-x-4 gap-y-1 pt-3 text-sm font-bold">
                   {m.actions.map((a) => (
                     <Link key={a.href} href={a.href} className={ring}>{a.label}</Link>
                   ))}

@@ -57,7 +57,7 @@ function Status({ d, onDone }: { d: AdminListingEdit; onDone: (d: AdminListingEd
         {(l.status === "expired" || l.status === "rented") && <Button size="sm" variant="soft" disabled={act.busy} onClick={() => void run("repost", "Live again.")}>Repost</Button>}
         {l.status === "draft" && <span className="text-sm text-muted-2">A draft: the owner has not published it yet.</span>}
         {l.status !== "draft" && (
-          <a href={listingUrl(l)} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1.5 text-sm font-bold">
+          <a href={listingUrl(l)} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-2 text-sm font-bold">
             <ExternalLink className="size-4" aria-hidden /> View on easystay.in<span className="sr-only"> (new tab)</span>
           </a>
         )}
@@ -77,10 +77,10 @@ function Delete({ id }: { id: string }) {
       <p className="max-w-[62ch] text-sm text-muted-2">
         Removes the listing, its photos and its page for good; ratings on it are no longer shown. To take it down but keep it, block it instead: the owner is told why and can fix it.
       </p>
-      <Field label="Reason" hint="Kept in the audit log." className="mt-3 max-w-xl">
+      <Field label="Reason" hint="Kept in the audit log." className="mt-4 max-w-xl">
         <input className={field} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>
-      <div className="mt-3">
+      <div className="mt-4">
         <ConfirmButton
           confirmText="Yes, delete permanently"
           disabled={act.busy || !reason.trim()}
@@ -107,7 +107,7 @@ function Featured({ d }: { d: AdminListingEdit }) {
     act.run(async () => setUntil((await adminFetch<{ featuredUntil: number | null }>(api(d.editable.id, "feature"), { method: "POST", body: { days } })).featuredUntil), days ? `Featured for ${days} days.` : "The team’s featuring has ended. Time the owner bought, if any, still runs.");
   return (
     <Panel icon={Sparkles} title="Featured" right={until ? <Pill tone="amber">Until {dateIN(until)}</Pill> : <Pill>Not featured</Pill>}>
-      <p className="mb-3 max-w-[70ch] text-sm text-muted-2">
+      <p className="mb-4 max-w-[70ch] text-sm text-muted-2">
         A featured listing shows first in its locality with a Featured tag. Owners on Premium feature one of their own for 7 days; here it can be given to any listing that is online.
       </p>
       {d.canFeature ? (
@@ -139,7 +139,7 @@ export default function EditListing() {
   return (
     <>
       <PageHeader title={d?.editable.input.title || "Listing"} description="Change a listing for its owner. Every change is kept in the audit log." />
-      <Link href={back(id)} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold">
+      <Link href={back(id)} className="mb-4 inline-flex items-center gap-1 text-sm font-semibold">
         <ArrowLeft className="size-4" aria-hidden />
         Back to the listing
       </Link>
@@ -153,7 +153,7 @@ export default function EditListing() {
           <Panel icon={Wrench} title="Changed somewhere else">
             <p className="max-w-[70ch] text-sm text-muted-2">{d.locked}</p>
             {d.manageHref && (
-              <Link href={d.manageHref} className="mt-3 inline-flex items-center gap-1 text-sm font-bold">
+              <Link href={d.manageHref} className="mt-4 inline-flex items-center gap-1 text-sm font-bold">
                 {d.manageHref.startsWith("/field") ? "Open it under Add properties" : "Edit the property’s rooms and tenants"}
                 <ArrowRight className="size-4" aria-hidden />
               </Link>

@@ -25,13 +25,13 @@ import { formatPhone } from "@/lib/domain/format";
 
 function Row({ href, icon: Icon, label, hint, badge }: { href: string; icon: LucideIcon; label: string; hint?: string; badge?: number }) {
   return (
-    <Link href={href} scroll={false} className="flex items-center gap-3.5 px-4 py-3.5 text-ink hover:bg-surface hover:text-ink">
+    <Link href={href} scroll={false} className="flex items-center gap-4 px-4 py-4 text-ink hover:bg-surface hover:text-ink">
       <Icon aria-hidden className="size-5 text-brand" />
       <span className="flex flex-1 flex-col">
         <span className="text-base font-semibold">{label}</span>
         {hint && <span className="text-sm text-muted-foreground">{hint}</span>}
       </span>
-      {badge ? <span className="rounded-full bg-tag-bg px-2.5 py-0.5 text-sm font-extrabold text-tag-dark">{badge}</span> : null}
+      {badge ? <span className="chip bg-tag-bg text-tag-dark">{badge}</span> : null}
       <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
     </Link>
   );
@@ -81,7 +81,7 @@ function PersonalDetails({ me }: { me: Me }) {
     <div className="flex flex-col gap-6">
       <h1 className="type-title">Profile</h1>
 
-      <div className="flex flex-col gap-4 rounded-[22px] border border-line p-5">
+      <div className="flex flex-col gap-4 rounded-[22px] border border-line p-6">
         <div className="flex items-center gap-4">
           <Avatar name={me.displayName || "E"} size={56} />
           <div className="flex min-w-0 flex-1 flex-col">
@@ -96,7 +96,7 @@ function PersonalDetails({ me }: { me: Me }) {
           )}
         </div>
         {editing && (
-          <form onSubmit={save} className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-end" noValidate>
+          <form onSubmit={save} className="flex flex-col gap-4 border-t border-line pt-4 sm:flex-row sm:items-end" noValidate>
             <Field className="flex-1">
               <FieldLabel htmlFor="profile-name">Your name</FieldLabel>
               <Input id="profile-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
@@ -107,11 +107,11 @@ function PersonalDetails({ me }: { me: Me }) {
         {error && <ErrorNote>{error}</ErrorNote>}
       </div>
 
-      <div className={`flex flex-col gap-1 rounded-2xl px-4 py-3.5 ${role === "pendingOwner" ? "bg-warn-bg" : "bg-surface"}`}>
+      <div className={`flex flex-col gap-1 rounded-2xl px-4 py-4 ${role === "pendingOwner" ? "bg-warn-bg" : "bg-surface"}`}>
         <span className="flex flex-wrap items-center gap-2">
           <span className={`text-sm font-extrabold tracking-[0.06em] ${role === "pendingOwner" ? "text-warn" : "text-muted-2"}`}>{siteRoleLabel(role, caretaking)}</span>
-          {role === "owner" && caretaking !== "none" && <span className="rounded-full bg-white px-2 py-0.5 text-sm font-bold text-ink">Also a caretaker</span>}
-          {role === "caretaker" && me.ownerStatus === "pending" && <span className="rounded-full bg-warn-bg px-2 py-0.5 text-sm font-bold text-warn">Owner verification pending</span>}
+          {role === "owner" && caretaking !== "none" && <span className="chip bg-white text-ink">Also a caretaker</span>}
+          {role === "caretaker" && me.ownerStatus === "pending" && <span className="chip bg-warn-bg text-warn">Owner verification pending</span>}
         </span>
         <span className="text-sm text-muted-2">{roleText}</span>
       </div>
@@ -121,7 +121,7 @@ function PersonalDetails({ me }: { me: Me }) {
           <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-white text-brand">
             <KeyRound aria-hidden className="size-[22px]" />
           </span>
-          <span className="flex flex-1 flex-col gap-0.5">
+          <span className="flex flex-1 flex-col gap-1">
             <span className="text-base font-extrabold">
               {me.ownerStatus === "pending" ? "Verification pending" : me.ownerStatus === "approved" ? "Owner tools are off" : "Own a property?"}
             </span>

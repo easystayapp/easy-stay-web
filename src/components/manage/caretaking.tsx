@@ -28,8 +28,8 @@ const TONE = { invite: "bg-blush text-brand", working: "bg-ok-bg text-ok", pause
  * `below` is a rarer action on a line of its own, so a long label never squeezes the name on a phone.
  */
 const Place = ({ tone, name, line, right, below }: { tone: keyof typeof TONE; name: React.ReactNode; line: string; right: React.ReactNode; below?: React.ReactNode }) => (
-  <li className="px-5 py-3.5">
-    <div className="flex items-center gap-3">
+  <li className="px-6 py-4">
+    <div className="flex items-center gap-4">
       <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${TONE[tone]}`} aria-hidden>
         {tone === "invite" ? <Mail className="size-4" /> : tone === "paused" ? <PauseCircle className="size-4" /> : <Building2 className="size-4" />}
       </span>
@@ -102,14 +102,14 @@ export function CaretakingPanel({ links = true }: { links?: boolean }) {
       <section className="admin-card mb-4 rounded-2xl">
         <CardHead title="Invites" icon={KeyRound} right={email ? <span className="max-w-[11rem] truncate text-xs text-muted-2 sm:max-w-[16rem]">For {email}</span> : undefined} />
         {failed ? (
-          <div className="px-5 py-4">
+          <div className="px-6 py-4">
             <ErrorCallout>{failed}</ErrorCallout>
             <Button size="sm" variant="neutral" onClick={() => void load()}>Try again</Button>
           </div>
         ) : invites === null ? (
-          <p className="px-5 py-4 text-sm text-muted-2" aria-busy>Looking for invites…</p>
+          <p className="px-6 py-4 text-sm text-muted-2" aria-busy>Looking for invites…</p>
         ) : invites.length === 0 ? (
-          <div className="flex items-start gap-3 px-5 py-4">
+          <div className="flex items-start gap-4 px-6 py-4">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-ink/[0.04] text-muted-2" aria-hidden>
               <Mail className="size-4" />
             </span>
@@ -125,7 +125,7 @@ export function CaretakingPanel({ links = true }: { links?: boolean }) {
         ) : (
           <>
             {blocked && (
-              <div className="border-b border-ink/[0.07] px-5 py-3">
+              <div className="border-b border-ink/[0.07] px-6 py-3">
                 <p className="max-w-[65ch] text-sm text-muted-2">{TENANT_CANT_CARETAKE}</p>
               </div>
             )}
@@ -170,7 +170,7 @@ export function CaretakingPanel({ links = true }: { links?: boolean }) {
       {paused.length > 0 && (
         <section className="admin-card mb-4 rounded-2xl">
           <CardHead title="Paused" icon={PauseCircle} tint="#6b7280" right={<span className="text-xs text-muted-2">{paused.length} {paused.length === 1 ? "place" : "places"}</span>} />
-          <div className="border-b border-ink/[0.07] px-5 py-3">
+          <div className="border-b border-ink/[0.07] px-6 py-3">
             <p className="max-w-[65ch] text-sm text-muted-2">The owner’s Pro plan isn’t active, so you can’t manage these places for now. They open again by themselves when it is.</p>
           </div>
           <ul className="divide-y divide-ink/[0.07]">

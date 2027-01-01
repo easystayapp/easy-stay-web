@@ -112,7 +112,7 @@ export function PhotoUploader({
           <div key={p.path} className="group relative aspect-square overflow-hidden rounded-xl bg-surface">
             <img src={p.url} alt={`Photo ${i + 1}`} loading="lazy" decoding="async" className="size-full object-cover" />
             {i === 0 ? (
-              <span className="absolute bottom-1 left-1 rounded-md bg-ink/75 px-1.5 py-0.5 text-xs font-bold text-white">Cover</span>
+              <span className="absolute bottom-1 left-1 rounded-md bg-ink/75 px-2 py-1 text-xs font-bold text-white">Cover</span>
             ) : (
               <button
                 type="button"
@@ -158,7 +158,7 @@ export function PhotoUploader({
                   {u.status === "uploading" ? (
                     <Spinner className="size-5" aria-label={`Uploading photo ${n}`} />
                   ) : (
-                    <span className="rounded-md bg-white/90 px-1.5 py-0.5 text-xs font-bold text-ink">Waiting</span>
+                    <span className="rounded-md bg-white/90 px-2 py-1 text-xs font-bold text-ink">Waiting</span>
                   )}
                 </span>
               )}

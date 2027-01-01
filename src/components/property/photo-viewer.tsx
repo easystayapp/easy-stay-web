@@ -81,7 +81,7 @@ export function PhotoViewer({
           }}
           className="fixed inset-0 z-[70] flex flex-col text-white outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
         >
-          <div className="flex items-center gap-4 px-4 pt-3 pb-2 md:px-6 md:pt-5">
+          <div className="flex items-center gap-4 px-4 pt-4 pb-2 md:px-6 md:pt-6">
             <DialogPrimitive.Title className="min-w-0 flex-1 truncate text-base font-bold">{title}</DialogPrimitive.Title>
             <span aria-live="polite" className="shrink-0 text-sm font-semibold text-white/70 tabular-nums">
               {index + 1} of {n}
@@ -123,7 +123,7 @@ export function PhotoViewer({
           </div>
 
           {n > 1 && (
-            <ul ref={rail} aria-label="Photos" className="mx-auto flex max-w-full gap-2 overflow-x-auto px-4 pt-2 pb-4 [scrollbar-width:none] md:gap-3 md:pb-6">
+            <ul ref={rail} aria-label="Photos" className="mx-auto flex max-w-full gap-2 overflow-x-auto px-4 pt-2 pb-4 [scrollbar-width:none] md:gap-4 md:pb-6">
               {photos.map((src, k) => (
                 <li key={src} className="shrink-0">
                   <button

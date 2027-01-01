@@ -42,7 +42,7 @@ export function LatestListingsCard({
           <span className="flex items-center gap-2">
             <span id="latest-listings-title">Latest listings</span>
             {total != null && (
-              <span className="rounded-full bg-blush px-2 py-0.5 text-xs font-bold tabular-nums text-brand-dark">
+              <span className="rounded-full bg-blush px-2 py-1 text-xs font-bold tabular-nums text-brand-dark">
                 {fmtCount(total)}
                 <span className="sr-only"> listings in all</span>
               </span>
@@ -62,7 +62,7 @@ export function LatestListingsCard({
                 <CircleHelp className="size-4" aria-hidden />
                 <span className="sr-only">About this list</span>
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-72 gap-1 p-3.5">
+              <PopoverContent align="end" className="w-72 gap-1 p-4">
                 <p className="font-semibold text-ink">Latest listings</p>
                 <p className="text-muted-2">
                   The {SHOWN} listings posted or reposted most recently, whatever their status. The number beside the title counts every listing. Open one to
@@ -79,7 +79,7 @@ export function LatestListingsCard({
           Couldn’t load the listings: {error}
         </p>
       ) : loading && !items ? (
-        <div aria-busy className="space-y-3 p-4">
+        <div aria-busy className="space-y-4 p-4">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="h-16 rounded-xl bg-surface" />
           ))}
@@ -139,7 +139,7 @@ function ListingRow({ l }: { l: AdminListingRow }) {
         >
           {l.name}
         </Link>
-        <p className="mt-1 flex min-w-0 items-center gap-x-3 text-sm text-muted-2">
+        <p className="mt-1 flex min-w-0 items-center gap-x-4 text-sm text-muted-2">
           <Pill tone={listingStatusTone(l.status)}>{LISTING_STATUS[l.status] ?? l.status}</Pill>
           {l.adminBlocked && <Pill tone="red">Blocked</Pill>}
           {place && (

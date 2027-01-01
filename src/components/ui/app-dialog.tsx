@@ -47,11 +47,11 @@ export function AppDialog({
           }}
           className={cn(
             // dvh: the sheet stays inside the screen while a phone's address bar is showing. The bottom padding clears the home indicator.
-            "fixed inset-x-0 bottom-0 z-[60] flex max-h-[92vh] flex-col overflow-y-auto rounded-t-[28px] bg-white px-[22px] pt-3 pb-[max(1.75rem,env(safe-area-inset-bottom))] text-foreground outline-none supports-[height:100dvh]:max-h-[92dvh]",
+            "fixed inset-x-0 bottom-0 z-[60] flex max-h-[92vh] flex-col overflow-y-auto rounded-t-[28px] bg-white px-6 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] text-foreground outline-none supports-[height:100dvh]:max-h-[92dvh]",
             // Phones: the sheet rises from the bottom edge and drops back down, quicker on the way out.
             "duration-[420ms] ease-emphasized data-open:animate-in data-open:slide-in-from-bottom data-closed:animate-out data-closed:slide-out-to-bottom data-closed:duration-220 data-closed:ease-exit",
             // Larger screens: a card that scales up into focus.
-            "md:inset-x-auto md:top-1/2 md:bottom-auto md:left-1/2 md:w-full md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[28px] md:px-8 md:pt-7 md:pb-8 md:duration-250 md:data-open:fade-in-0 md:data-open:zoom-in-95 md:data-open:slide-in-from-bottom-2 md:data-closed:fade-out-0 md:data-closed:zoom-out-[0.98] md:data-closed:slide-out-to-bottom-0 md:data-closed:duration-150",
+            "md:inset-x-auto md:top-1/2 md:bottom-auto md:left-1/2 md:w-full md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[28px] md:px-8 md:pt-8 md:pb-8 md:duration-250 md:data-open:fade-in-0 md:data-open:zoom-in-95 md:data-open:slide-in-from-bottom-2 md:data-closed:fade-out-0 md:data-closed:zoom-out-[0.98] md:data-closed:slide-out-to-bottom-0 md:data-closed:duration-150",
             "motion-reduce:fade-in-0 motion-reduce:fade-out-0 motion-reduce:[--tw-enter-translate-y:0] motion-reduce:[--tw-exit-translate-y:0] motion-reduce:zoom-in-100 motion-reduce:zoom-out-100",
             wide ? "md:max-w-[560px]" : "md:max-w-[460px]",
           )}

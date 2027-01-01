@@ -6,7 +6,7 @@ import { RENT_STATE_LABEL, type TenantRent } from "@/lib/stay/stay";
 /** A bordered card of My Stay. */
 export function Panel({ children, className, tone = "plain" }: { children: ReactNode; className?: string; tone?: "plain" | "soft" | "blush" }) {
   return (
-    <div className={cx("rounded-[20px] p-[18px]", tone === "plain" && "border border-line bg-white", tone === "soft" && "bg-surface-2", tone === "blush" && "bg-blush", className)}>{children}</div>
+    <div className={cx("rounded-[20px] p-4", tone === "plain" && "border border-line bg-white", tone === "soft" && "bg-surface-2", tone === "blush" && "bg-blush", className)}>{children}</div>
   );
 }
 
@@ -16,7 +16,7 @@ export function Panel({ children, className, tone = "plain" }: { children: React
  */
 export function InfoNote({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <p role="status" className={cx("flex items-start gap-2 rounded-xl bg-info-bg px-3.5 py-3 text-sm font-semibold text-info", className)}>
+    <p role="status" className={cx("flex items-start gap-2 rounded-xl bg-info-bg px-4 py-4 text-sm font-semibold text-info", className)}>
       <Info aria-hidden className="mt-px size-4 shrink-0" />
       <span>{children}</span>
     </p>
@@ -25,7 +25,7 @@ export function InfoNote({ children, className }: { children: ReactNode; classNa
 
 export function SectionTitle({ children, id, action }: { children: ReactNode; id?: string; action?: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex items-center justify-between gap-4">
       <h2 id={id} className="type-group scroll-mt-28">
         {children}
       </h2>
@@ -53,7 +53,7 @@ const STATE_STYLE: Record<TenantRent, string> = {
 
 /** Paid · Waiting for owner · Not received · Due. */
 export function RentStatePill({ state, className }: { state: TenantRent; className?: string }) {
-  return <span className={cx("inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-sm font-extrabold", STATE_STYLE[state], className)}>{RENT_STATE_LABEL[state]}</span>;
+  return <span className={cx("chip shrink-0", STATE_STYLE[state], className)}>{RENT_STATE_LABEL[state]}</span>;
 }
 
 /** "12 Dec 2026". */

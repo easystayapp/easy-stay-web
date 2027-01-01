@@ -148,7 +148,7 @@ function SingleForm({ owner, kept, keep, qr, saved }: { owner: FieldOwnerRow } &
   return (
     <>
       <Panel icon={UserRound} title={`For ${owner.name}`} right={<PhoneLink phone={owner.phone} />}>
-        <label className="flex cursor-pointer gap-2.5 text-sm">
+        <label className="flex cursor-pointer gap-2 text-sm">
           <input
             type="checkbox"
             className="mt-0.5 size-4 shrink-0 accent-primary"
@@ -170,7 +170,7 @@ function SingleForm({ owner, kept, keep, qr, saved }: { owner: FieldOwnerRow } &
         {verified && (
           <TickNoteField
             id={noteId}
-            className="mt-3 max-w-xl"
+            className="mt-4 max-w-xl"
             value={note}
             onChange={(v) => {
               setNote(v);
@@ -220,7 +220,7 @@ function Body() {
     <>
     {unread}
     <Panel icon={UserRound} title="Whose property is it?">
-      {named && <p className="mb-3 text-sm font-semibold text-brand-dark">{named.name} now manages their own listings. Choose another owner.</p>}
+      {named && <p className="mb-4 text-sm font-semibold text-brand-dark">{named.name} now manages their own listings. Choose another owner.</p>}
       <Field label="Owner" className="max-w-md">
         <Select
           value=""
@@ -229,7 +229,7 @@ function Body() {
           options={open.map((o) => [o.id, `${o.name} · ${formatPhone(o.phone)}`] as const)}
         />
       </Field>
-      <p className="mt-3 text-sm text-muted-2">
+      <p className="mt-4 text-sm text-muted-2">
         Not in the list? <Link href={qr ? qrHref(qr) : FIELD} className="font-bold">Add the owner</Link> first.
       </p>
     </Panel>
@@ -245,7 +245,7 @@ function NewFieldListing() {
   return (
     <>
       <PageHeader title="Add a property" description="For an owner you called or visited. It goes live when you publish it, and stays online until it is taken off." />
-      <Link href={qr ? qrHref(qr) : ownerId ? ownerHref(ownerId) : FIELD} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold">
+      <Link href={qr ? qrHref(qr) : ownerId ? ownerHref(ownerId) : FIELD} className="mb-4 inline-flex items-center gap-1 text-sm font-semibold">
         <ArrowLeft className="size-4" aria-hidden />
         {qr ? `QR code ${qr}` : ownerId ? "Back to the owner" : "Add properties"}
       </Link>

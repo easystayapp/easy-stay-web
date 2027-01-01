@@ -15,7 +15,7 @@ export default function BuildingBoard() {
   return (
     <>
       <PageHeader title="To-Let board" description="An A4 board for the gate. Its QR code opens this property on easystay.in, with all its rooms." />
-      <Link href={buildingHref(id)} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold">
+      <Link href={buildingHref(id)} className="mb-4 inline-flex items-center gap-1 text-sm font-semibold">
         <ArrowLeft className="size-4" aria-hidden />
         {data?.building.name ?? "Back to the property"}
       </Link>

@@ -43,7 +43,7 @@ function SelectTrigger({
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        "flex w-fit items-center justify-between gap-1.5 rounded-[14px] border-[1.5px] border-input bg-white py-2 pr-3 pl-3.5 text-sm font-semibold text-foreground whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground data-[size=default]:h-[50px] data-[size=sm]:h-10 data-[size=sm]:rounded-[min(var(--radius-md),10px)] *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "flex w-fit items-center justify-between gap-2 rounded-[14px] border-[1.5px] border-input bg-white py-2 pr-3 pl-4 text-sm font-semibold text-foreground whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground data-[size=default]:h-12 data-[size=sm]:h-10 data-[size=sm]:rounded-[min(var(--radius-md),10px)] *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
@@ -82,7 +82,7 @@ function SelectContent({
           data-position={position}
           className={cn(
             // The scroll padding keeps a row reached by keyboard clear of the scroll cues.
-            "flex scroll-py-7 flex-col gap-0.5 p-1.5",
+            "flex scroll-py-7 flex-col gap-1 p-2",
             position === "popper" && "w-full min-w-(--radix-select-trigger-width)"
           )}
         >
@@ -101,7 +101,7 @@ function SelectLabel({
   return (
     <SelectPrimitive.Label
       data-slot="select-label"
-      className={cn("px-1.5 py-1 text-xs text-muted-foreground", className)}
+      className={cn("px-2 py-1 text-xs text-muted-foreground", className)}
       {...props}
     />
   )
@@ -116,7 +116,7 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-[10px] py-2 pr-9 pl-3 text-sm font-semibold text-ink outline-hidden transition-colors select-none focus:bg-blush focus:text-brand-dark data-[state=checked]:font-bold data-[state=checked]:text-brand-dark not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
+        "relative flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-[10px] py-2 pr-10 pl-3 text-sm font-semibold text-ink outline-hidden transition-colors select-none focus:bg-blush focus:text-brand-dark data-[state=checked]:font-bold data-[state=checked]:text-brand-dark not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         className
       )}
       {...props}
@@ -179,10 +179,10 @@ function SelectScrollCues() {
     "pointer-events-none absolute inset-x-0 z-10 flex h-7 justify-center from-white from-40% to-white/0 text-muted-foreground opacity-0 transition-opacity duration-150 data-show:opacity-100 motion-reduce:transition-none"
   return (
     <>
-      <div ref={up} aria-hidden data-slot="select-scroll-cue" className={cn(cue, "top-0 items-start bg-linear-to-b pt-0.5")}>
+      <div ref={up} aria-hidden data-slot="select-scroll-cue" className={cn(cue, "top-0 items-start bg-linear-to-b pt-1")}>
         <ChevronUpIcon className="size-4" />
       </div>
-      <div ref={down} aria-hidden data-slot="select-scroll-cue" className={cn(cue, "bottom-0 items-end bg-linear-to-t pb-0.5")}>
+      <div ref={down} aria-hidden data-slot="select-scroll-cue" className={cn(cue, "bottom-0 items-end bg-linear-to-t pb-1")}>
         <ChevronDownIcon className="size-4" />
       </div>
     </>

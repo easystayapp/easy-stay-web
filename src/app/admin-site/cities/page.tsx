@@ -47,7 +47,7 @@ function CityForm({ city, onSaved, onCancel }: { city: AdminCity | null; onSaved
         void save();
       }}
     >
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="City" hint="The short name shown on the site." error={why("label")}>
           <input autoFocus className={field} maxLength={40} value={label} onChange={(e) => setLabel(e.target.value)} aria-invalid={bad("label")} />
         </Field>
@@ -66,7 +66,7 @@ function CityForm({ city, onSaved, onCancel }: { city: AdminCity | null; onSaved
         <Field label="Popular localities" optional hint="Up to 12, one per line, from the list beside. Shown first as quick choices." className="sm:col-span-2">
           <textarea className={`${field} h-56 resize-y py-2`} value={popular} onChange={(e) => setPopular(e.target.value)} />
         </Field>
-        <label className="flex cursor-pointer gap-2.5 text-sm sm:col-span-2 lg:col-span-4">
+        <label className="flex cursor-pointer gap-2 text-sm sm:col-span-2 lg:col-span-4">
           <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={active} onChange={(e) => setActive(e.target.checked)} />
           <span>
             <span className="block font-bold">Offered on the site</span>
@@ -137,7 +137,7 @@ export default function Cities() {
                   </td>
                   <td className={`${td()} tabular-nums`}>{c.listings}<span className={stackedLabel}> {c.listings === 1 ? "listing" : "listings"}</span></td>
                   <td className={`${td()} whitespace-nowrap`}>
-                    <span className="flex flex-wrap gap-1.5">
+                    <span className="flex flex-wrap gap-2">
                       {c.active ? <Pill tone="green">On</Pill> : <Pill tone="gray">Off</Pill>}
                       {c.isDefault && <Pill tone="blue">Default</Pill>}
                     </span>
@@ -154,7 +154,7 @@ export default function Cities() {
                 </tr>
               ))}
             </Table>
-            <p className="border-t border-ink/[0.07] px-5 py-3 text-xs text-muted-2">A city with listings can’t be deleted: turn it off instead. The default city is what a new visitor sees first.</p>
+            <p className="border-t border-ink/[0.07] px-6 py-3 text-xs text-muted-2">A city with listings can’t be deleted: turn it off instead. The default city is what a new visitor sees first.</p>
           </section>
         )
       )}

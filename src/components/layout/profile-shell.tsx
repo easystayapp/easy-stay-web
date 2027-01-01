@@ -56,7 +56,7 @@ export function ProfileShell({ me, active, children }: { me: Me; active: Profile
   return (
     <div className="container-page grid gap-8 py-6 md:grid-cols-[260px_1fr] md:py-10">
       <nav aria-label="Account" className="hidden self-start rounded-[22px] border border-line p-4 md:sticky md:top-24 md:block">
-        <div className="mb-4 flex items-center gap-3 border-b border-line pb-4">
+        <div className="mb-4 flex items-center gap-4 border-b border-line pb-4">
           <Avatar name={me.displayName || "E"} />
           <div className="flex min-w-0 flex-col">
             <span className="truncate text-base font-extrabold">{me.displayName || "Your account"}</span>
@@ -71,7 +71,7 @@ export function ProfileShell({ me, active, children }: { me: Me; active: Profile
                 scroll={false}
                 aria-current={l.tab === active ? "page" : undefined}
                 className={cx(
-                  "block rounded-xl px-3 py-2.5 text-sm font-semibold",
+                  "block rounded-xl px-4 py-3 text-sm font-semibold",
                   l.tab === active ? "bg-blush font-bold text-brand-dark" : "text-ink hover:bg-surface hover:text-ink",
                 )}
               >
@@ -83,7 +83,7 @@ export function ProfileShell({ me, active, children }: { me: Me; active: Profile
             <button
               type="button"
               onClick={() => void signOut()}
-              className="w-full rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-brand-dark hover:bg-blush"
+              className="w-full rounded-xl px-4 py-3 text-left text-sm font-semibold text-brand-dark hover:bg-blush"
             >
               Log out
             </button>

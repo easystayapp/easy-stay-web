@@ -92,7 +92,7 @@ export function Gallery({ photos, title, seed, overlay }: { photos: string[]; ti
         )}
         {overlay}
         {n > 1 && (
-          <span aria-hidden className="pointer-events-none absolute right-4 bottom-4 flex items-center gap-1.5 rounded-full bg-ink/75 px-3 py-1 text-sm font-bold text-white tabular-nums">
+          <span aria-hidden className="pointer-events-none absolute right-4 bottom-4 flex items-center gap-2 rounded-full bg-ink/75 px-3 py-1 text-sm font-bold text-white tabular-nums">
             <Images className="size-3.5" />
             {shown + 1} / {n}
           </span>
@@ -102,7 +102,7 @@ export function Gallery({ photos, title, seed, overlay }: { photos: string[]; ti
       {/* Desktop: big cover + two stacked photos; the lower one says how many more there are */}
       <div
         className={cx(
-          "relative hidden h-[440px] gap-3 overflow-hidden rounded-[24px] md:grid",
+          "relative hidden h-[440px] gap-4 overflow-hidden rounded-[24px] md:grid",
           tiles >= 1 ? "grid-cols-[2fr_1fr] grid-rows-2" : "grid-cols-1",
         )}
       >
@@ -116,7 +116,7 @@ export function Gallery({ photos, title, seed, overlay }: { photos: string[]; ti
           return (
             <MosaicCell key={k} {...cell} k={k} className={span}>
               {last && hidden > 0 && (
-                <span className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-ink/55 text-white transition-colors group-hover:bg-ink/65">
+                <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-ink/55 text-white transition-colors group-hover:bg-ink/65">
                   <Images aria-hidden className="size-6" />
                   <span className="text-base font-extrabold">+{hidden} more</span>
                   <span className="text-sm font-semibold text-white/85">View all {n} photos</span>

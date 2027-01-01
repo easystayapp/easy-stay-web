@@ -33,7 +33,7 @@ function Flags({ b, now }: { b: AdminBuildingRow; now: number }) {
     teamPaused(b, now) && <Pill key="t" tone="gray">Caretakers paused</Pill>,
     b.ownerRole === "blocked" && <Pill key="o" tone="red">Owner blocked</Pill>,
   ].filter(Boolean);
-  return flags.length ? <span className="flex flex-wrap gap-1.5">{flags}</span> : <span className="text-xs text-muted-2">Nothing open</span>;
+  return flags.length ? <span className="flex flex-wrap gap-2">{flags}</span> : <span className="text-xs text-muted-2">Nothing open</span>;
 }
 
 function Rent({ b }: { b: AdminBuildingRow }) {
@@ -62,15 +62,15 @@ function Cards({ rows, now }: { rows: AdminBuildingRow[]; now: number }) {
   return (
     <ul className="divide-y divide-ink/[0.07] xl:hidden">
       {rows.map((b) => (
-        <li key={b.id} className="space-y-2.5 px-4 py-3.5 text-sm">
-          <div className="flex items-start justify-between gap-3">
+        <li key={b.id} className="space-y-4 px-4 py-4 text-sm">
+          <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <Link href={`/buildings/${encodeURIComponent(b.id)}`} className="block font-bold text-ink">{b.name || "No name"}</Link>
               <span className="block text-xs text-muted-2">{KIND_LABEL[b.kind] ?? b.kind} · {where(b)}</span>
             </div>
             <div className="w-28 shrink-0"><Occupancy occupied={b.occupied} spaces={b.spaces} /></div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-4">
             <div className="min-w-0"><Owner b={b} now={now} /></div>
             <div className="min-w-0"><Rent b={b} /></div>
           </div>
@@ -87,24 +87,24 @@ function TableView({ rows, now }: { rows: AdminBuildingRow[]; now: number }) {
       <table className="w-full min-w-[56rem] text-left text-sm">
         <thead>
           <tr className="border-b border-ink/[0.07] text-xs text-muted-2">
-            <th scope="col" className="px-5 py-3 font-semibold">Property</th>
+            <th scope="col" className="px-6 py-3 font-semibold">Property</th>
             <th scope="col" className="px-3 py-3 font-semibold">Owner</th>
             <th scope="col" className="w-40 px-3 py-3 font-semibold">Occupied</th>
             <th scope="col" className="px-3 py-3 font-semibold">Rent this month</th>
-            <th scope="col" className="px-5 py-3 font-semibold">Needs a look</th>
+            <th scope="col" className="px-6 py-3 font-semibold">Needs a look</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-ink/[0.07]">
           {rows.map((b) => (
             <tr key={b.id} className="align-top">
-              <td className="px-5 py-3">
+              <td className="px-6 py-3">
                 <Link href={`/buildings/${encodeURIComponent(b.id)}`} className="block font-bold text-ink">{b.name || "No name"}</Link>
                 <span className="block text-xs text-muted-2">{KIND_LABEL[b.kind] ?? b.kind} · {where(b)}</span>
               </td>
               <td className="px-3 py-3"><Owner b={b} now={now} /></td>
               <td className="px-3 py-3"><Occupancy occupied={b.occupied} spaces={b.spaces} /></td>
               <td className="px-3 py-3"><Rent b={b} /></td>
-              <td className="px-5 py-3"><Flags b={b} now={now} /></td>
+              <td className="px-6 py-3"><Flags b={b} now={now} /></td>
             </tr>
           ))}
         </tbody>
@@ -142,7 +142,7 @@ function Buildings() {
       />
 
       {data && all.length > 0 && (
-        <div role="group" aria-label="Show" className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+        <div role="group" aria-label="Show" className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
           {VIEWS.map(({ id, label, icon: Icon, test }) => {
             const on = view === id;
             return (
@@ -151,7 +151,7 @@ function Buildings() {
                 type="button"
                 aria-pressed={on}
                 onClick={() => setView(id)}
-                className={`flex items-center gap-3 rounded-2xl p-3 text-left sm:p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                className={`flex items-center gap-4 rounded-2xl p-4 text-left sm:p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
                   on ? "border border-brand bg-blush text-ink ring-1 ring-brand" : "admin-card text-ink hover:border-blush-line"
                 }`}
               >
@@ -206,7 +206,7 @@ function Buildings() {
             <TableView rows={paged.rows} now={now} />
             <Pager {...paged} />
           </section>
-          {data?.capped && <p className="mt-3 px-1 text-xs text-muted-2">Showing the first 200. Open an owner’s properties to see all of theirs.</p>}
+          {data?.capped && <p className="mt-4 px-1 text-xs text-muted-2">Showing the first 200. Open an owner’s properties to see all of theirs.</p>}
         </>
       )}
     </>

@@ -43,19 +43,19 @@ export function StayHome({ stay, repo, uid, now }: { stay: MyStay; repo: StayRep
   const toPay = ended ? null : nextToPay(stay, now);
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <Panel tone="blush" className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
           <span className="text-sm font-medium text-muted-2">{ended ? "Your last stay" : "You live at"}</span>
           <span className="type-section">{stay.placeName || "Your stay"}</span>
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-muted-2">
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-semibold text-muted-2">
             {stay.spaceName && (
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-2">
                 <DoorOpen aria-hidden className="size-4 text-brand" /> {stay.spaceName}
               </span>
             )}
             {stay.area && (
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-2">
                 <MapPin aria-hidden className="size-4 text-brand" /> {stay.area}
               </span>
             )}
@@ -79,7 +79,7 @@ export function StayHome({ stay, repo, uid, now }: { stay: MyStay; repo: StayRep
       )}
 
       {toPay && due > 0 && (
-        <Link href="/my-stay/rent" className="flex items-center justify-between gap-3 rounded-[20px] bg-warn-bg px-[18px] py-4 text-warn hover:text-warn hover:opacity-90">
+        <Link href="/my-stay/rent" className="flex items-center justify-between gap-4 rounded-[20px] bg-warn-bg px-4 py-4 text-warn hover:text-warn hover:opacity-90">
           <span className="flex flex-col">
             <span className="text-base font-extrabold">{formatRupees(due)} due</span>
             <span className="text-sm font-semibold">
@@ -87,7 +87,7 @@ export function StayHome({ stay, repo, uid, now }: { stay: MyStay; repo: StayRep
               {stay.upiId ? ". Pay by UPI or tell your owner you paid." : ". Pay your owner the usual way."}
             </span>
           </span>
-          <span className="shrink-0 rounded-full bg-white px-3.5 py-2 text-sm font-extrabold text-ink">{stay.upiId ? "Pay rent" : "See rent"}</span>
+          <span className="shrink-0 rounded-full bg-white px-4 py-2 text-sm font-extrabold text-ink">{stay.upiId ? "Pay rent" : "See rent"}</span>
         </Link>
       )}
 
@@ -104,7 +104,7 @@ export function StayHome({ stay, repo, uid, now }: { stay: MyStay; repo: StayRep
       {!ended && <MoveOut stay={stay} repo={repo} now={now} />}
 
       {stay.listingIds.length > 0 && (
-        <Panel className="flex items-center gap-3.5">
+        <Panel className="flex items-center gap-4">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-blush text-brand">
             <Star aria-hidden className="size-5" />
           </span>
@@ -130,11 +130,11 @@ function Board({ stay, repo }: { stay: MyStay; repo: StayRepo }) {
   useEffect(() => repo.observeBoard(buildingId, setNotices), [repo, buildingId]);
   if (notices.length === 0) return null;
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex flex-col gap-4">
       <SectionTitle>Notices from your owner</SectionTitle>
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-2">
         {notices.map((n) => (
-          <Panel key={n.id} tone={n.pinned ? "blush" : "plain"} className="flex flex-col gap-1.5">
+          <Panel key={n.id} tone={n.pinned ? "blush" : "plain"} className="flex flex-col gap-2">
             {n.pinned && (
               <span className="inline-flex items-center gap-1 text-sm font-semibold text-brand-dark">
                 <Pin aria-hidden className="size-3" /> Pinned
@@ -152,8 +152,8 @@ function Board({ stay, repo }: { stay: MyStay; repo: StayRepo }) {
 function OwnerCard({ stay }: { stay: MyStay }) {
   const name = stay.ownerName || "Your owner";
   return (
-    <Panel className="flex flex-col gap-3.5">
-      <div className="flex items-center gap-3">
+    <Panel className="flex flex-col gap-4">
+      <div className="flex items-center gap-4">
         <Avatar name={name} />
         <span className="flex min-w-0 flex-col">
           <span className="truncate text-base font-extrabold">{name}</span>
@@ -161,7 +161,7 @@ function OwnerCard({ stay }: { stay: MyStay }) {
         </span>
       </div>
       {stay.ownerPhone && (
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-2 gap-4">
           <a href={`tel:${stay.ownerPhone.replace(/[^\d+]/g, "")}`} className={buttonClass("neutral", "sm")}>
             <Phone aria-hidden /> Call
           </a>
@@ -193,7 +193,7 @@ function HouseBox({ stay }: { stay: MyStay }) {
   };
 
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex flex-col gap-4">
       <SectionTitle>House info</SectionTitle>
       <Panel className="flex flex-col gap-4">
         {wifis.length === 1 && !byFloor && <WifiRow wifi={wifis[0]} copy={copy} />}
@@ -203,7 +203,7 @@ function HouseBox({ stay }: { stay: MyStay }) {
             {wifis.map((w, i) => {
               const mine = w.floor !== null && w.floor === stay.floor;
               return (
-                <div key={i} className={`rounded-xl px-3.5 py-3 ${mine ? "bg-blush" : "bg-surface"}`}>
+                <div key={i} className={`rounded-xl px-4 py-4 ${mine ? "bg-blush" : "bg-surface"}`}>
                   <WifiRow wifi={w} copy={copy} label={`${w.floor === null ? "All floors" : floorName(w.floor)}${mine ? " · your floor" : ""}`} />
                 </div>
               );
@@ -211,7 +211,7 @@ function HouseBox({ stay }: { stay: MyStay }) {
           </div>
         )}
         {h.gateTime && (
-          <div className="flex items-start gap-3">
+          <div className="flex items-start gap-4">
             <CalendarClock aria-hidden className="mt-0.5 size-5 shrink-0 text-brand" />
             <span className="flex flex-col">
               <span className="text-sm font-semibold text-muted-foreground">Gate closes</span>
@@ -229,9 +229,9 @@ function HouseBox({ stay }: { stay: MyStay }) {
           <div className="flex flex-col gap-2">
             <span className="text-sm font-semibold text-muted-foreground">Important numbers</span>
             {h.contacts.map((c) => (
-              <a key={`${c.label}-${c.phone}`} href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} className="flex items-center justify-between gap-3 rounded-xl bg-surface px-3.5 py-2.5 text-ink hover:bg-line-3 hover:text-ink">
+              <a key={`${c.label}-${c.phone}`} href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} className="flex items-center justify-between gap-4 rounded-xl bg-surface px-4 py-3 text-ink hover:bg-line-3 hover:text-ink">
                 <span className="min-w-0 truncate text-sm font-bold">{c.label}</span>
-                <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-bold text-brand-dark">
+                <span className="inline-flex shrink-0 items-center gap-2 text-sm font-bold text-brand-dark">
                   <Phone aria-hidden className="size-3.5" /> {c.phone}
                 </span>
               </a>
@@ -246,13 +246,13 @@ function HouseBox({ stay }: { stay: MyStay }) {
 /** One network: its name and password, with a Copy button for the password. */
 function WifiRow({ wifi, label, copy }: { wifi: HouseWifi; label?: string; copy: (text: string, what: string) => void }) {
   return (
-    <div className="flex items-start gap-3">
+    <div className="flex items-start gap-4">
       <Wifi aria-hidden className="mt-0.5 size-5 shrink-0 text-brand" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         {label && <span className="text-sm font-semibold text-muted-foreground">{label}</span>}
         {wifi.name && <span className="text-sm font-bold break-all">{wifi.name}</span>}
         {wifi.password && (
-          <span className="flex items-center gap-2.5 text-sm text-muted-2">
+          <span className="flex items-center gap-2 text-sm text-muted-2">
             <span className="min-w-0 break-all">
               Password: <span className="font-bold text-ink select-all">{wifi.password}</span>
             </span>
@@ -283,16 +283,16 @@ function Food({ stay, now }: { stay: MyStay; now: number }) {
 
   return (
     <>
-      <section className="flex flex-col gap-3">
+      <section className="flex flex-col gap-4">
         <SectionTitle>Food today</SectionTitle>
-        <Panel className="flex flex-col gap-3.5">
+        <Panel className="flex flex-col gap-4">
           {servedToday.length === 0 ? (
-            <p className="flex items-center gap-2.5 text-sm font-medium text-muted-2">
+            <p className="flex items-center gap-2 text-sm font-medium text-muted-2">
               <Utensils aria-hidden className="size-4 shrink-0 text-brand" /> Your owner hasn’t added {DAY_LABEL[today]}’s menu yet.
             </p>
           ) : (
             servedToday.map((m) => (
-              <div key={m} className="flex items-start gap-3">
+              <div key={m} className="flex items-start gap-4">
                 {photosToday[m] ? (
                   <a href={photosToday[m]} target="_blank" rel="noreferrer" className="block shrink-0 overflow-hidden rounded-xl border border-line">
                     {/* eslint-disable-next-line @next/next/no-img-element -- a remote photo from the owner's upload folder */}
@@ -303,7 +303,7 @@ function Food({ stay, now }: { stay: MyStay; now: number }) {
                     <Utensils aria-hidden className="size-5" />
                   </span>
                 )}
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="flex flex-wrap items-baseline gap-x-2">
                     <span className="text-sm font-extrabold">{MEAL_LABEL[m]}</span>
                     {meals[m]?.time && <span className="text-sm font-semibold text-muted-foreground">{meals[m].time}</span>}
@@ -315,9 +315,9 @@ function Food({ stay, now }: { stay: MyStay; now: number }) {
           )}
 
           {earlier.length > 0 && (
-            <div className="flex flex-col gap-2 border-t border-line pt-3.5">
+            <div className="flex flex-col gap-2 border-t border-line pt-4">
               <span className="text-sm font-semibold text-muted-foreground">Earlier this week</span>
-              <div className="flex gap-2.5 overflow-x-auto pb-1">
+              <div className="flex gap-2 overflow-x-auto pb-1">
                 {earlier.flatMap((day) =>
                   MEALS.filter((m) => stay.foodPhotos[day][m]).map((m) => {
                     const when = new Date(foodDayStart(day)).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
@@ -362,9 +362,9 @@ function WeeklyMenu({ menu, today }: { menu: MyStay["foodMenu"]; today: string }
   };
 
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex flex-col gap-4">
       <SectionTitle id={`${id}-title`}>Weekly menu</SectionTitle>
-      <div role="tablist" aria-labelledby={`${id}-title`} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 py-0.5">
+      <div role="tablist" aria-labelledby={`${id}-title`} className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1">
         {MENU_DAYS.map((d, i) => {
           const on = d === day;
           return (
@@ -382,7 +382,7 @@ function WeeklyMenu({ menu, today }: { menu: MyStay["foodMenu"]; today: string }
               tabIndex={on ? 0 : -1}
               onClick={() => setDay(d)}
               onKeyDown={(e) => onKey(e, i)}
-              className={`relative inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-bold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${on ? "border-brand bg-brand text-white" : "border-line bg-white text-ink hover:border-input"}`}
+              className={`relative inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-3 text-sm font-bold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${on ? "border-brand bg-brand text-white" : "border-line bg-white text-ink hover:border-input"}`}
             >
               {DAY_SHORT[d]}
               {d === today && <span aria-hidden className={`size-1.5 rounded-full ${on ? "bg-white" : "bg-brand"}`} />}
@@ -390,13 +390,13 @@ function WeeklyMenu({ menu, today }: { menu: MyStay["foodMenu"]; today: string }
           );
         })}
       </div>
-      <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${day}`} className="rounded-2xl bg-surface-2 p-3.5">
+      <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${day}`} className="rounded-2xl bg-surface-2 p-4">
         {meals.length === 0 ? (
           <p className="text-sm font-medium text-muted-foreground">No meals listed for this day.</p>
         ) : (
-          <div className="flex flex-col gap-2.5">
+          <div className="flex flex-col gap-2">
             {meals.map((m) => (
-              <div key={m} className="flex items-start gap-2.5">
+              <div key={m} className="flex items-start gap-2">
                 <span className="w-[82px] shrink-0 text-sm font-bold">{MEAL_LABEL[m]}</span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="text-sm leading-[1.4] font-medium break-words text-muted-2">{menu[day][m].items}</span>
@@ -472,11 +472,11 @@ function MoveOut({ stay, repo, now }: { stay: MyStay; repo: StayRepo; now: numbe
   };
 
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex flex-col gap-4">
       <SectionTitle>Moving out</SectionTitle>
       {pending && <InfoNote>{pending}</InfoNote>}
       {notice ? (
-        <Panel tone="soft" className="flex flex-col gap-2.5">
+        <Panel tone="soft" className="flex flex-col gap-2">
           <span className="text-base font-extrabold">Moving out on {dateLabel(notice.date)}</span>
           <p className="text-sm leading-relaxed font-medium text-muted-2">
             {notice.confirmed
@@ -511,7 +511,7 @@ function MoveOut({ stay, repo, now }: { stay: MyStay; repo: StayRepo; now: numbe
             ))}
         </Panel>
       ) : (
-        <Panel className="flex items-center justify-between gap-3.5">
+        <Panel className="flex items-center justify-between gap-4">
           <span className="text-sm leading-relaxed font-medium text-muted-2">Planning to leave? Give your owner notice with the date, so the deposit and the room are sorted in time.</span>
           <Button variant="neutral" size="sm" onClick={() => setAsking(true)}>
             Give notice
@@ -522,13 +522,13 @@ function MoveOut({ stay, repo, now }: { stay: MyStay; repo: StayRepo; now: numbe
       {asking && (
         <AppDialog open onClose={() => setAsking(false)} title="Give move-out notice" description="Your owner is told and confirms the date. You can withdraw it until they do.">
           <form onSubmit={give} className="mt-4 flex flex-col gap-4" noValidate>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <Label htmlFor="move-out-day">Last day here</Label>
-              <DatePicker id="move-out-day" min={min} max={max} value={day} required className="h-[50px] w-full rounded-[14px] border-[1.5px] border-input bg-white px-3.5 text-base md:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15 outline-none" onChange={setDay} />
+              <DatePicker id="move-out-day" min={min} max={max} value={day} required className="h-12 w-full rounded-[14px] border-[1.5px] border-input bg-white px-4 text-base md:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15 outline-none" onChange={setDay} />
               <span className="text-sm font-medium text-muted-foreground">From tomorrow up to {MAX_NOTICE_DAYS_AHEAD} days ahead.</span>
             </div>
             {error && <ErrorNote>{error}</ErrorNote>}
-            <div className="flex flex-col gap-2.5 sm:flex-row-reverse">
+            <div className="flex flex-col gap-2 sm:flex-row-reverse">
               <Button type="submit" className="sm:flex-1" loading={busy}>
                 Send notice to owner
               </Button>

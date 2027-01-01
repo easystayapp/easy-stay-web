@@ -50,10 +50,10 @@ function OwnerTable({ rows, now }: { rows: AdminUserRow[]; now: number }) {
       <table className="w-full min-w-[40rem] text-left text-sm">
         <thead>
           <tr className="border-b border-ink/[0.07] text-xs text-muted-2">
-            <th scope="col" className="px-5 py-3 font-semibold">Owner</th>
+            <th scope="col" className="px-6 py-3 font-semibold">Owner</th>
             <th scope="col" className="px-3 py-3 font-semibold">Phone</th>
             <th scope="col" className="px-3 py-3 font-semibold">Plan</th>
-            <th scope="col" className="px-5 py-3 font-semibold">Free premium</th>
+            <th scope="col" className="px-6 py-3 font-semibold">Free premium</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-ink/[0.07]">
@@ -62,7 +62,7 @@ function OwnerTable({ rows, now }: { rows: AdminUserRow[]; now: number }) {
             const trial = u.trialEndsAt && u.trialEndsAt > now ? u.trialEndsAt : null;
             return (
               <tr key={u.id} className="relative focus-within:bg-surface hover:bg-surface">
-                <td className="px-5 py-3">
+                <td className="px-6 py-3">
                   <Link
                     href={`/users?uid=${encodeURIComponent(u.id)}&from=owners`}
                     className="font-bold text-ink no-underline after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand"
@@ -73,13 +73,13 @@ function OwnerTable({ rows, now }: { rows: AdminUserRow[]; now: number }) {
                 </td>
                 <td className="px-3 py-3 whitespace-nowrap">{u.phone ? formatPhone(u.phone) : <span className="text-muted-2">Not given</span>}</td>
                 <td className="px-3 py-3">
-                  <span className="flex flex-wrap items-center gap-1.5">
+                  <span className="flex flex-wrap items-center gap-2">
                     {plan ? <Pill tone="blue">{planName(plan.tier)}</Pill> : <span className="text-muted-2">Free</span>}
                     {u.role === "admin" && <Pill tone="amber">Gets admin alerts</Pill>}
                   </span>
                   {plan && <span className="block text-xs text-muted-2">until {dateIN(plan.activeUntil)}</span>}
                 </td>
-                <td className="px-5 py-3 whitespace-nowrap">{trial ? `until ${dateIN(trial)}` : <span className="text-muted-2">{u.trialEndsAt ? "Ended" : "None"}</span>}</td>
+                <td className="px-6 py-3 whitespace-nowrap">{trial ? `until ${dateIN(trial)}` : <span className="text-muted-2">{u.trialEndsAt ? "Ended" : "None"}</span>}</td>
               </tr>
             );
           })}
@@ -105,7 +105,7 @@ function Owners() {
   return (
     <>
       <PageHeader title="Owners" description="Everyone who can list on EasyStay, and their plan." />
-      <div className="mb-5 flex flex-wrap items-center gap-3">
+      <div className="mb-6 flex flex-wrap items-center gap-4">
         <Segmented label="Owner status" options={STATUSES} value={status} onChange={(s) => router.replace(s === "approved" ? path : `${path}?status=${s}`)} />
         <input
           type="search"
@@ -136,7 +136,7 @@ function Owners() {
             <OwnerTable rows={paged.rows} now={now} />
             <Pager {...paged} />
           </section>
-          {data.capped && <p className="mt-3 px-1 text-xs text-muted-2">Showing the first 200. Find anyone else by email or phone in All users.</p>}
+          {data.capped && <p className="mt-4 px-1 text-xs text-muted-2">Showing the first 200. Find anyone else by email or phone in All users.</p>}
         </>
       )}
     </>

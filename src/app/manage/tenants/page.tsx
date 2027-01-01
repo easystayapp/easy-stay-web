@@ -44,7 +44,7 @@ function List({ d }: { d: Dashboard }) {
     return (
       <EmptyState title="No tenants yet">
         Open a room and add the tenant to their bed. Rent is tracked from the month you add them.
-        <span className="mt-5 flex justify-center">
+        <span className="mt-6 flex justify-center">
           <ButtonLink href="/manage/rooms" size="sm">Go to rooms</ButtonLink>
         </span>
       </EmptyState>
@@ -91,12 +91,12 @@ function List({ d }: { d: Dashboard }) {
                     <span className="block text-xs text-muted-2">due on the {ordinal(rentDueDay(t))}</span>
                   </td>
                   <td className={td()}>
-                    <span className="flex flex-wrap gap-1.5"><RentPill t={t} now={now} /><StayPills t={t} now={now} /></span>
-                    <span className="mt-1.5 block empty:hidden"><InviteLink t={t} /></span>
+                    <span className="flex flex-wrap gap-2"><RentPill t={t} now={now} /><StayPills t={t} now={now} /></span>
+                    <span className="mt-2 block empty:hidden"><InviteLink t={t} /></span>
                   </td>
                   <td className={`${td("last")} w-[1%]`}>
                     {/* One line: the paid button (two buttons while it asks "Mark unpaid / Keep") and Open. */}
-                    <span className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                    <span className="flex items-center justify-end gap-2 whitespace-nowrap">
                       {month && <PaidButton t={t} month={month} size="xs" />}
                       <ButtonLink href={`/manage/tenants/${t.id}`} size="xs" variant="neutral">Open</ButtonLink>
                     </span>
@@ -108,7 +108,7 @@ function List({ d }: { d: Dashboard }) {
           <ul className="divide-y divide-ink/[0.07]">
             {rows.map(({ t, u, month }) => (
               // A phone: the tenant and the rent on top, the room under them. A wider card puts the room between them.
-              <li key={t.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 px-4 py-3 text-sm @[36rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] @[36rem]:px-5">
+              <li key={t.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 px-4 py-3 text-sm @[36rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] @[36rem]:px-6">
                 <div className="min-w-0"><TenantCell t={t} /></div>
                 <div className="col-span-2 row-start-2 min-w-0 @[36rem]:col-span-1 @[36rem]:col-start-2 @[36rem]:row-start-1"><Where u={u} t={t} /></div>
                 <div className="text-right whitespace-nowrap @[36rem]:col-start-3">
@@ -116,7 +116,7 @@ function List({ d }: { d: Dashboard }) {
                   <span className="block text-xs text-muted-2">due on the {ordinal(rentDueDay(t))}</span>
                 </div>
                 <div className="col-span-2 flex flex-wrap items-center gap-2 @[36rem]:col-span-3">
-                  <span className="flex flex-wrap gap-1.5"><RentPill t={t} now={now} /><StayPills t={t} now={now} /></span>
+                  <span className="flex flex-wrap gap-2"><RentPill t={t} now={now} /><StayPills t={t} now={now} /></span>
                   {month && <span className="ml-auto"><PaidButton t={t} month={month} /></span>}
                 </div>
                 <div className="col-span-2 empty:hidden @[36rem]:col-span-3"><InviteLink t={t} /></div>

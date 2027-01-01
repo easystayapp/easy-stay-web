@@ -49,7 +49,7 @@ export function CountBadge({ badge, className = "" }: { badge: Badge | undefined
   if (!badge) return null;
   return (
     <span
-      className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums ${
+      className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-2 text-[11px] font-bold tabular-nums ${
         badge.urgent ? "bg-brand text-white" : "bg-white text-brand-dark ring-1 ring-blush-line"
       } ${className}`}
     >

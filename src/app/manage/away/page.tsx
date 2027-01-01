@@ -28,7 +28,7 @@ export default function Away() {
         d.buildings.length === 0 ? (
           <EmptyState title="Add a property first">
             Tenants on the EasyStay app mark the days they are away and the meals they skip.
-            <span className="mt-5 flex justify-center"><ButtonLink href="/manage/properties" size="sm">Go to properties</ButtonLink></span>
+            <span className="mt-6 flex justify-center"><ButtonLink href="/manage/properties" size="sm">Go to properties</ButtonLink></span>
           </EmptyState>
         ) : (
           <Day d={d} />
@@ -109,11 +109,11 @@ function Day({ d }: { d: Dashboard }) {
                 return (
                   <li key={m.meal} className="bg-white/80 p-4">
                     <span className="block text-xs font-bold text-muted-2">{MEAL_LABEL[m.meal] ?? m.meal}</span>
-                    <span className="mt-0.5 block">
+                    <span className="mt-1 block">
                       <span className="text-[1.75rem] leading-tight font-bold tracking-tight tabular-nums">{plates}</span>
-                      <span className="ml-1.5 text-sm text-muted-2">{plates === 1 ? "plate" : "plates"} of {p.living}</span>
+                      <span className="ml-2 text-sm text-muted-2">{plates === 1 ? "plate" : "plates"} of {p.living}</span>
                     </span>
-                    <span className="mt-1.5 block space-y-0.5 text-xs text-muted-2">
+                    <span className="mt-2 block space-y-1 text-xs text-muted-2">
                       {m.skipping.length === 0 && m.away.length === 0 ? (
                         <span className="block">Everyone eats</span>
                       ) : (
@@ -169,7 +169,7 @@ function AwayList({ rows, day, today }: { rows: { name: string; period: AwayPeri
         const back = daysBetween(day, period.to) + 1;
         return (
           <li key={period.id} className="px-4 py-3">
-            <span className="flex items-start justify-between gap-3">
+            <span className="flex items-start justify-between gap-4">
               <span className="font-bold">{name}</span>
               <span className="shrink-0 text-xs font-semibold text-muted-2">
                 {leaves > 0 ? (leaves === 1 ? `Leaves ${next}` : `Leaves in ${leaves} days`) : back === 1 ? `Back ${next}` : `Back in ${back} days`}
@@ -178,7 +178,7 @@ function AwayList({ rows, day, today }: { rows: { name: string; period: AwayPeri
             <span className="block text-xs tabular-nums">
               {short(period.from)} to {dateIN(dayStart(period.to).getTime())}
             </span>
-            {period.note && <span className="mt-0.5 block text-xs text-muted-2">“{period.note}”</span>}
+            {period.note && <span className="mt-1 block text-xs text-muted-2">“{period.note}”</span>}
           </li>
         );
       })}

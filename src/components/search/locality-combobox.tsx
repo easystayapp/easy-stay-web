@@ -259,7 +259,7 @@ export function LocalityCombobox({
           // Keep focus in the input while clicking an option.
           onMouseDown={(e) => e.preventDefault()}
           className={cn(
-            "absolute top-[calc(100%+14px)] -left-3.5 z-50 flex w-[calc(100%+28px)] min-w-[260px] flex-col gap-0.5 rounded-2xl border border-border bg-white p-1.5 shadow-[var(--shadow-sheet)] origin-top animate-in fade-in-0 zoom-in-[0.98] slide-in-from-top-1 duration-200 ease-emphasized motion-reduce:zoom-in-100 motion-reduce:slide-in-from-top-0",
+            "absolute top-[calc(100%+14px)] -left-3.5 z-50 flex w-[calc(100%+28px)] min-w-[260px] flex-col gap-1 rounded-2xl border border-border bg-white p-2 shadow-[var(--shadow-sheet)] origin-top animate-in fade-in-0 zoom-in-[0.98] slide-in-from-top-1 duration-200 ease-emphasized motion-reduce:zoom-in-100 motion-reduce:slide-in-from-top-0",
             listClassName,
           )}
         >
@@ -283,7 +283,7 @@ export function LocalityCombobox({
                 {heading && (
                   <li
                     role="presentation"
-                    className={cn("px-3 pt-1.5 pb-1 text-sm font-semibold text-muted-foreground", prev && "mt-1 border-t border-line pt-3")}
+                    className={cn("px-4 pt-2 pb-1 text-sm font-semibold text-muted-foreground", prev && "mt-1 border-t border-line pt-4")}
                   >
                     {heading}
                   </li>
@@ -295,9 +295,9 @@ export function LocalityCombobox({
                   onMouseEnter={() => setActive(i)}
                   onClick={() => pick(o)}
                   className={cn(
-                    "flex min-h-11 cursor-pointer items-center gap-3 rounded-[10px] px-3 py-2 text-sm text-ink",
+                    "flex min-h-11 cursor-pointer items-center gap-4 rounded-[10px] px-3 py-2 text-sm text-ink",
                     i === active && "bg-blush",
-                    divider && "mt-1 border-t border-line pt-3",
+                    divider && "mt-1 border-t border-line pt-4",
                   )}
                 >
                   {o.kind === "listing" && o.imageUrl ? (

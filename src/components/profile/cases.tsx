@@ -30,11 +30,11 @@ function Timeline({ c }: { c: MyCase }) {
     { label: c.status === "rejected" ? "Closed" : "Resolved", done: closed, at: c.resolvedAt, due: c.resolveBy },
   ];
   return (
-    <ol className="flex flex-col gap-2.5">
+    <ol className="flex flex-col gap-2">
       {steps.map((s) => {
         const late = !s.done && s.due != null && isPast(s.due);
         return (
-          <li key={s.label} className="flex items-center gap-2.5 text-sm">
+          <li key={s.label} className="flex items-center gap-2 text-sm">
             <span
               aria-hidden
               className={cx("size-2.5 shrink-0 rounded-full", s.done ? "bg-ok" : late ? "bg-brand" : "border-2 border-line-2 bg-white")}
@@ -55,7 +55,7 @@ export function CaseCard({ c, className = "rounded-[20px] border border-line p-4
   const tone =
     c.status === "resolved" ? "bg-ok-bg text-ok" : c.status === "rejected" ? "bg-surface text-muted-2" : c.overdue ? "bg-blush text-brand-dark" : "bg-info-bg text-info";
   return (
-    <li className={cx("flex flex-col gap-3", className)}>
+    <li className={cx("flex flex-col gap-4", className)}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col">
           <span className="text-base font-extrabold">{REPORT_REASON_LABEL[c.reason]}</span>
@@ -71,12 +71,12 @@ export function CaseCard({ c, className = "rounded-[20px] border border-line p-4
             · {formatDate(new Date(c.createdAt))}
           </span>
         </div>
-        <span className={cx("rounded-md px-2 py-1 text-xs font-extrabold", tone)}>{c.overdue ? "Overdue" : CASE_STATUS_LABEL[c.status]}</span>
+        <span className={cx("chip", tone)}>{c.overdue ? "Overdue" : CASE_STATUS_LABEL[c.status]}</span>
       </div>
       {c.details && <p className="text-sm text-muted-2">“{c.details}”</p>}
       <Timeline c={c} />
       {c.resolution && (
-        <p className="flex items-start gap-2 rounded-xl bg-surface px-3.5 py-3 text-sm">
+        <p className="flex items-start gap-2 rounded-xl bg-surface px-4 py-4 text-sm">
           <CircleCheck aria-hidden className="mt-px size-4 shrink-0 text-ok" />
           <span><b>EasyStay:</b> {c.resolution}</span>
         </p>
@@ -106,10 +106,10 @@ export function GrievanceDialog({ onClose, onFiled }: { onClose: () => void; onF
   };
   return (
     <AppDialog open onClose={onClose} title="Raise a grievance" description="Reaches our grievance officer. Acknowledged within 24 hours, resolved within 15 days.">
-      <div className="mt-4 flex flex-col gap-5">
-        <RadioGroup value={reason ?? ""} onValueChange={(v) => setReason(v as ReportReason)} aria-label="Topic" className="gap-3">
+      <div className="mt-4 flex flex-col gap-6">
+        <RadioGroup value={reason ?? ""} onValueChange={(v) => setReason(v as ReportReason)} aria-label="Topic" className="gap-4">
           {REPORT_REASONS.map((r) => (
-            <div key={r} className="flex min-h-6 items-center gap-3">
+            <div key={r} className="flex min-h-6 items-center gap-4">
               <RadioGroupItem id={`${id}-${r}`} value={r} />
               <Label htmlFor={`${id}-${r}`} className="cursor-pointer text-sm font-semibold">{REPORT_REASON_LABEL[r]}</Label>
             </div>

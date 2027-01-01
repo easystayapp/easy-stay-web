@@ -42,7 +42,7 @@ function Month({ d }: { d: Dashboard }) {
     return (
       <EmptyState title="No rent to track yet">
         Add tenants to their beds and each month’s rent shows here, due on the day you set.
-        <span className="mt-5 flex justify-center">
+        <span className="mt-6 flex justify-center">
           <ButtonLink href="/manage/rooms" size="sm">Go to rooms</ButtonLink>
         </span>
       </EmptyState>
@@ -92,7 +92,7 @@ function Month({ d }: { d: Dashboard }) {
     const late = daysOverdue(t, month, now);
     const earlier = unpaidMonths(t, now).filter((x) => x < month);
     return (
-      <span className="flex flex-wrap items-center gap-1.5">
+      <span className="flex flex-wrap items-center gap-2">
         {late > 0 ? <Pill tone="red">{late} {late === 1 ? "day" : "days"} late</Pill> : <Pill tone="amber">Due on the {ordinal(rentDueDate(t, month).getDate())}</Pill>}
         {reported.has(t.id) && <Pill tone="blue">Reported paid by UPI</Pill>}
         {earlier.length > 0 && <Pill tone="red">{earlier.map((x) => monthShort(x).split(" ")[0]).join(", ")} also unpaid</Pill>}
@@ -131,7 +131,7 @@ function Month({ d }: { d: Dashboard }) {
               autoComplete="off"
               aria-label="Find a tenant or room"
               placeholder="Find a tenant or room"
-              className={`${field} pr-9 pl-9`}
+              className={`${field} pr-10 pl-10`}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => e.key === "Escape" && setQuery("")}
@@ -153,7 +153,7 @@ function Month({ d }: { d: Dashboard }) {
 
       {/* How much room these cards have depends on the sidebar as well as the screen, so they go by their own width: three figures from 32rem, cards two across from 36rem, tables from 56rem. */}
       <div ref={box} className="@container">
-      <section className="admin-card mb-4 rounded-2xl p-4 sm:p-5">
+      <section className="admin-card mb-4 rounded-2xl p-4 sm:p-6">
         <dl className="grid grid-cols-2 gap-4 @lg:grid-cols-3">
           <div>
             <dt className="text-xs text-muted-2">Collected</dt>
@@ -174,7 +174,7 @@ function Month({ d }: { d: Dashboard }) {
             <dd className="text-xs text-muted-2">rent plus electricity shares</dd>
           </div>
         </dl>
-        <div className="mt-4 flex items-center gap-3">
+        <div className="mt-4 flex items-center gap-4">
           <div className="h-2 flex-1 overflow-hidden rounded-full bg-ink/[0.08]" role="img" aria-label={`${share}% of the month’s rent collected`}>
             <div className="h-full rounded-full bg-ok motion-safe:transition-[width] motion-safe:duration-300" style={{ width: `${Math.min(100, share)}%` }} />
           </div>
@@ -190,7 +190,7 @@ function Month({ d }: { d: Dashboard }) {
           title="Not paid yet"
           icon={Clock}
           right={
-            <span className="flex items-center gap-3">
+            <span className="flex items-center gap-4">
               {/* Reminds everyone who owes, so it steps aside while the list shows only some of them. */}
               {/* Also on an earlier month: the reminder is about any unpaid month, and that is where an owner looks for old dues. */}
               {!building && !q && <RemindAllButton pending={m.pending.length} />}
@@ -199,7 +199,7 @@ function Month({ d }: { d: Dashboard }) {
           }
         />
         {m.pending.length === 0 ? (
-          <div className="flex flex-col items-center gap-1.5 px-5 py-8 text-center">
+          <div className="flex flex-col items-center gap-2 px-6 py-8 text-center">
             <p className="flex items-center justify-center gap-2 text-sm font-semibold text-ok">
               <CircleCheck className="size-4" aria-hidden /> {m.expected === 0 ? "No rent was tracked this month." : leftOwing.length > 0 ? "Everyone living here has paid this month." : "Everyone has paid this month."}
             </p>
@@ -211,7 +211,7 @@ function Month({ d }: { d: Dashboard }) {
             )}
           </div>
         ) : pending.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-muted-2">Nobody who still owes matches “{query.trim()}”.</p>
+          <p className="px-6 py-8 text-center text-sm text-muted-2">Nobody who still owes matches “{query.trim()}”.</p>
         ) : wide ? (
               <Table head={["Tenant", "Where", "Amount", "Due", "Actions"]} min="42rem">
                 {pending.map((t) => (
@@ -227,13 +227,13 @@ function Month({ d }: { d: Dashboard }) {
         ) : (
             <ul className="-mb-px grid @[36rem]:grid-cols-2">
               {pending.map((t) => (
-                <li key={t.id} className="flex flex-col gap-1.5 border-b border-ink/[0.07] px-4 py-3 text-sm @[36rem]:odd:border-r">
-                  <div className="flex items-start justify-between gap-3">
+                <li key={t.id} className="flex flex-col gap-2 border-b border-ink/[0.07] px-4 py-3 text-sm @[36rem]:odd:border-r">
+                  <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0"><TenantCell t={t} /></div>
                     <span className="text-right whitespace-nowrap">{amount(t)}</span>
                   </div>
                   <div className="truncate">{whereLine(t)}</div>
-                  <div className="mt-auto flex flex-wrap items-center gap-2 pt-0.5">{status(t)}<span className="ml-auto"><PaidButton t={t} month={month} /></span></div>
+                  <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">{status(t)}<span className="ml-auto"><PaidButton t={t} month={month} /></span></div>
                 </li>
               ))}
             </ul>
@@ -248,10 +248,10 @@ function Month({ d }: { d: Dashboard }) {
             tint="#b45309"
             right={<span className="text-xs text-muted-2">{rupees(powerOwed.reduce((sum, t) => sum + electricityNotCollected(t, month), 0))}</span>}
           />
-          <p className="px-5 pt-3 text-sm text-muted-2">These tenants had already paid {monthLabel(month)} when the meter reading was saved, so their share isn’t in what they paid. Collect it, then mark it here.</p>
+          <p className="px-6 pt-3 text-sm text-muted-2">These tenants had already paid {monthLabel(month)} when the meter reading was saved, so their share isn’t in what they paid. Collect it, then mark it here.</p>
           <ul className="divide-y divide-ink/[0.07] text-sm">
             {powerOwed.map((t) => (
-              <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
+              <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 px-6 py-3">
                 <span className="min-w-0">
                   <Link href={`/manage/tenants/${t.id}`} className="font-bold text-ink hover:text-brand-dark">{t.name || "No name"}</Link>
                   <span className="block truncate text-xs text-muted-2">{whereLine(t)}</span>
@@ -278,7 +278,7 @@ function Month({ d }: { d: Dashboard }) {
                     aria-expanded={paidOpen}
                     aria-controls="rent-paid-list"
                     onClick={() => setShowPaid(!paidOpen)}
-                    className="flex h-9 items-center gap-1 rounded-full pr-1.5 pl-3 text-sm font-bold text-ink hover:bg-white/70 focus-visible:outline-2 focus-visible:outline-brand"
+                    className="flex h-9 items-center gap-1 rounded-full pr-2 pl-3 text-sm font-bold text-ink hover:bg-white/70 focus-visible:outline-2 focus-visible:outline-brand"
                   >
                     {paidOpen ? "Hide" : "Show"}
                     <ChevronDown className={`size-4 motion-safe:transition-transform ${paidOpen ? "rotate-180" : ""}`} aria-hidden />
@@ -287,7 +287,7 @@ function Month({ d }: { d: Dashboard }) {
               </span>
             }
           />
-          {wide && paid.length === 0 && <p className="px-5 py-8 text-center text-sm text-muted-2">Nobody who has paid matches “{query.trim()}”.</p>}
+          {wide && paid.length === 0 && <p className="px-6 py-8 text-center text-sm text-muted-2">Nobody who has paid matches “{query.trim()}”.</p>}
           {wide && paid.length > 0 && (
             <Table head={["Tenant", "Where", "Amount", "Paid", "Actions"]} min="42rem">
               {paid.map((t) => (
@@ -312,7 +312,7 @@ function Month({ d }: { d: Dashboard }) {
               <ul className="-mb-px grid @[36rem]:grid-cols-2">
                 {paid.map((t) => (
                   <li key={t.id} className="flex flex-col gap-1 border-b border-ink/[0.07] px-4 py-3 text-sm @[36rem]:odd:border-r">
-                    <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start justify-between gap-4">
                       <Link href={`/manage/tenants/${t.id}`} className="min-w-0 truncate font-bold text-ink hover:text-brand-dark">{t.name || "No name"}</Link>
                       <span className="font-semibold whitespace-nowrap tabular-nums">{rupees(t.payments[month])}</span>
                     </div>

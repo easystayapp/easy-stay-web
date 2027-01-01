@@ -93,7 +93,7 @@ function Body() {
           type="button"
           aria-expanded={isOpen(g)}
           onClick={() => toggle(g)}
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
         >
           <ChevronDown aria-hidden className={`size-4 shrink-0 text-muted-2 transition-transform ${isOpen(g) ? "" : "-rotate-90"}`} />
           <PropertyImage src={first.coverUrl} alt="" seed={g.key} className="size-11 shrink-0 rounded-xl" iconSize={18} />
@@ -113,7 +113,7 @@ function Body() {
   /** One listing on a phone; `room` names it when it sits under its property. */
   const card = (l: OwnerListing, room: string | null) => (
     <>
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-4">
         {room === null && <PropertyImage src={l.coverUrl} alt="" seed={l.id} className="size-12 shrink-0 rounded-xl" iconSize={18} />}
         <div className="min-w-0 flex-1 text-sm">
           <Link href={listingPath(l)} className="block truncate font-bold text-ink">{room ?? l.title}</Link>
@@ -128,7 +128,7 @@ function Body() {
         {ratingOf(l) && ` · ${ratingOf(l)}`}
         {timeLeft(l) && <> · <span className={endingSoon(l) ? "font-semibold text-warn" : ""}>{timeLeft(l)}</span></>}
       </p>
-      <div className="mt-3 flex flex-wrap gap-1.5"><RowActions l={l} actions={actions} grouped={room !== null} /></div>
+      <div className="mt-4 flex flex-wrap gap-2"><RowActions l={l} actions={actions} grouped={room !== null} /></div>
     </>
   );
 
@@ -137,7 +137,7 @@ function Body() {
     <tr key={l.id}>
       <td className={`${td("first")} min-w-[14rem]`}>
         {room === null ? (
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-4">
             <PropertyImage src={l.coverUrl} alt="" seed={l.id} className="size-11 shrink-0 rounded-xl" iconSize={18} />
             <div className="min-w-0">
               <Link href={listingPath(l)} className="line-clamp-2 max-w-[20rem] font-bold text-ink hover:text-brand-dark">{l.title}</Link>
@@ -145,7 +145,7 @@ function Body() {
                 {l.locality}, {l.city}
                 {bedsNote(l)}
               </span>
-              {l.adminBlockReason && <span className="mt-0.5 block max-w-[24rem] font-semibold text-brand-dark">{l.adminBlockReason}</span>}
+              {l.adminBlockReason && <span className="mt-1 block max-w-[24rem] font-semibold text-brand-dark">{l.adminBlockReason}</span>}
             </div>
           </div>
         ) : (
@@ -153,7 +153,7 @@ function Body() {
           <div className="min-w-0 pl-14">
             <Link href={listingPath(l)} className="font-bold text-ink hover:text-brand-dark">{room}</Link>
             {bedsNote(l) && <span className="block text-muted-2">{bedsNote(l).slice(3)}</span>}
-            {l.adminBlockReason && <span className="mt-0.5 block max-w-[24rem] font-semibold text-brand-dark">{l.adminBlockReason}</span>}
+            {l.adminBlockReason && <span className="mt-1 block max-w-[24rem] font-semibold text-brand-dark">{l.adminBlockReason}</span>}
           </div>
         )}
       </td>
@@ -195,7 +195,7 @@ function Body() {
         </span>
       </Toolbar>
 
-      <section className="admin-card mb-4 rounded-2xl p-5">
+      <section className="admin-card mb-4 rounded-2xl p-6">
         <dl className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-4">
           <Figure label="Total listings" value={String(data.counts.total)} />
           <Figure label="Active" value={String(data.counts.active)} tone="ok" hint="Seekers can find these" />
@@ -205,7 +205,7 @@ function Body() {
       </section>
 
       {r && (
-        <section className="admin-card mb-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border-warn/20 bg-warn-bg px-5 py-4">
+        <section className="admin-card mb-4 flex flex-wrap items-center gap-x-4 gap-y-4 rounded-2xl border-warn/20 bg-warn-bg px-6 py-4">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-warn" aria-hidden>
             <Bell className="size-4" />
           </span>
@@ -233,7 +233,7 @@ function Body() {
         <section className="admin-card mb-4 rounded-2xl">
           <CardHead title={filter === "all" ? "Listings" : `${FILTER_LABEL[filter]} listings`} icon={Megaphone} right={<span className="text-xs text-muted-2">{groups.reduce((n, g) => n + g.rows.length, 0)}</span>} />
           {groups.length === 0 ? (
-            <p className="px-5 py-8 text-center text-sm text-muted-2">No {FILTER_LABEL[filter].toLowerCase()} listings.</p>
+            <p className="px-6 py-8 text-center text-sm text-muted-2">No {FILTER_LABEL[filter].toLowerCase()} listings.</p>
           ) : (
             <div ref={box} className="@container">
               {/* A narrow column: one block per listing, so its actions are in reach without scrolling sideways. */}
@@ -241,14 +241,14 @@ function Body() {
                 <ul className="divide-y divide-ink/[0.07]">
                   {groups.map((g) =>
                     g.name === null ? (
-                      <li key={g.key} className="px-5 py-4">{card(g.rows[0].l, null)}</li>
+                      <li key={g.key} className="px-6 py-4">{card(g.rows[0].l, null)}</li>
                     ) : (
                       <li key={g.key}>
-                        <div className="flex items-start gap-3 bg-ink/[0.025] px-5 py-3">{groupHead(g)}</div>
+                        <div className="flex items-start gap-4 bg-ink/[0.025] px-6 py-3">{groupHead(g)}</div>
                         {isOpen(g) && (
                           <ul className="divide-y divide-ink/[0.07] border-t border-ink/[0.07]">
                             {g.rows.map(({ l, room }) => (
-                              <li key={l.id} className="py-4 pr-5 pl-8">{card(l, room)}</li>
+                              <li key={l.id} className="py-4 pr-6 pl-8">{card(l, room)}</li>
                             ))}
                           </ul>
                         )}
@@ -267,8 +267,8 @@ function Body() {
                     ) : (
                       <Fragment key={g.key}>
                         <tr className="bg-ink/[0.025]">
-                          <td colSpan={5} className="px-5 py-3">
-                            <div className="flex items-center gap-3">{groupHead(g)}</div>
+                          <td colSpan={5} className="px-6 py-3">
+                            <div className="flex items-center gap-4">{groupHead(g)}</div>
                           </td>
                         </tr>
                         {isOpen(g) && g.rows.map(({ l, room }) => row(l, room))}

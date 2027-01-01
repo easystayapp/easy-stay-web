@@ -107,10 +107,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         children
       ) : state === "unreachable" ? (
         <main className="flex min-h-screen items-center justify-center p-4">
-          <section role="alert" className="admin-float w-full max-w-sm rounded-2xl p-7 text-center">
+          <section role="alert" className="admin-float w-full max-w-sm rounded-2xl p-8 text-center">
             <h1 className="dash-title">Couldn’t reach EasyStay</h1>
             <p className="mt-1 text-sm text-muted-2">Check your connection and try again.</p>
-            <Button className="mt-5" size="sm" onClick={retry}>Try again</Button>
+            <Button className="mt-6" size="sm" onClick={retry}>Try again</Button>
           </section>
         </main>
       ) : state !== "ok" || !admin ? (
@@ -132,7 +132,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               Sign in again. You’ll come back to this page, but anything not yet saved on it will need typing again.
             </AlertDialog.Description>
             <Button
-              className="mt-5"
+              className="mt-6"
               size="sm"
               loading={leaving}
               onClick={() => {
@@ -197,13 +197,13 @@ function Frame({ admin, children }: { admin: Admin; children: React.ReactNode })
         }`}
         style={{ viewTransitionName: "dash-side" }}
       >
-        <div className={`flex h-16 shrink-0 items-center border-b border-white/70 ${collapsed ? "justify-center" : "justify-between pr-2.5 pl-5"}`}>
+        <div className={`flex h-16 shrink-0 items-center border-b border-white/70 ${collapsed ? "justify-center" : "justify-between pr-3 pl-6"}`}>
           <Brand compact={collapsed} />
           {!collapsed && <CollapseButton collapsed={false} onClick={toggle} />}
         </div>
         <NavList compact={collapsed} path={path} className="min-h-0 flex-1 overflow-y-auto px-3 py-3 [scrollbar-width:thin]" />
         {/* Who's signed in sits at the foot of the sidebar; the rail stacks it with the way back out. */}
-        <div className={`shrink-0 border-t border-white/70 ${collapsed ? "space-y-1 py-3" : "p-3"}`}>
+        <div className={`shrink-0 border-t border-white/70 ${collapsed ? "space-y-1 py-3" : "p-4"}`}>
           <AccountChip admin={admin} compact={collapsed} />
           {collapsed && <CollapseButton collapsed onClick={toggle} />}
         </div>
@@ -211,7 +211,7 @@ function Frame({ admin, children }: { admin: Admin; children: React.ReactNode })
 
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         {/* Top bar on the same blush glass: search across the console. */}
-        <header className="admin-chrome sticky top-2 z-30 flex min-h-16 items-center gap-3 rounded-2xl px-3 md:top-4 md:px-4 md:py-2.5" style={{ viewTransitionName: "dash-bar" }}>
+        <header className="admin-chrome sticky top-2 z-30 flex min-h-16 items-center gap-4 rounded-2xl px-3 md:top-4 md:px-4 md:py-3" style={{ viewTransitionName: "dash-bar" }}>
           <DialogPrimitive.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
             <DialogPrimitive.Trigger asChild>
               <button type="button" className={`press relative flex size-10 shrink-0 items-center justify-center rounded-xl text-ink hover:bg-white/60 lg:hidden ${focusRing}`}>
@@ -227,7 +227,7 @@ function Frame({ admin, children }: { admin: Admin; children: React.ReactNode })
                 className="admin-float fixed inset-y-2 left-2 z-50 flex w-[min(20rem,85vw)] flex-col rounded-2xl text-ink outline-none duration-[380ms] ease-emphasized data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=closed]:duration-200 data-[state=closed]:ease-exit data-[state=open]:animate-in data-[state=open]:slide-in-from-left motion-reduce:fade-in-0 motion-reduce:fade-out-0 motion-reduce:[--tw-enter-translate-x:0] motion-reduce:[--tw-exit-translate-x:0]"
               >
                 <DialogPrimitive.Title className="sr-only">Menu</DialogPrimitive.Title>
-                <div className="flex h-16 items-center justify-between border-b border-line pr-2.5 pl-5">
+                <div className="flex h-16 items-center justify-between border-b border-line pr-3 pl-6">
                   <Brand />
                   <DialogPrimitive.Close className={`press flex size-10 items-center justify-center rounded-xl text-muted-2 hover:bg-white/60 hover:text-ink ${focusRing}`}>
                     <X className="size-5" aria-hidden />
@@ -235,7 +235,7 @@ function Frame({ admin, children }: { admin: Admin; children: React.ReactNode })
                   </DialogPrimitive.Close>
                 </div>
                 <NavList path={path} className="flex-1 overflow-y-auto px-3 py-4" onNavigate={() => setDrawerOpen(false)} />
-                <div className="border-t border-line p-3">
+                <div className="border-t border-line p-4">
                   <AccountChip admin={admin} />
                 </div>
               </DialogPrimitive.Content>
@@ -262,7 +262,7 @@ function Frame({ admin, children }: { admin: Admin; children: React.ReactNode })
             onClick={() => setPaletteOpen(true)}
             aria-label="Search people, listings, pages"
             // Beside a page's actions there is only room for the icon until the bar is wide.
-            className={`flex h-10 min-w-0 flex-1 items-center gap-3 rounded-full border border-white bg-white/80 px-4 text-left text-sm text-muted-2 shadow-[inset_0_1px_2px_rgb(30_27_31/0.05)] hover:bg-white md:w-56 md:flex-none xl:w-full xl:max-w-md md:max-xl:peer-[:not(:empty)]:w-10 md:max-xl:peer-[:not(:empty)]:justify-center md:max-xl:peer-[:not(:empty)]:px-0 md:max-xl:peer-[:not(:empty)]:[&>span]:hidden md:max-xl:peer-[:not(:empty)]:[&>kbd]:hidden ${focusRing}`}
+            className={`flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border border-white bg-white/80 px-4 text-left text-sm text-muted-2 shadow-[inset_0_1px_2px_rgb(30_27_31/0.05)] hover:bg-white md:w-56 md:flex-none xl:w-full xl:max-w-md md:max-xl:peer-[:not(:empty)]:w-10 md:max-xl:peer-[:not(:empty)]:justify-center md:max-xl:peer-[:not(:empty)]:px-0 md:max-xl:peer-[:not(:empty)]:[&>span]:hidden md:max-xl:peer-[:not(:empty)]:[&>kbd]:hidden ${focusRing}`}
           >
             <Search className="size-4 shrink-0 text-brand" aria-hidden />
             <span className="min-w-0 flex-1 truncate">
@@ -292,13 +292,13 @@ function Brand({ compact = false }: { compact?: boolean }) {
       href="/"
       aria-label={compact ? "EasyStay Admin" : undefined}
       title={compact ? "EasyStay Admin" : undefined}
-      className={`flex shrink-0 items-center gap-2.5 rounded-lg whitespace-nowrap text-ink no-underline hover:text-ink ${focusRing}`}
+      className={`flex shrink-0 items-center gap-2 rounded-lg whitespace-nowrap text-ink no-underline hover:text-ink ${focusRing}`}
     >
       <Image src="/brand/logo-mark.png" alt="" width={34} height={30} className="h-auto w-[30px]" priority />
       {!compact && (
         <>
           <span className="text-[18px] font-extrabold tracking-tight">EasyStay</span>
-          <span className="rounded-full bg-blush px-2 py-0.5 text-[11px] font-bold text-brand-dark">Admin</span>
+          <span className="rounded-full bg-blush px-2 py-1 text-[11px] font-bold text-brand-dark">Admin</span>
         </>
       )}
     </Link>
@@ -325,10 +325,10 @@ function NavList({ path, compact = false, className = "", onNavigate }: { path: 
   return (
     <nav aria-label="Admin" className={className}>
       {SECTIONS.map((section) => (
-        <div key={section.title ?? "home"} className="mb-3 last:mb-0">
+        <div key={section.title ?? "home"} className="mb-4 last:mb-0">
           {section.title &&
-            (compact ? <hr className="mx-3 mb-2 border-line" /> : <p className="px-3 pb-1.5 text-xs font-semibold text-muted-2">{section.title}</p>)}
-          <ul className="space-y-0.5">
+            (compact ? <hr className="mx-4 mb-2 border-line" /> : <p className="px-3 pb-2 text-xs font-semibold text-muted-2">{section.title}</p>)}
+          <ul className="space-y-1">
             {section.items.map(({ href, label, icon: Icon }) => {
               const active = isActive(path, href);
               const badge = badges[href];
@@ -339,7 +339,7 @@ function NavList({ path, compact = false, className = "", onNavigate }: { path: 
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
                     title={compact ? (badge ? `${label} (${badge.text} waiting)` : label) : undefined}
-                    className={`relative flex h-9 items-center gap-3 rounded-xl text-sm font-medium whitespace-nowrap no-underline ${compact ? "justify-center" : "px-3"} ${
+                    className={`relative flex h-9 items-center gap-2 rounded-xl text-sm font-medium whitespace-nowrap no-underline ${compact ? "justify-center" : "px-3"} ${
                       active
                         ? "bg-white text-brand-dark shadow-[0_6px_16px_-10px_rgb(168_30_51/0.5)] before:absolute before:top-2 before:bottom-2 before:left-0 before:w-[3px] before:rounded-full before:bg-brand before:animate-in before:zoom-in-0 before:duration-300 before:ease-emphasized motion-reduce:before:animate-none hover:text-brand-dark"
                         : "text-ink/80 hover:bg-white/55 hover:text-ink"
@@ -416,7 +416,7 @@ function AccountChip({ admin, compact = false }: { admin: Admin; compact?: boole
     );
   }
   return (
-    <div className="flex items-center gap-2.5 rounded-xl bg-white/45 p-1.5">
+    <div className="flex items-center gap-2 rounded-xl bg-white/45 p-2">
       {initial}
       <span className="min-w-0 flex-1 leading-tight">
         <span className="block truncate text-sm font-bold" title={shown}>{shown}</span>

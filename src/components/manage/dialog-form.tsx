@@ -37,7 +37,7 @@ export const DialogActions = ({ onClose, busy, cancel = "Cancel", children }: { 
 export function Stepper({ id, value, onChange, min = 1, max, noun }: { id?: string; value: number; onChange: (n: number) => void; min?: number; max: number; noun: string }) {
   const clamp = (n: number) => Math.min(max, Math.max(min, n));
   return (
-    <span className="flex items-center gap-1.5">
+    <span className="flex items-center gap-2">
       <Button size="icon-sm" variant="neutral" className="size-10 rounded-xl" aria-label={`One ${noun} fewer`} disabled={value <= min} onClick={() => onChange(clamp(value - 1))}>
         <Minus aria-hidden />
       </Button>

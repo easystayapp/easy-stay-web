@@ -48,11 +48,11 @@ export default function AdminLogin() {
 
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
-      <form onSubmit={submit} className="admin-float w-full max-w-sm rounded-2xl p-7">
-        <Image src="/brand/logo-mark.png" alt="" width={44} height={39} className="mb-5 h-auto w-11" priority />
+      <form onSubmit={submit} className="admin-float w-full max-w-sm rounded-2xl p-8">
+        <Image src="/brand/logo-mark.png" alt="" width={44} height={39} className="mb-6 h-auto w-11" priority />
         <h1 className="text-2xl font-bold tracking-tight">EasyStay <span className="text-brand">Admin</span></h1>
         <p className="mt-1 mb-6 text-sm text-muted-2">For the EasyStay team. Closing the tab signs you out.</p>
-        <div className="grid gap-3">
+        <div className="grid gap-4">
           <Field label="Email">
             <input className={field} type="email" autoComplete="username" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
@@ -60,8 +60,8 @@ export default function AdminLogin() {
             <input className={field} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
         </div>
-        {error && <p role="alert" className="mt-3 text-sm font-semibold text-brand-dark">{error}</p>}
-        <Button type="submit" className="mt-5 w-full" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
+        {error && <p role="alert" className="mt-4 text-sm font-semibold text-brand-dark">{error}</p>}
+        <Button type="submit" className="mt-6 w-full" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
       </form>
     </main>
   );

@@ -29,24 +29,24 @@ export function AttentionList({ attention, capped }: { attention: AdminAttention
 
   return (
     <section aria-labelledby="attention-title" className="mb-6">
-      <h2 id="attention-title" className="mb-3 dash-heading">
+      <h2 id="attention-title" className="mb-4 dash-heading">
         Needs attention
       </h2>
       {waiting.length === 0 ? (
-        <p className="admin-card flex items-center gap-3 rounded-2xl border-ok/20 bg-ok-bg px-5 py-5 text-sm font-semibold text-ok">
+        <p className="admin-card flex items-center gap-4 rounded-2xl border-ok/20 bg-ok-bg px-6 py-6 text-sm font-semibold text-ok">
           <CircleCheck className="size-5" aria-hidden />
           Every queue is clear.
         </p>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {tiles.length > 0 && (
-            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {tiles.map(({ key, count, urgent }) => {
                 const q = QUEUES[key];
-                const tile = `admin-card group relative flex h-full flex-col rounded-2xl p-5 no-underline ${urgent ? "bg-blush border-coral/40" : ""}`;
+                const tile = `admin-card group relative flex h-full flex-col rounded-2xl p-6 no-underline ${urgent ? "bg-blush border-coral/40" : ""}`;
                 const body = (
                   <>
-                    <span className="flex items-start justify-between gap-3">
+                    <span className="flex items-start justify-between gap-4">
                       <span className={`text-[2.125rem] leading-none font-bold tracking-tight tabular-nums ${urgent ? "text-brand" : "text-ink"}`}>
                         {fmtCount(count)}
                         {capped && count === 100 ? "+" : ""}
@@ -61,7 +61,7 @@ export function AttentionList({ attention, capped }: { attention: AdminAttention
                       )}
                     </span>
                     <span className={`mt-4 block font-bold ${urgent ? "text-brand-dark" : "text-ink"}`}>{q.label}</span>
-                    <span className="mt-0.5 block text-sm text-muted-2">{q.hint}</span>
+                    <span className="mt-1 block text-sm text-muted-2">{q.hint}</span>
                   </>
                 );
                 return (
@@ -86,7 +86,7 @@ export function AttentionList({ attention, capped }: { attention: AdminAttention
       )}
       {/* Empty queues say nothing; only a queue that couldn't be counted is worth a line. */}
       {unknown.length > 0 && (
-        <p className="mt-3 px-1 text-xs text-muted-2">Couldn’t count: {unknown.map((i) => QUEUES[i.key].label.toLowerCase()).join(", ")}.</p>
+        <p className="mt-4 px-1 text-xs text-muted-2">Couldn’t count: {unknown.map((i) => QUEUES[i.key].label.toLowerCase()).join(", ")}.</p>
       )}
     </section>
   );

@@ -65,7 +65,7 @@ function FieldHome() {
 
       {adding && (
         <Panel icon={UserRoundPlus} title="Add an owner">
-          <p className="mb-3 max-w-[70ch] text-sm text-muted-2">
+          <p className="mb-4 max-w-[70ch] text-sm text-muted-2">
             The owner needs no account. You add their properties for them now; when they want to use EasyStay themselves, give them access from their page and everything moves to their account.
           </p>
           <OwnerForm onCancel={() => setAdding(false)} onSaved={(o) => router.push(newListingHref(o.id))} />
@@ -83,7 +83,7 @@ function FieldHome() {
       ) : (
         data && (
           <>
-            <section className="admin-card mb-4 rounded-2xl p-5">
+            <section className="admin-card mb-4 rounded-2xl p-6">
               <dl className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-4">
                 <Figure label="Owners added" value={String(data.owners.length)} hint={`${handed} with owner access`} />
                 <Figure label="Properties added" value={String(data.listings.length + all.length)} hint={`${all.reduce((n, b) => n + b.rooms, 0)} rooms in ${all.length} with rooms`} />
@@ -113,7 +113,7 @@ function FieldHome() {
               <section className="admin-card overflow-hidden rounded-2xl">
                 <CardHead title="PGs and buildings, with their rooms" icon={Building2} right={<span className="text-xs text-muted-2 tabular-nums">{buildings.length}</span>} />
                 {buildings.length === 0 ? (
-                  <p className="px-5 py-8 text-center text-sm text-muted-2">{q ? "Nothing matches." : "None yet. Add a property, then its floors, rooms and beds."}</p>
+                  <p className="px-6 py-8 text-center text-sm text-muted-2">{q ? "Nothing matches." : "None yet. Add a property, then its floors, rooms and beds."}</p>
                 ) : (
                   <BuildingsTable rows={pagedBuildings.rows} owner />
                 )}
@@ -123,7 +123,7 @@ function FieldHome() {
               <section className="admin-card overflow-hidden rounded-2xl">
                 <CardHead title="Single listings added by the team" icon={HousePlus} right={<span className="text-xs text-muted-2 tabular-nums">{listings.length}</span>} />
                 {listings.length === 0 ? (
-                  <p className="px-5 py-8 text-center text-sm text-muted-2">{q ? "Nothing matches." : "No single listings. A PG or building with rooms is under “Properties with rooms”."}</p>
+                  <p className="px-6 py-8 text-center text-sm text-muted-2">{q ? "Nothing matches." : "No single listings. A PG or building with rooms is under “Properties with rooms”."}</p>
                 ) : (
                   <ListingsTable rows={pagedListings.rows} owner onChanged={() => void reload()} />
                 )}
@@ -133,7 +133,7 @@ function FieldHome() {
               <section className="admin-card overflow-hidden rounded-2xl">
                 <CardHead title="Owners" icon={UsersRound} right={<span className="text-xs text-muted-2 tabular-nums">{owners.length}</span>} />
                 {owners.length === 0 ? (
-                  <p className="px-5 py-8 text-center text-sm text-muted-2">Nothing matches.</p>
+                  <p className="px-6 py-8 text-center text-sm text-muted-2">Nothing matches.</p>
                 ) : (
                   <Table head={["Owner", "Phone", "Properties", "Access", "Added", ""]} min="40rem">
                     {pagedOwners.rows.map((o) => (

@@ -65,7 +65,7 @@ function Sent() {
     <section className="admin-card mb-4 rounded-2xl">
       <CardHead title="From EasyStay" icon={Bell} right={data.length > 0 ? <span className="text-xs text-muted-2">{data.length}</span> : undefined} />
       {data.length === 0 ? (
-        <p className="px-5 py-4 text-sm text-muted-2">Nothing yet. You’re told here when a tenant says they paid, raises a complaint or gives notice.</p>
+        <p className="px-6 py-4 text-sm text-muted-2">Nothing yet. You’re told here when a tenant says they paid, raises a complaint or gives notice.</p>
       ) : (
         <ul className="divide-y divide-ink/[0.07]">
           {data.map((n) => {
@@ -76,7 +76,7 @@ function Sent() {
                   <Bell className="size-4" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <span className="flex flex-wrap items-baseline justify-between gap-x-4">
                     <strong className="text-sm">{n.title || "EasyStay"}</strong>
                     <span className="text-xs text-muted-2">{when(n.at)}</span>
                   </span>
@@ -87,11 +87,11 @@ function Sent() {
             return (
               <li key={n.id}>
                 {href ? (
-                  <Link href={href} className="flex items-start gap-3 px-5 py-3.5 text-ink no-underline hover:bg-ink/[0.03] hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
+                  <Link href={href} className="flex items-start gap-4 px-6 py-4 text-ink no-underline hover:bg-ink/[0.03] hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
                     {text}
                   </Link>
                 ) : (
-                  <div className="flex items-start gap-3 px-5 py-3.5">{text}</div>
+                  <div className="flex items-start gap-4 px-6 py-4">{text}</div>
                 )}
               </li>
             );
@@ -120,13 +120,13 @@ function Body() {
           <CardHead title="Listing reminders" icon={CalendarClock} right={<span className="text-xs text-muted-2">{total}</span>} />
           {groups.map(({ g, list }) => (
             <div key={g}>
-              <h3 className="border-y border-ink/[0.07] bg-ink/[0.025] px-5 py-1.5 text-xs font-bold text-muted-2">{g}</h3>
+              <h3 className="border-y border-ink/[0.07] bg-ink/[0.025] px-6 py-2 text-xs font-bold text-muted-2">{g}</h3>
               <ul className="divide-y divide-ink/[0.07]">
                 {list.map((n) => {
                   const l = data.listings.find((x) => x.id === n.propertyId);
                   const Icon = n.kind === "expired" ? TriangleAlert : n.kind === "expires_tomorrow" ? Clock : CalendarClock;
                   return (
-                    <li key={n.id} className="flex items-start gap-3 px-5 py-3.5">
+                    <li key={n.id} className="flex items-start gap-4 px-6 py-4">
                       <span className={`flex size-8 shrink-0 items-center justify-center rounded-full ${n.kind === "expired" ? "bg-warn-bg text-warn" : "bg-blush text-brand"}`} aria-hidden>
                         <Icon className="size-4" />
                       </span>
@@ -134,7 +134,7 @@ function Body() {
                         <p className="text-sm">
                           <strong>{n.propertyTitle}</strong> {says(n)}
                         </p>
-                        <span className="mt-2 flex flex-wrap gap-1.5 empty:hidden">
+                        <span className="mt-2 flex flex-wrap gap-2 empty:hidden">
                           {l && n.kind === "expired" && l.status === "expired" && !l.adminBlockReason && <Button size="xs" variant="soft" onClick={() => actions.ask("repost", l)}>Repost</Button>}
                           {l && n.kind === "expiring" && l.status === "active" && (
                             <>
@@ -155,7 +155,7 @@ function Body() {
       )}
 
       {/* When the reminders above come. */}
-      <section className="admin-card mb-4 rounded-2xl p-5">
+      <section className="admin-card mb-4 rounded-2xl p-6">
         <h2 className="dash-heading">How long a listing stays online</h2>
         <p className="mt-1 text-xs text-muted-2">Until you pause it or mark it as rented. A listing posted from the Android app can have an end date: you’re reminded 3 days and 1 day before it, and can repost it.</p>
       </section>

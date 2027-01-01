@@ -71,12 +71,12 @@ function SearchView() {
   };
 
   return (
-    <div className="mx-auto flex max-w-[640px] flex-col gap-7 px-4 py-5 sm:px-6 md:py-10">
+    <div className="mx-auto flex max-w-[640px] flex-col gap-8 px-4 py-6 sm:px-6 md:py-10">
       {/* The search field leads this page; its name is for screen readers. */}
       <h1 className="sr-only">Search for a place to stay</h1>
       <form
         role="search"
-        className="flex items-center gap-3"
+        className="flex items-center gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           if (q.trim()) go(q.trim(), { q: q.trim() });
@@ -110,7 +110,7 @@ function SearchView() {
               key={`${s.kind}-${s.href ?? s.label}`}
               type="button"
               onClick={() => (s.href ? router.push(s.href) : go(s.label, s.query))}
-              className="flex items-center gap-3.5 rounded-[14px] px-2 py-2.5 text-left hover:bg-surface"
+              className="flex items-center gap-4 rounded-[14px] px-2 py-3 text-left hover:bg-surface"
             >
               {s.kind === "property" && s.imageUrl ? (
                 <Photo src={s.imageUrl} sizes="40px" alt="" loading="lazy" decoding="async" className="size-10 shrink-0 rounded-xl object-cover" />
@@ -146,7 +146,7 @@ function SearchView() {
             </button>
           </div>
           {recent.map((r) => (
-            <Link key={r.query} href={`/properties?${r.query}`} className="flex items-center gap-3 py-2 text-sm font-semibold text-ink hover:text-brand">
+            <Link key={r.query} href={`/properties?${r.query}`} className="flex items-center gap-4 py-2 text-sm font-semibold text-ink hover:text-brand">
               <Clock aria-hidden className="size-[18px] text-muted-foreground" />
               {r.label}
             </Link>
@@ -154,7 +154,7 @@ function SearchView() {
         </div>
       )}
 
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-4">
         <h2 className="type-group">Search by type</h2>
         <div className="flex flex-wrap gap-2">
           {PROPERTY_TYPES.map((t) => (

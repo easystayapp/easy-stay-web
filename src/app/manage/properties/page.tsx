@@ -37,7 +37,7 @@ const RentState = ({ s }: { s: Stats }) =>
 /** What keeps rooms from going online. */
 const Blockers = ({ building, s }: { building: Building; s: Stats }) =>
   building.photoUrls.length < 3 || s.units === 0 ? (
-    <span className="flex flex-wrap gap-1.5">
+    <span className="flex flex-wrap gap-2">
       {building.photoUrls.length < 3 && <Pill tone="amber"><Camera className="size-3" aria-hidden /> {building.photoUrls.length} of 3 photos: rooms can’t go online</Pill>}
       {s.units === 0 && <Pill tone="amber">No rooms yet</Pill>}
     </span>
@@ -58,7 +58,7 @@ function List({ d }: { d: Dashboard }) {
     return isOwner ? (
       <EmptyState title="No properties yet">
         Add the PG or building first; rooms, beds and tenants go inside it.
-        <span className="mt-5 flex justify-center">
+        <span className="mt-6 flex justify-center">
           <ButtonLink href="/manage/properties/new" size="sm"><Plus aria-hidden /> Add a property</ButtonLink>
         </span>
       </EmptyState>
@@ -102,20 +102,20 @@ function List({ d }: { d: Dashboard }) {
                         )}
                         <span className="absolute top-3 left-3"><Pill>{KIND_LABEL[building.kind]}</Pill></span>
                       </span>
-                      <span className="flex flex-1 flex-col gap-3 p-4">
+                      <span className="flex flex-1 flex-col gap-4 p-4">
                         <span className="min-w-0">
                           <span className="block truncate text-base font-bold">{building.name}</span>
                           <span className="block truncate text-xs text-muted-2">{building.location.locality}, {building.location.city} · {FOR_WHOM[building.gender]}</span>
-                          <ManagingFor building={building} className="mt-0.5 block truncate text-xs font-semibold text-brand-dark" />
+                          <ManagingFor building={building} className="mt-1 block truncate text-xs font-semibold text-brand-dark" />
                         </span>
                         <span className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="flex items-center gap-1.5">
+                          <span className="flex items-center gap-2">
                             <Occupancy occupied={s.occupied} spaces={s.spaces} />
                             <span className="text-xs text-muted-2">{taken(building)}</span>
                           </span>
                           <span className="text-xs text-muted-2">{roomsLabel(building, s)}</span>
                         </span>
-                        <span className="mt-auto grid grid-cols-2 gap-3 border-t border-ink/[0.07] pt-3 text-sm">
+                        <span className="mt-auto grid grid-cols-2 gap-4 border-t border-ink/[0.07] pt-3 text-sm">
                           <span><span className="block text-xs text-muted-2">Rent unpaid</span><RentState s={s} /></span>
                           <span><span className="block text-xs text-muted-2">Free</span><span className="block font-semibold">{freeLabel(s)}</span></span>
                         </span>
@@ -123,7 +123,7 @@ function List({ d }: { d: Dashboard }) {
                       </span>
                     </Link>
                     {/* Outside the card's link: buttons can't sit inside one. */}
-                    <span className="flex flex-wrap gap-1.5 empty:hidden"><PropertyLinkButtons link={linkOf(b)} size="sm" /></span>
+                    <span className="flex flex-wrap gap-2 empty:hidden"><PropertyLinkButtons link={linkOf(b)} size="sm" /></span>
                   </li>
                 );
               })}
@@ -140,7 +140,7 @@ function Row({ b: { building }, s, mine, link }: { b: BuildingView; s: Stats; mi
   return (
     <tr>
       <td className={td("first")}>
-        <span className="flex items-center gap-3">
+        <span className="flex items-center gap-4">
           <span className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-ink/[0.05] text-muted-2" aria-hidden>
             {building.photoUrls[0] ? <Photo src={building.photoUrls[0]} sizes="44px" alt="" loading="lazy" className="size-full object-cover" /> : <Building2 className="size-5" />}
           </span>

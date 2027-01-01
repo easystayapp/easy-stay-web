@@ -16,7 +16,7 @@ export function FigureList({ title, icon, figures }: { title: string; icon?: Luc
       <CardHead icon={icon} title={title} />
       <dl className="divide-y divide-ink/[0.07] px-4 py-1">
         {figures.map((f) => (
-          <div key={f.label} className="flex items-baseline justify-between gap-4 py-2.5">
+          <div key={f.label} className="flex items-baseline justify-between gap-4 py-3">
             <dt className="text-sm">
               <span className="font-medium text-ink">{f.label}</span>
               {f.hint && <span className="block text-xs text-muted-2">{f.hint}</span>}

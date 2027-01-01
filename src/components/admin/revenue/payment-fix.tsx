@@ -26,7 +26,7 @@ export function PaymentHistory({ history }: { history: AdminPaymentChange[] }) {
             <span className="font-normal text-muted-2"> by {h.byName ?? "the team"}, {when(h.at)}</span>
           </p>
           {h.kind === "correct" && h.before && h.after && (
-            <ul className="mt-0.5 text-muted-2">
+            <ul className="mt-1 text-muted-2">
               {Object.keys(h.after).map((k) => (
                 <li key={k}>
                   {FIELD_LABEL[k] ?? k}: {showValue(k, h.before?.[k])} <span aria-hidden>→</span><span className="sr-only">to</span> <span className="font-semibold text-ink">{showValue(k, h.after?.[k])}</span>
@@ -34,7 +34,7 @@ export function PaymentHistory({ history }: { history: AdminPaymentChange[] }) {
               ))}
             </ul>
           )}
-          <p className="mt-0.5 text-muted-2">“{h.reason}”</p>
+          <p className="mt-1 text-muted-2">“{h.reason}”</p>
         </li>
       ))}
     </ol>
@@ -73,7 +73,7 @@ export function PaymentFix({ p, onDone, onCancel }: { p: AdminRevenuePayment; on
 
   return (
     <div className="space-y-4 rounded-2xl border border-ink/[0.08] bg-white p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-sm text-muted-2">
           <span className="font-semibold text-ink">{p.ownerName || "No name"}</span>: {planName(p.tier)}, {p.months} {p.months === 1 ? "month" : "months"}, until {dateIN(p.activeUntil)}
         </p>
@@ -81,7 +81,7 @@ export function PaymentFix({ p, onDone, onCancel }: { p: AdminRevenuePayment; on
       </div>
 
       {mode === "correct" && !p.voided && (
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Amount paid (₹)">
             <input className={field} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} aria-invalid={amount === ""} />
           </Field>

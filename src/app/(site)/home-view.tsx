@@ -38,10 +38,10 @@ const OWNER_STEPS = ["Sign in", "Add your number", "Post your place"] as const;
 
 /* Hero search bar: one bar of icon-led segments (stacked boxes on phones). */
 const SEGMENT =
-  "flex min-h-14 min-w-0 items-center gap-3 rounded-2xl px-3 py-2 text-left transition-colors max-md:bg-surface md:hover:bg-surface md:focus-within:bg-surface";
+  "flex min-h-14 min-w-0 items-center gap-2 rounded-2xl p-2 text-left transition-colors max-md:bg-surface md:hover:bg-surface md:focus-within:bg-surface";
 const SELECT_SEGMENT = "h-auto! border-0 shadow-none focus-visible:ring-2 focus-visible:ring-brand/30 data-[state=open]:bg-surface";
 const SEGMENT_LABEL = "text-sm leading-4 font-medium text-muted-foreground";
-const DIVIDER = "my-3 hidden w-px shrink-0 bg-line md:block";
+const DIVIDER = "my-4 hidden w-px shrink-0 bg-line md:block";
 
 function SegmentIcon({ icon: Icon, className }: { icon: typeof MapPin; className?: string }) {
   return (
@@ -149,7 +149,7 @@ function AvailableNear({ city, areas, latest, failed, onRetry }: { city: string;
 
   return (
     <Reveal className="container-page pt-10 md:pt-12">
-      <div className="mb-5 flex flex-col gap-4">
+      <div className="mb-6 flex flex-col gap-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 className="type-section">Available near {place}</h2>
           <Link href={`/properties?${serializeFilters({ ...emptyFilters(city), q: area })}`} className="group inline-flex items-center gap-1 py-1 text-sm font-bold">
@@ -246,12 +246,12 @@ export function HomeView() {
       <section className="relative bg-blush">
         <AmbientLight />
         <div className="container-page relative flex flex-wrap items-center gap-12 py-10 md:py-16">
-          <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-5 md:gap-6">
+          <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-6">
             <Select value={city} onValueChange={setCity}>
               <SelectTrigger
                 size="sm"
                 aria-label="Your city"
-                className="h-9! gap-1.5 self-start rounded-full! border-0 bg-white pr-3 pl-3 text-sm font-extrabold text-brand-dark shadow-[0_1px_3px_rgba(30,27,31,0.08)] ring-1 ring-black/[0.04] transition-colors hover:bg-blush focus-visible:ring-2 focus-visible:ring-brand/30 data-[state=open]:bg-blush"
+                className="h-9! gap-2 self-start rounded-full! border-0 bg-white pr-3 pl-3 text-sm font-extrabold text-brand-dark shadow-[0_1px_3px_rgba(30,27,31,0.08)] ring-1 ring-black/[0.04] transition-colors hover:bg-blush focus-visible:ring-2 focus-visible:ring-brand/30 data-[state=open]:bg-blush"
               >
                 <MapPin aria-hidden className="size-4 text-brand" />
                 <SelectValue />
@@ -280,7 +280,7 @@ export function HomeView() {
                 const b = home.budgets[budget];
                 router.push(href({ q: q.trim(), types: type ? [type] : [], minRent: b?.minRent ?? null, maxRent: b?.maxRent ?? null }));
               }}
-              className="flex flex-wrap items-stretch gap-1.5 rounded-[22px] border border-white bg-white p-2 shadow-[var(--shadow-pop)] md:flex-nowrap"
+              className="flex flex-wrap items-stretch gap-2 rounded-[22px] border border-white bg-white p-2 shadow-[var(--shadow-pop)] md:flex-nowrap"
             >
               <div
                 className={cx(SEGMENT, "relative flex-[2_1_240px] cursor-text")}
@@ -352,7 +352,7 @@ export function HomeView() {
               </button>
             </form>
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="mr-1 flex items-center gap-1.5 font-bold text-muted-2">
+              <span className="mr-1 flex items-center gap-2 font-bold text-muted-2">
                 <TrendingUp aria-hidden className="size-4 text-brand" />
                 Popular in {city}
               </span>
@@ -360,7 +360,7 @@ export function HomeView() {
                 <Link
                   key={l}
                   href={href({ q: l })}
-                  className="rounded-full border border-white bg-white/80 px-3.5 py-2 font-semibold text-ink transition-colors hover:border-blush-line hover:bg-white hover:text-brand-dark"
+                  className="rounded-full border border-white bg-white/80 px-4 py-2 font-semibold text-ink transition-colors hover:border-blush-line hover:bg-white hover:text-brand-dark"
                 >
                   {l}
                 </Link>
@@ -368,7 +368,7 @@ export function HomeView() {
               <Link
                 href={href({})}
                 aria-label="All filters"
-                className="ml-auto flex items-center gap-1.5 rounded-full bg-white px-3 py-2 font-bold text-brand md:hidden"
+                className="ml-auto flex items-center gap-2 rounded-full bg-white px-3 py-2 font-bold text-brand md:hidden"
               >
                 <SlidersHorizontal aria-hidden className="size-4" />
                 Filters
@@ -403,8 +403,8 @@ export function HomeView() {
       />
 
       {feed && feed.topRated.length > 0 && (
-        <Reveal className="container-page pt-12 md:pt-14">
-          <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+        <Reveal className="container-page pt-14 md:pt-16">
+          <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="flex items-center gap-2 type-section">
               <Star aria-hidden className="size-6 fill-current text-brand" />
               Top rated in {city}
@@ -422,8 +422,8 @@ export function HomeView() {
       )}
 
       {feed && (
-        <Reveal className="container-page pt-12 md:pt-14">
-          <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+        <Reveal className="container-page pt-14 md:pt-16">
+          <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="type-section">Top rated owners in {city}</h2>
             <span className="text-sm text-muted-foreground">Ranked by what their tenants say</span>
           </div>
@@ -460,9 +460,9 @@ export function HomeView() {
         </Reveal>
       )}
 
-      <Reveal className="container-page pt-12 md:pt-14">
-        <h2 className="mb-5 type-section">Browse by type</h2>
-        <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-6">
+      <Reveal className="container-page pt-14 md:pt-16">
+        <h2 className="mb-6 type-section">Browse by type</h2>
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
           {home.categories.map((c) => {
             const Icon = CATEGORY_ICON[c.icon] ?? House;
             const f: Partial<SearchFilters> = { types: c.types, genders: c.genders, food: c.food == null ? null : c.food ? "yes" : "no" };
@@ -470,9 +470,9 @@ export function HomeView() {
               <Link
                 key={c.title}
                 href={href(f)}
-                className="flex flex-col gap-1.5 rounded-[20px] border-[1.5px] border-line px-3.5 py-4 text-ink hover:border-blush-line xl:px-[18px] xl:py-5 hover:text-ink"
+                className="flex flex-col gap-2 rounded-[20px] border-[1.5px] border-line px-4 py-4 text-ink hover:border-blush-line xl:py-6 hover:text-ink"
               >
-                <span className="flex items-center gap-2 xl:gap-2.5">
+                <span className="flex items-center gap-2">
                   <Icon aria-hidden className="size-5 shrink-0 text-brand xl:size-6" />
                   <span className="min-w-0 text-base leading-snug font-extrabold">{c.title}</span>
                 </span>
@@ -485,7 +485,7 @@ export function HomeView() {
 
       {cities.length > 1 && (
         <Reveal className="container-page pt-14 md:pt-16">
-          <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+          <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="type-section">Explore cities</h2>
             <span className="text-sm text-muted-foreground">Stays near the main job hubs</span>
           </div>
@@ -495,9 +495,9 @@ export function HomeView() {
                 key={c.id}
                 href={`/pg/${c.id}`}
                 onClick={() => setCity(c.label)}
-                className="group flex flex-col gap-3 rounded-[22px] border-[1.5px] border-line p-5 text-ink transition-colors hover:border-blush-line hover:bg-blush/40 hover:text-ink"
+                className="group flex flex-col gap-4 rounded-[22px] border-[1.5px] border-line p-6 text-ink transition-colors hover:border-blush-line hover:bg-blush/40 hover:text-ink"
               >
-                <span className="flex items-center justify-between gap-3">
+                <span className="flex items-center justify-between gap-4">
                   <span className="flex flex-col">
                     <span className="text-base font-extrabold">{c.label}</span>
                     <span className="text-sm text-muted-foreground">
@@ -508,9 +508,9 @@ export function HomeView() {
                     <ArrowRight aria-hidden className="size-4" />
                   </span>
                 </span>
-                <span className="flex flex-wrap gap-1.5">
+                <span className="flex flex-wrap gap-2">
                   {c.popular.slice(0, 4).map((l) => (
-                    <span key={l} className="rounded-full bg-surface px-2.5 py-1 text-sm font-semibold text-muted-2">
+                    <span key={l} className="chip bg-surface font-semibold text-muted-2">
                       {l}
                     </span>
                   ))}
@@ -527,11 +527,11 @@ export function HomeView() {
             {home.highlights.map((h) => {
               const Icon = HIGHLIGHT_ICON[h.icon] ?? ShieldCheck;
               return (
-                <li key={h.title} className="flex items-start gap-3.5">
+                <li key={h.title} className="flex items-start gap-4">
                   <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-blush text-brand">
                     <Icon aria-hidden className="size-5" />
                   </span>
-                  <span className="flex flex-col gap-0.5">
+                  <span className="flex flex-col gap-1">
                     <span className="text-base font-extrabold">{h.title}</span>
                     <span className="text-sm leading-relaxed text-muted-foreground">{h.body}</span>
                   </span>
@@ -543,11 +543,11 @@ export function HomeView() {
       )}
 
       <Reveal className="container-page pt-14 md:pt-16">
-        <h2 className="mb-5 type-section">How EasyStay works</h2>
+        <h2 className="mb-6 type-section">How EasyStay works</h2>
         <ol className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-4">
           {home.steps.map((step, i) => (
-            <li key={step.title} className="flex flex-col gap-2.5 rounded-[22px] bg-surface p-6">
-              <span className="flex items-center gap-3">
+            <li key={step.title} className="flex flex-col gap-4 rounded-[22px] bg-surface p-6">
+              <span className="flex items-center gap-4">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand font-extrabold text-white">{i + 1}</span>
                 <span className="min-w-0 text-base leading-snug font-extrabold">{step.title}</span>
               </span>
@@ -560,7 +560,7 @@ export function HomeView() {
       {pitchOwners && (
         <Reveal aria-label="For property owners" className="container-page pt-14 md:pt-16">
           <div className="grid gap-8 rounded-[28px] bg-blush p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-center lg:gap-12 lg:p-10">
-            <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-6">
               <h2 className="type-section">
                 Own a PG, room or flat? Fill it faster.
               </h2>
@@ -569,26 +569,26 @@ export function HomeView() {
               </p>
               <ol className="flex flex-wrap gap-2" aria-label="How to list">
                 {OWNER_STEPS.map((step, i) => (
-                  <li key={step} className="flex items-center gap-2 rounded-full bg-white py-1.5 pr-3.5 pl-1.5 text-sm font-bold shadow-[var(--shadow-card)]">
+                  <li key={step} className="flex items-center gap-2 rounded-full bg-white py-2 pr-4 pl-2 text-sm font-bold shadow-[var(--shadow-card)]">
                     <span className="flex size-6 items-center justify-center rounded-full bg-brand text-sm font-extrabold text-white">{i + 1}</span>
                     {step}
                   </li>
                 ))}
               </ol>
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-3 pt-1">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-4 pt-1">
                 <ButtonLink href={me?.ownerToolsOn ? "/manage/listings/new" : "/owner"} size="lg">
                   List your property
                 </ButtonLink>
-                <Link href="/help" className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-dark hover:text-brand">
+                <Link href="/help" className="inline-flex items-center gap-2 text-sm font-bold text-brand-dark hover:text-brand">
                   How listing works
                   <ArrowRight aria-hidden className="size-4" />
                 </Link>
               </div>
             </div>
-            <ul className="grid gap-3 sm:grid-cols-2">
+            <ul className="grid gap-4 sm:grid-cols-2">
               {OWNER_BENEFITS.map(({ icon: Icon, title, body }) => (
-                <li key={title} className="flex flex-col gap-2.5 rounded-[20px] bg-white p-5 shadow-[var(--shadow-card)]">
-                  <span className="flex items-center gap-3">
+                <li key={title} className="flex flex-col gap-4 rounded-[20px] bg-white p-6 shadow-[var(--shadow-card)]">
+                  <span className="flex items-center gap-4">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blush text-brand">
                       <Icon aria-hidden className="size-5" />
                     </span>
@@ -605,7 +605,7 @@ export function HomeView() {
       {home.faqs.length > 0 && (
         <Reveal className="container-page pt-14 md:pt-16">
           <div className="grid gap-8 lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)] lg:gap-16">
-            <div className="flex flex-col gap-3 lg:sticky lg:top-24 lg:self-start">
+            <div className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
               <span className="mb-1 flex size-10 items-center justify-center rounded-xl bg-blush text-brand">
                 <CircleHelp aria-hidden className="size-5" />
               </span>
@@ -613,27 +613,27 @@ export function HomeView() {
               <p className="text-sm leading-relaxed text-muted-foreground">
                 Quick answers about searching, contacting owners and listing a place on EasyStay.
               </p>
-              <Link href="/help" className="mt-1 inline-flex w-fit items-center gap-1.5 text-sm font-bold text-brand hover:text-brand-dark">
+              <Link href="/help" className="mt-1 inline-flex w-fit items-center gap-2 text-sm font-bold text-brand hover:text-brand-dark">
                 Visit the help centre
                 <ArrowRight aria-hidden className="size-4" />
               </Link>
             </div>
 
-            <div className="flex max-w-3xl flex-col gap-2.5">
+            <div className="flex max-w-3xl flex-col gap-2">
               {home.faqs.map((f, i) => (
                 <details
                   key={f.question}
                   open={i === 0}
                   className="group rounded-2xl border border-line bg-white transition-colors open:border-blush-line open:bg-blush/50 hover:border-blush-line [&_summary::-webkit-details-marker]:hidden"
                 >
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-2xl px-5 py-4 text-left text-base leading-snug font-bold text-ink outline-none focus-visible:ring-3 focus-visible:ring-brand/30">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-2xl px-6 py-4 text-left text-base leading-snug font-bold text-ink outline-none focus-visible:ring-3 focus-visible:ring-brand/30">
                     <span>{f.question}</span>
                     <Plus
                       aria-hidden
                       className="size-5 shrink-0 text-brand transition-transform duration-200 group-open:rotate-45"
                     />
                   </summary>
-                  <p className="px-5 pb-4 text-sm leading-relaxed text-muted-2 md:pr-14">{f.answer}</p>
+                  <p className="px-6 pb-4 text-sm leading-relaxed text-muted-2 md:pr-14">{f.answer}</p>
                 </details>
               ))}
             </div>

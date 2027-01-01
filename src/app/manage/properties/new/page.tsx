@@ -13,7 +13,7 @@ export default function NewProperty() {
       {() => !isOwner ? (
         <OwnerOnly title="Properties are added by their owner">
           You look after places for their owners. To add one of your own, become a verified owner first.
-          <span className="mt-5 flex justify-center"><ButtonLink href="/owner/setup" size="sm" variant="neutral">Become an owner</ButtonLink></span>
+          <span className="mt-6 flex justify-center"><ButtonLink href="/owner/setup" size="sm" variant="neutral">Become an owner</ButtonLink></span>
         </OwnerOnly>
       ) : (
         <BuildingForm existing={null} />

@@ -61,7 +61,7 @@ export default function Inventory() {
         d.buildings.length === 0 ? (
           <EmptyState title="Add a property first">
             Inventory belongs to a property’s rooms.
-            <span className="mt-5 flex justify-center"><ButtonLink href="/manage/properties" size="sm">Go to properties</ButtonLink></span>
+            <span className="mt-6 flex justify-center"><ButtonLink href="/manage/properties" size="sm">Go to properties</ButtonLink></span>
           </EmptyState>
         ) : (
           <Body d={d} locked={locked} />
@@ -131,7 +131,7 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
                   <Fragment key={i.id}>
                     {(n === 0 || placeOf(sorted[n - 1]) !== placeOf(i)) && (
                       <tr>
-                        <th colSpan={3} scope="colgroup" className="bg-ink/[0.025] py-1.5 pr-5 pl-5 text-left text-xs font-bold text-muted-2">{placeOf(i)}</th>
+                        <th colSpan={3} scope="colgroup" className="bg-ink/[0.025] py-2 pr-6 pl-6 text-left text-xs font-bold text-muted-2">{placeOf(i)}</th>
                       </tr>
                     )}
                     <ItemRow i={i} locked={locked} onEdit={() => setEditing(i)} onService={() => setServicing(i)} />
@@ -167,7 +167,7 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
                   const mine = items.filter((i) => (g.id === null ? i.unitId === null || !known.has(i.unitId) : i.unitId === g.id));
                   return mine.length === 0 ? null : (
                     <div key={g.id ?? "all"}>
-                      <h3 className="border-y border-ink/[0.07] bg-ink/[0.025] px-4 py-1.5 text-xs font-bold text-muted-2">{g.title}</h3>
+                      <h3 className="border-y border-ink/[0.07] bg-ink/[0.025] px-4 py-2 text-xs font-bold text-muted-2">{g.title}</h3>
                       <ul className="divide-y divide-ink/[0.07] text-sm">
                         {mine.map((i) => <Row key={i.id} i={i} d={d} locked={locked} onEdit={() => setEditing(i)} onService={() => setServicing(i)} />)}
                       </ul>
@@ -196,14 +196,14 @@ function Row({ i, d, locked, showPlace = false, onEdit, onService }: { i: Invent
   const place = showPlace ? [b?.building.name ?? "Property removed", u ? unitName(u.unit) : "Whole property"].join(", ") : undefined;
   return (
     <li className="px-4 py-3">
-      <span className="flex items-start justify-between gap-3">
+      <span className="flex items-start justify-between gap-4">
         <ItemName i={i} place={place} />
         <span className="shrink-0"><DuePill i={i} now={now} /></span>
       </span>
       <span className="mt-1 block text-xs text-muted-2">
         {next === null ? "No service reminders" : [`Next service ${dateIN(next)}`, intervalOf(i).toLowerCase(), i.lastServiceAt ? `last ${dateIN(i.lastServiceAt)}` : null].filter(Boolean).join(" · ")}
       </span>
-      <span className="mt-2.5 flex flex-wrap items-center gap-1.5">
+      <span className="mt-2 flex flex-wrap items-center gap-2">
         <ItemActions i={i} locked={locked} onEdit={onEdit} onService={onService} />
       </span>
     </li>
@@ -231,7 +231,7 @@ function ItemRow({ i, place, locked, onEdit, onService }: { i: InventoryItem; pl
         )}
       </td>
       <td className={td("last")}>
-        <span className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+        <span className="flex items-center justify-end gap-2 whitespace-nowrap">
           <ItemActions i={i} locked={locked} onEdit={onEdit} onService={onService} />
         </span>
       </td>
@@ -281,7 +281,7 @@ function ItemDialog({ d, existing, startBuilding, onClose }: { d: Dashboard; exi
       <form
         ref={form}
         noValidate
-        className="mt-5 grid gap-4"
+        className="mt-6 grid gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           void save();
@@ -345,7 +345,7 @@ function ServiceDialog({ i, onClose }: { i: InventoryItem; onClose: () => void }
       <form
         ref={form}
         noValidate
-        className="mt-5 grid gap-4"
+        className="mt-6 grid gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           void save();

@@ -42,7 +42,7 @@ export function BottomNav() {
     <nav
       aria-label="App"
       className={cx(
-        "fixed inset-x-0 bottom-0 z-40 grid h-[76px] items-center border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden",
+        "fixed inset-x-0 bottom-0 z-40 grid h-20 items-center border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden",
         items.length === 5 ? "grid-cols-5" : "grid-cols-4",
       )}
       style={{ viewTransitionName: "site-tabbar" }}

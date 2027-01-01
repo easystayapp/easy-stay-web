@@ -9,7 +9,7 @@ import { MONTHS, WEEKDAYS, addDays, addMonths, clampDay, dayKey, dayLabel, dayLa
 const nav =
   "press flex size-8 shrink-0 items-center justify-center rounded-lg text-ink hover:bg-ink/[0.05] focus-visible:outline-2 focus-visible:outline-coral disabled:pointer-events-none disabled:opacity-30";
 const menu =
-  "h-8 cursor-pointer appearance-none rounded-lg bg-transparent px-1.5 text-sm font-bold text-ink outline-none hover:bg-ink/[0.05] focus-visible:ring-2 focus-visible:ring-coral/40";
+  "h-8 cursor-pointer appearance-none rounded-lg bg-transparent px-2 text-sm font-bold text-ink outline-none hover:bg-ink/[0.05] focus-visible:ring-2 focus-visible:ring-coral/40";
 
 export interface DatePickerProps {
   /** "YYYY-MM-DD", as a date input gives it; "" when no day is picked. */
@@ -123,7 +123,7 @@ export function DatePicker({ value, onChange, min, max, required, disabled, id, 
           />
         )}
       </span>
-      <PopoverContent align="start" className="z-[70] w-[17.5rem] gap-2 p-3" onOpenAutoFocus={(e) => {
+      <PopoverContent align="start" className="z-[70] w-[17.5rem] gap-2 p-4" onOpenAutoFocus={(e) => {
         // Open on the day itself, so arrows work straight away.
         e.preventDefault();
         grid.current?.querySelector<HTMLButtonElement>(`[data-day="${focus}"]`)?.focus();
@@ -153,7 +153,7 @@ export function DatePicker({ value, onChange, min, max, required, disabled, id, 
           </button>
         </div>
 
-        <div ref={grid} role="grid" aria-label={`${MONTHS[shown.m]} ${shown.y}`} onKeyDown={onKey} className="grid grid-cols-7 gap-0.5">
+        <div ref={grid} role="grid" aria-label={`${MONTHS[shown.m]} ${shown.y}`} onKeyDown={onKey} className="grid grid-cols-7 gap-1">
           {WEEKDAYS.map((w) => (
             <span key={w} role="columnheader" aria-hidden className="py-1 text-center text-xs font-bold text-muted-2">
               {w}

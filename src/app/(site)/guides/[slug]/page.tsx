@@ -38,11 +38,11 @@ async function LiveAreas({ city, areas }: { city: string; areas: string[] }) {
   }
   if (!rows.length) return null;
   return (
-    <section className="not-prose flex flex-col gap-3 rounded-2xl border border-line p-4 sm:p-5">
+    <section className="not-prose flex flex-col gap-4 rounded-2xl border border-line p-4 sm:p-6">
       <h2 className="type-group text-ink">On EasyStay right now</h2>
       <ul className="divide-y divide-line text-sm">
         {rows.map((r) => (
-          <li key={r.slug} className="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
+          <li key={r.slug} className="flex flex-wrap items-baseline justify-between gap-2 py-3">
             <Link href={`/pg/${city}/${r.slug}`} className="font-bold">PG in {r.name}</Link>
             <span className="text-muted-2">
               {r.count ? `${r.count} ${r.count === 1 ? "place" : "places"} · from ${formatRupees(r.from!)}${r.typical && r.typical !== r.from ? ` · typical ${formatRupees(r.typical)}` : ""}` : "No listings yet"}
@@ -84,14 +84,14 @@ export default async function GuidePage({ params }: Params) {
   ];
 
   return (
-    <article className="mx-auto flex max-w-[720px] flex-col gap-6 px-5 py-8 md:py-14">
+    <article className="mx-auto flex max-w-[720px] flex-col gap-6 px-6 py-8 md:py-14">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(ld) }} />
       <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-sm text-muted-foreground">
         <Link href="/">Home</Link>
         <ChevronRight aria-hidden className="size-3.5" />
         <Link href="/guides">Guides</Link>
       </nav>
-      <header className="flex flex-col gap-3">
+      <header className="flex flex-col gap-4">
         <h1 className="type-title">{g.title}</h1>
         <p className="text-base leading-relaxed text-muted-2">{g.description}</p>
         <p className="text-sm font-semibold text-muted-foreground">
@@ -101,13 +101,13 @@ export default async function GuidePage({ params }: Params) {
 
       {g.liveCity && <LiveAreas city={g.liveCity.city} areas={g.liveCity.areas} />}
 
-      <div className="flex flex-col gap-5 text-base leading-relaxed text-muted-2">
+      <div className="flex flex-col gap-6 text-base leading-relaxed text-muted-2">
         {g.sections.map((s) => (
-          <section key={s.heading} className="flex flex-col gap-2.5">
+          <section key={s.heading} className="flex flex-col gap-2">
             <h2 className="type-section mt-4 text-ink">{s.heading}</h2>
             {s.paragraphs?.map((p) => <p key={p.slice(0, 40)}>{p}</p>)}
             {s.bullets && (
-              <ul className="list-disc space-y-1.5 pl-5">
+              <ul className="list-disc space-y-2 pl-6">
                 {s.bullets.map((b) => <li key={b.slice(0, 40)}>{b}</li>)}
               </ul>
             )}
@@ -115,14 +115,14 @@ export default async function GuidePage({ params }: Params) {
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-blush p-5">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-blush p-6">
         <span className="font-extrabold text-ink">Ready to look? Browse places and contact owners directly.</span>
-        <Link href={g.liveCity ? `/pg/${g.liveCity.city}` : "/properties"} className="rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-white no-underline hover:bg-brand-dark hover:text-white">
+        <Link href={g.liveCity ? `/pg/${g.liveCity.city}` : "/properties"} className="rounded-xl bg-brand px-4 py-3 text-sm font-bold text-white no-underline hover:bg-brand-dark hover:text-white">
           Find a stay
         </Link>
       </div>
 
-      <aside aria-labelledby="more-guides" className="flex flex-col gap-3 border-t border-line pt-6">
+      <aside aria-labelledby="more-guides" className="flex flex-col gap-4 border-t border-line pt-6">
         <h2 id="more-guides" className="type-section">More guides</h2>
         <ul className="flex flex-col gap-2">
           {others.map((o) => (

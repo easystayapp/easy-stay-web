@@ -54,11 +54,11 @@ function ListEditor<T>({
         void act.run(() => save(rows.map((r) => r.value)), "Saved. The website shows the change within a minute.");
       }}
     >
-      {rows.length === 0 && <p className="mb-3 text-sm text-muted-2">Nothing here yet, so the website leaves this part out.</p>}
-      <ol className="space-y-3">
+      {rows.length === 0 && <p className="mb-4 text-sm text-muted-2">Nothing here yet, so the website leaves this part out.</p>}
+      <ol className="space-y-4">
         {rows.map((r, i) => (
-          <li key={r.key} className="rounded-xl admin-well p-3">
-            <div className="grid gap-3 sm:grid-cols-2">{fields(r.value, (p) => patch(r.key, p), i)}</div>
+          <li key={r.key} className="rounded-xl admin-well p-4">
+            <div className="grid gap-4 sm:grid-cols-2">{fields(r.value, (p) => patch(r.key, p), i)}</div>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <Button size="xs" variant="ghost" disabled={i === 0} onClick={() => move(i, -1)}>Move up</Button>
               <Button size="xs" variant="ghost" disabled={i === rows.length - 1} onClick={() => move(i, 1)}>Move down</Button>
@@ -69,7 +69,7 @@ function ListEditor<T>({
           </li>
         ))}
       </ol>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         <Button size="sm" variant="neutral" disabled={rows.length >= max} onClick={() => setRows((all) => [...all, { key: nextKey++, value: blank }])}>
           <Plus aria-hidden /> Add {noun}
         </Button>
@@ -95,12 +95,12 @@ const Select = ({ label, value, options, onChange }: { label: string; value: str
 function Ticks<T extends string>({ legend, all, labels, value, onChange }: { legend: string; all: readonly T[]; labels: Record<T, string>; value: T[]; onChange: (v: T[]) => void }) {
   return (
     <fieldset>
-      <legend className="mb-1.5 text-sm font-semibold text-ink">
+      <legend className="mb-2 text-sm font-semibold text-ink">
         {legend} <span className="font-normal text-muted-2">(none ticked: any)</span>
       </legend>
-      <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+      <div className="flex flex-wrap gap-x-4 gap-y-2">
         {all.map((code) => (
-          <label key={code} className="flex items-center gap-1.5 text-sm">
+          <label key={code} className="flex items-center gap-2 text-sm">
             <input type="checkbox" className="size-4 accent-brand" checked={value.includes(code)} onChange={(e) => onChange(all.filter((c) => (c === code ? e.target.checked : value.includes(c))))} />
             {labels[code]}
           </label>
@@ -251,7 +251,7 @@ export default function HomePage() {
       ) : (
         SECTIONS.map((s) => (
           <Panel key={s.key} icon={s.icon} title={s.title}>
-            <p className="mb-3 max-w-[70ch] text-sm text-muted-2">{s.about}</p>
+            <p className="mb-4 max-w-[70ch] text-sm text-muted-2">{s.about}</p>
             {editor(s.key, data)}
           </Panel>
         ))

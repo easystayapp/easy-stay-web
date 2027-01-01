@@ -33,10 +33,10 @@ function Bubble({ m, mine }: { m: Message; mine: boolean }) {
     return <li className="self-center rounded-full bg-surface px-3 py-1 text-center text-sm font-semibold text-muted-2">{m.text}</li>;
   }
   return (
-    <li className={cx("flex max-w-[80%] flex-col gap-0.5", mine ? "items-end self-end" : "items-start self-start")}>
+    <li className={cx("flex max-w-[80%] flex-col gap-1", mine ? "items-end self-end" : "items-start self-start")}>
       <span
         className={cx(
-          "rounded-[16px] px-3.5 py-2.5 text-sm leading-normal whitespace-pre-line",
+          "rounded-[16px] px-4 py-3 text-sm leading-normal whitespace-pre-line",
           mine ? "rounded-br-[4px] bg-brand text-white" : "rounded-bl-[4px] bg-surface text-ink",
         )}
       >
@@ -161,7 +161,7 @@ function Thread({ id }: { id: string }) {
   return (
     <div className="container-page flex max-w-3xl flex-col gap-4 py-4 pb-32 md:py-8">
       {/* header */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-4">
         <Link href={owner ? "/inbox?as=owner" : "/inbox"} aria-label="Back to inbox" className="flex size-11 shrink-0 items-center justify-center rounded-[14px] border-[1.5px] border-line text-ink">
           <ChevronLeft aria-hidden className="size-5" />
         </Link>
@@ -172,12 +172,12 @@ function Thread({ id }: { id: string }) {
             {e.propertyTitle}
           </Link>
         </div>
-        <span className="shrink-0 rounded-md bg-surface px-2 py-1 text-sm font-bold text-muted-2">{ENQUIRY_STATUS_LABEL[e.status]}</span>
+        <span className="chip shrink-0 bg-surface text-muted-2">{ENQUIRY_STATUS_LABEL[e.status]}</span>
       </div>
 
       {/* owner decision */}
       {owner && e.status === "open" && (
-        <div className="flex flex-col gap-3 rounded-[20px] border border-blush-line bg-blush p-4">
+        <div className="flex flex-col gap-4 rounded-[20px] border border-blush-line bg-blush p-4">
           <span className="text-sm font-bold text-brand-dark">
             Accept to share phone numbers{v?.status === "requested" ? " and confirm the visit" : ""}. Decline if it isn&apos;t a fit.
           </span>
@@ -190,8 +190,8 @@ function Thread({ id }: { id: string }) {
 
       {/* visit card */}
       {(v || (!owner && !closed)) && (
-        <div className="flex flex-col gap-3 rounded-[20px] border border-line p-4">
-          <div className="flex items-start gap-3">
+        <div className="flex flex-col gap-4 rounded-[20px] border border-line p-4">
+          <div className="flex items-start gap-4">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-info-bg text-info">
               <CalendarClock aria-hidden className="size-5" />
             </span>
@@ -250,7 +250,7 @@ function Thread({ id }: { id: string }) {
       )}
 
       {/* messages */}
-      <ol aria-label="Messages" className="flex flex-col gap-3 py-2">
+      <ol aria-label="Messages" className="flex flex-col gap-4 py-2">
         {messages.map((m) => (
           <Bubble key={m.id} m={m} mine={m.side === side} />
         ))}
@@ -265,7 +265,7 @@ function Thread({ id }: { id: string }) {
 
       {/* composer */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white pb-[env(safe-area-inset-bottom)]">
-        <div className="container-page max-w-3xl py-3">
+        <div className="container-page max-w-3xl py-4">
           {closed ? (
             <p className="text-center text-sm font-semibold text-muted-foreground">This conversation is closed.</p>
           ) : (
@@ -284,7 +284,7 @@ function Thread({ id }: { id: string }) {
                       ev.currentTarget.form?.requestSubmit();
                     }
                   }}
-                  className="max-h-32 min-h-11 py-2.5"
+                  className="max-h-32 min-h-11 py-3"
                 />
               </Dictation>
               <Button type="submit" size="icon" aria-label="Send" loading={sending} disabled={!text.trim()}>
@@ -293,7 +293,7 @@ function Thread({ id }: { id: string }) {
             </form>
           )}
           {!e.acceptedAt && !closed && (
-            <p className="mt-1.5 flex items-center gap-1 text-sm text-muted-foreground">
+            <p className="mt-2 flex items-center gap-1 text-sm text-muted-foreground">
               <Lock aria-hidden className="size-3" /> Numbers and UPI ids are hidden until the owner accepts.
             </p>
           )}

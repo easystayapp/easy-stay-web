@@ -71,8 +71,8 @@ export function BuildingsTable({ rows, owner = false }: { rows: FieldBuildingRow
     return (
       <ul ref={box} className="divide-y divide-ink/[0.07]">
         {rows.map((b) => (
-          <li key={b.id} className="px-5 py-4">
-            <div className="flex items-start gap-3">
+          <li key={b.id} className="px-6 py-4">
+            <div className="flex items-start gap-4">
               <PropertyImage src={b.coverUrl} alt="" seed={b.id} className="size-12 shrink-0 rounded-xl" iconSize={18} />
               <div className="min-w-0 flex-1 text-sm">
                 <span className="inline-flex max-w-full items-center gap-1">
@@ -88,7 +88,7 @@ export function BuildingsTable({ rows, owner = false }: { rows: FieldBuildingRow
               {b.rooms === 0 ? <span className="font-semibold text-warn">No rooms yet</span> : <>{count(b.rooms, "room")} · {count(b.beds, "bed")} · {b.freeBeds} free</>}
               {!b.handedOver && b.expiredRooms > 0 && <> · <span className="font-semibold text-warn">{b.expiredRooms} expired</span></>}
             </p>
-            <div className="mt-3">
+            <div className="mt-4">
               <ButtonLink href={buildingHref(b.id)} size="sm" variant="neutral">{open(b)}</ButtonLink>
             </div>
           </li>
@@ -102,7 +102,7 @@ export function BuildingsTable({ rows, owner = false }: { rows: FieldBuildingRow
       {rows.map((b) => (
         <tr key={b.id}>
           <td className={`${td("first")} min-w-[14rem]`}>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-4">
               <PropertyImage src={b.coverUrl} alt="" seed={b.id} className="size-11 shrink-0 rounded-xl" iconSize={18} />
               <div className="min-w-0 max-w-[20rem]">
                 <span className="inline-flex max-w-full items-center gap-1">
@@ -170,7 +170,7 @@ export function fieldBackend(owner: FieldOwnerRow, tickNote: string | null): Lis
 }
 
 export const PhoneLink = ({ phone }: { phone: string }) => (
-  <a href={`tel:${phone}`} className="inline-flex items-center gap-1.5 font-semibold whitespace-nowrap">
+  <a href={`tel:${phone}`} className="inline-flex items-center gap-2 font-semibold whitespace-nowrap">
     <Phone className="size-3.5" aria-hidden />
     {formatPhone(phone)}
   </a>
@@ -210,7 +210,7 @@ export function OwnerForm({ existing, onSaved, onCancel }: { existing?: FieldOwn
         void save();
       }}
     >
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Owner’s name">
           <input className={field} maxLength={60} autoComplete="off" value={v.name} onChange={(e) => set({ name: e.target.value })} aria-invalid={bad("name")} />
         </Field>
@@ -296,8 +296,8 @@ export function ListingsTable({ rows, owner = false, onChanged }: { rows: FieldL
     <div className="@container">
       <ul className="divide-y divide-ink/[0.07] @[46rem]:hidden">
         {rows.map((l) => (
-          <li key={l.id} className="px-5 py-4">
-            <div className="flex items-start gap-3">
+          <li key={l.id} className="px-6 py-4">
+            <div className="flex items-start gap-4">
               <PropertyImage src={l.coverUrl} alt="" seed={l.id} className="size-12 shrink-0 rounded-xl" iconSize={18} />
               <div className="min-w-0 flex-1 text-sm">
                 {title(l)}
@@ -310,7 +310,7 @@ export function ListingsTable({ rows, owner = false, onChanged }: { rows: FieldL
               <span className="font-semibold text-ink tabular-nums">{rupees(l.rent)}</span>/month · {views(l.viewCount)}
               {timeLeft(l) && <> · <span className={l.daysLeft != null && l.daysLeft <= 3 ? "font-semibold text-warn" : ""}>{timeLeft(l)}</span></>}
             </p>
-            <div className="mt-3 flex flex-wrap gap-1.5">{tools(l, "sm")}</div>
+            <div className="mt-4 flex flex-wrap gap-2">{tools(l, "sm")}</div>
           </li>
         ))}
       </ul>
@@ -319,12 +319,12 @@ export function ListingsTable({ rows, owner = false, onChanged }: { rows: FieldL
           {rows.map((l) => (
             <tr key={l.id}>
               <td className={`${td("first")} min-w-[14rem]`}>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-4">
                   <PropertyImage src={l.coverUrl} alt="" seed={l.id} className="size-11 shrink-0 rounded-xl" iconSize={18} />
                   <div className="min-w-0 max-w-[20rem]">
                     {title(l)}
                     <span className="block text-muted-2">{l.locality}, {l.city} · {views(l.viewCount)}</span>
-                    {l.adminBlockReason && <span className="mt-0.5 block font-semibold text-brand-dark">{l.adminBlockReason}</span>}
+                    {l.adminBlockReason && <span className="mt-1 block font-semibold text-brand-dark">{l.adminBlockReason}</span>}
                   </div>
                 </div>
               </td>

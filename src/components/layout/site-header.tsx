@@ -15,14 +15,14 @@ import { cx } from "@/lib/client/cx";
 
 export function Logo({ compact }: { compact?: boolean }) {
   return (
-    <Link href="/" className="flex shrink-0 items-center gap-2.5 text-ink hover:text-ink max-[399px]:gap-2" aria-label="EasyStay home">
+    <Link href="/" className="flex shrink-0 items-center gap-2 text-ink hover:text-ink max-[399px]:gap-2" aria-label="EasyStay home">
       <Image src="/brand/logo-mark.png" alt="" width={34} height={30} className="h-auto w-[34px] max-[399px]:w-[30px]" priority />
       <span className={cx("text-2xl font-extrabold tracking-tight", compact && "max-sm:sr-only")}>EasyStay</span>
     </Link>
   );
 }
 
-const LOGIN_CLASS = "h-11 rounded-xl px-5 max-[399px]:px-3.5";
+const LOGIN_CLASS = "h-11 rounded-xl px-6 max-[399px]:px-4";
 
 /**
  * "Log in", returning to this very page: its filters and search words (the query string) included.
@@ -59,7 +59,7 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur" style={{ viewTransitionName: "site-header" }}>
-      <div className="container-page flex items-center gap-x-3 gap-y-3 py-3.5 md:flex-wrap md:gap-x-7">
+      <div className="container-page flex items-center gap-x-4 gap-y-4 py-4 md:flex-wrap md:gap-x-8">
         <Logo />
         <nav aria-label="Main" className="hidden flex-1 flex-wrap gap-x-6 gap-y-2 md:flex">
           <Link href="/properties" className={navLink(pathname.startsWith("/properties"))}>
@@ -105,7 +105,7 @@ export function SiteHeader() {
           {!ready ? (
             <span className="h-11 w-24" />
           ) : user ? (
-            <Link href={ownerOn ? "/manage/profile" : "/profile"} aria-label="Profile" className="flex items-center gap-2.5 text-ink hover:text-ink">
+            <Link href={ownerOn ? "/manage/profile" : "/profile"} aria-label="Profile" className="flex items-center gap-2 text-ink hover:text-ink">
               <span className="relative">
                 <Avatar name={me?.displayName || "E"} size={40} />
                 {ownerOn && (
@@ -116,7 +116,7 @@ export function SiteHeader() {
                 )}
               </span>
               {me?.displayName && (
-                <span className="hidden flex-col items-start gap-0.5 leading-tight lg:flex">
+                <span className="hidden flex-col items-start gap-1 leading-tight lg:flex">
                   <span className="text-sm font-bold">{me.displayName.split(" ")[0]}</span>
                   {ownerOn && (
                     <Pill>Owner</Pill>
@@ -144,7 +144,7 @@ export function SiteHeader() {
               href="/owner"
               size="sm"
               aria-label="List property"
-              className="ml-1 h-11 gap-1.5 rounded-xl px-4 font-bold shadow-[0_6px_16px_rgba(214,40,67,0.28)] max-[399px]:ml-0 max-[399px]:px-3 sm:px-5"
+              className="ml-1 h-11 gap-2 rounded-xl px-4 font-bold shadow-[0_6px_16px_rgba(214,40,67,0.28)] max-[399px]:ml-0 max-[399px]:px-3 sm:px-6"
             >
               <Plus aria-hidden className="size-[18px] max-[359px]:hidden" strokeWidth={2.5} />
               <span className="max-sm:hidden">List property</span>

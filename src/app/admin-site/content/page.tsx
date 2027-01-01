@@ -55,7 +55,7 @@ function PageForm({ page, onSaved }: { page: PageDoc; onSaved: (d: AdminSiteCont
         void save();
       }}
     >
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Title">
           <input className={field} maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} />
         </Field>
@@ -63,10 +63,10 @@ function PageForm({ page, onSaved }: { page: PageDoc; onSaved: (d: AdminSiteCont
           <input className={field} maxLength={400} value={intro} onChange={(e) => setIntro(e.target.value)} />
         </Field>
       </div>
-      <ol className="mt-4 space-y-3">
+      <ol className="mt-4 space-y-4">
         {sections.map((s, i) => (
-          <li key={s.key} className="rounded-xl admin-well p-3">
-            <div className="grid gap-3 sm:grid-cols-[1fr_12rem]">
+          <li key={s.key} className="rounded-xl admin-well p-4">
+            <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
               <Field label={`Section ${i + 1} heading`} optional>
                 <input className={field} maxLength={120} value={s.heading} onChange={(e) => set(s.key, { heading: e.target.value })} />
               </Field>
@@ -88,7 +88,7 @@ function PageForm({ page, onSaved }: { page: PageDoc; onSaved: (d: AdminSiteCont
           </li>
         ))}
       </ol>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         <Button size="sm" variant="neutral" onClick={() => setSections((all) => [...all, { key: nextKey++, heading: "", anchor: "", paragraphs: "", items: "" }])}><Plus aria-hidden /> Add section</Button>
         <Button type="submit" size="sm" loading={act.busy}>Save page</Button>
         <a href={absoluteUrl(`/${page.slug}`)} target="_blank" rel="noreferrer noopener" className="text-sm font-bold">View the page<span className="sr-only"> (new tab)</span></a>
@@ -109,17 +109,17 @@ function Greetings({ greetings, onSaved }: { greetings: Record<PropertyType, str
         void act.run(async () => onSaved(await adminFetch<AdminSiteContent>("/content/greetings", { method: "PUT", body: { greetings: v } })), "Saved.");
       }}
     >
-      <p className="mb-3 max-w-[70ch] text-sm text-muted-2">
+      <p className="mb-4 max-w-[70ch] text-sm text-muted-2">
         The message already typed when a seeker taps WhatsApp on a listing. Write {"{noun}"} where the kind of place should appear (“PG”, “room”, “flat”). An owner’s own greeting, if they set one, is used instead.
       </p>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         {PROPERTY_TYPES.map((t) => (
           <Field key={t} label={PROPERTY_TYPE_LABEL[t]}>
             <textarea className={`${area} h-24`} maxLength={400} value={v[t]} onChange={(e) => setV({ ...v, [t]: e.target.value })} />
           </Field>
         ))}
       </div>
-      <Button className="mt-3" type="submit" size="sm" loading={act.busy}>Save messages</Button>
+      <Button className="mt-4" type="submit" size="sm" loading={act.busy}>Save messages</Button>
       <Note error={act.error} done={act.done} />
     </form>
   );
@@ -139,7 +139,7 @@ function LegalDetails({ legal, missing, onSaved }: { legal: Legal; missing: stri
         void act.run(async () => onSaved(await adminFetch<AdminSiteContent>("/content/legal", { method: "PUT", body: { values: v } })), "Saved. The legal pages show the change within a minute.");
       }}
     >
-      <p className="mb-3 max-w-[72ch] text-sm text-muted-2">
+      <p className="mb-4 max-w-[72ch] text-sm text-muted-2">
         The Terms, Privacy Policy and Delete-account pages use the same wording as the app, so their text is not edited here. These details are the blanks in that wording. Until one is filled, the page shows its placeholder in square brackets. Have the pages checked by a lawyer before launch.
       </p>
       {missing.length > 0 ? (
@@ -147,9 +147,9 @@ function LegalDetails({ legal, missing, onSaved }: { legal: Legal; missing: stri
           {missing.length} of {legal.items.length} still empty, so the public pages show placeholders: {missing.join(", ")}.
         </Notice>
       ) : (
-        <p className="mb-3 text-sm font-semibold text-ok">Every detail is filled in.</p>
+        <p className="mb-4 text-sm font-semibold text-ok">Every detail is filled in.</p>
       )}
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
         {legal.items.map((i) => (
           <Field key={i.key} label={i.label} hint={i.fixed ? "Set in the code; change it there." : undefined} className={i.key === "refundPolicy" || i.key === "address" ? "sm:col-span-2" : ""}>
             {i.key === "refundPolicy" ? (
@@ -160,7 +160,7 @@ function LegalDetails({ legal, missing, onSaved }: { legal: Legal; missing: stri
           </Field>
         ))}
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-3">
+      <div className="mt-4 flex flex-wrap items-center gap-4">
         {legal.canEdit ? <Button type="submit" size="sm" loading={act.busy}>Save details</Button> : <span className="text-sm text-muted-2">Only a super admin can change these.</span>}
         {(["terms", "privacy", "delete-account"] as const).map((slug) => (
           <a key={slug} href={absoluteUrl(`/${slug}`)} target="_blank" rel="noreferrer noopener" className="text-sm font-bold">

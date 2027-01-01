@@ -78,7 +78,7 @@ function Detail({ b, deleting, onDelete }: { b: BuildingView; deleting: boolean;
   return (
     <>
       <Toolbar>
-        <Link href="/manage/properties" className="flex items-center gap-1.5 text-sm font-bold"><ArrowLeft className="size-4" aria-hidden /> All properties</Link>
+        <Link href="/manage/properties" className="flex items-center gap-2 text-sm font-bold"><ArrowLeft className="size-4" aria-hidden /> All properties</Link>
         <span className="flex flex-wrap gap-2">
           {mine && <ButtonLink href={`/manage/properties/${building.id}/edit`} size="sm" variant="neutral"><Pencil aria-hidden /> Edit details</ButtonLink>}
           <Button size="sm" onClick={() => setAdding("any")}><Plus aria-hidden /> Add {nouns}</Button>
@@ -88,13 +88,13 @@ function Detail({ b, deleting, onDelete }: { b: BuildingView; deleting: boolean;
       <section className="admin-card mb-4 rounded-2xl">
         <CardHead title="About this property" icon={Building2} right={<span className="flex items-center gap-2"><ManagingFor building={building} className="text-xs text-muted-2" /><Pill>{KIND_LABEL[building.kind]}</Pill></span>} />
         <div className="grid gap-4 p-4 md:grid-cols-[minmax(0,1fr)_auto]">
-          <div className="min-w-0 space-y-3">
+          <div className="min-w-0 space-y-4">
             <p className="text-sm">
               {[loc.houseNumber, loc.landmark, loc.locality, loc.city, loc.pinCode].filter(Boolean).join(", ")}
             </p>
-            <p className="flex flex-wrap gap-1.5">{facts.map((f) => <Pill key={String(f)}>{f}</Pill>)}</p>
+            <p className="flex flex-wrap gap-2">{facts.map((f) => <Pill key={String(f)}>{f}</Pill>)}</p>
             {building.description && <p className="max-w-[65ch] text-sm text-muted-2">{building.description}</p>}
-            <dl className="grid grid-cols-2 gap-3 pt-1 sm:grid-cols-4 md:grid-cols-2 xl:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-4 pt-1 sm:grid-cols-4 md:grid-cols-2 xl:grid-cols-4">
               {(
                 [
                   [flats ? "Units" : "Rooms", String(s.units), null, false],
@@ -112,7 +112,7 @@ function Detail({ b, deleting, onDelete }: { b: BuildingView; deleting: boolean;
             </dl>
           </div>
           {building.photoUrls.length > 0 && (
-            <ul className="grid w-full grid-cols-4 gap-1.5 self-start max-md:order-first md:w-64 md:grid-cols-3">
+            <ul className="grid w-full grid-cols-4 gap-2 self-start max-md:order-first md:w-64 md:grid-cols-3">
               {building.photoUrls.slice(0, 5).map((url, i) => (
                 <li key={url} className={`aspect-square overflow-hidden rounded-lg bg-ink/[0.05] ${i === 0 ? "max-md:col-span-4 max-md:aspect-[16/9] md:col-span-2 md:row-span-2" : i > 2 ? "md:hidden" : ""}`}>
                   <Photo src={url} sizes={i === 0 ? "(max-width: 767px) 100vw, 170px" : "(max-width: 767px) 25vw, 84px"} alt={`Photo ${i + 1} of ${building.name}`} loading="lazy" className="size-full object-cover" />
@@ -122,7 +122,7 @@ function Detail({ b, deleting, onDelete }: { b: BuildingView; deleting: boolean;
           )}
         </div>
         {building.photoUrls.length < 3 && (
-          <p className="mx-4 mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-warn-bg px-4 py-3 text-sm font-semibold text-warn">
+          <p className="mx-4 mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-warn-bg px-4 py-3 text-sm font-semibold text-warn">
             <Camera className="size-4 shrink-0" aria-hidden />
             Rooms can’t go online until this property has 3 photos ({building.photoUrls.length} so far).
             {mine ? <Link href={`/manage/properties/${building.id}/edit`} className="font-bold">Add photos</Link> : <span className="font-medium">Ask the owner to add them.</span>}
@@ -131,10 +131,10 @@ function Detail({ b, deleting, onDelete }: { b: BuildingView; deleting: boolean;
       </section>
 
       {floors.length > 0 && b.units.length > 0 && (
-        <p className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-muted-2">
+        <p className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-muted-2">
           <span>{flats ? "Each chip is a flat, or a bed in a shared room:" : "Each square is a bed:"}</span>
           {([["bg-ok-bg ring-ok/30", "taken"], ["bg-info-bg ring-info/30", "free, online"], ["bg-ink/[0.06] ring-ink/15", "free, not online"]] as const).map(([c, label]) => (
-            <span key={label} className="flex items-center gap-1.5">
+            <span key={label} className="flex items-center gap-2">
               <span className={`size-3 rounded-[4px] ring-1 ${c}`} aria-hidden />
               {label}
             </span>
@@ -144,7 +144,7 @@ function Detail({ b, deleting, onDelete }: { b: BuildingView; deleting: boolean;
       {floors.length === 0 ? (
         <EmptyState title={`No ${nouns} yet`}>
           Add them a floor at a time. A run like 101 to 106 that shares a size and rent can be added in one go.
-          <span className="mt-5 flex justify-center">
+          <span className="mt-6 flex justify-center">
             <Button size="sm" onClick={() => setAdding("any")}><Plus aria-hidden /> Add {nouns}</Button>
           </span>
         </EmptyState>
@@ -167,14 +167,14 @@ function Detail({ b, deleting, onDelete }: { b: BuildingView; deleting: boolean;
                 right={<Button size="xs" variant="ghost" onClick={() => setAdding(f)}><Plus aria-hidden /> Add</Button>}
               />
               {units.length === 0 ? (
-                <p className="px-5 py-6 text-sm text-muted-2">Nothing added on this floor yet.</p>
+                <p className="px-6 py-6 text-sm text-muted-2">Nothing added on this floor yet.</p>
               ) : (
-                <ul className="grid grid-cols-2 gap-3 p-4 lg:grid-cols-3 xl:grid-cols-4">
+                <ul className="grid grid-cols-2 gap-4 p-4 lg:grid-cols-3 xl:grid-cols-4">
                   {units.map((u) => (
                     <li key={u.unit.id}>
                       <Link
                         href={`/manage/rooms/${u.unit.id}`}
-                        className="flex h-full flex-col gap-2 rounded-xl border border-ink/[0.07] bg-white/60 p-3 text-ink no-underline hover:border-blush-line hover:bg-white hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                        className="flex h-full flex-col gap-2 rounded-xl border border-ink/[0.07] bg-white/60 p-4 text-ink no-underline hover:border-blush-line hover:bg-white hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                       >
                         <span className="flex flex-wrap items-baseline justify-between gap-x-2">
                           <span className="min-w-0 text-base font-bold">{u.unit.type === "FLAT" ? "Flat" : "Room"} {u.unit.number}</span>
@@ -203,7 +203,7 @@ function Detail({ b, deleting, onDelete }: { b: BuildingView; deleting: boolean;
       {mine && <section className="admin-card mb-4 rounded-2xl">
         <CardHead title="Settings" icon={Settings2} />
         <div className="divide-y divide-ink/[0.07]">
-          <label className="flex items-start justify-between gap-4 px-5 py-4">
+          <label className="flex items-start justify-between gap-4 px-6 py-4">
             <span className="min-w-0">
               <span className="block text-sm font-bold">Keep showing rooms when they are full</span>
               <span className="block max-w-[60ch] text-sm text-muted-2">A full room stays on EasyStay marked “Full”, so people can still find the property. Off: a room goes offline when its last bed is taken.</span>
@@ -214,7 +214,7 @@ function Detail({ b, deleting, onDelete }: { b: BuildingView; deleting: boolean;
               onCheckedChange={(v) => void run(() => repo.saveBuilding(buildingInput(building), building.kind, building, { showWhenFull: v }), v ? "Full rooms will stay online." : "Full rooms will go offline.")}
             />
           </label>
-          <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
             <span className="min-w-0">
               <span className="block text-sm font-bold">Delete this property</span>
               <span className="block max-w-[60ch] text-sm text-muted-2">
@@ -228,17 +228,17 @@ function Detail({ b, deleting, onDelete }: { b: BuildingView; deleting: boolean;
 
       {confirming && (
         <AppDialog open onClose={() => setConfirming(false)} title={`Delete ${building.name}?`} description="This can’t be undone.">
-          <div className="mt-4 space-y-3 text-sm">
+          <div className="mt-4 space-y-4 text-sm">
             <p>
               <strong>{building.name}</strong> in {loc.locality}, {loc.city} is removed for good, and with it:
             </p>
-            <ul className="list-disc space-y-1 pl-5">
+            <ul className="list-disc space-y-1 pl-6">
               <li>{s.units === 0 ? `no ${nouns} (none were added)` : `its ${s.units} ${s.units === 1 ? (flats ? "flat or room" : "room") : nouns}`}</li>
               <li>{listed === 0 ? "no listings (none of its rooms were listed)" : `${listed === 1 ? "1 listing" : `${listed} listings`} on EasyStay${online > 0 ? `, ${online} online now` : ""}, with their views`}</li>
             </ul>
             <p className="text-muted-2">Past tenants’ records are kept.</p>
           </div>
-          <div className="mt-5 flex justify-end gap-2 border-t border-ink/[0.07] pt-4">
+          <div className="mt-6 flex justify-end gap-2 border-t border-ink/[0.07] pt-4">
             <Button size="sm" variant="ghost" className="max-sm:flex-1" disabled={deleting} onClick={() => setConfirming(false)}>Keep it</Button>
             <Button size="sm" className="bg-destructive text-white hover:bg-destructive/90 hover:text-white max-sm:flex-1" loading={deleting} onClick={onDelete}>Delete property</Button>
           </div>

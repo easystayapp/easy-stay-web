@@ -102,7 +102,7 @@ export const RoomLink = ({ u }: { u: UnitView }) => (
  * whose value means nothing without its heading says what it is there with `stackedLabel`.
  */
 export const stackTable =
-  "@max-[34rem]:block @max-[34rem]:[&_td]:p-0! @max-[34rem]:[&_td:empty]:hidden @max-[34rem]:[&_td:first-child]:basis-full @max-[34rem]:[&_tbody]:block @max-[34rem]:[&_thead]:sr-only @max-[34rem]:[&_tbody_tr]:flex @max-[34rem]:[&_tbody_tr]:flex-wrap @max-[34rem]:[&_tbody_tr]:items-center @max-[34rem]:[&_tbody_tr]:gap-x-3 @max-[34rem]:[&_tbody_tr]:gap-y-1.5 @max-[34rem]:[&_tbody_tr]:px-4 @max-[34rem]:[&_tbody_tr]:py-3";
+  "@max-[34rem]:block @max-[34rem]:[&_td]:p-0! @max-[34rem]:[&_td:empty]:hidden @max-[34rem]:[&_td:first-child]:basis-full @max-[34rem]:[&_tbody]:block @max-[34rem]:[&_thead]:sr-only @max-[34rem]:[&_tbody_tr]:flex @max-[34rem]:[&_tbody_tr]:flex-wrap @max-[34rem]:[&_tbody_tr]:items-center @max-[34rem]:[&_tbody_tr]:gap-x-4 @max-[34rem]:[&_tbody_tr]:gap-y-2 @max-[34rem]:[&_tbody_tr]:px-4 @max-[34rem]:[&_tbody_tr]:py-3";
 export const stackedLabel = "text-muted-2 @[34rem]:hidden";
 
 export const Table = ({ head, children, min = "40rem" }: { head: string[]; children: React.ReactNode; min?: string }) => (
@@ -111,7 +111,7 @@ export const Table = ({ head, children, min = "40rem" }: { head: string[]; child
       <thead>
         <tr className="border-b border-ink/[0.07] text-xs text-muted-2">
           {head.map((h, i) => (
-            <th key={h || i} scope="col" className={`py-3 font-semibold ${i === 0 ? "pr-3 pl-5" : i === head.length - 1 ? "pr-5 pl-3" : "px-3"} ${h === "Actions" ? "text-right" : ""}`}>
+            <th key={h || i} scope="col" className={`py-3 font-semibold ${i === 0 ? "pr-3 pl-6" : i === head.length - 1 ? "pr-6 pl-3" : "px-3"} ${h === "Actions" ? "text-right" : ""}`}>
               {h}
             </th>
           ))}
@@ -155,9 +155,9 @@ export function TableOrCards({ min, table, cards }: { min: number; table: () => 
   return <div ref={box}>{wide ? table() : cards()}</div>;
 }
 
-export const td = (i: "first" | "mid" | "last" = "mid") => `py-3 align-top ${i === "first" ? "pr-3 pl-5" : i === "last" ? "pr-5 pl-3" : "px-3"}`;
+export const td = (i: "first" | "mid" | "last" = "mid") => `py-3 align-top ${i === "first" ? "pr-3 pl-6" : i === "last" ? "pr-6 pl-3" : "px-3"}`;
 /** The buttons of one table row, in its "Actions" cell. */
-export const RowButtons = ({ children }: { children: React.ReactNode }) => <span className="flex flex-wrap items-center justify-end gap-1.5">{children}</span>;
+export const RowButtons = ({ children }: { children: React.ReactNode }) => <span className="flex flex-wrap items-center justify-end gap-2">{children}</span>;
 
 export const Loading = () => (
   <div aria-busy className="space-y-4">
@@ -168,7 +168,7 @@ export const Loading = () => (
 );
 
 /** A row of filters on the left and the page's actions on the right. */
-export const Toolbar = ({ children }: { children: React.ReactNode }) => <div className="mb-4 flex flex-wrap items-center justify-between gap-3">{children}</div>;
+export const Toolbar = ({ children }: { children: React.ReactNode }) => <div className="mb-4 flex flex-wrap items-center justify-between gap-4">{children}</div>;
 
 /**
  * Every Manage page: its title in the top bar (on the page itself on phones), then the
@@ -208,7 +208,7 @@ export function RupeeField({ value, onChange, placeholder, id, invalid, autoFocu
           const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
           onChange(digits === "" ? null : Number(digits));
         }}
-        className={`${field} pl-7 font-semibold tabular-nums`}
+        className={`${field} pl-8 font-semibold tabular-nums`}
       />
     </span>
   );
@@ -244,7 +244,7 @@ export function PhoneField({
       <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm font-semibold text-muted-2" aria-hidden>+91</span>
       <input
         id={id}
-        className={`${field} pl-11 tabular-nums`}
+        className={`${field} pl-12 tabular-nums`}
         type="tel"
         inputMode="numeric"
         autoComplete={autoComplete}

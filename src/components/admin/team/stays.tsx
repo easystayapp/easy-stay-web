@@ -66,7 +66,7 @@ function Tenant({ t }: { t: AdminTenancyRow }) {
 function StayStatus({ t }: { t: AdminTenancyRow }) {
   return (
     <>
-      <span className="flex flex-wrap gap-1.5">
+      <span className="flex flex-wrap gap-2">
         {t.unpaid.length ? (
           <Pill tone="red">{t.unpaid.length === 1 ? `${monthName(t.unpaid[0])} unpaid` : `${t.unpaid.length} months unpaid`}</Pill>
         ) : (
@@ -91,7 +91,7 @@ function StayCards({ rows, current }: { rows: AdminTenancyRow[]; current: boolea
     <ul className="divide-y divide-ink/[0.07] md:hidden">
       {rows.map((t) => (
         <li key={t.id} className="space-y-2 px-4 py-3 text-sm">
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start justify-between gap-4">
             <div className="min-w-0"><Tenant t={t} /></div>
             {current ? (
               <div className="text-right whitespace-nowrap">
@@ -116,22 +116,22 @@ function CurrentTable({ rows }: { rows: AdminTenancyRow[] }) {
       <table className="w-full min-w-[40rem] text-left text-sm">
         <thead>
           <tr className="border-b border-ink/[0.07] text-xs text-muted-2">
-            <th scope="col" className="px-5 py-3 font-semibold">Tenant</th>
+            <th scope="col" className="px-6 py-3 font-semibold">Tenant</th>
             <th scope="col" className="px-3 py-3 font-semibold">Where</th>
             <th scope="col" className="px-3 py-3 font-semibold">Rent</th>
-            <th scope="col" className="px-5 py-3 font-semibold">Status</th>
+            <th scope="col" className="px-6 py-3 font-semibold">Status</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-ink/[0.07]">
           {rows.map((t) => (
             <tr key={t.id} className="align-top">
-              <td className="px-5 py-3"><Tenant t={t} /></td>
+              <td className="px-6 py-3"><Tenant t={t} /></td>
               <td className="px-3 py-3"><Where t={t} /></td>
               <td className="px-3 py-3 whitespace-nowrap">
                 <span className="block font-semibold">{rupees(t.rent)}</span>
                 <span className="block text-xs text-muted-2">{t.dueDay ? `due on the ${ordinal(t.dueDay)}` : "due day not set"}</span>
               </td>
-              <td className="px-5 py-3"><StayStatus t={t} /></td>
+              <td className="px-6 py-3"><StayStatus t={t} /></td>
             </tr>
           ))}
         </tbody>
@@ -146,22 +146,22 @@ function PastTable({ rows }: { rows: AdminTenancyRow[] }) {
       <table className="w-full min-w-[40rem] text-left text-sm">
         <thead>
           <tr className="border-b border-ink/[0.07] text-xs text-muted-2">
-            <th scope="col" className="px-5 py-3 font-semibold">Tenant</th>
+            <th scope="col" className="px-6 py-3 font-semibold">Tenant</th>
             <th scope="col" className="px-3 py-3 font-semibold">Where</th>
             <th scope="col" className="px-3 py-3 font-semibold">Stayed</th>
-            <th scope="col" className="px-5 py-3 font-semibold">Why they left</th>
+            <th scope="col" className="px-6 py-3 font-semibold">Why they left</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-ink/[0.07]">
           {rows.map((t) => (
             <tr key={t.id} className="align-top">
-              <td className="px-5 py-3"><Tenant t={t} /></td>
+              <td className="px-6 py-3"><Tenant t={t} /></td>
               <td className="px-3 py-3"><Where t={t} /></td>
               <td className="px-3 py-3 whitespace-nowrap">
                 <span className="block">{t.joinedAt ? dateIN(t.joinedAt) : "Unknown"}</span>
                 <span className="block text-xs text-muted-2">to {t.leftAt ? dateIN(t.leftAt) : "unknown"}</span>
               </td>
-              <td className="px-5 py-3">{t.endReason ? END_REASON[t.endReason] ?? t.endReason : <span className="text-muted-2">Not recorded</span>}</td>
+              <td className="px-6 py-3">{t.endReason ? END_REASON[t.endReason] ?? t.endReason : <span className="text-muted-2">Not recorded</span>}</td>
             </tr>
           ))}
         </tbody>
@@ -221,7 +221,7 @@ export function Stays({ status }: { status: "current" | "past" }) {
       />
 
       {current && data && (
-        <div role="group" aria-label="Show" className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div role="group" aria-label="Show" className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
           {VIEWS.map(({ id, label, icon: Icon, test }) => {
             const on = view === id;
             return (
@@ -230,7 +230,7 @@ export function Stays({ status }: { status: "current" | "past" }) {
                 type="button"
                 aria-pressed={on}
                 onClick={() => setView(id)}
-                className={`flex items-center gap-3 rounded-2xl p-3 text-left sm:p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                className={`flex items-center gap-4 rounded-2xl p-4 text-left sm:p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
                   on ? "border border-brand bg-blush text-ink ring-1 ring-brand" : "admin-card text-ink hover:border-blush-line"
                 }`}
               >
@@ -252,7 +252,7 @@ export function Stays({ status }: { status: "current" | "past" }) {
       )}
 
       {all.length > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div className="mb-4 flex flex-wrap items-center gap-4">
           <input
             type="search"
             aria-label="Filter by tenant, phone, owner or building"
@@ -294,7 +294,7 @@ export function Stays({ status }: { status: "current" | "past" }) {
           {filtered ? "No stay matches these filters." : "None right now."}
           {data?.capped && ` Only the first ${all.length} stays were searched: there are more than this page loads.`}
           {filtered && (
-            <span className="mt-3 block">
+            <span className="mt-4 block">
               <Button size="sm" variant="neutral" onClick={clear}>Clear filters</Button>
             </span>
           )}
@@ -311,7 +311,7 @@ export function Stays({ status }: { status: "current" | "past" }) {
             {current ? <CurrentTable rows={paged.rows} /> : <PastTable rows={paged.rows} />}
             <Pager {...paged} />
           </section>
-          {data?.capped && <p className="mt-3 px-1 text-xs text-muted-2">Showing the first 200 stays.</p>}
+          {data?.capped && <p className="mt-4 px-1 text-xs text-muted-2">Showing the first 200 stays.</p>}
         </>
       )}
     </>

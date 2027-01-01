@@ -16,7 +16,7 @@ export default function EditListing() {
   const { isOwner } = useManage();
   return (
     <AccountScreen title="Edit listing" description="Change what seekers see. A draft goes live when you publish it.">
-      <Link href="/manage/listings" className="mb-4 inline-flex items-center gap-1.5 text-sm font-bold">
+      <Link href="/manage/listings" className="mb-4 inline-flex items-center gap-2 text-sm font-bold">
         <ArrowLeft className="size-4" aria-hidden /> My listings
       </Link>
       {isOwner ? <Body id={id} /> : <OwnerOnly title="Listings are the owner’s">Only the owner can change a listing.</OwnerOnly>}

@@ -22,16 +22,16 @@ export function RentHistoryButton({ tenancy, month, caretakers }: { tenancy: Pic
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`mt-0.5 flex items-center gap-1 rounded-md text-xs font-bold underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${undone ? "text-brand-dark" : "text-muted-2 hover:text-ink"}`}
+        className={`mt-1 flex items-center gap-1 rounded-md text-xs font-bold underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${undone ? "text-brand-dark" : "text-muted-2 hover:text-ink"}`}
       >
         <History className="size-3.5" aria-hidden /> {historyLabel(changes.length)}
         {undone && <span className="sr-only">, a payment was undone</span>}
       </button>
       {open && (
         <AppDialog open onClose={() => setOpen(false)} title={`Rent history · ${monthLabel(month)}`} description="Every Mark paid and Undo, newest first. These can’t be edited or removed.">
-          <ol className="mt-4 space-y-2.5 text-sm">
+          <ol className="mt-4 space-y-2 text-sm">
             {[...changes].reverse().map((c, i) => (
-              <li key={`${c.at}-${i}`} className={`flex items-start gap-2.5 font-semibold ${c.paid ? "text-ink" : "text-brand-dark"}`}>
+              <li key={`${c.at}-${i}`} className={`flex items-start gap-2 font-semibold ${c.paid ? "text-ink" : "text-brand-dark"}`}>
                 {c.paid ? <Check className="mt-0.5 size-4 shrink-0 text-ok" aria-hidden /> : <X className="mt-0.5 size-4 shrink-0" aria-hidden />}
                 <span className="min-w-0">{rentChangeLine(c, tenancy.ownerId, caretakers)}</span>
               </li>

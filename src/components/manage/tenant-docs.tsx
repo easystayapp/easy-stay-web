@@ -88,7 +88,7 @@ function ViewDocDialog({ d, onClose }: { d: TenantDoc; onClose: () => void }) {
   }, [d.fileKey]);
   return (
     <AppDialog open onClose={onClose} title={docTitle(d)} description={d.note || `Added ${dateIN(d.createdAt)}`} wide>
-      <div className="mt-5 flex min-h-40 items-center justify-center">
+      <div className="mt-6 flex min-h-40 items-center justify-center">
         {state.error ? <p role="alert" className="text-sm font-semibold text-brand-dark">{state.error}</p> : state.url ? <img src={state.url} alt={docTitle(d)} className="max-h-[70vh] w-full rounded-xl object-contain" /> : <p className="text-sm text-muted-2">Opening…</p>}
       </div>
     </AppDialog>
@@ -121,7 +121,7 @@ function AddDocDialog({ t, building, onClose }: { t: Tenancy; building: Building
   return (
     <AppDialog open onClose={onClose} title="Add a document" description={`${t.name}. Private: never on a public address.`} wide>
       <form
-        className="mt-5 grid gap-4 sm:grid-cols-2"
+        className="mt-6 grid gap-4 sm:grid-cols-2"
         onSubmit={(e) => {
           e.preventDefault();
           void save();
@@ -152,8 +152,8 @@ function AddDocDialog({ t, building, onClose }: { t: Tenancy; building: Building
         <Field label="Note" hint="Optional." className="sm:col-span-2">
           <input className={field} maxLength={100} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
-        <label className="flex items-start gap-3 rounded-xl border border-ink/10 bg-white/60 p-3 text-sm sm:col-span-2">
-          <Checkbox checked={consent} onCheckedChange={(v) => setConsent(v === true)} className="mt-0.5" />
+        <label className="flex items-start gap-4 rounded-xl border border-ink/10 bg-white/60 p-4 text-sm sm:col-span-2">
+          <Checkbox checked={consent} onCheckedChange={(v) => setConsent(v === true)} className="mt-1" />
           <span>
             <span className="block font-semibold">{t.name} agreed to me keeping this</span>
             <span className="block text-xs text-muted-2">Keep a tenant’s papers only with their consent, and delete them when they are no longer needed.</span>

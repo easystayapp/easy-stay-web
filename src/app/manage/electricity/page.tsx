@@ -21,7 +21,7 @@ export default function Electricity() {
         d.buildings.length === 0 ? (
           <EmptyState title="Add a property first">
             Meter readings belong to a property’s rooms.
-            <span className="mt-5 flex justify-center"><ButtonLink href="/manage/properties" size="sm">Go to properties</ButtonLink></span>
+            <span className="mt-6 flex justify-center"><ButtonLink href="/manage/properties" size="sm">Go to properties</ButtonLink></span>
           </EmptyState>
         ) : (
           <Body d={d} locked={locked} />
@@ -59,7 +59,7 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
         <RateCard building={b.building} locked={locked} />
         {rows.length > 0 && (
           <section className="admin-card rounded-2xl p-4">
-            <span className="flex items-baseline justify-between gap-3">
+            <span className="flex items-baseline justify-between gap-4">
               <span className="text-xs font-bold text-ink">Meters read for {monthLabel(month)}</span>
               <span className="text-xs text-muted-2 tabular-nums">{rupees(total)} billed</span>
             </span>
@@ -79,7 +79,7 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
       <section className="admin-card rounded-2xl">
         <CardHead title={`Meters, ${monthLabel(month)}`} icon={Zap} right={b.units.length === 0 ? <span className="text-xs text-muted-2">{rupees(total)} billed</span> : undefined} />
         {b.units.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-muted-2">This property has no rooms yet.</p>
+          <p className="px-6 py-8 text-center text-sm text-muted-2">This property has no rooms yet.</p>
         ) : (
           <div className="@container">
             <TableOrCards
@@ -103,7 +103,7 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
                 <ul className="divide-y divide-ink/[0.07]">
                   {rows.map(({ u, r, tenants }) => (
                     <li key={u.unit.id} className="px-4 py-3 text-sm">
-                      <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start justify-between gap-4">
                         <span className="min-w-0">
                           <span className="block font-semibold">{unitName(u.unit)}</span>
                           <Split r={r} tenants={tenants} />
@@ -113,7 +113,7 @@ function Body({ d, locked }: { d: Dashboard; locked: boolean }) {
                         </span>
                       </div>
                       {/* The meter and what to do with it share the last line. */}
-                      <div className="mt-1.5 flex items-center justify-between gap-3">
+                      <div className="mt-2 flex items-center justify-between gap-4">
                         <span className="min-w-0 text-xs"><Meter r={r} last={at(u.unit.id, previousMonth(month))} inline /></span>
                         <span className="shrink-0"><Action r={r} locked={locked} after={at(u.unit.id, nextMonth(month)) !== null} onClick={() => setEntering(u.unit.id)} /></span>
                       </div>
@@ -215,7 +215,7 @@ function RateCard({ building, locked }: { building: Building; locked: boolean })
             <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm font-bold text-brand" aria-hidden>₹</span>
             <input
               id="unit-price"
-              className={`${field} pl-7 font-semibold tabular-nums`}
+              className={`${field} pl-8 font-semibold tabular-nums`}
               inputMode="decimal"
               autoComplete="off"
               value={shown}
@@ -278,7 +278,7 @@ function ReadingDialog({ building, u, month, existing, before, after, d, onClose
   if (building.electricityRate <= 0) {
     return (
       <AppDialog open onClose={onClose} title={`${unitName(u.unit)}, ${monthLabel(month)}`}>
-        <div className="mt-5 grid gap-4">
+        <div className="mt-6 grid gap-4">
           <p className="text-sm text-muted-2">Set the price of one unit for {building.name} first: a bill is the units used × that price.</p>
           <div className="flex justify-end border-t border-ink/[0.07] pt-4">
             <Button size="sm" className="max-sm:flex-1" onClick={onClose}>OK</Button>
@@ -292,7 +292,7 @@ function ReadingDialog({ building, u, month, existing, before, after, d, onClose
       <form
         ref={form}
         noValidate
-        className="mt-5 grid gap-4"
+        className="mt-6 grid gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           void save();
@@ -310,8 +310,8 @@ function ReadingDialog({ building, u, month, existing, before, after, d, onClose
         </div>
 
         {/* The bill this reading makes: the same three figures whether or not they can be worked out yet. */}
-        <div className="rounded-xl border border-ink/[0.08] bg-white/60 px-3 py-2.5 text-sm" aria-live="polite">
-          <dl className="grid grid-cols-3 gap-3">
+        <div className="rounded-xl border border-ink/[0.08] bg-white/60 px-3 py-3 text-sm" aria-live="polite">
+          <dl className="grid grid-cols-3 gap-4">
             <div>
               <dt className="text-xs text-muted-2">Units used</dt>
               <dd className="font-semibold tabular-nums">{cost === null ? "–" : r! - p!}</dd>
@@ -336,7 +336,7 @@ function ReadingDialog({ building, u, month, existing, before, after, d, onClose
 
         <div>
           <span className="mb-1 block text-xs font-bold text-ink">Meter photo<span className="font-medium text-muted-2"> (optional)</span></span>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <Button size="sm" variant="neutral" onClick={() => file.current?.click()}><Camera aria-hidden /> {photo ? "Change photo" : existing?.photo ? "Replace photo" : "Add a photo"}</Button>
             <span className="min-w-0 flex-1 truncate text-xs text-muted-2">{photo?.name ?? (existing?.photo ? "A photo is saved with this reading." : "Proof of the reading, if a tenant asks.")}</span>
             {photo && <Button size="xs" variant="ghost" onClick={() => { setPhoto(null); if (file.current) file.current.value = ""; }}>Remove</Button>}

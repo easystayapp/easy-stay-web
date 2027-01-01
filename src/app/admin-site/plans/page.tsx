@@ -57,7 +57,7 @@ function PlanForm({ plan, catalog, cat, onClose }: { plan: CatalogPlan | null; c
 
   return (
     <form
-      className="mt-5 space-y-5"
+      className="mt-6 space-y-6"
       onSubmit={(e) => {
         e.preventDefault();
         void save();
@@ -69,14 +69,14 @@ function PlanForm({ plan, catalog, cat, onClose }: { plan: CatalogPlan | null; c
       </Field>
 
       {isFree ? (
-        <p className="admin-well rounded-xl px-3 py-2.5 text-sm text-muted-2">Free is every owner’s plan: always ₹0, with the free tools. Its name and features can change.</p>
+        <p className="admin-well rounded-xl px-3 py-3 text-sm text-muted-2">Free is every owner’s plan: always ₹0, with the free tools. Its name and features can change.</p>
       ) : (
         <>
           <fieldset>
-            <legend className="mb-1.5 text-xs font-bold text-ink">What it unlocks</legend>
+            <legend className="mb-2 text-xs font-bold text-ink">What it unlocks</legend>
             <div className="grid gap-2 sm:grid-cols-2">
               {PLAN_TIERS.map((t) => (
-                <label key={t} className={`flex cursor-pointer gap-2.5 rounded-xl border px-3 py-2.5 text-sm transition-colors ${d.access === t ? "border-coral/60 bg-blush/60" : "border-ink/10 hover:bg-surface"}`}>
+                <label key={t} className={`flex cursor-pointer gap-2 rounded-xl border px-3 py-3 text-sm transition-colors ${d.access === t ? "border-coral/60 bg-blush/60" : "border-ink/10 hover:bg-surface"}`}>
                   <input type="radio" name="access" className="mt-0.5 size-4 shrink-0 accent-primary" checked={d.access === t} onChange={() => set({ access: t })} />
                   <span>
                     <span className="block font-semibold text-ink">{ACCESS_LABEL[t]}</span>
@@ -87,7 +87,7 @@ function PlanForm({ plan, catalog, cat, onClose }: { plan: CatalogPlan | null; c
             </div>
             <FieldError>{errors.access}</FieldError>
           </fieldset>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-4">
             <Field label="Monthly price">
               <Rupees value={d.price} invalid={!!errors.price} onChange={(price) => set({ price })} />
             </Field>
@@ -96,19 +96,19 @@ function PlanForm({ plan, catalog, cat, onClose }: { plan: CatalogPlan | null; c
             </Field>
           </div>
           {(errors.price || errors.was) && <FieldError>{errors.price ?? errors.was}</FieldError>}
-          {off !== null && <p className="-mt-3 text-xs text-muted-2">Owners see <s>{rupees(Number(d.was))}</s> · <span className="font-semibold text-ok">{off}% off</span></p>}
+          {off !== null && <p className="-mt-4 text-xs text-muted-2">Owners see <s>{rupees(Number(d.was))}</s> · <span className="font-semibold text-ok">{off}% off</span></p>}
         </>
       )}
 
       <fieldset>
-        <div className="mb-1 flex items-center justify-between gap-3">
+        <div className="mb-1 flex items-center justify-between gap-4">
           <legend className="text-xs font-bold text-ink">Features on the card <span className="font-medium text-muted-2">({d.featureIds.length} of {catalog.features.length})</span></legend>
           <button type="button" className="text-xs font-semibold" onClick={() => set({ featureIds: allOn ? [] : catalog.features.map((x) => x.id) })}>{allOn ? "Clear all" : "Tick all"}</button>
         </div>
-        <div className="admin-well max-h-80 overflow-y-auto rounded-xl p-1.5">
+        <div className="admin-well max-h-80 overflow-y-auto rounded-xl p-2">
           {groupFeatures(catalog.features).map((g) => (
             <div key={g.category} role="group" aria-labelledby={`cat-${g.category}`}>
-              <p id={`cat-${g.category}`} className="px-2.5 pt-2 pb-1 text-xs font-semibold text-muted-2">{g.name}</p>
+              <p id={`cat-${g.category}`} className="px-3 pt-2 pb-1 text-xs font-semibold text-muted-2">{g.name}</p>
               {g.features.map((x) => (
                 <CheckRow key={x.id} checked={d.featureIds.includes(x.id)} hint={x.note} onChange={(on) => set({ featureIds: on ? [...d.featureIds, x.id] : d.featureIds.filter((id) => id !== x.id) })}>
                   {x.name}
@@ -118,7 +118,7 @@ function PlanForm({ plan, catalog, cat, onClose }: { plan: CatalogPlan | null; c
           ))}
         </div>
         <FieldError>{errors.featureIds}</FieldError>
-        <p className="mt-1.5 text-xs text-muted-2">Missing one? <Link href="/plan-features">Add it on Plan features</Link>.</p>
+        <p className="mt-2 text-xs text-muted-2">Missing one? <Link href="/plan-features">Add it on Plan features</Link>.</p>
       </fieldset>
 
       {!isFree && (
@@ -144,7 +144,7 @@ function PlanCard({ p, catalog, onEdit, onDelete }: { p: CatalogPlan; catalog: P
   const lastOfAccess = p.access !== "FREE" && catalog.plans.filter((x) => x.access === p.access).length === 1;
   return (
     <section className={`admin-card flex flex-col rounded-2xl ${p.offered ? "" : "opacity-80"}`}>
-      <div className="flex items-start justify-between gap-3 border-b border-ink/[0.07] px-4 pt-4 pb-3">
+      <div className="flex items-start justify-between gap-4 border-b border-ink/[0.07] px-4 pt-4 pb-3">
         <div className="min-w-0">
           <h2 className="dash-heading truncate text-ink">{p.name}</h2>
           <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
@@ -158,7 +158,7 @@ function PlanCard({ p, catalog, onEdit, onDelete }: { p: CatalogPlan; catalog: P
           {!p.offered && <Pill tone="gray">Not offered</Pill>}
         </span>
       </div>
-      <ul className="flex-1 space-y-1.5 px-4 py-3 text-sm">
+      <ul className="flex-1 space-y-2 px-4 py-3 text-sm">
         {lines.map((l, i) => (
           <li key={l} className={`flex gap-2 ${i === 0 && l.startsWith("Everything in") ? "font-semibold" : ""}`}>
             <Check className="mt-0.5 size-3.5 shrink-0 text-ok" aria-hidden />
@@ -166,9 +166,9 @@ function PlanCard({ p, catalog, onEdit, onDelete }: { p: CatalogPlan; catalog: P
           </li>
         ))}
       </ul>
-      <div className="flex items-center justify-between gap-2 border-t border-ink/[0.07] px-4 py-2.5">
+      <div className="flex items-center justify-between gap-2 border-t border-ink/[0.07] px-4 py-3">
         <span className="text-xs text-muted-2">{p.featureIds.length} features</span>
-        <span className="flex items-center gap-1.5">
+        <span className="flex items-center gap-2">
           {p.id !== FREE_PLAN_ID && (
             <ConfirmButton
               size="xs"
@@ -229,7 +229,7 @@ export default function Plans() {
               />
             ))}
           </div>
-          <p className="mt-5 flex items-center gap-2 px-1 text-xs text-muted-2">
+          <p className="mt-6 flex items-center gap-2 px-1 text-xs text-muted-2">
             <BadgeIndianRupee className="size-3.5 shrink-0 text-brand" aria-hidden />
             New prices apply to the next payment; owners already on a plan keep what they paid. The Android app shows its built-in plans until it reads them from here.
             {data.updatedAt && <> Last changed {ago(data.updatedAt)} ({dateIN(data.updatedAt)}){data.updatedBy?.name && <> by {data.updatedBy.name}</>}.</>}

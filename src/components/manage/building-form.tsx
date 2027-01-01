@@ -224,12 +224,12 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
       <FormCard id="building-basics" title="Basics" icon={Building2} right={existing ? <Pill>{KIND_LABEL[kind]}</Pill> : undefined}>
         {!existing && (
           <fieldset className="sm:col-span-2">
-            <legend className="mb-1.5 text-xs font-bold text-ink">What kind of property is it?</legend>
+            <legend className="mb-2 text-xs font-bold text-ink">What kind of property is it?</legend>
             <div className="grid gap-2 sm:grid-cols-2">
               {KINDS.map(([value, Icon, text]) => (
                 <label
                   key={value}
-                  className="flex cursor-pointer items-start gap-3 rounded-xl border border-ink/10 bg-white/70 p-3 hover:bg-white has-[:checked]:border-brand has-[:checked]:bg-blush/70 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand"
+                  className="flex cursor-pointer items-start gap-4 rounded-xl border border-ink/10 bg-white/70 p-4 hover:bg-white has-[:checked]:border-brand has-[:checked]:bg-blush/70 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand"
                 >
                   <input type="radio" name="building-kind" className="peer sr-only" checked={kind === value} onChange={() => setKind(value)} />
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-ink/[0.05] text-muted-2 peer-checked:bg-white peer-checked:text-brand" aria-hidden><Icon className="size-[18px]" /></span>
@@ -243,7 +243,7 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
                 </label>
               ))}
             </div>
-            <p className="mt-1.5 text-xs text-muted-2">This can’t be changed after the property is added.</p>
+            <p className="mt-2 text-xs text-muted-2">This can’t be changed after the property is added.</p>
           </fieldset>
         )}
         <Field label="Property name">
@@ -304,7 +304,7 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
           right={photos.length >= MIN_PHOTOS ? <Pill tone="green">Enough to go online</Pill> : <Pill tone="amber">{photos.length} of {MIN_PHOTOS} to go online</Pill>}
         />
         <div className="p-4">
-          <p className="mb-3 text-sm text-muted-2">Rooms can go online once the property has at least {MIN_PHOTOS} photos. You can save without them and add them later. The first one is the cover.</p>
+          <p className="mb-4 text-sm text-muted-2">Rooms can go online once the property has at least {MIN_PHOTOS} photos. You can save without them and add them later. The first one is the cover.</p>
           <PhotoUploader photos={photos} onChange={setPhotos} />
         </div>
       </section>
@@ -317,7 +317,7 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
           <Select value={d.electricity ?? ""} onChange={(v) => set({ electricity: v || null })} options={[["", "Not set"], ...ELECTRICITY_CODES.map((x) => [x, ELECTRICITY_LABEL[x]] as const)]} />
         </Field>
         <fieldset className="sm:col-span-2">
-          <legend className="mb-1.5 text-xs font-bold text-ink">What’s included</legend>
+          <legend className="mb-2 text-xs font-bold text-ink">What’s included</legend>
           <div className="flex flex-wrap gap-2">
             <Chip on={d.food} onClick={() => set({ food: !d.food })}>Food</Chip>
             {AMENITY_CODES.map((a) => (
@@ -354,13 +354,13 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
       <section id="building-floors" className="admin-card scroll-mt-24 rounded-2xl">
         <CardHead title={flats ? "Floors and flats" : "Floors and rooms"} icon={Layers} right={optional} />
         <div className="p-4">
-          <p className="mb-3 text-sm text-muted-2">Say how many {flats ? "flats" : "rooms"} each floor has, and the property page shows what’s still to be added.</p>
+          <p className="mb-4 text-sm text-muted-2">Say how many {flats ? "flats" : "rooms"} each floor has, and the property page shows what’s still to be added.</p>
           {floors.length > 0 && (
-            <ul className="mb-3 max-w-sm divide-y divide-ink/[0.07] rounded-xl border border-ink/[0.08] bg-white/60">
+            <ul className="mb-4 max-w-sm divide-y divide-ink/[0.07] rounded-xl border border-ink/[0.08] bg-white/60">
               {floors.map((f) => {
                 const name = floorLabel(f.floor);
                 return (
-                  <li key={f.floor} className="flex items-center gap-2 py-1.5 pr-2 pl-3">
+                  <li key={f.floor} className="flex items-center gap-2 py-2 pr-2 pl-3">
                     <span className="min-w-0 flex-1 text-sm font-semibold">{name}</span>
                     <Button type="button" size="icon-sm" variant="neutral" aria-label={`One fewer on ${name.toLowerCase()}`} disabled={f.rooms <= 1} onClick={() => setRooms(f.floor, f.rooms - 1)}><Minus aria-hidden /></Button>
                     <CountBox label={`${flats ? "Flats" : "Rooms"} on ${name.toLowerCase()}`} value={f.rooms} onChange={(rooms) => setRooms(f.floor, rooms)} />
@@ -390,7 +390,7 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
       <aside aria-label="Checklist" className="admin-card sticky top-24 hidden rounded-2xl @4xl:block">
         <CardHead title={existing ? "Checklist" : "Before you add it"} icon={ClipboardCheck} />
         <ChecklistSteps steps={steps} />
-        <div className="space-y-2 border-t border-ink/[0.07] p-3">
+        <div className="space-y-2 border-t border-ink/[0.07] p-4">
           {fixNote && <p role="alert" className="text-xs font-semibold text-brand-dark">{fixNote}</p>}
           <Button type="submit" size="sm" block loading={busy}>{saveLabel}</Button>
           <ButtonLink href={cancelHref} size="sm" variant="ghost" block onClick={leaveClick}>{cancelLabel}</ButtonLink>
@@ -401,7 +401,7 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
 
       {/* On a narrower screen the same actions ride along the bottom. */}
       <div className="sticky bottom-2 z-20 mt-4 @4xl:hidden">
-        <div className="admin-float flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl p-2">
+        <div className="admin-float flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl p-2">
           {/* On a phone there is room for the buttons only, so the line shows just when something is wrong. */}
           <p className={`min-w-0 px-2 text-xs font-semibold ${fixNote ? "w-full pt-1 text-brand-dark sm:w-auto sm:flex-1 sm:pt-0" : "hidden flex-1 text-muted-2 sm:block"}`} role={fixNote ? "alert" : undefined}>
             {fixNote ?? (missing === 0 ? "Ready to save." : "Name and address are needed. The rest can wait.")}
@@ -452,7 +452,7 @@ export const ChecklistSteps = ({ steps }: { steps: ChecklistStep[] }) => (
   <ol className="p-2">
     {steps.map((step) => (
       <li key={step.label}>
-        <a href={`#${step.id}`} className="flex items-start gap-2.5 rounded-xl px-2.5 py-2 text-ink no-underline hover:bg-white/80 hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
+        <a href={`#${step.id}`} className="flex items-start gap-2 rounded-xl px-3 py-2 text-ink no-underline hover:bg-white/80 hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
           {step.done ? <CircleCheck className="mt-0.5 size-4 shrink-0 text-ok" aria-hidden /> : <Circle className="mt-0.5 size-4 shrink-0 text-ink/25" aria-hidden />}
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-bold">{step.label}<span className="sr-only">{step.done ? ", done" : ", not done"}</span></span>
@@ -521,7 +521,7 @@ export function SuggestInput({ id, value, onChange, options, placeholder, disabl
         }}
       />
       {show && (
-        <ul id={listId} role="listbox" className="absolute inset-x-0 top-full z-20 mt-1.5 max-h-56 origin-top animate-in overflow-y-auto rounded-xl border border-ink/10 bg-white p-1.5 shadow-[0_18px_40px_-18px_rgb(30_27_31/0.35)] duration-200 ease-emphasized fade-in-0 slide-in-from-top-1 motion-reduce:slide-in-from-top-0">
+        <ul id={listId} role="listbox" className="absolute inset-x-0 top-full z-20 mt-2 max-h-56 origin-top animate-in overflow-y-auto rounded-xl border border-ink/10 bg-white p-2 shadow-[0_18px_40px_-18px_rgb(30_27_31/0.35)] duration-200 ease-emphasized fade-in-0 slide-in-from-top-1 motion-reduce:slide-in-from-top-0">
           {shown.map((o, i) => (
             <li
               key={o}
@@ -532,7 +532,7 @@ export function SuggestInput({ id, value, onChange, options, placeholder, disabl
               onMouseDown={(e) => e.preventDefault()}
               onMouseEnter={() => setActive(i)}
               onClick={() => pick(o)}
-              className={`flex min-h-9 cursor-pointer items-center rounded-lg px-2.5 py-1.5 text-sm font-medium ${i === current ? "bg-blush text-brand-dark" : "text-ink"}`}
+              className={`flex min-h-9 cursor-pointer items-center rounded-lg px-3 py-2 text-sm font-medium ${i === current ? "bg-blush text-brand-dark" : "text-ink"}`}
             >
               {o}
             </li>
@@ -547,7 +547,7 @@ export function SuggestInput({ id, value, onChange, options, placeholder, disabl
 export function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <label
-      className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border pr-3.5 pl-2.5 text-sm font-semibold ${
+      className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border pr-4 pl-3 text-sm font-semibold ${
         on ? "border-brand/50 bg-blush text-brand-dark" : "border-ink/10 bg-white/70 text-ink/80 hover:bg-white"
       }`}
     >

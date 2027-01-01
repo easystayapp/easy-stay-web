@@ -108,7 +108,7 @@ export function PhotoSlider({
       </div>
 
       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-linear-to-t from-ink/35 to-transparent" />
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-2.5 flex justify-center gap-1.5">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-2.5 flex justify-center gap-2">
         {photos.map((_, k) => (
           <span
             key={k}

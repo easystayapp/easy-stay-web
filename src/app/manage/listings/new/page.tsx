@@ -14,7 +14,7 @@ export default function NewListing() {
   const { isOwner } = useManage();
   return (
     <AccountScreen title="Add a listing" description="Advertise a PG, room or flat on EasyStay. It takes about 2 minutes.">
-      <Link href="/manage/listings" className="mb-4 inline-flex items-center gap-1.5 text-sm font-bold">
+      <Link href="/manage/listings" className="mb-4 inline-flex items-center gap-2 text-sm font-bold">
         <ArrowLeft className="size-4" aria-hidden /> My listings
       </Link>
       {isOwner && me?.owner ? (

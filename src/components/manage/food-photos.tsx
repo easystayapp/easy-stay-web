@@ -64,10 +64,10 @@ export function FoodPhotosCard({ building, labels }: { building: Building; label
     <section className="admin-card mt-4 rounded-2xl">
       <CardHead title="Today’s food photos" icon={Camera} right={<span className="text-xs text-muted-2">{dayLabel(today)}</span>} />
       <div className="p-4">
-        <p className="mb-3 max-w-[65ch] text-sm text-muted-2">
+        <p className="mb-4 max-w-[65ch] text-sm text-muted-2">
           {mine ? "Add a photo of each meal as it is served. Tenants living here see it beside the menu, and it is saved as soon as it is added." : "Tenants living here see these beside the menu. Only the owner can add food photos for now."}
         </p>
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           {MEALS.map((meal) => (
             <MealPhoto key={meal} name={labels[meal]} url={photos[today]?.[meal] ?? null} canChange={mine} busy={busy} working={working === meal} onChange={(file) => void change(meal, file)} />
           ))}
@@ -76,14 +76,14 @@ export function FoodPhotosCard({ building, labels }: { building: Building; label
       {earlier.length > 0 && (
         <div className="border-t border-ink/[0.07] p-4">
           <h3 className="mb-2 text-xs font-bold">Earlier this week</h3>
-          <ul className="space-y-3">
+          <ul className="space-y-4">
             {earlier.map((d) => (
-              <li key={d} className="flex flex-wrap items-start gap-x-4 gap-y-1.5">
+              <li key={d} className="flex flex-wrap items-start gap-x-4 gap-y-2">
                 <span className="w-24 shrink-0 pt-1 text-xs font-semibold text-muted-2">{dayLabel(d)}</span>
                 <span className="flex flex-wrap gap-2">
                   {MEALS.filter((meal) => photos[d][meal]).map((meal) => (
                     <a key={meal} href={photos[d][meal]} target="_blank" rel="noreferrer" className="block w-16 text-center text-[10px] font-semibold text-muted-2 no-underline hover:text-ink">
-                      <img src={photos[d][meal]} alt={`${labels[meal]} on ${dayLabel(d)}`} loading="lazy" className="mb-0.5 aspect-square w-full rounded-lg bg-ink/[0.05] object-cover" />
+                      <img src={photos[d][meal]} alt={`${labels[meal]} on ${dayLabel(d)}`} loading="lazy" className="mb-1 aspect-square w-full rounded-lg bg-ink/[0.05] object-cover" />
                       {labels[meal]}
                     </a>
                   ))}
@@ -103,7 +103,7 @@ function MealPhoto({ name, url, canChange, busy, working, onChange }: { name: st
   const frame = "flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-xl";
   return (
     <li className="min-w-0">
-      <p className="mb-1.5 text-xs font-bold">{name}</p>
+      <p className="mb-2 text-xs font-bold">{name}</p>
       {working ? (
         <span className={`${frame} bg-blush text-brand`}><Spinner className="size-5" aria-label={`Saving the ${name.toLowerCase()} photo`} /></span>
       ) : url ? (
@@ -124,7 +124,7 @@ function MealPhoto({ name, url, canChange, busy, working, onChange }: { name: st
         <span className={`${frame} bg-ink/[0.04] text-xs text-muted-2`}>No photo yet</span>
       )}
       {url && canChange && (
-        <span className="mt-1.5 flex flex-wrap gap-1.5">
+        <span className="mt-2 flex flex-wrap gap-2">
           <Button size="xs" variant="neutral" disabled={busy} aria-label={`Replace the ${name.toLowerCase()} photo`} onClick={() => input.current?.click()}>Replace</Button>
           <Button size="xs" variant="ghost" disabled={busy} aria-label={`Remove the ${name.toLowerCase()} photo`} onClick={() => onChange(null)}>Remove</Button>
         </span>

@@ -22,9 +22,9 @@ function RowsBox({ heights, total }: { heights: number[]; total: number }) {
       {heights.map((h, i) => {
         const last = i === heights.length - 1;
         return (
-          <div key={i} className={last ? "flex min-h-0 flex-1 items-center gap-3.5 px-4" : "flex items-center gap-3.5 px-4"} style={last ? undefined : { height: h }}>
+          <div key={i} className={last ? "flex min-h-0 flex-1 items-center gap-4 px-4" : "flex items-center gap-4 px-4"} style={last ? undefined : { height: h }}>
             <Skeleton className="size-5 shrink-0 rounded-md" />
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <Skeleton className="h-4 w-40" />
               {h >= 60 && <Skeleton className="h-3 w-56 max-w-full" />}
             </div>
@@ -42,7 +42,7 @@ const Title = ({ children }: { children?: React.ReactNode }) => (
 
 function AccountCard() {
   return (
-    <div className="flex items-center gap-4 rounded-[22px] border border-line p-5">
+    <div className="flex items-center gap-4 rounded-[22px] border border-line p-6">
       <Skeleton className="size-14 shrink-0 rounded-full" />
       <div className="flex h-16 flex-1 flex-col justify-center gap-2">
         <Skeleton className="h-5 w-40" />
@@ -78,7 +78,7 @@ function ProfileDetailsSkeleton() {
         </div>
       </div>
       <RowsBox heights={[55, 55, 55, 55, 55]} total={275} />
-      <Skeleton className="h-[50px] w-full rounded-[14px] md:hidden" />
+      <Skeleton className="h-12 w-full rounded-[14px] md:hidden" />
     </div>
   );
 }
@@ -95,7 +95,7 @@ export function ProfileSkeleton({ tab }: { tab?: string | null }) {
   return (
     <SkeletonRegion label="Loading your profile" className="container-page grid gap-8 py-6 md:grid-cols-[260px_1fr] md:py-10">
       <div className="hidden self-start rounded-[22px] border border-line p-4 md:block">
-        <div className="mb-4 flex items-center gap-3 border-b border-line pb-4">
+        <div className="mb-4 flex items-center gap-4 border-b border-line pb-4">
           <Skeleton className="size-11 rounded-full" />
           <div className="flex flex-col gap-2">
             <Skeleton className="h-4 w-28" />

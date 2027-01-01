@@ -42,7 +42,7 @@ export function StayRent({ stay, repo, now }: { stay: MyStay; repo: StayRepo; no
       {months.length > 0 ? (
         <>
           <SectionTitle>Payments</SectionTitle>
-          <Panel className="divide-y divide-line py-1.5">
+          <Panel className="divide-y divide-line py-2">
             {months.map((m) => (
               <PaymentMonth key={m} stay={stay} repo={repo} month={m} />
             ))}
@@ -72,8 +72,8 @@ function PayBox({ stay, repo, month, now }: { stay: MyStay; repo: StayRepo; mont
   const note = t.payNotes[month];
 
   return (
-    <Panel tone="blush" className="flex flex-col gap-3">
-      <div className="flex items-baseline justify-between gap-3">
+    <Panel tone="blush" className="flex flex-col gap-4">
+      <div className="flex items-baseline justify-between gap-4">
         <span className="text-base font-bold">Rent for {monthLabel(month)}</span>
         <span className="text-base font-extrabold text-brand">{formatRupees(amount)}</span>
       </div>
@@ -93,7 +93,7 @@ function PayBox({ stay, repo, month, now }: { stay: MyStay; repo: StayRepo; mont
           Your owner confirmed your UPI payment for this month and then marked it unpaid again. It can’t be reported here a second time: settle it with your owner directly, and they mark it paid.
         </p>
       ) : stay.upiId ? (
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-2 gap-4">
           <Button
             variant="outline"
             onClick={() => {
@@ -148,17 +148,17 @@ function PayDialog({ stay, month, onClose, onPaid }: { stay: MyStay; month: stri
 
   return (
     <AppDialog open onClose={onClose} title="Pay rent by UPI">
-      <div className="mt-3 flex flex-col gap-4">
+      <div className="mt-4 flex flex-col gap-4">
         <p className="text-sm leading-relaxed text-muted-2">
           You’ll be taken to your UPI app (Google Pay, PhonePe, Paytm…) with {amount} filled in. EasyStay doesn’t collect rent; the money goes straight to the owner.
         </p>
-        <div className="flex items-center justify-between gap-3 rounded-[14px] bg-surface px-3.5 py-3">
+        <div className="flex items-center justify-between gap-4 rounded-[14px] bg-surface px-4 py-4">
           <span className="min-w-0 text-sm font-bold break-all select-all">UPI ID: {upi}</span>
           <button type="button" onClick={copy} className="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-brand-dark hover:text-ink">
             <Copy aria-hidden className="size-3.5" /> Copy
           </button>
         </div>
-        <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm leading-relaxed text-muted-2">
+        <ol className="flex list-decimal flex-col gap-2 pl-6 text-sm leading-relaxed text-muted-2">
           <li>Pay {amount} in your UPI app.</li>
           <li>Come back here and tap <strong className="font-bold text-ink">I’ve paid</strong>, with the UTR or a screenshot.</li>
           <li>Your owner checks it and marks the month paid. You get a confirmation.</li>
@@ -167,7 +167,7 @@ function PayDialog({ stay, month, onClose, onPaid }: { stay: MyStay; month: stri
           <Smartphone aria-hidden className="mt-0.5 size-3.5 shrink-0" />
           On a computer no UPI app opens: pay to the UPI ID above from your phone.
         </p>
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-2">
           <a href={payRentUri(stay, month)} onClick={() => setOpened(true)} className={buttonClass("primary", "md", "w-full")}>
             Open UPI app
           </a>
@@ -234,7 +234,7 @@ function PaidDialog({ stay, repo, month, onClose, onPending }: { stay: MyStay; r
         <p className="text-sm leading-relaxed text-muted-2">
           Type the 12-digit UTR (UPI reference number) from your UPI app’s payment details, attach a screenshot of the payment, or both. Your owner checks it before confirming.
         </p>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <Label htmlFor="stay-utr">UTR / UPI reference</Label>
           <Input
             id="stay-utr"
@@ -268,7 +268,7 @@ function PaidDialog({ stay, repo, month, onClose, onPending }: { stay: MyStay; r
             }}
           />
           {shot && preview ? (
-            <div className="flex items-center gap-3 rounded-[14px] border border-line p-2.5">
+            <div className="flex items-center gap-4 rounded-[14px] border border-line p-3">
               {/* eslint-disable-next-line @next/next/no-img-element -- a local preview of the chosen file */}
               <img src={preview} alt="The screenshot you attached" className="size-16 rounded-lg object-cover" />
               <span className="min-w-0 flex-1 truncate text-sm font-semibold">Screenshot attached</span>
@@ -294,7 +294,7 @@ function PaidDialog({ stay, repo, month, onClose, onPending }: { stay: MyStay; r
           )}
         </div>
         {error && <ErrorNote>{error}</ErrorNote>}
-        <div className="flex flex-col gap-2.5 sm:flex-row-reverse">
+        <div className="flex flex-col gap-2 sm:flex-row-reverse">
           <Button type="submit" className="sm:flex-1" loading={busy}>
             Send to owner
           </Button>
@@ -322,15 +322,15 @@ function PaymentMonth({ stay, repo, month }: { stay: MyStay; repo: StayRepo; mon
   const paidOn = t.paidOn[month];
 
   const line = (label: string, value: string, strong = false) => (
-    <div className="flex items-baseline justify-between gap-3">
+    <div className="flex items-baseline justify-between gap-4">
       <span className={strong ? "text-sm font-bold" : "text-sm font-medium text-muted-foreground"}>{label}</span>
       <span className={strong ? "text-base font-extrabold" : "text-sm font-semibold"}>{value}</span>
     </div>
   );
 
   return (
-    <div className="flex flex-col gap-1.5 py-3">
-      <div className="flex items-center justify-between gap-3">
+    <div className="flex flex-col gap-2 py-4">
+      <div className="flex items-center justify-between gap-4">
         <span className="text-base font-extrabold">{monthLabel(month)}</span>
         <RentStatePill state={state} />
       </div>
@@ -348,7 +348,7 @@ function PaymentMonth({ stay, repo, month }: { stay: MyStay; repo: StayRepo; mon
       {(share > 0 || changes.length > 0) && (
         <div className="mt-1 flex flex-wrap gap-2">
           {share > 0 && (
-            <button type="button" onClick={() => setReading(true)} className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-sm font-bold text-ink hover:border-input">
+            <button type="button" onClick={() => setReading(true)} className="inline-flex items-center gap-2 rounded-full border border-line px-3 py-2 text-sm font-bold text-ink hover:border-input">
               <Zap aria-hidden className="size-3.5" /> View meter reading
             </button>
           )}
@@ -356,7 +356,7 @@ function PaymentMonth({ stay, repo, month }: { stay: MyStay; repo: StayRepo; mon
             <button
               type="button"
               onClick={() => setHistory(true)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-bold hover:border-input ${everUndone(changes) ? "border-blush-line text-brand-dark" : "border-line text-ink"}`}
+              className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-bold hover:border-input ${everUndone(changes) ? "border-blush-line text-brand-dark" : "border-line text-ink"}`}
             >
               <History aria-hidden className="size-3.5" /> {historyLabel(changes.length)}
             </button>
@@ -365,9 +365,9 @@ function PaymentMonth({ stay, repo, month }: { stay: MyStay; repo: StayRepo; mon
       )}
       {history && (
         <AppDialog open onClose={() => setHistory(false)} title={`Rent history · ${monthLabel(month)}`} description="Every Mark paid and Undo, newest first. These can’t be edited or removed.">
-          <ul className="mt-4 flex flex-col gap-2.5">
+          <ul className="mt-4 flex flex-col gap-2">
             {[...changes].reverse().map((c) => (
-              <li key={`${c.at}-${c.paid}`} className={`flex items-start gap-2.5 text-sm leading-relaxed font-semibold ${c.paid ? "text-ink" : "text-brand-dark"}`}>
+              <li key={`${c.at}-${c.paid}`} className={`flex items-start gap-2 text-sm leading-relaxed font-semibold ${c.paid ? "text-ink" : "text-brand-dark"}`}>
                 {c.paid ? <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-ok" /> : <X aria-hidden className="mt-0.5 size-4 shrink-0" />}
                 <span>
                   {rentChangeLine(c, t.ownerId, stay.caretakers)}
@@ -398,7 +398,7 @@ function ReadingDialog({ stay, repo, month, onClose }: { stay: MyStay; repo: Sta
   const people = r ? Object.keys(r.shares).length : 0;
   return (
     <AppDialog open onClose={onClose} title={`Electricity · ${monthLabel(month)}`}>
-      <div className="mt-4 flex flex-col gap-2.5">
+      <div className="mt-4 flex flex-col gap-2">
         {r === undefined ? (
           <div className="h-28 animate-pulse rounded-xl bg-surface" role="status" aria-label="Loading the reading" />
         ) : r === null ? (

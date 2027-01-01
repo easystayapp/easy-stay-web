@@ -39,7 +39,7 @@ const soon = (ms: number, now: number) => {
 function DateLeaf({ ms }: { ms: number }) {
   const d = new Date(ms);
   return (
-    <span className="flex w-12 shrink-0 flex-col items-center rounded-xl border border-ink/[0.08] bg-white/80 py-1.5 leading-none">
+    <span className="flex w-12 shrink-0 flex-col items-center rounded-xl border border-ink/[0.08] bg-white/80 py-2 leading-none">
       <span className="text-[11px] text-muted-2">{d.toLocaleDateString("en-IN", { weekday: "short" })}</span>
       <span className="my-1 text-lg font-bold tabular-nums">{d.getDate()}</span>
       <span className="text-[11px] text-muted-2">{d.toLocaleDateString("en-IN", { month: "short" })}</span>
@@ -79,7 +79,7 @@ function Body({ d }: { d: Dashboard }) {
       <section className="admin-card mb-4 overflow-hidden rounded-2xl">
         <CardHead title={view === "upcoming" ? "Visit requests" : "Earlier visits"} icon={CalendarClock} right={<span className="text-xs text-muted-2">{shown.length}</span>} />
         {shown.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-muted-2">
+          <p className="px-6 py-8 text-center text-sm text-muted-2">
             {view === "upcoming" ? "No visits are booked. Seekers can ask for one from a listing that has visiting hours." : "No earlier visits."}
           </p>
         ) : (
@@ -114,16 +114,16 @@ function Body({ d }: { d: Dashboard }) {
           </p>
         ) : (
           <div className="@container">
-            <ul className="grid gap-3 p-4 @[40rem]:grid-cols-2 @[64rem]:grid-cols-3">
+            <ul className="grid gap-4 p-4 @[40rem]:grid-cols-2 @[64rem]:grid-cols-3">
               {[...lists].map(([listingId, people]) => (
                 <li key={listingId} className="rounded-xl border border-ink/[0.08] bg-white/60 p-4 text-sm">
                   <span className="flex items-start justify-between gap-2">
                     <span className="font-bold">{listings.get(listingId)?.name ?? "A listing"}</span>
                     <span className="shrink-0 whitespace-nowrap"><Pill tone="blue">{people.length} waiting</Pill></span>
                   </span>
-                  <ol className="mt-3 space-y-2" aria-label="In the order they joined">
+                  <ol className="mt-4 space-y-2" aria-label="In the order they joined">
                     {people.map((w, i) => (
-                      <li key={w.id} className="flex items-center gap-3">
+                      <li key={w.id} className="flex items-center gap-4">
                         <span className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${i === 0 ? "bg-info-bg text-info" : "bg-ink/[0.06] text-muted-2"}`}>{i + 1}</span>
                         <span className="min-w-0 flex-1 truncate font-semibold">{w.name || "A seeker"}</span>
                         <span className="shrink-0 text-xs text-muted-2">joined {dateIN(w.joinedAt)}</span>
@@ -172,7 +172,7 @@ function TableRow({ v, open, onSuggest }: { v: Visit; open: boolean; onSuggest: 
   return (
     <tr>
       <td className={td("first")}>
-        <span className="flex items-center gap-3">
+        <span className="flex items-center gap-4">
           <DateLeaf ms={v.date} />
           <span className="whitespace-nowrap">
             <span className="block font-semibold">{slotLabel(v.slot)}</span>
@@ -187,7 +187,7 @@ function TableRow({ v, open, onSuggest }: { v: Visit; open: boolean; onSuggest: 
       </td>
       <td className={td()}>{v.propertyName || "A listing"}</td>
       <td className={`${td(open ? "mid" : "last")} whitespace-nowrap`}><StatusPill v={v} now={now} /></td>
-      {open && <td className={td("last")}><span className="flex items-center justify-end gap-1.5 whitespace-nowrap"><Actions v={v} onSuggest={onSuggest} /></span></td>}
+      {open && <td className={td("last")}><span className="flex items-center justify-end gap-2 whitespace-nowrap"><Actions v={v} onSuggest={onSuggest} /></span></td>}
     </tr>
   );
 }
@@ -196,7 +196,7 @@ function Row({ v, open, onSuggest }: { v: Visit; open: boolean; onSuggest: () =>
   const { now } = useManage();
   const when = open ? soon(v.date, now) : null;
   return (
-    <li className="flex items-start gap-3 px-4 py-3.5">
+    <li className="flex items-start gap-4 px-4 py-4">
       <DateLeaf ms={v.date} />
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-bold">
@@ -209,7 +209,7 @@ function Row({ v, open, onSuggest }: { v: Visit; open: boolean; onSuggest: () =>
           {v.seekerPhone && <> · <a href={phoneHref(v.seekerPhone)} className="link-quiet whitespace-nowrap">{formatPhone(v.seekerPhone)}</a></>}
         </span>
         {v.note && <span className="mt-1 block text-xs text-ink/80">“{v.note}”</span>}
-        {open && <span className="mt-2.5 flex flex-wrap items-center gap-1.5"><Actions v={v} onSuggest={onSuggest} /></span>}
+        {open && <span className="mt-2 flex flex-wrap items-center gap-2"><Actions v={v} onSuggest={onSuggest} /></span>}
       </span>
     </li>
   );
@@ -244,7 +244,7 @@ function SuggestDialog({ v, listing, onClose }: { v: Visit; listing: Listing | n
   return (
     <AppDialog open onClose={onClose} title="Suggest another time" description={`${v.seekerName || "The seeker"} asked for ${weekday(v.date)}, ${slotLabel(v.slot)}.`}>
       {slots.length === 0 ? (
-        <div className="mt-5 grid gap-4">
+        <div className="mt-6 grid gap-4">
           <p className="text-sm text-muted-2">This listing has no visiting hours now, so another time can’t be suggested. Add visiting hours to the listing, or call the seeker.</p>
           <div className="flex justify-end gap-2 border-t border-ink/[0.07] pt-4">
             <Button size="sm" variant="ghost" className="max-sm:flex-1" onClick={onClose}>Close</Button>
@@ -255,7 +255,7 @@ function SuggestDialog({ v, listing, onClose }: { v: Visit; listing: Listing | n
         <form
           ref={form}
           noValidate
-          className="mt-5 grid gap-4"
+          className="mt-6 grid gap-4"
           onSubmit={(e) => {
             e.preventDefault();
             void send();
@@ -269,13 +269,13 @@ function SuggestDialog({ v, listing, onClose }: { v: Visit; listing: Listing | n
             <fieldset>
               <legend className="mb-1 text-xs font-bold text-ink">Time on {weekday(day.getTime())}</legend>
               {free.length === 0 ? (
-                <p className="rounded-xl border border-ink/10 bg-white/60 px-3 py-2.5 text-sm text-muted-2">None of the listing’s visiting hours are free that day. Choose another day.</p>
+                <p className="rounded-xl border border-ink/10 bg-white/60 px-3 py-3 text-sm text-muted-2">None of the listing’s visiting hours are free that day. Choose another day.</p>
               ) : (
                 <div className="flex flex-wrap gap-2">
                   {free.map((s) => (
                     <label
                       key={s}
-                      className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-ink/10 bg-white/70 pr-3.5 pl-3 text-sm font-semibold text-ink/80 hover:bg-white has-[:checked]:border-brand/50 has-[:checked]:bg-blush has-[:checked]:text-brand-dark has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand has-[[data-invalid]]:border-destructive"
+                      className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-ink/10 bg-white/70 pr-4 pl-3 text-sm font-semibold text-ink/80 hover:bg-white has-[:checked]:border-brand/50 has-[:checked]:bg-blush has-[:checked]:text-brand-dark has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand has-[[data-invalid]]:border-destructive"
                     >
                       <input type="radio" name="visit-slot" className="peer sr-only" checked={s === chosen} onChange={() => setSlot(s)} data-invalid={errors.slot ? "" : undefined} />
                       <span className="flex size-4 shrink-0 items-center justify-center rounded-full border border-ink/25 bg-white peer-checked:border-brand peer-checked:bg-brand" aria-hidden>

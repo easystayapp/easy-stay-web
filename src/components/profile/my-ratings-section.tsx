@@ -37,10 +37,10 @@ export function MyRatingsSection() {
           action={<ButtonLink href="/properties" size="sm">Find a place</ButtonLink>}
         />
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col gap-4">
           {items.map((r) => (
             <li key={r.id} className="flex flex-col gap-2 rounded-[20px] border border-line p-4">
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start justify-between gap-4">
                 <div className="flex flex-col">
                   <Link href={`/properties/${r.property.id}`} className="text-base font-bold text-ink hover:text-brand">
                     {r.property.title}
@@ -49,7 +49,7 @@ export function MyRatingsSection() {
                     {r.property.locality} · {RATING_RELATION_LABEL[r.relation]} · {formatDate(new Date(r.updatedAt))}
                   </span>
                   {r.verified && (
-                    <span className="mt-1.5 self-start">
+                    <span className="mt-2 self-start">
                       <VerifiedTenantBadge />
                     </span>
                   )}

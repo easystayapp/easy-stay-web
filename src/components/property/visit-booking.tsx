@@ -69,8 +69,8 @@ export function VisitStatus({ v, propertyId }: { v: Visit; propertyId: string })
   };
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface-2 p-4">
-      <div className="flex items-start gap-3">
+    <div className="flex flex-col gap-4 rounded-2xl border border-line bg-surface-2 p-4">
+      <div className="flex items-start gap-4">
         <span className={cx("grid size-9 shrink-0 place-items-center rounded-xl", s.tone)}>
           <Icon aria-hidden className="size-[18px]" />
         </span>
@@ -79,7 +79,7 @@ export function VisitStatus({ v, propertyId }: { v: Visit; propertyId: string })
           <p className="text-sm font-bold text-ink">
             {visitDayText(v.date)} · {slotLabel(v.slot)}
           </p>
-          <p className="mt-0.5 text-sm text-muted-foreground">{over && v.status === "ACCEPTED" ? "Did you go? Let the owner know." : s.note}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{over && v.status === "ACCEPTED" ? "Did you go? Let the owner know." : s.note}</p>
         </div>
       </div>
       {pending && <InfoNote className="bg-white">{pending}</InfoNote>}
@@ -196,7 +196,7 @@ export function BookVisitDialog({ p, onClose }: { p: PropertyDetail; onClose: ()
       ) : !open ? (
         <p className="mt-4 text-sm text-muted-foreground">No visit times are free in the next two weeks. Call or WhatsApp the owner to find a time.</p>
       ) : (
-        <div className="mt-4 flex flex-col gap-5">
+        <div className="mt-4 flex flex-col gap-6">
           <div className="flex flex-col gap-2">
             <span className="text-sm font-extrabold">Which day?</span>
             <div
@@ -260,7 +260,7 @@ export function BookVisitDialog({ p, onClose }: { p: PropertyDetail; onClose: ()
               })}
             </div>
             {chosen && slot && (
-              <span className="flex items-center gap-1.5 text-sm font-bold text-ok">
+              <span className="flex items-center gap-2 text-sm font-bold text-ok">
                 <CalendarCheck aria-hidden className="size-4" />
                 {visitDayText(chosen.at)}, {slotLabel(slot)} · the owner confirms or suggests another time
               </span>

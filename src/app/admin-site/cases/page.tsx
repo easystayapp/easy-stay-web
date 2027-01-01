@@ -31,7 +31,7 @@ function CaseRow({ c, onDone }: { c: Row; onDone: () => void }) {
     <Panel
       icon={c.kind === "takedown" ? Gavel : Scale}
       title={
-        <span className="flex flex-wrap items-center gap-1.5">
+        <span className="flex flex-wrap items-center gap-2">
           {c.kind === "takedown" ? "Takedown notice" : REPORT_REASON_LABEL[c.reason] ?? c.reason}
           {c.kind !== "takedown" && <Pill>{KIND[c.kind] ?? c.kind}</Pill>}
           {c.overdue && <Pill tone="red">Overdue</Pill>}
@@ -39,7 +39,7 @@ function CaseRow({ c, onDone }: { c: Row; onDone: () => void }) {
       }
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-2">
+        <p className="flex flex-wrap items-center gap-2 text-sm text-muted-2">
           {c.targetType === "property" ? (
             <Link href={`/listings?id=${encodeURIComponent(c.targetId)}`}>Open the listing</Link>
           ) : c.targetType === "user" ? (
@@ -63,10 +63,10 @@ function CaseRow({ c, onDone }: { c: Row; onDone: () => void }) {
           )}
         </p>
       </div>
-      {c.details && <p className="mt-3 max-w-[70ch] rounded-xl admin-well px-4 py-3 text-sm text-ink">{c.details}</p>}
+      {c.details && <p className="mt-4 max-w-[70ch] rounded-xl admin-well px-4 py-3 text-sm text-ink">{c.details}</p>}
 
       {closed ? (
-        <p className="mt-3 text-sm text-muted-2">
+        <p className="mt-4 text-sm text-muted-2">
           <span className="font-bold text-ink">{c.status === "resolved" ? "Resolved" : "Rejected"}:</span> {c.resolution}
         </p>
       ) : (
@@ -74,7 +74,7 @@ function CaseRow({ c, onDone }: { c: Row; onDone: () => void }) {
           <Field label="Reply to the person who filed it" hint="Needed to resolve or reject. They see this reply.">
             <textarea className={`${field} h-24 resize-y py-2`} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} />
           </Field>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="mt-4 flex flex-wrap items-center gap-2">
             {c.status === "open" && <Button size="sm" variant="neutral" disabled={busy} onClick={() => act("acknowledge")}>Acknowledge</Button>}
             {/* Closing sends the reply and can't be reopened; hiding a listing with it takes a second click. */}
             {hide ? (
@@ -132,7 +132,7 @@ function Takedown({ onDone, onClose, onStarted }: { onDone: () => void; onClose:
   };
   return (
     <Panel icon={Gavel} title="Start a 36-hour takedown" right={<Button size="icon-sm" variant="ghost" onClick={onClose}><X aria-hidden /><span className="sr-only">Close</span></Button>}>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Listing id" error={findError}>
           {/* Enter looks the listing up; it never starts the clock. */}
           <input
@@ -151,19 +151,19 @@ function Takedown({ onDone, onClose, onStarted }: { onDone: () => void; onClose:
         </Field>
       </div>
       {listing ? (
-        <div className="mt-3">
+        <div className="mt-4">
           <p className="max-w-[70ch] rounded-xl admin-well px-4 py-3 text-sm">
             <span className="font-bold text-ink">{listing.title || "Untitled listing"}</span>
             <span className="text-muted-2">{listing.where && `, ${listing.where}`}{listing.owner && ` · ${listing.owner}`}</span>
           </p>
-          <div className="mt-3">
+          <div className="mt-4">
             <ConfirmButton confirmText={`Yes, start the 36 hours for “${listing.title || "this listing"}”`} disabled={busy} onConfirm={() => void start()}>
               Start takedown
             </ConfirmButton>
           </div>
         </div>
       ) : (
-        <Button className="mt-3" size="sm" variant="neutral" loading={finding} disabled={!id} onClick={() => void find()}>
+        <Button className="mt-4" size="sm" variant="neutral" loading={finding} disabled={!id} onClick={() => void find()}>
           Find the listing
         </Button>
       )}
@@ -223,12 +223,12 @@ function Cases() {
         {/* Overdue cases are new and acknowledged ones together, so the status tabs give way to that view. */}
         {!overdue && <Segmented label="Status" options={STATUSES} value={status as CaseStatus} onChange={(s) => setParam("status", s)} />}
         {kind && (
-          <button type="button" onClick={() => setParam("kind", null)} className="inline-flex items-center gap-1 rounded-full bg-blush px-3 py-1.5 text-xs font-bold text-brand-dark hover:bg-blush-2">
+          <button type="button" onClick={() => setParam("kind", null)} className="inline-flex items-center gap-1 rounded-full bg-blush px-3 py-1 text-xs font-bold text-brand-dark hover:bg-blush-2">
             {KIND[kind] ?? kind}s only <X className="size-3.5" aria-hidden /><span className="sr-only">Clear filter</span>
           </button>
         )}
         {overdue && (
-          <button type="button" onClick={() => setParam("overdue", null)} className="inline-flex items-center gap-1 rounded-full bg-blush px-3 py-1.5 text-xs font-bold text-brand-dark hover:bg-blush-2">
+          <button type="button" onClick={() => setParam("overdue", null)} className="inline-flex items-center gap-1 rounded-full bg-blush px-3 py-1 text-xs font-bold text-brand-dark hover:bg-blush-2">
             Overdue only <X className="size-3.5" aria-hidden /><span className="sr-only">Clear filter</span>
           </button>
         )}

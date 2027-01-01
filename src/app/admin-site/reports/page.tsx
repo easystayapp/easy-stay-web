@@ -34,20 +34,20 @@ function Group({ g, onDone }: { g: AdminReportGroup; onDone: () => void }) {
         </p>
       )}
 
-      <ul className={`${l ? "mt-3 " : ""}divide-y divide-ink/[0.07] rounded-xl admin-well`}>
+      <ul className={`${l ? "mt-4 " : ""}divide-y divide-ink/[0.07] rounded-xl admin-well`}>
         {g.reports.map((r) => (
-          <li key={r.id} className="px-4 py-2.5 text-sm">
+          <li key={r.id} className="px-4 py-3 text-sm">
             <span className="font-bold">{REPORT_REASON[r.reason] ?? r.reason}</span>
             <span className="ml-2 text-xs text-muted-2">{ago(r.createdAt)}</span>
-            {r.text && <p className="mt-0.5 max-w-[70ch] text-ink">{r.text}</p>}
+            {r.text && <p className="mt-1 max-w-[70ch] text-ink">{r.text}</p>}
           </li>
         ))}
       </ul>
 
-      <div className="mt-4 grid gap-5 border-t border-ink/[0.07] pt-4 lg:grid-cols-2">
+      <div className="mt-4 grid gap-6 border-t border-ink/[0.07] pt-4 lg:grid-cols-2">
         <section aria-label="Block the listing">
           {l ? <BlockListing id={g.propertyId} blocked={l.adminBlocked} reason={l.adminBlockReason} onDone={onDone} /> : <p className="text-sm text-muted-2">The listing no longer exists. Close the reports.</p>}
-          {l && <p className="mt-3 text-xs text-muted-2">To stop the owner listing anything, block them from their <Link href={`/users?uid=${encodeURIComponent(l.ownerId)}`}>profile</Link>.</p>}
+          {l && <p className="mt-4 text-xs text-muted-2">To stop the owner listing anything, block them from their <Link href={`/users?uid=${encodeURIComponent(l.ownerId)}`}>profile</Link>.</p>}
         </section>
         <section aria-label="Close the reports">
           <Field label="Note for the team" hint="Optional. Saved on the reports and in the audit log.">
@@ -59,7 +59,7 @@ function Group({ g, onDone }: { g: AdminReportGroup; onDone: () => void }) {
           <Note error={close.error} done={close.done} />
         </section>
       </div>
-      <p className="mt-3 text-xs text-muted-2">Listing <CopyId id={g.propertyId} /></p>
+      <p className="mt-4 text-xs text-muted-2">Listing <CopyId id={g.propertyId} /></p>
       <SuperDelete path={`/reports/${encodeURIComponent(g.propertyId)}`} what={g.count === 1 ? "this report" : "these reports"} onDone={onDone} />
     </Panel>
   );
