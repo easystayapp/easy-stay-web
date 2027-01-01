@@ -470,10 +470,12 @@ export function HomeView() {
               <Link
                 key={c.title}
                 href={href(f)}
-                className="flex flex-col gap-1.5 rounded-[20px] border-[1.5px] border-line px-[18px] py-5 text-ink hover:border-blush-line hover:text-ink"
+                className="flex flex-col gap-1.5 rounded-[20px] border-[1.5px] border-line px-3.5 py-4 text-ink hover:border-blush-line xl:px-[18px] xl:py-5 hover:text-ink"
               >
-                <Icon aria-hidden className="mb-1 size-6 text-brand" />
-                <span className="text-base font-extrabold">{c.title}</span>
+                <span className="flex items-center gap-2 xl:gap-2.5">
+                  <Icon aria-hidden className="size-5 shrink-0 text-brand xl:size-6" />
+                  <span className="min-w-0 text-base leading-snug font-extrabold">{c.title}</span>
+                </span>
                 <span className="text-sm text-muted-foreground">{c.hint}</span>
               </Link>
             );
