@@ -10,7 +10,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { markMovedInApp } from "@/hooks/use-back";
 import { ButtonLink } from "@/components/ui/button";
 import { NotificationBell } from "@/components/layout/notification-bell";
-import { Avatar, Pill } from "@/components/ui/primitives";
+import { Avatar } from "@/components/ui/primitives";
 import { cx } from "@/lib/client/cx";
 
 export function Logo({ compact }: { compact?: boolean }) {
@@ -52,9 +52,7 @@ export function SiteHeader() {
   const scrolled = useSyncExternalStore(onScroll, () => window.scrollY > 8, () => false);
   const { ready, user, me } = useAuth();
   const ownerOn = !!me?.ownerToolsOn;
-  const { stay, living, caretaker, caretaking, loading: stayLoading } = useStay();
-  // Looks after a place for its owner (paused too) and isn't an owner: shown as such beside their name.
-  const caretakerOnly = !ownerOn && caretaking !== "none";
+  const { stay, living, caretaking, loading: stayLoading } = useStay();
   // Someone living in a place as a tenant isn't asked to list a property (and not while we don't know yet).
   const offerListing = !ownerOn && !living && !(user && stayLoading);
 
@@ -72,17 +70,6 @@ export function SiteHeader() {
           <Link href="/properties" className={navLink(pathname.startsWith("/properties"))}>
             Find a stay
           </Link>
-          {ownerOn && (
-            <Link href="/manage/listings" className={navLink(false)}>
-              My listings
-            </Link>
-          )}
-          {/* Caretakers manage the places they look after there too. */}
-          {(ownerOn || caretaker) && (
-            <Link href="/manage" className={navLink(false)}>
-              Manage properties
-            </Link>
-          )}
           {/* For tenants; an owner or a caretaker sees it only while they are someone's tenant (a caretaker can't link a stay). */}
           {user && (stay !== null || (!ownerOn && caretaking === "none")) && (
             <Link href="/my-stay" aria-current={pathname === "/my-stay" ? "page" : undefined} className={navLink(pathname === "/my-stay")}>
@@ -113,26 +100,8 @@ export function SiteHeader() {
             <span className="h-11 w-24" />
           ) : user ? (
             <Link href={ownerOn ? "/manage/profile" : "/profile"} aria-label="Profile" className="flex items-center gap-2 text-ink hover:text-ink">
-              <span className="relative">
-                <Avatar name={me?.displayName || "E"} size={40} />
-                {ownerOn && (
-                  <span
-                    aria-hidden
-                    className="absolute -right-0.5 -bottom-0.5 size-3.5 rounded-full border-2 border-white bg-tag lg:hidden"
-                  />
-                )}
-              </span>
-              {me?.displayName && (
-                <span className="hidden flex-col items-start gap-1 leading-tight lg:flex">
-                  <span className="text-sm font-bold">{me.displayName.split(" ")[0]}</span>
-                  {ownerOn && (
-                    <Pill>Owner</Pill>
-                  )}
-                  {caretakerOnly && <Pill>Caretaker</Pill>}
-                </span>
-              )}
-              {ownerOn && <span className="sr-only">Property owner</span>}
-              {caretakerOnly && <span className="sr-only">Caretaker</span>}
+              <Avatar name={me?.displayName || "E"} size={40} />
+              {me?.displayName && <span className="hidden text-sm font-bold lg:block">{me.displayName.split(" ")[0]}</span>}
             </Link>
           ) : (
             <Suspense
@@ -145,7 +114,7 @@ export function SiteHeader() {
               <LoginLink pathname={pathname} />
             </Suspense>
           )}
-          {/* Primary call to action: owners already have "My listings" and their own Add property button */}
+          {/* Primary call to action: owners have "My listings" in their profile and their own Add property button */}
           {offerListing && (
             <ButtonLink
               href="/owner"

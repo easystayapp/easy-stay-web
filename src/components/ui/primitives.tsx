@@ -41,16 +41,6 @@ export function Tag({ children, className }: { children: ReactNode; className?: 
   );
 }
 
-/** Small rounded label on the tag colour: roles, counts, categories. */
-export function Pill({ children, icon, className }: { children: ReactNode; icon?: ReactNode; className?: string }) {
-  return (
-    <span className={cx("inline-flex items-center gap-1 rounded-full bg-tag-bg px-2 py-1 text-xs font-bold text-tag-dark", className)}>
-      {icon}
-      {children}
-    </span>
-  );
-}
-
 /* ------------------------------------------------------ status badge */
 
 export const STATUS_STYLE: Record<ListingStatus, string> = {

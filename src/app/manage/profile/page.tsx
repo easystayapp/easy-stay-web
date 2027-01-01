@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound, LifeBuoy, LogOut, Pencil, Settings, UserRound } from "lucide-react";
+import { Building2, KeyRound, LifeBuoy, LogOut, Megaphone, Pencil, Settings, UserRound } from "lucide-react";
 import { useState } from "react";
 import { CardHead, Field, Pill, field } from "@/components/admin/ui";
 import { AccountScreen, LinkRow, ProfileTabs } from "@/components/manage/account";
@@ -129,6 +129,9 @@ function Details({ me }: { me: Me }) {
 
       <section className="admin-card mb-4 rounded-2xl">
         <ul className="divide-y divide-ink/[0.07]">
+          {/* The site's header links here instead of listing these itself. */}
+          {isOwner && <LinkRow href="/manage/listings" icon={Megaphone} label="My listings" hint="Edit, pause or repost what you have listed" />}
+          {(isOwner || looksAfter > 0) && <LinkRow href="/manage" icon={Building2} label="Manage properties" hint="Rooms, tenants and rent" />}
           {/* A caretaker's dashboard offers no way to add a property; a request they already sent still shows. */}
           {!isOwner && me.ownerStatus === "pending" && <LinkRow href="/owner/setup" icon={KeyRound} {...BECOME_OWNER.pending} />}
           {isOwner && <LinkRow href="/manage/settings" icon={Settings} label="Owner settings" hint="How seekers contact you, and what EasyStay tells you about" />}
