@@ -24,7 +24,7 @@ export function MyRatingsSection() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="type-page">My ratings</h1>
+      <h1 className="type-title">My ratings</h1>
       {error ? (
         <ErrorNote>{error}</ErrorNote>
       ) : !items ? (
@@ -45,7 +45,7 @@ export function MyRatingsSection() {
                   <Link href={`/properties/${r.property.id}`} className="text-base font-bold text-ink hover:text-brand">
                     {r.property.title}
                   </Link>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-sm text-muted-foreground">
                     {r.property.locality} · {RATING_RELATION_LABEL[r.relation]} · {formatDate(new Date(r.updatedAt))}
                   </span>
                   {r.verified && (
@@ -60,7 +60,7 @@ export function MyRatingsSection() {
                 </span>
               </div>
               {r.review && <p className="text-sm text-muted-2">{r.review}</p>}
-              <Link href={`/properties/${r.property.id}/rate`} className="self-start text-[13px] font-bold">
+              <Link href={`/properties/${r.property.id}/rate`} className="self-start text-sm font-bold">
                 Edit rating
               </Link>
             </li>

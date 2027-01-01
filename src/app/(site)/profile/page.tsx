@@ -28,10 +28,10 @@ function Row({ href, icon: Icon, label, hint, badge }: { href: string; icon: Luc
     <Link href={href} scroll={false} className="flex items-center gap-3.5 px-4 py-3.5 text-ink hover:bg-surface hover:text-ink">
       <Icon aria-hidden className="size-5 text-brand" />
       <span className="flex flex-1 flex-col">
-        <span className="text-[15px] font-semibold">{label}</span>
-        {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+        <span className="text-base font-semibold">{label}</span>
+        {hint && <span className="text-sm text-muted-foreground">{hint}</span>}
       </span>
-      {badge ? <span className="rounded-full bg-tag-bg px-2.5 py-0.5 text-xs font-extrabold text-tag-dark">{badge}</span> : null}
+      {badge ? <span className="rounded-full bg-tag-bg px-2.5 py-0.5 text-sm font-extrabold text-tag-dark">{badge}</span> : null}
       <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
     </Link>
   );
@@ -79,15 +79,15 @@ function PersonalDetails({ me }: { me: Me }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="type-page">Profile</h1>
+      <h1 className="type-title">Profile</h1>
 
       <div className="flex flex-col gap-4 rounded-[22px] border border-line p-5">
         <div className="flex items-center gap-4">
           <Avatar name={me.displayName || "E"} size={56} />
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-lg font-extrabold">{me.displayName || "Add your name"}</span>
+            <span className="truncate text-base font-extrabold">{me.displayName || "Add your name"}</span>
             <span className="text-sm text-muted-foreground">{me.phone ? formatPhone(me.phone) : me.email}</span>
-            {me.phone && me.email && <span className="text-xs text-muted-foreground">{me.email}</span>}
+            {me.phone && me.email && <span className="text-sm text-muted-foreground">{me.email}</span>}
           </div>
           {!editing && (
             <button type="button" onClick={() => setEditing(true)} className="text-sm font-bold text-brand hover:text-brand-dark">
@@ -109,11 +109,11 @@ function PersonalDetails({ me }: { me: Me }) {
 
       <div className={`flex flex-col gap-1 rounded-2xl px-4 py-3.5 ${role === "pendingOwner" ? "bg-warn-bg" : "bg-surface"}`}>
         <span className="flex flex-wrap items-center gap-2">
-          <span className={`text-xs font-extrabold tracking-[0.06em] ${role === "pendingOwner" ? "text-warn" : "text-muted-2"}`}>{siteRoleLabel(role, caretaking)}</span>
-          {role === "owner" && caretaking !== "none" && <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-ink">Also a caretaker</span>}
-          {role === "caretaker" && me.ownerStatus === "pending" && <span className="rounded-full bg-warn-bg px-2 py-0.5 text-[11px] font-bold text-warn">Owner verification pending</span>}
+          <span className={`text-sm font-extrabold tracking-[0.06em] ${role === "pendingOwner" ? "text-warn" : "text-muted-2"}`}>{siteRoleLabel(role, caretaking)}</span>
+          {role === "owner" && caretaking !== "none" && <span className="rounded-full bg-white px-2 py-0.5 text-sm font-bold text-ink">Also a caretaker</span>}
+          {role === "caretaker" && me.ownerStatus === "pending" && <span className="rounded-full bg-warn-bg px-2 py-0.5 text-sm font-bold text-warn">Owner verification pending</span>}
         </span>
-        <span className="text-[13px] text-muted-2">{roleText}</span>
+        <span className="text-sm text-muted-2">{roleText}</span>
       </div>
 
       {me.ownerStatus !== "blocked" && !(living && me.ownerStatus !== "pending") && (
@@ -125,7 +125,7 @@ function PersonalDetails({ me }: { me: Me }) {
             <span className="text-base font-extrabold">
               {me.ownerStatus === "pending" ? "Verification pending" : me.ownerStatus === "approved" ? "Owner tools are off" : "Own a property?"}
             </span>
-            <span className="text-[13px] text-muted-2">
+            <span className="text-sm text-muted-2">
               {me.ownerStatus === "pending"
                 ? "See or edit the details you sent."
                 : me.ownerStatus === "approved"

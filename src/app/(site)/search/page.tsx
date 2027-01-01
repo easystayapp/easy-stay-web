@@ -120,10 +120,10 @@ function SearchView() {
                 </span>
               )}
               <span className="flex min-w-0 flex-col">
-                <span className="text-[15px] font-bold">
+                <span className="text-base font-bold">
                   <Highlight text={s.label} q={q} />
                 </span>
-                <span className="text-xs text-muted-foreground">{s.sub}</span>
+                <span className="text-sm text-muted-foreground">{s.sub}</span>
               </span>
             </button>
           ))}
@@ -136,7 +136,7 @@ function SearchView() {
             <h2 className="type-group">Recent searches</h2>
             <button
               type="button"
-              className="text-[13px] font-bold text-brand"
+              className="text-sm font-bold text-brand"
               onClick={() => {
                 clearRecentSearches();
                 setRecent([]);

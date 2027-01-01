@@ -7,7 +7,7 @@ import { useStay } from "@/components/stay/stay-provider";
 import { useCatalog } from "@/hooks/use-catalog";
 import { useCity } from "@/hooks/use-city";
 
-const linkClass = "text-[14px] text-muted-foreground hover:text-brand";
+const linkClass = "text-sm text-muted-foreground hover:text-brand";
 
 function Column({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -35,12 +35,12 @@ export function SiteFooter() {
         <div className="flex flex-col gap-4 md:col-span-4 lg:col-span-1">
           <Link href="/" aria-label="EasyStay home" className="flex items-center gap-2.5 text-ink hover:text-ink">
             <Image src="/brand/logo-mark.png" alt="" width={34} height={30} className="h-auto w-[34px]" />
-            <span className="text-[20px] font-extrabold tracking-tight">EasyStay</span>
+            <span className="text-2xl font-extrabold tracking-tight">EasyStay</span>
           </Link>
-          <p className="max-w-[300px] text-[14px] leading-relaxed text-muted-foreground">
+          <p className="max-w-[300px] text-sm leading-relaxed text-muted-foreground">
             Find PGs, hostels, rooms and flats, and call or WhatsApp the owner directly. No brokers, no commission.
           </p>
-          <p className="text-[13px] font-bold text-brand-dark">Find your stay. Connect directly.</p>
+          <p className="text-sm font-bold text-brand-dark">Find your stay. Connect directly.</p>
         </div>
 
         <Column title="Find a stay">
@@ -94,7 +94,7 @@ export function SiteFooter() {
       </div>
 
       <div className="border-t border-line">
-        <div className="container-page flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-5 text-[13px] text-muted-foreground">
+        <div className="container-page flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-5 text-sm text-muted-foreground">
           <span>© {new Date().getFullYear()} EasyStay. All rights reserved.</span>
           <span>EasyStay connects seekers and owners. It isn&apos;t a party to any rental agreement.</span>
         </div>

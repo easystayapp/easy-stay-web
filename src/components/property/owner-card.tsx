@@ -7,7 +7,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
     <div className="flex items-center justify-between gap-3 py-3.5">
       <dt className="type-label">{label}</dt>
       {/* The month's short name comes from the runtime's locale data, which a phone and the server may word differently. */}
-      <dd suppressHydrationWarning className="flex items-center gap-1.5 text-[15px] font-bold">{children}</dd>
+      <dd suppressHydrationWarning className="flex items-center gap-1.5 text-base font-bold">{children}</dd>
     </div>
   );
 }
@@ -24,10 +24,10 @@ export function OwnerCard({ owner, verified }: { owner: OwnerProfile; verified?:
         <Avatar name={owner.name} size={60} />
         <div className="flex min-w-0 flex-col gap-1.5">
           <span className="truncate type-group">{owner.name}</span>
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">
             <span>Listed directly by owner</span>
             {verified && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-ok-bg px-2 py-0.5 text-[11px] font-extrabold text-ok">
+              <span className="inline-flex items-center gap-1 rounded-full bg-ok-bg px-2 py-0.5 text-sm font-extrabold text-ok">
                 <BadgeCheck aria-hidden className="size-3.5" /> Verified
               </span>
             )}
@@ -40,7 +40,7 @@ export function OwnerCard({ owner, verified }: { owner: OwnerProfile; verified?:
             <>
               <StarIcon className="size-4" />
               {owner.ownerRating!.toFixed(1)}
-              <span className="text-xs font-semibold text-muted-foreground">
+              <span className="text-sm font-semibold text-muted-foreground">
                 ({owner.ratingCount} {owner.ratingCount === 1 ? "rating" : "ratings"})
               </span>
             </>

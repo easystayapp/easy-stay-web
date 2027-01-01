@@ -39,7 +39,7 @@ function CardFacts({ p }: { p: Card }) {
   const facts = cardFacts(p);
   const more = facts.length - MAX_FACTS;
   return (
-    <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[13px] font-semibold text-muted-2">
+    <ul className="flex flex-wrap gap-x-3 gap-y-1 text-sm font-semibold text-muted-2">
       {facts.slice(0, MAX_FACTS).map(({ icon: Icon, label }) => (
         <li key={label} className="inline-flex items-center gap-1.5">
           <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
@@ -85,10 +85,10 @@ const rentOf = (p: Pick<Card, "rooms" | "rent">) => ({ rent: p.rooms?.rentFrom ?
 
 function Rent({ rent, from = false }: { rent: number; from?: boolean }) {
   return (
-    <span className="text-[17px] font-extrabold text-brand">
-      {from && <span className="text-xs font-semibold text-muted-foreground">From </span>}
+    <span className="text-base font-extrabold text-brand">
+      {from && <span className="text-sm font-semibold text-muted-foreground">From </span>}
       {formatRupees(rent)}
-      <span className="text-xs font-semibold text-muted-foreground">/month</span>
+      <span className="text-sm font-semibold text-muted-foreground">/month</span>
     </span>
   );
 }
@@ -97,10 +97,10 @@ function Rent({ rent, from = false }: { rent: number; from?: boolean }) {
 function CardRent({ rent, from }: { rent: number; from: boolean }) {
   return (
     <span className="flex flex-col whitespace-nowrap">
-      <span className="text-xs font-medium text-muted-foreground">{from ? "Starts from" : "Rent"}</span>
-      <span className="text-lg leading-6 font-extrabold tracking-tight text-ink @[340px]:text-xl">
+      <span className="text-sm font-medium text-muted-foreground">{from ? "Starts from" : "Rent"}</span>
+      <span className="text-base leading-6 font-extrabold tracking-tight text-ink @[340px]:text-2xl">
         {formatRupees(rent)}
-        <span className="text-xs font-semibold tracking-normal text-muted-foreground">/mo</span>
+        <span className="text-sm font-semibold tracking-normal text-muted-foreground">/mo</span>
       </span>
     </span>
   );
@@ -150,12 +150,12 @@ export function PropertyCard({ p, imageHeight = "h-[180px]", priority = false }:
         {/* Info, not an action: flat translucent label with a status dot */}
         <span className="pointer-events-none absolute top-3 left-3 z-10 flex flex-wrap items-center gap-1.5">
           {p.featured && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-white py-1 pr-2.5 pl-2 text-[11px] leading-none font-bold text-brand-dark shadow-sm">
+            <span className="inline-flex items-center gap-1 rounded-full bg-white py-1 pr-2.5 pl-2 text-sm leading-none font-bold text-brand-dark shadow-sm">
               <Sparkles aria-hidden className="size-3" />
               Featured
             </span>
           )}
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-ink/75 py-1 pr-2.5 pl-2 text-[11px] leading-none font-semibold text-white backdrop-blur-sm">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-ink/75 py-1 pr-2.5 pl-2 text-sm leading-none font-semibold text-white backdrop-blur-sm">
             <span
               aria-hidden
               className={cx("size-1.5 rounded-full", avail === "Available now" ? "bg-emerald-400" : "bg-amber-400")}
@@ -184,11 +184,11 @@ export function PropertyCard({ p, imageHeight = "h-[180px]", priority = false }:
           </h3>
           <RatingPill average={p.rating.average} count={p.rating.count} withCount className="mt-0.5" />
         </div>
-        <span className="flex min-w-0 items-center gap-1 text-[13px] text-muted-foreground">
+        <span className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
           <MapPin aria-hidden className="size-3.5 shrink-0" />
           <span className="truncate">{areaName(p.locality)}, {p.city}</span>
         </span>
-        {roomsNote(p) && <span className="text-[13px] font-bold text-emerald-700">{roomsNote(p)}</span>}
+        {roomsNote(p) && <span className="text-sm font-bold text-emerald-700">{roomsNote(p)}</span>}
         <CardFacts p={p} />
         <CardSafetyRow safety={p.safety} />
         <div className="@container mt-auto border-t border-line pt-3.5">
@@ -219,7 +219,7 @@ export function PropertyRow({ p }: { p: Card }) {
           <span className="truncate">{p.title}</span>
           {p.safety?.verified && <VerifiedTick />}
         </span>
-        <span className="text-[13px] text-muted-foreground">
+        <span className="text-sm text-muted-foreground">
           {p.locality}, {p.city}
           {roomsNote(p) && <> · {roomsNote(p)}</>}
         </span>

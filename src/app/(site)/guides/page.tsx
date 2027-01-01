@@ -25,16 +25,16 @@ export default function GuidesIndex() {
         }}
       />
       <header className="flex max-w-2xl flex-col gap-2">
-        <h1 className="type-article">Renting guides</h1>
+        <h1 className="type-title">Renting guides</h1>
         <p className="text-base leading-relaxed text-muted-2">Straight answers for finding a safe, fairly priced place to stay, written for people moving for work or study.</p>
       </header>
       <ul className="grid gap-4 sm:grid-cols-2">
         {GUIDES.map((g) => (
           <li key={g.slug}>
             <Link href={`/guides/${g.slug}`} className="lift flex h-full flex-col gap-2 rounded-[22px] border-[1.5px] border-line bg-white p-5 text-ink hover:border-blush-line hover:text-ink hover:shadow-[var(--shadow-card)]">
-              <span className="text-lg leading-snug font-extrabold">{g.title}</span>
+              <span className="text-base leading-snug font-extrabold">{g.title}</span>
               <span className="text-sm leading-relaxed text-muted-2">{g.description}</span>
-              <span className="mt-auto pt-1 text-xs font-semibold text-muted-foreground">{g.readMinutes} min read</span>
+              <span className="mt-auto pt-1 text-sm font-semibold text-muted-foreground">{g.readMinutes} min read</span>
             </Link>
           </li>
         ))}

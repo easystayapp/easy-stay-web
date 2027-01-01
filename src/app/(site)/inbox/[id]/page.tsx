@@ -30,7 +30,7 @@ const time = (ms: number) =>
 
 function Bubble({ m, mine }: { m: Message; mine: boolean }) {
   if (m.side === "system") {
-    return <li className="self-center rounded-full bg-surface px-3 py-1 text-center text-xs font-semibold text-muted-2">{m.text}</li>;
+    return <li className="self-center rounded-full bg-surface px-3 py-1 text-center text-sm font-semibold text-muted-2">{m.text}</li>;
   }
   return (
     <li className={cx("flex max-w-[80%] flex-col gap-0.5", mine ? "items-end self-end" : "items-start self-start")}>
@@ -42,7 +42,7 @@ function Bubble({ m, mine }: { m: Message; mine: boolean }) {
       >
         {m.text}
       </span>
-      <span className="px-1 text-[11px] text-muted-foreground">{time(m.at)}</span>
+      <span className="px-1 text-sm text-muted-foreground">{time(m.at)}</span>
     </li>
   );
 }
@@ -168,11 +168,11 @@ function Thread({ id }: { id: string }) {
         <PropertyImage src={e.propertyThumb} alt="" seed={e.propertyId} className="size-11 shrink-0 rounded-xl" iconSize={18} />
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-base font-extrabold">{counterpart}</span>
-          <Link href={`/properties/${e.propertyId}`} className="truncate text-xs font-semibold text-muted-2 hover:text-brand">
+          <Link href={`/properties/${e.propertyId}`} className="truncate text-sm font-semibold text-muted-2 hover:text-brand">
             {e.propertyTitle}
           </Link>
         </div>
-        <span className="shrink-0 rounded-md bg-surface px-2 py-1 text-[11px] font-bold text-muted-2">{ENQUIRY_STATUS_LABEL[e.status]}</span>
+        <span className="shrink-0 rounded-md bg-surface px-2 py-1 text-sm font-bold text-muted-2">{ENQUIRY_STATUS_LABEL[e.status]}</span>
       </div>
 
       {/* owner decision */}
@@ -198,17 +198,17 @@ function Thread({ id }: { id: string }) {
             <div className="flex min-w-0 flex-1 flex-col">
               {v ? (
                 <>
-                  <span className="text-[15px] font-extrabold">{formatVisit(v.at)}</span>
-                  <span className="text-xs font-semibold text-muted-foreground">
+                  <span className="text-base font-extrabold">{formatVisit(v.at)}</span>
+                  <span className="text-sm font-semibold text-muted-foreground">
                     {VISIT_STATUS_LABEL[v.status]}
                     {waitingOnMe ? " · waiting for you" : visitLive && v.status !== "confirmed" ? ` · waiting for ${counterpart}` : ""}
                   </span>
-                  {v.note && <span className="mt-1 text-[13px] text-muted-2">“{v.note}”</span>}
+                  {v.note && <span className="mt-1 text-sm text-muted-2">“{v.note}”</span>}
                 </>
               ) : (
                 <>
-                  <span className="text-[15px] font-extrabold">No visit booked</span>
-                  <span className="text-xs text-muted-foreground">Pick a time to see the place.</span>
+                  <span className="text-base font-extrabold">No visit booked</span>
+                  <span className="text-sm text-muted-foreground">Pick a time to see the place.</span>
                 </>
               )}
             </div>
@@ -258,7 +258,7 @@ function Thread({ id }: { id: string }) {
       <div ref={endRef} />
 
       {owner && e.status === "accepted" && (
-        <button type="button" onClick={() => act("close")} className="self-center text-xs font-bold text-muted-2 hover:text-brand-dark">
+        <button type="button" onClick={() => act("close")} className="self-center text-sm font-bold text-muted-2 hover:text-brand-dark">
           {acting === "close" ? "Closing…" : "Close this conversation"}
         </button>
       )}
@@ -293,7 +293,7 @@ function Thread({ id }: { id: string }) {
             </form>
           )}
           {!e.acceptedAt && !closed && (
-            <p className="mt-1.5 flex items-center gap-1 text-[11px] text-muted-foreground">
+            <p className="mt-1.5 flex items-center gap-1 text-sm text-muted-foreground">
               <Lock aria-hidden className="size-3" /> Numbers and UPI ids are hidden until the owner accepts.
             </p>
           )}

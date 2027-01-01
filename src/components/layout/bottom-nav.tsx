@@ -53,7 +53,7 @@ export function BottomNav() {
           href={href}
           aria-current={active ? "page" : undefined}
           className={cx(
-            "press flex flex-col items-center gap-1 text-[11px] font-bold",
+            "press flex flex-col items-center gap-1 text-sm font-bold",
             active ? "text-brand hover:text-brand" : "text-muted-foreground hover:text-ink",
           )}
         >

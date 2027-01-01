@@ -48,12 +48,12 @@ export function VisitPicker({ value, onChange }: { value: number | null; onChang
                 if (value && dayKey(new Date(value)) !== k) onChange(null);
               }}
               className={cx(
-                "flex h-14 w-[58px] shrink-0 flex-col items-center justify-center rounded-xl border-[1.5px] text-[13px] leading-tight transition-colors disabled:opacity-40",
+                "flex h-14 w-[58px] shrink-0 flex-col items-center justify-center rounded-xl border-[1.5px] text-sm leading-tight transition-colors disabled:opacity-40",
                 on ? "border-brand bg-brand font-bold text-white" : "border-line bg-white font-semibold text-ink hover:border-input",
               )}
             >
               <span>{top}</span>
-              {bottom && <span className={cx("text-[11px]", on ? "text-white/85" : "text-muted-foreground")}>{bottom}</span>}
+              {bottom && <span className={cx("text-sm", on ? "text-white/85" : "text-muted-foreground")}>{bottom}</span>}
             </button>
           );
         })}
@@ -72,7 +72,7 @@ export function VisitPicker({ value, onChange }: { value: number | null; onChang
               disabled={!ok}
               onClick={() => onChange(on ? null : at)}
               className={cx(
-                "h-10 rounded-[10px] border-[1.5px] px-1 text-[12px] transition-colors disabled:opacity-35",
+                "h-10 rounded-[10px] border-[1.5px] px-1 text-sm transition-colors disabled:opacity-35",
                 on ? "border-brand bg-brand font-bold text-white" : "border-line bg-white font-semibold text-ink hover:border-input",
               )}
             >

@@ -59,8 +59,8 @@ export function ProfileShell({ me, active, children }: { me: Me; active: Profile
         <div className="mb-4 flex items-center gap-3 border-b border-line pb-4">
           <Avatar name={me.displayName || "E"} />
           <div className="flex min-w-0 flex-col">
-            <span className="truncate text-[15px] font-extrabold">{me.displayName || "Your account"}</span>
-            <span className="text-[11px] font-extrabold tracking-[0.06em] text-muted-foreground">{siteRoleLabel(role, caretaking)}</span>
+            <span className="truncate text-base font-extrabold">{me.displayName || "Your account"}</span>
+            <span className="text-sm font-extrabold tracking-[0.06em] text-muted-foreground">{siteRoleLabel(role, caretaking)}</span>
           </div>
         </div>
         <ul className="flex flex-col gap-1">

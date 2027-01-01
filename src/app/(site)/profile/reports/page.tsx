@@ -36,7 +36,7 @@ function Reports() {
       </Link>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="type-page">Reports & grievances</h1>
+          <h1 className="type-title">Reports & grievances</h1>
           <p className="text-sm text-muted-foreground">We acknowledge within 24 hours and resolve within 15 days.</p>
         </div>
         <Button size="sm" variant="outline" onClick={() => setFiling(true)}>

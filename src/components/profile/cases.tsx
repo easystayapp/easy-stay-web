@@ -34,7 +34,7 @@ function Timeline({ c }: { c: MyCase }) {
       {steps.map((s) => {
         const late = !s.done && s.due != null && isPast(s.due);
         return (
-          <li key={s.label} className="flex items-center gap-2.5 text-[13px]">
+          <li key={s.label} className="flex items-center gap-2.5 text-sm">
             <span
               aria-hidden
               className={cx("size-2.5 shrink-0 rounded-full", s.done ? "bg-ok" : late ? "bg-brand" : "border-2 border-line-2 bg-white")}
@@ -58,7 +58,7 @@ export function CaseCard({ c, className = "rounded-[20px] border border-line p-4
     <li className={cx("flex flex-col gap-3", className)}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col">
-          <span className="text-[15px] font-extrabold">{REPORT_REASON_LABEL[c.reason]}</span>
+          <span className="text-base font-extrabold">{REPORT_REASON_LABEL[c.reason]}</span>
           <span className="text-xs text-muted-foreground">
             {c.kind === "grievance" ? "Grievance" : "Report"} ·{" "}
             {c.targetType === "property" ? (
@@ -71,12 +71,12 @@ export function CaseCard({ c, className = "rounded-[20px] border border-line p-4
             · {formatDate(new Date(c.createdAt))}
           </span>
         </div>
-        <span className={cx("rounded-md px-2 py-1 text-[11px] font-extrabold", tone)}>{c.overdue ? "Overdue" : CASE_STATUS_LABEL[c.status]}</span>
+        <span className={cx("rounded-md px-2 py-1 text-xs font-extrabold", tone)}>{c.overdue ? "Overdue" : CASE_STATUS_LABEL[c.status]}</span>
       </div>
-      {c.details && <p className="text-[13px] text-muted-2">“{c.details}”</p>}
+      {c.details && <p className="text-sm text-muted-2">“{c.details}”</p>}
       <Timeline c={c} />
       {c.resolution && (
-        <p className="flex items-start gap-2 rounded-xl bg-surface px-3.5 py-3 text-[13px]">
+        <p className="flex items-start gap-2 rounded-xl bg-surface px-3.5 py-3 text-sm">
           <CircleCheck aria-hidden className="mt-px size-4 shrink-0 text-ok" />
           <span><b>EasyStay:</b> {c.resolution}</span>
         </p>

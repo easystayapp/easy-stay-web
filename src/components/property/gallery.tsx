@@ -92,7 +92,7 @@ export function Gallery({ photos, title, seed, overlay }: { photos: string[]; ti
         )}
         {overlay}
         {n > 1 && (
-          <span aria-hidden className="pointer-events-none absolute right-4 bottom-4 flex items-center gap-1.5 rounded-full bg-ink/75 px-3 py-1 text-xs font-bold text-white tabular-nums">
+          <span aria-hidden className="pointer-events-none absolute right-4 bottom-4 flex items-center gap-1.5 rounded-full bg-ink/75 px-3 py-1 text-sm font-bold text-white tabular-nums">
             <Images className="size-3.5" />
             {shown + 1} / {n}
           </span>
@@ -118,7 +118,7 @@ export function Gallery({ photos, title, seed, overlay }: { photos: string[]; ti
               {last && hidden > 0 && (
                 <span className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-ink/55 text-white transition-colors group-hover:bg-ink/65">
                   <Images aria-hidden className="size-6" />
-                  <span className="text-[17px] font-extrabold">+{hidden} more</span>
+                  <span className="text-base font-extrabold">+{hidden} more</span>
                   <span className="text-sm font-semibold text-white/85">View all {n} photos</span>
                 </span>
               )}
@@ -129,7 +129,7 @@ export function Gallery({ photos, title, seed, overlay }: { photos: string[]; ti
           <button
             type="button"
             onClick={() => openAt(0)}
-            className="absolute right-4 bottom-4 flex h-10 items-center gap-2 rounded-xl bg-white px-4 text-[13px] font-bold text-ink shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            className="absolute right-4 bottom-4 flex h-10 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-ink shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           >
             <Images aria-hidden className="size-4" />
             View all {n} photos

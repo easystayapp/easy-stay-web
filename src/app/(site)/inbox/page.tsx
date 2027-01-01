@@ -34,25 +34,25 @@ function Row({ e }: { e: InboxItem }) {
         <PropertyImage src={e.propertyThumb} alt="" seed={e.propertyId} className="size-14 shrink-0 rounded-xl" iconSize={20} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-baseline justify-between gap-2">
-            <span className={cx("truncate text-[15px]", e.unread ? "font-extrabold" : "font-bold")}>{e.counterpart}</span>
-            <span className="shrink-0 text-xs text-muted-foreground">{ago(e.lastMessageAt)}</span>
+            <span className={cx("truncate text-base", e.unread ? "font-extrabold" : "font-bold")}>{e.counterpart}</span>
+            <span className="shrink-0 text-sm text-muted-foreground">{ago(e.lastMessageAt)}</span>
           </span>
-          <span className="truncate text-xs font-semibold text-muted-2">{e.propertyTitle}</span>
+          <span className="truncate text-sm font-semibold text-muted-2">{e.propertyTitle}</span>
           <span className="flex items-center gap-2">
-            <span className={cx("min-w-0 flex-1 truncate text-[13px]", e.unread ? "font-semibold text-ink" : "text-muted-foreground")}>
+            <span className={cx("min-w-0 flex-1 truncate text-sm", e.unread ? "font-semibold text-ink" : "text-muted-foreground")}>
               {e.lastMessage || "New enquiry"}
             </span>
             {e.unread > 0 && (
-              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-extrabold text-white">
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-sm font-extrabold text-white">
                 {e.unread}
                 <span className="sr-only"> unread</span>
               </span>
             )}
           </span>
           <span className="mt-1 flex flex-wrap gap-1.5">
-            <span className="rounded-md bg-surface px-1.5 py-0.5 text-[11px] font-bold text-muted-2">{ENQUIRY_STATUS_LABEL[e.status]}</span>
+            <span className="rounded-md bg-surface px-1.5 py-0.5 text-sm font-bold text-muted-2">{ENQUIRY_STATUS_LABEL[e.status]}</span>
             {upcoming && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-info-bg px-1.5 py-0.5 text-[11px] font-bold text-info">
+              <span className="inline-flex items-center gap-1 rounded-md bg-info-bg px-1.5 py-0.5 text-sm font-bold text-info">
                 <CalendarClock aria-hidden className="size-3" />
                 {VISIT_STATUS_LABEL[upcoming.status]} · {formatVisit(upcoming.at)}
               </span>
@@ -95,7 +95,7 @@ function Inbox({ me }: { me: Me }) {
 
   return (
     <div className="container-page flex max-w-3xl flex-col gap-5 py-6 md:py-10">
-      <h1 className="type-page">Inbox</h1>
+      <h1 className="type-title">Inbox</h1>
       {me.ownerToolsOn && (
         <Segmented<InboxSide>
           label="Conversations"

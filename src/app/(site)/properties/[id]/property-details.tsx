@@ -311,7 +311,7 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
     <div className="flex flex-col gap-3 rounded-[20px] border border-blush-line bg-blush p-4">
       <span className="text-sm font-bold text-brand-dark">This is your listing{p.status !== "active" ? ` · ${p.status}` : ""}</span>
       {p.managedInApp && (
-        <span className="text-xs text-muted-2">
+        <span className="text-sm text-muted-2">
           This listing follows a room you manage. Change it from the room’s page under <Link href="/manage/rooms" className="font-bold">Manage properties</Link>, or in the app.
         </span>
       )}
@@ -374,7 +374,7 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
   /** Title, badges and freshness: above the gallery on desktop, below it on phones. */
   const titleBlock = (
     <div className="flex flex-col gap-2.5">
-      <h1 className="type-page">
+      <h1 className="type-title">
         {p.title}
         {verified && <> <VerifiedTick /></>}
       </h1>
@@ -391,7 +391,7 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
             <span className="font-semibold text-muted-foreground">({stars.count})</span>
           </a>
         ) : (
-          <span className="rounded-md bg-ok-bg px-1.5 py-0.5 text-xs font-extrabold text-ok">New</span>
+          <span className="rounded-md bg-ok-bg px-1.5 py-0.5 text-sm font-extrabold text-ok">New</span>
         )}
         {/* On a phone the date wraps to its own line: no dot left hanging at the end of this one. */}
         <span aria-hidden className="max-sm:hidden">·</span>
@@ -399,11 +399,11 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {live ? (
-          <span suppressHydrationWarning className="rounded-lg bg-ok-bg px-2.5 py-1 text-[11px] font-extrabold tracking-[0.06em] text-ok">
+          <span suppressHydrationWarning className="rounded-lg bg-ok-bg px-2.5 py-1 text-sm font-extrabold tracking-[0.06em] text-ok">
             {avail === "Available now" ? "AVAILABLE NOW" : avail.toUpperCase()}
           </span>
         ) : soldOut ? (
-          <span className="rounded-lg bg-blush px-2.5 py-1 text-[11px] font-extrabold tracking-[0.06em] text-brand-dark">SOLD OUT</span>
+          <span className="rounded-lg bg-blush px-2.5 py-1 text-sm font-extrabold tracking-[0.06em] text-brand-dark">SOLD OUT</span>
         ) : (
           <StatusBadge status={p.status} />
         )}
@@ -416,7 +416,7 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
 
   return (
     <div className="container-page pb-32 md:py-6 md:pb-16">
-      <nav aria-label="Breadcrumb" className="mb-4 hidden flex-wrap items-center gap-2 text-[13px] font-semibold text-muted-foreground md:flex">
+      <nav aria-label="Breadcrumb" className="mb-4 hidden flex-wrap items-center gap-2 text-sm font-semibold text-muted-foreground md:flex">
         <Link href="/" className="text-muted-foreground hover:text-ink">Home</Link>
         <span aria-hidden>/</span>
         <Link href={`/properties?city=${encodeURIComponent(p.city)}&q=${encodeURIComponent(p.locality)}&type=${p.type}`} className="text-muted-foreground hover:text-ink">
@@ -439,7 +439,7 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
               type="button"
               onClick={() => toggle(p.id)}
               aria-pressed={saved}
-              className="inline-flex h-11 items-center gap-2 rounded-xl border-[1.5px] border-line bg-white px-4 text-[13px] font-bold hover:border-input"
+              className="inline-flex h-11 items-center gap-2 rounded-xl border-[1.5px] border-line bg-white px-4 text-sm font-bold hover:border-input"
             >
               <Heart aria-hidden className={cx("size-4 text-brand", saved && "fill-brand")} />
               {saved ? "Saved" : "Save"}
@@ -472,10 +472,10 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
           <div className="-mb-4 flex flex-col gap-3 rounded-[22px] border border-line bg-white p-5 shadow-[var(--shadow-card)] lg:hidden">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <span className="flex items-baseline gap-1">
-                <span className="text-[26px] leading-none font-extrabold text-brand">{formatRupees(p.rent)}</span>
+                <span className="text-2xl leading-none font-extrabold text-brand">{formatRupees(p.rent)}</span>
                 <span className="text-sm font-semibold text-muted-foreground">/month</span>
               </span>
-              <span className="text-[13px] font-semibold text-muted-foreground">
+              <span className="text-sm font-semibold text-muted-foreground">
                 Deposit <span className="font-bold text-ink">{p.deposit != null ? formatRupees(p.deposit) : "ask owner"}</span>
               </span>
             </div>
@@ -494,14 +494,14 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
                   </span>
                   <span className="flex min-w-0 flex-col leading-tight">
                     <dt className="type-label">{k}</dt>
-                    <dd suppressHydrationWarning className="text-sm font-bold min-[400px]:text-[15px] sm:truncate">{v}</dd>
+                    <dd suppressHydrationWarning className="text-sm font-bold min-[400px]:text-base sm:truncate">{v}</dd>
                   </span>
                 </div>
               ))}
             </dl>
             <ul className="flex flex-wrap gap-2 border-t border-line-3 pt-4">
               {chips.map(([Icon, label]) => (
-                <li key={label} className="flex items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 text-[13px] font-semibold">
+                <li key={label} className="flex items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 text-sm font-semibold">
                   <Icon aria-hidden className="size-3.5 text-brand" />
                   {label}
                 </li>
@@ -552,7 +552,7 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
                   <SosButton place={`${p.title}, ${p.locality}, ${p.city}`} compact />
                   <InfoTip label="About SOS">Feel unsafe on a visit? SOS calls emergency services or shares where you are with someone you trust.</InfoTip>
                 </span>
-                <button type="button" onClick={report} className="flex items-center gap-1.5 text-[13px] font-bold text-muted-2 hover:text-brand-dark">
+                <button type="button" onClick={report} className="flex items-center gap-1.5 text-sm font-bold text-muted-2 hover:text-brand-dark">
                   <Flag aria-hidden className="size-4" />
                   Report this listing
                 </button>
@@ -566,7 +566,7 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
               <OwnerCard owner={p.owner} verified={p.safetyDetail?.ownerKycVerified} />
               {!p.viewerIsOwner && live && (
                 <div className="flex flex-col gap-4 rounded-[22px] bg-ink p-6 text-white">
-                  <h3 className="text-lg leading-snug font-extrabold">Have questions about this stay? Ask the owner.</h3>
+                  <h3 className="text-base leading-snug font-extrabold">Have questions about this stay? Ask the owner.</h3>
                   <div className={cx("mt-auto grid gap-2.5 pt-1", canWa && canCall ? "grid-cols-2" : "grid-cols-1")}>
                     {canCall && (
                       <Button variant="coral" size="md" block className="px-3" loading={busy === "call"} onClick={() => connect("call")}>
@@ -607,13 +607,13 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
         <aside className="hidden lg:col-start-2 lg:row-span-2 lg:row-start-2 lg:block">
           <div className="sticky top-24 flex flex-col gap-4">
             <div className="flex flex-col gap-4 rounded-[24px] border border-line bg-white p-6 shadow-[var(--shadow-card)]">
-              <div className="flex items-start justify-between gap-2">
+              <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
                 <div className="flex items-baseline gap-1">
-                  <span className="text-[30px] font-extrabold text-brand">{formatRupees(p.rent)}</span>
+                  <span className="text-2xl font-extrabold text-brand">{formatRupees(p.rent)}</span>
                   <span className="text-sm font-semibold text-muted-foreground">/month</span>
                 </div>
                 <span className="mt-1 flex shrink-0 items-center gap-0.5">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-ok-bg px-2.5 py-1 text-[11px] font-extrabold whitespace-nowrap text-ok">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-ok-bg px-2.5 py-1 text-sm font-extrabold whitespace-nowrap text-ok">
                     <BadgeCheck aria-hidden className="size-3.5" /> Zero brokerage
                   </span>
                   <InfoTip label="How contact works">You deal with the owner directly, with no broker or commission. Their number shows after you log in.</InfoTip>
@@ -626,7 +626,7 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
               </div>
               {ownerControls || contactButtons()}
               {p.owner.ownerRating != null && stars.count >= MIN_RATINGS_TO_SHOW && (
-                <p className="text-center text-xs text-muted-foreground">Owner rated {p.owner.ownerRating.toFixed(1)}</p>
+                <p className="text-center text-sm text-muted-foreground">Owner rated {p.owner.ownerRating.toFixed(1)}</p>
               )}
             </div>
           </div>
@@ -644,8 +644,8 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
         ) : (
           <>
             <div className="flex shrink-0 flex-col leading-tight">
-              <span className="text-[19px] font-extrabold text-brand">{formatRupees(p.rent)}</span>
-              <span className="text-[11px] font-semibold text-muted-foreground">per month</span>
+              <span className="text-2xl font-extrabold text-brand">{formatRupees(p.rent)}</span>
+              <span className="text-sm font-semibold text-muted-foreground">per month</span>
             </div>
             {showVisit ? (
               <>

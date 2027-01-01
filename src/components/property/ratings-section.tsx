@@ -21,7 +21,7 @@ function breakdown(r: RatingItem) {
 /** Shown on ratings the Worker marked `verified` (a stay of a month or more with rent paid). */
 export function VerifiedTenantBadge() {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-ok-bg px-2 py-0.5 align-middle text-[11px] font-extrabold whitespace-nowrap text-ok">
+    <span className="inline-flex items-center gap-1 rounded-full bg-ok-bg px-2 py-0.5 align-middle text-sm font-extrabold whitespace-nowrap text-ok">
       <BadgeCheck aria-hidden className="size-3.5" /> Verified tenant
     </span>
   );
@@ -69,16 +69,16 @@ export function RatingsSection({
         <div className="flex flex-col items-start gap-1.5">
           {hasScore ? (
             <>
-              <span className="text-[44px] leading-none font-extrabold">{ratings.average!.toFixed(1)}</span>
+              <span className="text-title leading-none font-extrabold">{ratings.average!.toFixed(1)}</span>
               <StarRow value={ratings.average!} />
-              <span className="text-xs font-semibold text-muted-foreground">
+              <span className="text-sm font-semibold text-muted-foreground">
                 {ratings.count} {ratings.count === 1 ? "rating" : "ratings"}
               </span>
             </>
           ) : (
             <>
               <span className="rounded-lg bg-ok-bg px-2.5 py-1 text-sm font-extrabold text-ok">New</span>
-              <span className="text-xs font-semibold text-muted-foreground">
+              <span className="text-sm font-semibold text-muted-foreground">
                 {ratings.count === 0 ? "No ratings yet." : `${ratings.count} of ${MIN_RATINGS_TO_SHOW} ratings needed to show a score.`}
               </span>
             </>
@@ -104,12 +104,12 @@ export function RatingsSection({
                   </span>
                   {r.verified && <VerifiedTenantBadge />}
                 </span>
-                <span className="flex items-center gap-1 text-[13px] font-extrabold">
+                <span className="flex items-center gap-1 text-sm font-extrabold">
                   <StarIcon />
                   {r.combined.toFixed(1)}
                 </span>
               </div>
-              <span className="text-xs font-semibold text-muted-foreground">
+              <span className="text-sm font-semibold text-muted-foreground">
                 {on && (
                   <>
                     <time dateTime={on.iso}>{on.text}</time> ·{" "}

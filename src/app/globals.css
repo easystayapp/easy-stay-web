@@ -10,6 +10,21 @@
  * brand palette in :root below, so every shadcn component is on-brand.
  */
 @theme {
+  /* Four font sizes on the public site: 14, 16, 24, 36. Every step of Tailwind's scale lands on one
+     of them, so no class can add a fifth; don't write text-[13px]. The dashboards set their own,
+     denser values (body:has(.admin-ui) below). */
+  --text-xs: 0.875rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 2.25rem;
+  --text-4xl: 2.25rem;
+  --text-5xl: 2.25rem;
+  --text-title: 2.25rem;
+  --text-title--line-height: 1.12;
+
   --color-coral: #ff4d63; /* brand, icons */
   --color-brand: #d62843; /* buttons, links */
   --color-brand-dark: #a81e33; /* chip text, hover */
@@ -197,57 +212,35 @@
 }
 
 /* ------------------------------------------------------------ type roles
- * One heading scale for every page, so a title never reads smaller than what it titles:
- *   type-hero     the one promise of a landing page (home, for owners)
- *   type-article  the title of something to read (guides, city pages, help, legal)
- *   type-page     the title of a page you use (profile, results, a property)
- *   type-section  a section of a page
- *   type-group    a heading inside a card or a narrow page
- *   type-label    names the value or control beside it; always quieter than the value
+ * The public site has four font sizes (the --text-* values in @theme). Its roles:
+ *   type-title    36  the title of a page
+ *   type-section  24  a section of a page
+ *   type-group    16  a heading inside a card or a narrow page
+ *   type-label    14  names the value or control beside it; always quieter than the value
  * The dashboards are denser and have two of their own: dash-title and dash-heading.
  * Weight follows the same order: 800 titles, 700 item names and values, 600 and less for the rest. */
-@utility type-hero {
-  font-size: clamp(2.125rem, 1.3rem + 3.3vw, 3.5rem);
-  line-height: 1.08;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  text-wrap: balance;
-}
-@utility type-article {
-  font-size: clamp(1.875rem, 1.6rem + 1.25vw, 2.5rem);
+@utility type-title {
+  font-size: var(--text-title);
   line-height: 1.12;
   font-weight: 800;
   letter-spacing: -0.025em;
   text-wrap: balance;
 }
-@utility type-page {
-  font-size: 1.625rem;
-  line-height: 1.15;
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  text-wrap: balance;
-  @variant md {
-    font-size: 2rem;
-  }
-}
 @utility type-section {
-  font-size: 1.375rem;
+  font-size: var(--text-2xl);
   line-height: 1.2;
   font-weight: 800;
   letter-spacing: -0.02em;
   text-wrap: balance;
-  @variant md {
-    font-size: 1.625rem;
-  }
 }
 @utility type-group {
-  font-size: 1.125rem;
-  line-height: 1.3;
+  font-size: var(--text-base);
+  line-height: 1.35;
   font-weight: 800;
   letter-spacing: -0.01em;
 }
 @utility type-label {
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   line-height: 1.35;
   font-weight: 500;
   color: var(--color-muted-foreground);

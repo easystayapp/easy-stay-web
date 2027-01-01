@@ -93,10 +93,10 @@ export function ClaimView({ token }: { token: string }) {
     <div className="container-page flex max-w-xl flex-col gap-6 py-8 md:py-12">
       <header className="flex flex-col gap-2">
         <span className="flex size-11 items-center justify-center rounded-2xl bg-blush text-brand"><KeyRound aria-hidden className="size-5" /></span>
-        <h1 className="type-page">
+        <h1 className="type-title">
           {preview.ownerName ? `${preview.ownerName}, take over your listings` : "Take over your listings"}
         </h1>
-        <p className="text-[15px] text-muted-foreground">
+        <p className="text-base text-muted-foreground">
           The EasyStay team listed {n === 1 ? "this place" : `these ${n} places`} for you. Take {n === 1 ? "it" : "them"} over to edit the details, change the rent, pause or repost, and see who viewed {n === 1 ? "it" : "them"}. Nothing has to be entered again.
         </p>
       </header>
@@ -106,8 +106,8 @@ export function ClaimView({ token }: { token: string }) {
           <li key={l.id} className="flex items-center gap-3 p-3.5">
             <PropertyImage src={l.coverUrl} alt="" seed={l.id} className="size-14 shrink-0 rounded-xl" iconSize={20} />
             <span className="flex min-w-0 flex-col leading-snug">
-              <span className="truncate text-[15px] font-bold">{l.title}</span>
-              <span className="truncate text-[13px] text-muted-foreground">{l.locality}, {l.city}</span>
+              <span className="truncate text-base font-bold">{l.title}</span>
+              <span className="truncate text-sm text-muted-foreground">{l.locality}, {l.city}</span>
             </span>
           </li>
         ))}
@@ -116,7 +116,7 @@ export function ClaimView({ token }: { token: string }) {
       {!user ? (
         <div className="flex flex-col gap-3">
           <Button size="lg" block onClick={() => void requireLogin(LOGIN_COPY)}>Log in to continue</Button>
-          <p className="text-center text-[13px] text-muted-foreground">New to EasyStay? Logging in creates your account.</p>
+          <p className="text-center text-sm text-muted-foreground">New to EasyStay? Logging in creates your account.</p>
         </div>
       ) : (
         <form
@@ -130,7 +130,7 @@ export function ClaimView({ token }: { token: string }) {
           <div className="flex flex-col gap-2">
             <Label htmlFor="claim-phone">Confirm your mobile number</Label>
             <Input id="claim-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="98765 43210" value={phone} onChange={(e) => setPhone(e.target.value)} aria-invalid={error ? true : undefined} />
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               The number seekers call for {n === 1 ? "this listing" : "these listings"}{preview.phoneHint ? `, ending in ${preview.phoneHint}` : ""}. It shows us the link reached the right person.
             </p>
           </div>
@@ -138,7 +138,7 @@ export function ClaimView({ token }: { token: string }) {
           <Button type="submit" size="lg" block loading={busy} disabled={!phone.trim()}>
             Take over {n === 1 ? "my listing" : `my ${n} listings`}
           </Button>
-          <p className="text-center text-[13px] text-muted-foreground">
+          <p className="text-center text-sm text-muted-foreground">
             They move to the account you are logged in with{user.email ? ` (${user.email})` : ""}.
             {preview.expiresAt ? ` This link works until ${formatDate(new Date(preview.expiresAt))}.` : ""}
           </p>

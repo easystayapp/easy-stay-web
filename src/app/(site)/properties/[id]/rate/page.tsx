@@ -91,13 +91,13 @@ function RateForm({ id }: { id: string }) {
       <PageHeader back={`/properties/${id}`} title={data.rating ? "Edit your rating" : "Rate this property"} subtitle={`${data.property.title} · ${data.property.locality}`} />
 
       <div className="flex items-center gap-4 rounded-[20px] bg-blush p-4">
-        <div className="flex h-16 w-20 items-center justify-center gap-1 rounded-2xl bg-white text-[26px] font-extrabold">
+        <div className="flex h-16 w-20 items-center justify-center gap-1 rounded-2xl bg-white text-2xl font-extrabold">
           <Star aria-hidden className="size-5 fill-star text-star" />
           {combined}
         </div>
         <div className="flex flex-col">
-          <span className="text-[15px] font-extrabold">Your combined rating</span>
-          <span className="text-xs text-muted-foreground">Average of the factors you rate below</span>
+          <span className="text-base font-extrabold">Your combined rating</span>
+          <span className="text-sm text-muted-foreground">Average of the factors you rate below</span>
         </div>
       </div>
 
@@ -115,8 +115,8 @@ function RateForm({ id }: { id: string }) {
         {factors.map((f) => (
           <div key={f} className="flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="flex flex-col">
-              <span className="text-[15px] font-bold">{RATING_FACTOR_LABEL[f]}</span>
-              <span className="text-xs text-muted-foreground">{RATING_FACTOR_HINT[f]}</span>
+              <span className="text-base font-bold">{RATING_FACTOR_LABEL[f]}</span>
+              <span className="text-sm text-muted-foreground">{RATING_FACTOR_HINT[f]}</span>
             </div>
             {/* One tab stop per factor; the arrow keys move between the stars and choose. */}
             <div
@@ -162,7 +162,7 @@ function RateForm({ id }: { id: string }) {
         </Dictation>
       </Field>
 
-      <p className="text-xs leading-relaxed text-muted-foreground">
+      <p className="text-sm leading-relaxed text-muted-foreground">
         {data.basis === "tenant"
           ? "You can rate because you are, or were, a tenant linked to this place in the EasyStay app."
           : "You can rate because you contacted this owner through EasyStay."}{" "}

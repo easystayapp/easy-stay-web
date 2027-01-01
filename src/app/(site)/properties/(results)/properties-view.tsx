@@ -126,7 +126,7 @@ function ResultsView({ initial, serverCity }: { initial: InitialResults | null; 
       <aside className="hidden self-start rounded-[20px] border border-line lg:sticky lg:top-24 lg:block lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-white px-4 pt-4 pb-2.5">
           <span className="text-base font-extrabold">Filters</span>
-          <button type="button" className="text-[13px] font-bold text-brand hover:text-brand-dark" onClick={() => apply(resetFilters(filters))}>
+          <button type="button" className="text-sm font-bold text-brand hover:text-brand-dark" onClick={() => apply(resetFilters(filters))}>
             Reset
           </button>
         </div>
@@ -166,7 +166,7 @@ function ResultsView({ initial, serverCity }: { initial: InitialResults | null; 
               setSheet(filters);
               setSheetOpen(true);
             }}
-            className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-brand px-3.5 text-xs font-bold text-white lg:hidden"
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-brand px-3.5 text-sm font-bold text-white lg:hidden"
           >
             <SlidersHorizontal aria-hidden className="size-3.5" />
             Filters{count ? ` · ${count}` : ""}
@@ -175,7 +175,7 @@ function ResultsView({ initial, serverCity }: { initial: InitialResults | null; 
             <button
               type="button"
               onClick={() => apply({ ...filters, womenFirst: true, page: 1 })}
-              className="flex h-8 shrink-0 items-center gap-1.5 rounded-full border-[1.5px] border-tag-line bg-white px-3 text-xs font-bold text-tag-dark hover:bg-tag-bg lg:hidden"
+              className="flex h-8 shrink-0 items-center gap-1.5 rounded-full border-[1.5px] border-tag-line bg-white px-3 text-sm font-bold text-tag-dark hover:bg-tag-bg lg:hidden"
             >
               <Sparkles aria-hidden className="size-3.5" />
               Women-First
@@ -187,7 +187,7 @@ function ResultsView({ initial, serverCity }: { initial: InitialResults | null; 
               type="button"
               onClick={c.remove}
               aria-label={`Remove filter ${c.label}`}
-              className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-tag-bg px-3 text-xs font-semibold text-tag-dark hover:bg-tag-bg-hover"
+              className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-tag-bg px-3 text-sm font-semibold text-tag-dark hover:bg-tag-bg-hover"
             >
               {c.label}
               <X aria-hidden className="size-3" />
@@ -197,7 +197,7 @@ function ResultsView({ initial, serverCity }: { initial: InitialResults | null; 
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div ref={heading} className="flex min-w-0 scroll-mt-24 flex-col gap-1">
-            <h1 className="type-page">{searchHeading(search, areas)}</h1>
+            <h1 className="type-title">{searchHeading(search, areas)}</h1>
             <p aria-live="polite" className="min-h-5 text-sm text-muted-foreground">
               {data ? `${data.total} ${data.total === 1 ? "place" : "places"} found` : ""}
             </p>
@@ -205,7 +205,7 @@ function ResultsView({ initial, serverCity }: { initial: InitialResults | null; 
           <div className="flex items-center gap-2">
             <Label htmlFor="sort" className="text-muted-foreground">Sort</Label>
             <Select value={filters.sort} onValueChange={(v) => sortBy(v as SearchSort)} disabled={locating}>
-              <SelectTrigger id="sort" size="sm" className="min-w-40 text-[13px]" aria-busy={locating}>
+              <SelectTrigger id="sort" size="sm" className="min-w-40 text-sm" aria-busy={locating}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent position="popper" align="end">

@@ -67,7 +67,7 @@ export function AppDialog({
               <XIcon aria-hidden className="size-[18px]" />
             </DialogPrimitive.Close>
           </div>
-          {description && <DialogDescription className="mt-1 text-[13px] text-muted-foreground">{description}</DialogDescription>}
+          {description && <DialogDescription className="mt-1 text-sm text-muted-foreground">{description}</DialogDescription>}
           {children}
         </DialogPrimitive.Content>
       </DialogPortal>

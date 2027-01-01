@@ -8,7 +8,7 @@ import type { PropertyInput } from "@/lib/domain/validation";
 
 export function LiveWindowNote({ className }: { className?: string }) {
   return (
-    <p className={`flex gap-2.5 rounded-2xl bg-ok-bg p-4 text-[13px] leading-relaxed text-ok ${className ?? ""}`}>
+    <p className={`flex gap-2.5 rounded-2xl bg-ok-bg p-4 text-sm leading-relaxed text-ok ${className ?? ""}`}>
       <CalendarClock aria-hidden className="mt-0.5 size-[18px] shrink-0" />
       <span>
         <b>Online until you take it off.</b> Pause it or mark it as rented when the place is taken.
@@ -24,14 +24,14 @@ export function ListingPreviewCard({ input }: { input: PropertyInput }) {
     <div className="overflow-hidden rounded-[20px] border border-line bg-white shadow-[var(--shadow-card)]">
       <div className="relative h-44">
         <PropertyImage src={input.photos[0]?.url} alt={input.title || "Cover photo"} seed={input.title || "new"} className="size-full" sizes="384px" />
-        <span className="absolute top-3 left-3 rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-ok">{avail}</span>
+        <span className="absolute top-3 left-3 rounded-lg bg-white px-2.5 py-1.5 text-xs font-extrabold text-ok">{avail}</span>
       </div>
       <div className="flex flex-col gap-1.5 p-4">
         <Tag className="self-start">
           {PROPERTY_TYPE_LABEL[input.type]} · {SHARING_LABEL[input.sharing]} · {GENDER_LABEL[input.availableFor]}
         </Tag>
         <span className="text-base font-bold">{input.title || "Property name"}</span>
-        <span className="text-[13px] text-muted-foreground">
+        <span className="text-sm text-muted-foreground">
           New · {[input.locality, input.city].filter(Boolean).join(", ") || "Location"}
         </span>
         <span className="text-lg font-extrabold text-brand">

@@ -79,7 +79,7 @@ export function VisitStatus({ v, propertyId }: { v: Visit; propertyId: string })
           <p className="text-sm font-bold text-ink">
             {visitDayText(v.date)} · {slotLabel(v.slot)}
           </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">{over && v.status === "ACCEPTED" ? "Did you go? Let the owner know." : s.note}</p>
+          <p className="mt-0.5 text-sm text-muted-foreground">{over && v.status === "ACCEPTED" ? "Did you go? Let the owner know." : s.note}</p>
         </div>
       </div>
       {pending && <InfoNote className="bg-white">{pending}</InfoNote>}
@@ -217,12 +217,12 @@ export function BookVisitDialog({ p, onClose }: { p: PropertyDetail; onClose: ()
                     disabled={!x.slots.length}
                     onClick={() => pickDay(x)}
                     className={cx(
-                      "flex h-14 w-[58px] shrink-0 flex-col items-center justify-center rounded-xl border-[1.5px] text-[13px] leading-tight transition-colors disabled:opacity-40",
+                      "flex h-14 w-[58px] shrink-0 flex-col items-center justify-center rounded-xl border-[1.5px] text-sm leading-tight transition-colors disabled:opacity-40",
                       on ? "border-brand bg-brand font-bold text-white" : "border-line bg-white font-semibold text-ink hover:border-input",
                     )}
                   >
                     <span>{i === 0 ? "Today" : i === 1 ? "Tmrw" : visitWeekday(x.at)}</span>
-                    {i > 1 && <span className={cx("text-[11px]", on ? "text-white/85" : "text-muted-foreground")}>{visitDayMonth(x.at)}</span>}
+                    {i > 1 && <span className={cx("text-sm", on ? "text-white/85" : "text-muted-foreground")}>{visitDayMonth(x.at)}</span>}
                   </button>
                 );
               })}
@@ -250,7 +250,7 @@ export function BookVisitDialog({ p, onClose }: { p: PropertyDetail; onClose: ()
                     disabled={!ok}
                     onClick={() => setSlot(on ? null : s)}
                     className={cx(
-                      "h-10 rounded-[10px] border-[1.5px] px-1 text-[13px] transition-colors disabled:opacity-35",
+                      "h-10 rounded-[10px] border-[1.5px] px-1 text-sm transition-colors disabled:opacity-35",
                       on ? "border-brand bg-brand font-bold text-white" : "border-line bg-white font-semibold text-ink hover:border-input",
                     )}
                   >
@@ -260,7 +260,7 @@ export function BookVisitDialog({ p, onClose }: { p: PropertyDetail; onClose: ()
               })}
             </div>
             {chosen && slot && (
-              <span className="flex items-center gap-1.5 text-[13px] font-bold text-ok">
+              <span className="flex items-center gap-1.5 text-sm font-bold text-ok">
                 <CalendarCheck aria-hidden className="size-4" />
                 {visitDayText(chosen.at)}, {slotLabel(slot)} · the owner confirms or suggests another time
               </span>
@@ -288,7 +288,7 @@ export function BookVisitDialog({ p, onClose }: { p: PropertyDetail; onClose: ()
             </Dictation>
           </div>
 
-          <p className="flex items-start gap-2 text-xs text-muted-foreground">
+          <p className="flex items-start gap-2 text-sm text-muted-foreground">
             <Info aria-hidden className="mt-px size-3.5 shrink-0" />
             Your phone number is shared with the owner only if you add it. Never pay a token amount before visiting.
           </p>

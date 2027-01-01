@@ -20,11 +20,11 @@ export default function WelcomePage() {
     <main className="mx-auto flex min-h-dvh max-w-[480px] flex-col gap-8 px-6 py-10">
       <div className="flex flex-col items-center gap-5 rounded-[28px] bg-blush px-6 py-10 text-center">
         <Image src="/brand/logo-full.png" alt="EasyStay" width={170} height={155} priority className="h-auto w-[150px]" />
-        <p className="text-[15px] font-bold text-brand-dark">Find your stay. Connect directly.</p>
+        <p className="text-base font-bold text-brand-dark">Find your stay. Connect directly.</p>
       </div>
       <div className="flex flex-col gap-2">
-        <h1 className="type-page">Welcome to EasyStay</h1>
-        <p className="text-[15px] text-muted-foreground">Find your perfect place or list your property.</p>
+        <h1 className="type-title">Welcome to EasyStay</h1>
+        <p className="text-base text-muted-foreground">Find your perfect place or list your property.</p>
       </div>
       <div className="flex flex-col gap-3">
         {welcome.roles.map((r) => {
@@ -42,14 +42,14 @@ export default function WelcomePage() {
               </span>
               <span className="flex flex-1 flex-col gap-0.5">
                 <span className="text-base font-extrabold">{r.title}</span>
-                <span className="text-[13px] text-muted-foreground">{r.body}</span>
+                <span className="text-sm text-muted-foreground">{r.body}</span>
               </span>
               <ChevronRight aria-hidden className="size-5 text-brand" />
             </Link>
           );
         })}
       </div>
-      <p className="mt-auto text-center text-[13px] leading-relaxed text-muted-foreground">
+      <p className="mt-auto text-center text-sm leading-relaxed text-muted-foreground">
         Anyone can browse — no login needed.
         <br />
         Owners get extra listing tools on the same account.

@@ -27,7 +27,7 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something w
 const timeLabel = (ms: number) => upperMeridiem(new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }));
 
 function StatusPill({ status }: { status: ComplaintStatus }) {
-  return <span className={cx("inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[11px] font-extrabold", STATUS[status].style)}>{STATUS[status].label}</span>;
+  return <span className={cx("inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-sm font-extrabold", STATUS[status].style)}>{STATUS[status].label}</span>;
 }
 
 /**
@@ -91,7 +91,7 @@ export function StayComplaints({ stay, repo, uid, now }: { stay: MyStay; repo: S
         <div className="h-20 animate-pulse rounded-[20px] bg-surface" role="status" aria-label="Loading your complaints" />
       ) : mine.length === 0 ? (
         <Panel tone="soft">
-          <p className="text-[13px] leading-relaxed font-medium text-muted-2">
+          <p className="text-sm leading-relaxed font-medium text-muted-2">
             {ended
               ? "You raised no complaints during this stay."
               : stay.hasCaretaker
@@ -107,10 +107,10 @@ export function StayComplaints({ stay, repo, uid, now }: { stay: MyStay; repo: S
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-extrabold">{c.aboutCaretaker ? "About the caretaker" : CATEGORY[c.category]}</span>
                   <StatusPill status={c.status} />
-                  {c.status !== "RESOLVED" && c.lastByOwner && <span className="text-[11px] font-extrabold text-info">New reply</span>}
+                  {c.status !== "RESOLVED" && c.lastByOwner && <span className="text-sm font-extrabold text-info">New reply</span>}
                 </span>
-                <span className="line-clamp-2 text-[13px] leading-snug text-muted-2">{c.text}</span>
-                <span className="text-xs font-medium text-muted-foreground">Updated {timeLabel(c.updatedAt)}</span>
+                <span className="line-clamp-2 text-sm leading-snug text-muted-2">{c.text}</span>
+                <span className="text-sm font-medium text-muted-foreground">Updated {timeLabel(c.updatedAt)}</span>
               </span>
               <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
             </button>
@@ -208,7 +208,7 @@ function RaiseDialog({ stay, repo, onClose, onPending }: { stay: MyStay; repo: S
               ]}
             />
             {aboutCaretaker && (
-              <p className="flex items-start gap-2 rounded-xl bg-info-bg px-3.5 py-3 text-[13px] leading-relaxed font-semibold text-info">
+              <p className="flex items-start gap-2 rounded-xl bg-info-bg px-3.5 py-3 text-sm leading-relaxed font-semibold text-info">
                 <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0" />
                 Only your owner sees this. The caretaker can’t see it and isn’t told.
               </p>
@@ -242,7 +242,7 @@ function RaiseDialog({ stay, repo, onClose, onPending }: { stay: MyStay; repo: S
               placeholder={aboutCaretaker ? "Say what happened and when." : "e.g. The bathroom tap has been leaking since Monday."}
             />
           </Dictation>
-          <span className="self-end text-xs font-medium text-muted-foreground">
+          <span className="self-end text-sm font-medium text-muted-foreground">
             {text.length} / {MAX_COMPLAINT_TEXT}
           </span>
         </div>
@@ -283,7 +283,7 @@ function RaiseDialog({ stay, repo, onClose, onPending }: { stay: MyStay; repo: S
               <button
                 type="button"
                 onClick={() => picker.current?.click()}
-                className="flex size-20 flex-col items-center justify-center gap-1 rounded-xl border-[1.5px] border-dashed border-input text-xs font-bold text-muted-2 hover:border-brand hover:text-brand"
+                className="flex size-20 flex-col items-center justify-center gap-1 rounded-xl border-[1.5px] border-dashed border-input text-sm font-bold text-muted-2 hover:border-brand hover:text-brand"
               >
                 <ImagePlus aria-hidden className="size-5" />
                 Add
@@ -377,7 +377,7 @@ function ThreadDialog({ complaint: c, repo, now, ended, onClose }: { complaint: 
       <div className="mt-4 flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <StatusPill status={c.status} />
-          {c.aboutCaretaker && <span className="text-xs font-bold text-info">Only your owner sees this</span>}
+          {c.aboutCaretaker && <span className="text-sm font-bold text-info">Only your owner sees this</span>}
         </div>
         <p className="text-sm leading-relaxed whitespace-pre-wrap">{c.text}</p>
         {c.photos.length > 0 && (
@@ -398,7 +398,7 @@ function ThreadDialog({ complaint: c, repo, now, ended, onClose }: { complaint: 
             <ul className="flex flex-col gap-2.5 border-t border-line pt-4">
               {messages.map((m) => (
                 <li key={m.id} className={cx("flex max-w-[88%] flex-col gap-1 rounded-2xl px-3.5 py-2.5", m.fromOwner ? "self-start bg-surface" : "self-end bg-blush")}>
-                  <span className="text-[11px] font-extrabold text-muted-2">
+                  <span className="text-sm font-extrabold text-muted-2">
                     {m.fromOwner ? "Owner’s side" : "You"} · {timeLabel(m.at)}
                   </span>
                   <span className="text-sm leading-relaxed whitespace-pre-wrap">{m.text}</span>
@@ -414,7 +414,7 @@ function ThreadDialog({ complaint: c, repo, now, ended, onClose }: { complaint: 
         {resolved ? (
           canReopen(c, now) ? (
             <div className="flex flex-col gap-2.5 rounded-2xl bg-surface-2 p-4">
-              <p className="text-[13px] leading-relaxed font-medium text-muted-2">
+              <p className="text-sm leading-relaxed font-medium text-muted-2">
                 Not fixed? You can reopen it until {dateLabel((c.resolvedAt ?? now) + REOPEN_DAYS * DAY_MS)}.
               </p>
               <Button variant="outline" size="sm" loading={busy === "reopen"} onClick={reopen}>
@@ -422,7 +422,7 @@ function ThreadDialog({ complaint: c, repo, now, ended, onClose }: { complaint: 
               </Button>
             </div>
           ) : (
-            <p className="text-[13px] font-medium text-muted-foreground">
+            <p className="text-sm font-medium text-muted-foreground">
               {ended ? "This complaint is closed." : `Resolved more than ${REOPEN_DAYS} days ago. If it’s back, raise a new issue.`}
             </p>
           )

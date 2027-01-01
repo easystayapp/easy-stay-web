@@ -48,7 +48,7 @@ export function MultiSelect<T extends string>({
       <div
         className={cn(
           "relative flex w-full items-center gap-2 border-[1.5px] border-input bg-white font-semibold transition-colors has-[[data-slot=popover-trigger]:focus-visible]:border-ring has-[[data-slot=popover-trigger]:focus-visible]:ring-3 has-[[data-slot=popover-trigger]:focus-visible]:ring-ring/15 has-[[data-slot=popover-trigger][aria-expanded=true]]:border-ring",
-          compact ? "min-h-10 rounded-xl py-1.5 pr-2.5 pl-2.5 text-[13px]" : "min-h-[50px] rounded-[14px] py-2 pr-3 pl-3 text-sm",
+          compact ? "min-h-10 rounded-xl py-1.5 pr-2.5 pl-2.5 text-sm" : "min-h-[50px] rounded-[14px] py-2 pr-3 pl-3 text-sm",
           className,
         )}
       >
@@ -120,7 +120,7 @@ export function MultiSelect<T extends string>({
                   // This button goes away with the selection; keep the keyboard in the list.
                   list.current?.focus();
                 }}
-                className="w-full cursor-pointer rounded-[10px] px-2 py-2 text-left text-[13px] font-bold text-primary outline-none hover:bg-blush focus-visible:bg-blush"
+                className="w-full cursor-pointer rounded-[10px] px-2 py-2 text-left text-sm font-bold text-primary outline-none hover:bg-blush focus-visible:bg-blush"
               >
                 Clear selection
               </button>

@@ -149,8 +149,8 @@ function RentRange({ f, set, compact }: { f: SearchFilters; set: (p: Partial<Sea
   return (
     <div className={cx("flex flex-col", compact ? "gap-2.5" : "gap-3")}>
       <div className="flex items-baseline justify-between">
-        <span className="text-xs font-semibold text-muted-foreground">Selected</span>
-        <span className={cx("font-extrabold text-brand-dark", compact ? "text-[13px]" : "text-sm")} aria-live="polite">{label}</span>
+        <span className="text-sm font-semibold text-muted-foreground">Selected</span>
+        <span className={cx("font-extrabold text-brand-dark", compact ? "text-sm" : "text-sm")} aria-live="polite">{label}</span>
       </div>
       <div className="px-1">
         <Slider
@@ -168,7 +168,7 @@ function RentRange({ f, set, compact }: { f: SearchFilters; set: (p: Partial<Sea
           // Only the slider's top position means "no limit"; a typed number is always kept.
           onValueCommit={(v) => commit(v[0], sliderMax(v[1], typedMax))}
         />
-        <div className="mt-1.5 flex justify-between text-[11px] font-semibold text-muted-foreground">
+        <div className="mt-1.5 flex justify-between text-sm font-semibold text-muted-foreground">
           <span>₹0</span>
           <span>{formatRupeesShort(RENT_MAX)}+</span>
         </div>
@@ -176,10 +176,10 @@ function RentRange({ f, set, compact }: { f: SearchFilters; set: (p: Partial<Sea
       <div className="grid grid-cols-2 gap-2.5">
         {(["minRent", "maxRent"] as const).map((k) => (
           <Field key={k} className="gap-1.5">
-            <FieldLabel htmlFor={`${id}-${k}`} className={cx("text-muted-foreground", compact ? "text-[10px]" : "text-[11px]")}>
+            <FieldLabel htmlFor={`${id}-${k}`} className={cx("text-muted-foreground", compact ? "text-sm" : "text-sm")}>
               {k === "minRent" ? "Minimum" : "Maximum"}
             </FieldLabel>
-            <InputGroup className={compact ? "h-9 text-[13px]" : "h-12"}>
+            <InputGroup className={compact ? "h-9 text-sm" : "h-12"}>
               <InputGroupAddon>
                 <InputGroupText className="font-bold text-foreground">₹</InputGroupText>
               </InputGroupAddon>
@@ -216,7 +216,7 @@ function ChipToggle({ on, onClick, children }: { on: boolean; onClick: () => voi
       aria-pressed={on}
       onClick={onClick}
       className={cx(
-        "h-10 rounded-full border-[1.5px] px-4 text-[13px] transition-colors",
+        "h-10 rounded-full border-[1.5px] px-4 text-sm transition-colors",
         on ? "border-brand bg-brand font-bold text-white" : "border-line bg-white font-semibold text-ink hover:border-input",
       )}
     >
@@ -229,7 +229,7 @@ function CheckRow({ id, label, checked, onChange }: { id: string; label: string;
   return (
     <div className="flex min-h-5 items-center gap-2.5">
       <Checkbox id={id} checked={checked} onCheckedChange={onChange} className="size-4" />
-      <Label htmlFor={id} className="cursor-pointer text-[13px] leading-none font-semibold text-muted-2 transition-colors peer-data-[state=checked]:text-ink">
+      <Label htmlFor={id} className="cursor-pointer text-sm leading-none font-semibold text-muted-2 transition-colors peer-data-[state=checked]:text-ink">
         {label}
       </Label>
     </div>
@@ -243,7 +243,7 @@ function ListGroup({ g }: { g: Group }) {
     <div className="border-t border-line-3 pt-4">
     <FieldSet className="gap-2.5">
       {/* A legend is outside the flex flow, so it needs its own bottom margin. */}
-      <FieldLegend className="mb-2.5 font-extrabold data-[variant=legend]:text-[13px]">{g.label}</FieldLegend>
+      <FieldLegend className="mb-2.5 font-extrabold data-[variant=legend]:text-sm">{g.label}</FieldLegend>
       {g.kind === "multi" ? (
         g.options.length > 3 ? (
           <MultiSelect compact label={g.label} options={g.options} value={g.value} onChange={g.set} placeholder="Any" />
@@ -257,7 +257,7 @@ function ListGroup({ g }: { g: Group }) {
           {[{ value: "any", label: "Any" }, ...g.options].map((o) => (
             <div key={o.value} className="flex min-h-5 items-center gap-2.5">
               <RadioGroupItem id={`${id}-${o.value}`} value={o.value} className="size-4" />
-              <Label htmlFor={`${id}-${o.value}`} className="cursor-pointer text-[13px] leading-none font-semibold text-muted-2 transition-colors peer-data-[state=checked]:text-ink">
+              <Label htmlFor={`${id}-${o.value}`} className="cursor-pointer text-sm leading-none font-semibold text-muted-2 transition-colors peer-data-[state=checked]:text-ink">
                 {o.label}
               </Label>
             </div>
@@ -289,7 +289,7 @@ export function FiltersPanel({
   return (
     <div className={cx("flex flex-col", variant === "chips" ? "gap-7" : "gap-4")}>
       <div className="flex flex-col gap-3">
-        <span className={variant === "chips" ? "text-[15px] font-extrabold" : "text-[13px] font-extrabold"}>Monthly rent</span>
+        <span className={variant === "chips" ? "text-base font-extrabold" : "text-sm font-extrabold"}>Monthly rent</span>
         <RentInputs f={filters} set={set} compact={variant === "list"} />
       </div>
       {groups.map((g) =>
@@ -297,7 +297,7 @@ export function FiltersPanel({
           <ListGroup key={g.label} g={g} />
         ) : (
           <div key={g.label} role="group" aria-label={g.label} className="flex flex-col gap-3">
-            <span className="text-[15px] font-extrabold">{g.label}</span>
+            <span className="text-base font-extrabold">{g.label}</span>
             <div className="flex flex-wrap gap-2">
               {g.options.map((o) =>
                 g.kind === "multi" ? (

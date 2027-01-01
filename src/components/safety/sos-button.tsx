@@ -53,7 +53,7 @@ export function SosButton({ place, className, compact }: { place: string; classN
         onClick={() => setOpen(true)}
         className={cx(
           "inline-flex items-center gap-1.5 rounded-full bg-brand font-extrabold text-white shadow-[0_2px_10px_rgba(214,40,67,0.35)] transition-colors hover:bg-brand-dark",
-          compact ? "h-9 px-3 text-xs" : "h-11 px-4 text-sm",
+          compact ? "h-9 px-3 text-sm" : "h-11 px-4 text-sm",
           className,
         )}
       >
@@ -72,7 +72,7 @@ export function SosButton({ place, className, compact }: { place: string; classN
           </Button>
           {error && <ErrorNote>{error}</ErrorNote>}
           <a href="tel:181" className="text-center text-sm font-bold text-brand-dark">Women helpline · 181</a>
-          <p className="text-xs leading-relaxed text-muted-foreground">
+          <p className="text-sm leading-relaxed text-muted-foreground">
             Sharing sends a map link of where you are now. For continuous tracking, use WhatsApp&apos;s “Live location” with someone you trust.
           </p>
         </div>

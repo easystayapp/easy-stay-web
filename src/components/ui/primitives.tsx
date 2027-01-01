@@ -22,7 +22,7 @@ export function Chip({
       type="button"
       aria-pressed={selected}
       className={cx(
-        "inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-[13px] transition-colors",
+        "inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm transition-colors",
         selected ? "bg-brand font-bold text-white" : "bg-tag-bg font-semibold text-tag-dark hover:bg-tag-bg-hover",
         className,
       )}
@@ -35,7 +35,7 @@ export function Chip({
 
 export function Tag({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <span className={cx("inline-flex items-center rounded-md bg-tag-bg px-2 py-1 text-[11px] font-bold text-tag-dark", className)}>
+    <span className={cx("inline-flex items-center rounded-md bg-tag-bg px-2 py-1 text-xs font-bold text-tag-dark", className)}>
       {children}
     </span>
   );
@@ -44,7 +44,7 @@ export function Tag({ children, className }: { children: ReactNode; className?: 
 /** Small rounded label on the tag colour: roles, counts, categories. */
 export function Pill({ children, icon, className }: { children: ReactNode; icon?: ReactNode; className?: string }) {
   return (
-    <span className={cx("inline-flex items-center gap-1 rounded-full bg-tag-bg px-2 py-0.5 text-[11px] font-bold text-tag-dark", className)}>
+    <span className={cx("inline-flex items-center gap-1 rounded-full bg-tag-bg px-2 py-0.5 text-xs font-bold text-tag-dark", className)}>
       {icon}
       {children}
     </span>
@@ -65,7 +65,7 @@ export function StatusBadge({ status, className }: { status: ListingStatus; clas
   return (
     <span
       className={cx(
-        "inline-flex items-center rounded-lg px-2.5 py-1 text-[11px] font-extrabold tracking-[0.06em]",
+        "inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-extrabold tracking-[0.06em]",
         STATUS_STYLE[status],
         className,
       )}
@@ -111,9 +111,9 @@ export function RatingPill({
 }) {
   const isNew = count < MIN_RATINGS_TO_SHOW || average == null;
   return (
-    <span className={cx("inline-flex items-center gap-1 whitespace-nowrap text-[13px] font-extrabold", className)}>
+    <span className={cx("inline-flex items-center gap-1 whitespace-nowrap text-sm font-extrabold", className)}>
       {isNew ? (
-        <span className="rounded-md bg-ok-bg px-1.5 py-0.5 text-[11px] font-extrabold text-ok">New</span>
+        <span className="rounded-md bg-ok-bg px-1.5 py-0.5 text-xs font-extrabold text-ok">New</span>
       ) : (
         <>
           <StarIcon />
@@ -127,7 +127,7 @@ export function RatingPill({
 
 export function FactorBar({ label, value }: { label: string; value: number | null }) {
   return (
-    <div className="grid grid-cols-[110px_1fr_32px] items-center gap-3 text-[13px]">
+    <div className="grid grid-cols-[110px_1fr_32px] items-center gap-3 text-sm">
       <span className="font-semibold text-muted-2">{label}</span>
       <span aria-hidden className="h-2 overflow-hidden rounded-full bg-line-3">
         <span className="block h-full rounded-full bg-star" style={{ width: `${((value ?? 0) / 5) * 100}%` }} />
@@ -143,8 +143,8 @@ export function Avatar({ name, size = 44, className }: { name: string; size?: nu
   return (
     <span
       aria-hidden
-      className={cx("inline-flex shrink-0 items-center justify-center rounded-full bg-blush font-extrabold text-brand", className)}
-      style={{ width: size, height: size, fontSize: size * 0.42 }}
+      className={cx("inline-flex shrink-0 items-center justify-center rounded-full bg-blush font-extrabold text-brand", size < 36 ? "text-sm" : size < 56 ? "text-base" : "text-2xl", className)}
+      style={{ width: size, height: size }}
     >
       {initial(name)}
     </span>
@@ -180,7 +180,7 @@ export function EmptyState({
 
 export function ErrorNote({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <p role="alert" className={cx("flex items-start gap-2 rounded-xl bg-blush px-3.5 py-3 text-[13px] font-semibold text-brand-dark", className)}>
+    <p role="alert" className={cx("flex items-start gap-2 rounded-xl bg-blush px-3.5 py-3 text-sm font-semibold text-brand-dark", className)}>
       <TriangleAlert aria-hidden className="mt-px size-4 shrink-0" />
       <span>{children}</span>
     </p>
@@ -215,7 +215,7 @@ export function Segmented<T extends string>({
         <ToggleGroupItem
           key={o.value}
           value={o.value}
-          className="h-10 min-w-0 flex-1 rounded-[10px]! px-1 text-xs font-semibold sm:px-2 sm:text-[13px] text-muted-foreground hover:bg-transparent hover:text-ink data-[state=on]:bg-white data-[state=on]:font-bold data-[state=on]:text-brand data-[state=on]:shadow-[0_1px_3px_rgba(0,0,0,0.08)]"
+          className="h-10 min-w-0 flex-1 rounded-[10px]! px-1 text-xs font-semibold sm:px-2 sm:text-sm text-muted-foreground hover:bg-transparent hover:text-ink data-[state=on]:bg-white data-[state=on]:font-bold data-[state=on]:text-brand data-[state=on]:shadow-[0_1px_3px_rgba(0,0,0,0.08)]"
         >
           {o.label}
         </ToggleGroupItem>
@@ -251,7 +251,7 @@ export function OptionGrid<T extends string>({
         <ToggleGroupItem
           key={o.value}
           value={o.value}
-          className="h-12 w-full rounded-xl! border-[1.5px] border-line bg-white px-2 text-[13px] font-semibold text-ink hover:border-input hover:bg-white data-[state=on]:border-brand data-[state=on]:bg-brand data-[state=on]:font-bold data-[state=on]:text-white"
+          className="h-12 w-full rounded-xl! border-[1.5px] border-line bg-white px-2 text-sm font-semibold text-ink hover:border-input hover:bg-white data-[state=on]:border-brand data-[state=on]:bg-brand data-[state=on]:font-bold data-[state=on]:text-white"
         >
           {o.label}
         </ToggleGroupItem>

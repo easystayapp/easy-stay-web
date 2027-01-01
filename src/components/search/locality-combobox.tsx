@@ -283,7 +283,7 @@ export function LocalityCombobox({
                 {heading && (
                   <li
                     role="presentation"
-                    className={cn("px-3 pt-1.5 pb-1 text-xs font-semibold text-muted-foreground", prev && "mt-1 border-t border-line pt-3")}
+                    className={cn("px-3 pt-1.5 pb-1 text-sm font-semibold text-muted-foreground", prev && "mt-1 border-t border-line pt-3")}
                   >
                     {heading}
                   </li>
@@ -312,21 +312,21 @@ export function LocalityCombobox({
                       <span className="truncate font-semibold">
                         <Highlight text={o.label} query={value} />
                       </span>
-                      <span className="truncate text-xs text-muted-foreground">{o.sub}</span>
+                      <span className="truncate text-sm text-muted-foreground">{o.sub}</span>
                     </span>
                   ) : o.kind === "type" ? (
                     <span className="flex min-w-0 flex-col">
                       <span className="truncate font-semibold">
                         {TYPE_NOUN[o.type]} in <b className="font-extrabold">{where}</b>
                       </span>
-                      <span className="truncate text-xs text-muted-foreground">{o.area ? `Property type · ${city}` : "All areas"}</span>
+                      <span className="truncate text-sm text-muted-foreground">{o.area ? `Property type · ${city}` : "All areas"}</span>
                     </span>
                   ) : (
                     <span className="flex min-w-0 flex-col">
                       <span className="truncate font-semibold">
                         <Highlight text={o.area} query={value} />
                       </span>
-                      <span className="truncate text-xs text-muted-foreground">{o.detail ?? `${city}${o.popular ? " · Popular" : ""}`}</span>
+                      <span className="truncate text-sm text-muted-foreground">{o.detail ?? `${city}${o.popular ? " · Popular" : ""}`}</span>
                     </span>
                   )}
                 </li>

@@ -50,7 +50,7 @@ export function MyStayView({ tab }: { tab: StayTab }) {
     <div className="container-page py-6 md:py-10">
       <div className="mx-auto flex max-w-2xl flex-col gap-5">
         <div className="flex flex-col gap-1">
-          <h1 className="type-page">{title}</h1>
+          <h1 className="type-title">{title}</h1>
           <span className="text-sm font-medium text-muted-foreground">{subtitle}</span>
         </div>
 
@@ -95,7 +95,7 @@ export function MyStayView({ tab }: { tab: StayTab }) {
                   href={href}
                   aria-current={tab === key ? "page" : undefined}
                   className={cx(
-                    "flex h-10 items-center justify-center rounded-[10px] text-[13px]",
+                    "flex h-10 items-center justify-center rounded-[10px] text-sm",
                     tab === key ? "bg-white font-bold text-brand shadow-[0_1px_3px_rgba(0,0,0,0.08)] hover:text-brand" : "font-semibold text-muted-foreground hover:text-ink",
                   )}
                 >
@@ -215,7 +215,7 @@ function LinkStay({ repo, again = false }: { repo: StayRepo; again?: boolean }) 
           {preview.joinedAt > 0 && <Fact label="Joining date" value={dateLabel(preview.joinedAt)} />}
           {preview.ownerName && <Fact label="Owner" value={preview.ownerName} />}
         </div>
-        <p className="text-xs leading-relaxed font-medium text-muted-foreground">Linking shows you this stay’s rent, payments and notices, and lets your owner see that you joined EasyStay. Your owner is told.</p>
+        <p className="text-sm leading-relaxed font-medium text-muted-foreground">Linking shows you this stay’s rent, payments and notices, and lets your owner see that you joined EasyStay. Your owner is told.</p>
         {error && <ErrorNote>{error}</ErrorNote>}
         {note && <InfoNote>{note}</InfoNote>}
         <div className="flex flex-col gap-2.5 sm:flex-row-reverse">
@@ -263,7 +263,7 @@ function LinkStay({ repo, again = false }: { repo: StayRepo; again?: boolean }) 
         <Button type="submit" loading={busy} disabled={code.length !== 6}>
           Check code
         </Button>
-        <p className="text-xs leading-relaxed font-medium text-muted-2">Your owner creates the code from their tenant list, and it works once. No code yet? Ask them to add you as a tenant on EasyStay.</p>
+        <p className="text-sm leading-relaxed font-medium text-muted-2">Your owner creates the code from their tenant list, and it works once. No code yet? Ask them to add you as a tenant on EasyStay.</p>
       </form>
     </Intro>
   );

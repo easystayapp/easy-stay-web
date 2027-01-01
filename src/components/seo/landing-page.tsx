@@ -61,7 +61,7 @@ const OWNER_TILE_COLUMNS: Record<number, string> = { 1: "lg:[grid-column:2/-1]",
 
 const PILL = "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-bold whitespace-nowrap transition-colors md:min-h-10";
 const PILL_OFF = "border-line-2 bg-white text-ink hover:border-blush-line hover:bg-blush hover:text-brand-dark";
-const H2 = "text-[22px] font-extrabold tracking-tight text-balance md:text-[26px]";
+const H2 = "text-2xl font-extrabold tracking-tight text-balance";
 
 /** The searches worth one tap from here. Each count is what its link opens; one that would narrow nothing is left out. */
 function quickFilters({ stats: s }: Landing): { icon: LucideIcon; label: string; count: number; filters: Partial<SearchFilters> }[] {
@@ -93,7 +93,7 @@ function OwnerTile({ city, className }: { city: string; className?: string }) {
   return (
     <div className={cx("flex flex-col items-start justify-center gap-4 rounded-[20px] bg-blush p-6 md:p-8", className)}>
       <div className="flex max-w-md flex-col gap-1.5">
-        <h3 className="text-lg leading-snug font-extrabold text-balance">Own a place in {city}?</h3>
+        <h3 className="text-base leading-snug font-extrabold text-balance">Own a place in {city}?</h3>
         <p className="text-sm leading-relaxed text-muted-2">List at no cost. Seekers call or WhatsApp you themselves.</p>
       </div>
       <ButtonLink href="/owner" variant="outline" size="sm">
@@ -149,7 +149,7 @@ export function LandingPage({ l }: { l: Landing }) {
         <AmbientLight open />
         <div className="container-page relative flex flex-col gap-4 pt-5 pb-8 md:pt-7 md:pb-11">
           <nav aria-label="Breadcrumb">
-            <ol className="flex flex-wrap items-center gap-1 text-[13px] text-muted-2">
+            <ol className="flex flex-wrap items-center gap-1 text-sm text-muted-2">
               {crumbs.map((c, i) => (
                 <li key={c.path} className="flex items-center gap-1">
                   {i > 0 && <ChevronRight aria-hidden className="size-3.5" />}
@@ -158,7 +158,7 @@ export function LandingPage({ l }: { l: Landing }) {
               ))}
             </ol>
           </nav>
-          <h1 className="type-article">
+          <h1 className="type-title">
             PGs, Hostels & Rooms in {place}
           </h1>
           <p className="max-w-[65ch] text-base leading-relaxed text-muted-2">
@@ -215,7 +215,7 @@ export function LandingPage({ l }: { l: Landing }) {
             </div>
           ) : (
             <div className="flex flex-col items-center gap-4 rounded-[20px] bg-surface px-6 py-12 text-center">
-              <p className="max-w-md text-[15px] leading-relaxed text-muted-2">
+              <p className="max-w-md text-base leading-relaxed text-muted-2">
                 Nothing listed in {place} right now. {l.area ? `See what is available in the rest of ${l.city.label}` : "Look in another city"}, or list your own place.
               </p>
               <div className="flex flex-wrap justify-center gap-2.5">
@@ -257,7 +257,7 @@ export function LandingPage({ l }: { l: Landing }) {
               {faqs.map((f) => (
                 <div key={f.q} className="py-5">
                   <h3 className="text-base leading-snug font-bold">{f.q}</h3>
-                  <p className="mt-1.5 max-w-[70ch] text-[15px] leading-relaxed text-muted-2">{f.a}</p>
+                  <p className="mt-1.5 max-w-[70ch] text-base leading-relaxed text-muted-2">{f.a}</p>
                 </div>
               ))}
             </div>
@@ -271,7 +271,7 @@ export function LandingPage({ l }: { l: Landing }) {
               <li key={g.slug}>
                 <Link href={`/guides/${g.slug}`} className="lift flex h-full flex-col gap-3 rounded-[20px] border border-line bg-white p-5 text-ink hover:border-blush-line hover:text-ink hover:shadow-[var(--shadow-card)]">
                   <span className="text-base leading-snug font-extrabold text-balance">{g.title}</span>
-                  <span className="mt-auto text-[13px] font-semibold text-muted-foreground">{g.readMinutes} min read</span>
+                  <span className="mt-auto text-sm font-semibold text-muted-foreground">{g.readMinutes} min read</span>
                 </Link>
               </li>
             ))}

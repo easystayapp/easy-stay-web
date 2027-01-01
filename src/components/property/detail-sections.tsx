@@ -145,7 +145,7 @@ export function AboutCard({ text }: { text: string }) {
 
   return (
     <div className="rounded-[20px] border border-line bg-white p-5 shadow-[var(--shadow-card)] md:p-6">
-      <p ref={ref} className={cx("text-[15px] leading-relaxed whitespace-pre-line text-muted-2", !open && "line-clamp-6")}>
+      <p ref={ref} className={cx("text-base leading-relaxed whitespace-pre-line text-muted-2", !open && "line-clamp-6")}>
         {text}
       </p>
       {(clamped || open) && (
@@ -203,7 +203,7 @@ export function InfoTile({ icon, label, value, hint }: { icon: ReactNode; label:
       <span className="flex min-w-0 flex-col leading-tight">
         <span className="type-label">{label}</span>
         <span suppressHydrationWarning className="truncate text-base font-bold">{value}</span>
-        {hint && <span className="mt-0.5 truncate text-xs text-muted-foreground">{hint}</span>}
+        {hint && <span className="mt-0.5 truncate text-sm text-muted-foreground">{hint}</span>}
       </span>
     </div>
   );
@@ -232,7 +232,7 @@ export function ShareButton({ title, className }: { title: string; className?: s
     <button
       type="button"
       onClick={share}
-      className={cx("inline-flex h-11 items-center gap-2 rounded-xl border-[1.5px] border-line bg-white px-4 text-[13px] font-bold hover:border-input", className)}
+      className={cx("inline-flex h-11 items-center gap-2 rounded-xl border-[1.5px] border-line bg-white px-4 text-sm font-bold hover:border-input", className)}
     >
       {copied ? <Check aria-hidden className="size-4 text-ok" /> : <Share2 aria-hidden className="size-4" />}
       {copied ? "Link copied" : "Share"}
@@ -269,7 +269,7 @@ export function ShareRow({ title, text, className }: { title: string; text: stri
   };
   const more = () => void navigator.share({ title, text, url: pageUrl() }).catch(() => {});
 
-  const btn = "inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[10px] border-[1.5px] border-line bg-white px-1.5 text-xs font-bold whitespace-nowrap text-ink min-[360px]:px-2.5 min-[360px]:text-[13px] hover:border-input";
+  const btn = "inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[10px] border-[1.5px] border-line bg-white px-1.5 text-sm font-bold whitespace-nowrap text-ink min-[360px]:px-2.5 hover:border-input";
   return (
     <div className={cx("flex flex-col gap-2", className)}>
       <span className="type-label">Share this place</span>

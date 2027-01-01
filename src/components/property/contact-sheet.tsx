@@ -34,10 +34,10 @@ export function ContactSheet({
   return (
     <AppDialog open onClose={onClose} title={wa ? "Message the owner" : "Call the owner"}>
       <div className="mt-3 flex flex-col gap-[18px]">
-        <p className="-mt-1 text-[13px] text-muted-foreground">
+        <p className="-mt-1 text-sm text-muted-foreground">
           {wa ? "WhatsApp opens with this message ready to send." : `The owner's number is ${formatPhone(info.phone)}.`}
         </p>
-        <p className="flex items-center gap-2 rounded-xl bg-ok-bg px-3 py-2.5 text-[13px] font-semibold text-ok">
+        <p className="flex items-center gap-2 rounded-xl bg-ok-bg px-3 py-2.5 text-sm font-semibold text-ok">
           <Check aria-hidden className="size-4" strokeWidth={2.6} />
           You&apos;re logged in — after you connect, you can rate this place.
         </p>
@@ -69,7 +69,7 @@ export function ContactSheet({
             WhatsApp instead
           </Button>
         )}
-        <button type="button" onClick={onClose} className="text-center text-[13px] font-bold text-muted-2 hover:text-ink">
+        <button type="button" onClick={onClose} className="text-center text-sm font-bold text-muted-2 hover:text-ink">
           {closeLabel}
         </button>
       </div>

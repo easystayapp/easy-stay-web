@@ -46,7 +46,7 @@ export function StayHome({ stay, repo, uid, now }: { stay: MyStay; repo: StayRep
     <div className="flex flex-col gap-5">
       <Panel tone="blush" className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <span className="text-[13px] font-medium text-muted-2">{ended ? "Your last stay" : "You live at"}</span>
+          <span className="text-sm font-medium text-muted-2">{ended ? "Your last stay" : "You live at"}</span>
           <span className="type-section">{stay.placeName || "Your stay"}</span>
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-muted-2">
             {stay.spaceName && (
@@ -72,7 +72,7 @@ export function StayHome({ stay, repo, uid, now }: { stay: MyStay; repo: StayRep
 
       {ended && (
         <Panel tone="soft">
-          <p className="text-[13px] leading-relaxed font-medium text-muted-2">
+          <p className="text-sm leading-relaxed font-medium text-muted-2">
             Your owner recorded your move-out, so this stay is closed. Your payments and deposit record stay here for you.
           </p>
         </Panel>
@@ -81,13 +81,13 @@ export function StayHome({ stay, repo, uid, now }: { stay: MyStay; repo: StayRep
       {toPay && due > 0 && (
         <Link href="/my-stay/rent" className="flex items-center justify-between gap-3 rounded-[20px] bg-warn-bg px-[18px] py-4 text-warn hover:text-warn hover:opacity-90">
           <span className="flex flex-col">
-            <span className="text-[15px] font-extrabold">{formatRupees(due)} due</span>
-            <span className="text-xs font-semibold">
+            <span className="text-base font-extrabold">{formatRupees(due)} due</span>
+            <span className="text-sm font-semibold">
               {owed > 1 ? `Rent for ${owed} months, from ${monthLabel(toPay)}` : `Rent for ${monthLabel(toPay)}`}
               {stay.upiId ? ". Pay by UPI or tell your owner you paid." : ". Pay your owner the usual way."}
             </span>
           </span>
-          <span className="shrink-0 rounded-full bg-white px-3.5 py-2 text-[13px] font-extrabold text-ink">{stay.upiId ? "Pay rent" : "See rent"}</span>
+          <span className="shrink-0 rounded-full bg-white px-3.5 py-2 text-sm font-extrabold text-ink">{stay.upiId ? "Pay rent" : "See rent"}</span>
         </Link>
       )}
 
@@ -109,8 +109,8 @@ export function StayHome({ stay, repo, uid, now }: { stay: MyStay; repo: StayRep
             <Star aria-hidden className="size-5" />
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[15px] font-extrabold">Rate your stay</span>
-            <span className="text-xs leading-relaxed font-medium text-muted-foreground">
+            <span className="text-base font-extrabold">Rate your stay</span>
+            <span className="text-sm leading-relaxed font-medium text-muted-foreground">
               Tell people looking for a place how it is to live here: cleanliness, food, safety. It shows as a verified tenant’s rating.
             </span>
           </span>
@@ -136,12 +136,12 @@ function Board({ stay, repo }: { stay: MyStay; repo: StayRepo }) {
         {notices.map((n) => (
           <Panel key={n.id} tone={n.pinned ? "blush" : "plain"} className="flex flex-col gap-1.5">
             {n.pinned && (
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-dark">
+              <span className="inline-flex items-center gap-1 text-sm font-semibold text-brand-dark">
                 <Pin aria-hidden className="size-3" /> Pinned
               </span>
             )}
             <p className="text-sm leading-relaxed whitespace-pre-wrap">{n.text}</p>
-            <span className="text-xs font-medium text-muted-foreground">Posted {dateLabel(n.createdAt)}</span>
+            <span className="text-sm font-medium text-muted-foreground">Posted {dateLabel(n.createdAt)}</span>
           </Panel>
         ))}
       </div>
@@ -156,8 +156,8 @@ function OwnerCard({ stay }: { stay: MyStay }) {
       <div className="flex items-center gap-3">
         <Avatar name={name} />
         <span className="flex min-w-0 flex-col">
-          <span className="truncate text-[15px] font-extrabold">{name}</span>
-          <span className="text-xs font-semibold text-muted-foreground">Owner</span>
+          <span className="truncate text-base font-extrabold">{name}</span>
+          <span className="text-sm font-semibold text-muted-foreground">Owner</span>
         </span>
       </div>
       {stay.ownerPhone && (
@@ -199,7 +199,7 @@ function HouseBox({ stay }: { stay: MyStay }) {
         {wifis.length === 1 && !byFloor && <WifiRow wifi={wifis[0]} copy={copy} />}
         {(wifis.length > 1 || byFloor) && (
           <div className="flex flex-col gap-2">
-            <span className="text-xs font-semibold text-muted-foreground">Wi-Fi</span>
+            <span className="text-sm font-semibold text-muted-foreground">Wi-Fi</span>
             {wifis.map((w, i) => {
               const mine = w.floor !== null && w.floor === stay.floor;
               return (
@@ -214,24 +214,24 @@ function HouseBox({ stay }: { stay: MyStay }) {
           <div className="flex items-start gap-3">
             <CalendarClock aria-hidden className="mt-0.5 size-5 shrink-0 text-brand" />
             <span className="flex flex-col">
-              <span className="text-xs font-semibold text-muted-foreground">Gate closes</span>
+              <span className="text-sm font-semibold text-muted-foreground">Gate closes</span>
               <span className="text-sm font-bold">{h.gateTime}</span>
             </span>
           </div>
         )}
         {h.rules && (
           <div className="flex flex-col gap-1">
-            <span className="text-xs font-semibold text-muted-foreground">House rules</span>
+            <span className="text-sm font-semibold text-muted-foreground">House rules</span>
             <p className="text-sm leading-relaxed whitespace-pre-wrap">{h.rules}</p>
           </div>
         )}
         {h.contacts.length > 0 && (
           <div className="flex flex-col gap-2">
-            <span className="text-xs font-semibold text-muted-foreground">Important numbers</span>
+            <span className="text-sm font-semibold text-muted-foreground">Important numbers</span>
             {h.contacts.map((c) => (
               <a key={`${c.label}-${c.phone}`} href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} className="flex items-center justify-between gap-3 rounded-xl bg-surface px-3.5 py-2.5 text-ink hover:bg-line-3 hover:text-ink">
                 <span className="min-w-0 truncate text-sm font-bold">{c.label}</span>
-                <span className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-bold text-brand-dark">
+                <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-bold text-brand-dark">
                   <Phone aria-hidden className="size-3.5" /> {c.phone}
                 </span>
               </a>
@@ -249,10 +249,10 @@ function WifiRow({ wifi, label, copy }: { wifi: HouseWifi; label?: string; copy:
     <div className="flex items-start gap-3">
       <Wifi aria-hidden className="mt-0.5 size-5 shrink-0 text-brand" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        {label && <span className="text-xs font-semibold text-muted-foreground">{label}</span>}
+        {label && <span className="text-sm font-semibold text-muted-foreground">{label}</span>}
         {wifi.name && <span className="text-sm font-bold break-all">{wifi.name}</span>}
         {wifi.password && (
-          <span className="flex items-center gap-2.5 text-[13px] text-muted-2">
+          <span className="flex items-center gap-2.5 text-sm text-muted-2">
             <span className="min-w-0 break-all">
               Password: <span className="font-bold text-ink select-all">{wifi.password}</span>
             </span>
@@ -260,7 +260,7 @@ function WifiRow({ wifi, label, copy }: { wifi: HouseWifi; label?: string; copy:
               type="button"
               aria-label={wifi.name ? `Copy the password of ${wifi.name}` : "Copy the Wi-Fi password"}
               onClick={() => copy(wifi.password, wifi.name ? `${wifi.name} password` : "Wi-Fi password")}
-              className="inline-flex shrink-0 items-center gap-1 text-[13px] font-bold text-brand-dark hover:text-ink"
+              className="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-brand-dark hover:text-ink"
             >
               <Copy aria-hidden className="size-3.5" /> Copy
             </button>
@@ -287,7 +287,7 @@ function Food({ stay, now }: { stay: MyStay; now: number }) {
         <SectionTitle>Food today</SectionTitle>
         <Panel className="flex flex-col gap-3.5">
           {servedToday.length === 0 ? (
-            <p className="flex items-center gap-2.5 text-[13px] font-medium text-muted-2">
+            <p className="flex items-center gap-2.5 text-sm font-medium text-muted-2">
               <Utensils aria-hidden className="size-4 shrink-0 text-brand" /> Your owner hasn’t added {DAY_LABEL[today]}’s menu yet.
             </p>
           ) : (
@@ -306,9 +306,9 @@ function Food({ stay, now }: { stay: MyStay; now: number }) {
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="flex flex-wrap items-baseline gap-x-2">
                     <span className="text-sm font-extrabold">{MEAL_LABEL[m]}</span>
-                    {meals[m]?.time && <span className="text-xs font-semibold text-muted-foreground">{meals[m].time}</span>}
+                    {meals[m]?.time && <span className="text-sm font-semibold text-muted-foreground">{meals[m].time}</span>}
                   </span>
-                  <span className="text-[13px] leading-relaxed text-muted-2">{meals[m]?.items || "Photo added by your owner"}</span>
+                  <span className="text-sm leading-relaxed text-muted-2">{meals[m]?.items || "Photo added by your owner"}</span>
                 </span>
               </div>
             ))
@@ -316,7 +316,7 @@ function Food({ stay, now }: { stay: MyStay; now: number }) {
 
           {earlier.length > 0 && (
             <div className="flex flex-col gap-2 border-t border-line pt-3.5">
-              <span className="text-xs font-semibold text-muted-foreground">Earlier this week</span>
+              <span className="text-sm font-semibold text-muted-foreground">Earlier this week</span>
               <div className="flex gap-2.5 overflow-x-auto pb-1">
                 {earlier.flatMap((day) =>
                   MEALS.filter((m) => stay.foodPhotos[day][m]).map((m) => {
@@ -325,8 +325,8 @@ function Food({ stay, now }: { stay: MyStay; now: number }) {
                       <a key={`${day}-${m}`} href={stay.foodPhotos[day][m]} target="_blank" rel="noreferrer" className="flex w-24 shrink-0 flex-col gap-1 text-ink hover:text-ink">
                         {/* eslint-disable-next-line @next/next/no-img-element -- a remote photo from the owner's upload folder */}
                         <img src={stay.foodPhotos[day][m]} alt={`${MEAL_LABEL[m]} on ${when}`} className="size-24 rounded-xl border border-line object-cover" loading="lazy" />
-                        <span className="text-[11px] leading-tight font-bold">{MEAL_LABEL[m]}</span>
-                        <span className="text-[11px] leading-tight font-medium text-muted-foreground">{when}</span>
+                        <span className="text-sm leading-tight font-bold">{MEAL_LABEL[m]}</span>
+                        <span className="text-sm leading-tight font-medium text-muted-foreground">{when}</span>
                       </a>
                     );
                   }),
@@ -382,7 +382,7 @@ function WeeklyMenu({ menu, today }: { menu: MyStay["foodMenu"]; today: string }
               tabIndex={on ? 0 : -1}
               onClick={() => setDay(d)}
               onKeyDown={(e) => onKey(e, i)}
-              className={`relative inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-bold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${on ? "border-brand bg-brand text-white" : "border-line bg-white text-ink hover:border-input"}`}
+              className={`relative inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-bold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${on ? "border-brand bg-brand text-white" : "border-line bg-white text-ink hover:border-input"}`}
             >
               {DAY_SHORT[d]}
               {d === today && <span aria-hidden className={`size-1.5 rounded-full ${on ? "bg-white" : "bg-brand"}`} />}
@@ -392,15 +392,15 @@ function WeeklyMenu({ menu, today }: { menu: MyStay["foodMenu"]; today: string }
       </div>
       <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${day}`} className="rounded-2xl bg-surface-2 p-3.5">
         {meals.length === 0 ? (
-          <p className="text-[13px] font-medium text-muted-foreground">No meals listed for this day.</p>
+          <p className="text-sm font-medium text-muted-foreground">No meals listed for this day.</p>
         ) : (
           <div className="flex flex-col gap-2.5">
             {meals.map((m) => (
               <div key={m} className="flex items-start gap-2.5">
-                <span className="w-[82px] shrink-0 text-[13px] font-bold">{MEAL_LABEL[m]}</span>
+                <span className="w-[82px] shrink-0 text-sm font-bold">{MEAL_LABEL[m]}</span>
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-[13px] leading-[1.4] font-medium break-words text-muted-2">{menu[day][m].items}</span>
-                  {menu[day][m].time && <span className="text-[11px] font-semibold text-muted-foreground">{menu[day][m].time}</span>}
+                  <span className="text-sm leading-[1.4] font-medium break-words text-muted-2">{menu[day][m].items}</span>
+                  {menu[day][m].time && <span className="text-sm font-semibold text-muted-foreground">{menu[day][m].time}</span>}
                 </span>
               </div>
             ))}
@@ -477,8 +477,8 @@ function MoveOut({ stay, repo, now }: { stay: MyStay; repo: StayRepo; now: numbe
       {pending && <InfoNote>{pending}</InfoNote>}
       {notice ? (
         <Panel tone="soft" className="flex flex-col gap-2.5">
-          <span className="text-[15px] font-extrabold">Moving out on {dateLabel(notice.date)}</span>
-          <p className="text-[13px] leading-relaxed font-medium text-muted-2">
+          <span className="text-base font-extrabold">Moving out on {dateLabel(notice.date)}</span>
+          <p className="text-sm leading-relaxed font-medium text-muted-2">
             {notice.confirmed
               ? notice.byTenant
                 ? "Your owner confirmed this date. To change it, talk to your owner."
@@ -490,7 +490,7 @@ function MoveOut({ stay, repo, now }: { stay: MyStay; repo: StayRepo; now: numbe
             !notice.confirmed &&
             (withdrawing ? (
               <span className="flex flex-wrap items-center gap-2">
-                <span className="text-[13px] font-semibold">Withdraw this notice? Your owner is told.</span>
+                <span className="text-sm font-semibold">Withdraw this notice? Your owner is told.</span>
                 <Button size="sm" variant="neutral" loading={busy} onClick={withdraw}>
                   Yes, withdraw
                 </Button>
@@ -512,7 +512,7 @@ function MoveOut({ stay, repo, now }: { stay: MyStay; repo: StayRepo; now: numbe
         </Panel>
       ) : (
         <Panel className="flex items-center justify-between gap-3.5">
-          <span className="text-[13px] leading-relaxed font-medium text-muted-2">Planning to leave? Give your owner notice with the date, so the deposit and the room are sorted in time.</span>
+          <span className="text-sm leading-relaxed font-medium text-muted-2">Planning to leave? Give your owner notice with the date, so the deposit and the room are sorted in time.</span>
           <Button variant="neutral" size="sm" onClick={() => setAsking(true)}>
             Give notice
           </Button>
@@ -525,7 +525,7 @@ function MoveOut({ stay, repo, now }: { stay: MyStay; repo: StayRepo; now: numbe
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="move-out-day">Last day here</Label>
               <DatePicker id="move-out-day" min={min} max={max} value={day} required className="h-[50px] w-full rounded-[14px] border-[1.5px] border-input bg-white px-3.5 text-base md:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15 outline-none" onChange={setDay} />
-              <span className="text-xs font-medium text-muted-foreground">From tomorrow up to {MAX_NOTICE_DAYS_AHEAD} days ahead.</span>
+              <span className="text-sm font-medium text-muted-foreground">From tomorrow up to {MAX_NOTICE_DAYS_AHEAD} days ahead.</span>
             </div>
             {error && <ErrorNote>{error}</ErrorNote>}
             <div className="flex flex-col gap-2.5 sm:flex-row-reverse">

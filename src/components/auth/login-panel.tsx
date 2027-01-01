@@ -119,7 +119,7 @@ export function LoginPanel({
         <Title aria-hidden={inDialog || undefined} className="type-section">
           {copy?.title ?? "Login to connect directly with the property owner"}
         </Title>
-        <p className="text-[15px] text-muted-foreground">{copy?.subtitle ?? "We'll bring you right back to this property."}</p>
+        <p className="text-base text-muted-foreground">{copy?.subtitle ?? "We'll bring you right back to this property."}</p>
       </div>
 
       {!configured ? (

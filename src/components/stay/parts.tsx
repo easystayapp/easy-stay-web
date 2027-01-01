@@ -16,7 +16,7 @@ export function Panel({ children, className, tone = "plain" }: { children: React
  */
 export function InfoNote({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <p role="status" className={cx("flex items-start gap-2 rounded-xl bg-info-bg px-3.5 py-3 text-[13px] font-semibold text-info", className)}>
+    <p role="status" className={cx("flex items-start gap-2 rounded-xl bg-info-bg px-3.5 py-3 text-sm font-semibold text-info", className)}>
       <Info aria-hidden className="mt-px size-4 shrink-0" />
       <span>{children}</span>
     </p>
@@ -38,7 +38,7 @@ export function SectionTitle({ children, id, action }: { children: ReactNode; id
 export function Fact({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-4">
-      <span className="text-[13px] font-medium text-muted-foreground">{label}</span>
+      <span className="text-sm font-medium text-muted-foreground">{label}</span>
       <span className="text-right text-sm font-bold">{value}</span>
     </div>
   );
@@ -53,7 +53,7 @@ const STATE_STYLE: Record<TenantRent, string> = {
 
 /** Paid · Waiting for owner · Not received · Due. */
 export function RentStatePill({ state, className }: { state: TenantRent; className?: string }) {
-  return <span className={cx("inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[11px] font-extrabold", STATE_STYLE[state], className)}>{RENT_STATE_LABEL[state]}</span>;
+  return <span className={cx("inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-sm font-extrabold", STATE_STYLE[state], className)}>{RENT_STATE_LABEL[state]}</span>;
 }
 
 /** "12 Dec 2026". */

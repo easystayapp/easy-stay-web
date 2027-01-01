@@ -112,7 +112,7 @@ export function PhotoUploader({
           <div key={p.path} className="group relative aspect-square overflow-hidden rounded-xl bg-surface">
             <img src={p.url} alt={`Photo ${i + 1}`} loading="lazy" decoding="async" className="size-full object-cover" />
             {i === 0 ? (
-              <span className="absolute bottom-1 left-1 rounded-md bg-ink/75 px-1.5 py-0.5 text-[10px] font-bold text-white">Cover</span>
+              <span className="absolute bottom-1 left-1 rounded-md bg-ink/75 px-1.5 py-0.5 text-xs font-bold text-white">Cover</span>
             ) : (
               <button
                 type="button"
@@ -148,7 +148,7 @@ export function PhotoUploader({
                   type="button"
                   onClick={() => retry(u.id)}
                   aria-label={`Photo ${n} didn't upload. Try again`}
-                  className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-[11px] font-extrabold text-destructive"
+                  className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-xs font-extrabold text-destructive"
                 >
                   <RotateCw aria-hidden className="size-5" />
                   Retry
@@ -158,7 +158,7 @@ export function PhotoUploader({
                   {u.status === "uploading" ? (
                     <Spinner className="size-5" aria-label={`Uploading photo ${n}`} />
                   ) : (
-                    <span className="rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-bold text-ink">Waiting</span>
+                    <span className="rounded-md bg-white/90 px-1.5 py-0.5 text-xs font-bold text-ink">Waiting</span>
                   )}
                 </span>
               )}
@@ -178,7 +178,7 @@ export function PhotoUploader({
             onClick={() => input.current?.click()}
             aria-label="Add photos"
             data-invalid={invalid || undefined}
-            className={`flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border-[1.5px] border-dashed bg-white text-[11px] font-bold text-brand hover:bg-blush ${invalid ? "border-destructive" : "border-brand"}`}
+            className={`flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border-[1.5px] border-dashed bg-white text-xs font-bold text-brand hover:bg-blush ${invalid ? "border-destructive" : "border-brand"}`}
           >
             <Camera aria-hidden className="size-[22px]" />
             Add

@@ -50,7 +50,7 @@ function Group({ label, hint, children }: { label: string; hint?: string; childr
         <span>{label}</span>
       </Label>
       {children}
-      {hint && <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>}
+      {hint && <p className="text-sm leading-relaxed text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -169,7 +169,7 @@ export function AlertSettings({ userId }: { userId: string }) {
         />
       </div>
 
-      <p className="flex items-start gap-3 rounded-2xl bg-surface p-4 text-[13px] leading-relaxed text-muted-2">
+      <p className="flex items-start gap-3 rounded-2xl bg-surface p-4 text-sm leading-relaxed text-muted-2">
         <BellRing aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
         <span>
           Alerts arrive as a notification in the EasyStay app, and in the notification list on this site. To get them on your phone,
@@ -219,7 +219,7 @@ export function AlertSettings({ userId }: { userId: string }) {
                   // A fourth pick is ignored: the hint below says why.
                   onChange={(v) => v.length <= MAX_ALERT_LOCALITIES && edit((p) => ({ ...p, localities: v }))}
                 />
-                <p className="text-xs leading-relaxed text-muted-foreground" aria-live="polite">
+                <p className="text-sm leading-relaxed text-muted-foreground" aria-live="polite">
                   {prefs.localities.length === 0
                     ? `Anywhere in the city. Add up to ${MAX_ALERT_LOCALITIES} localities to narrow it down.`
                     : left === 0
@@ -247,7 +247,7 @@ export function AlertSettings({ userId }: { userId: string }) {
                   {near ? "Location saved · update it" : "Use my current location"}
                   {near && <LocateFixed aria-hidden className="ml-1" />}
                 </Button>
-                <p className="text-xs leading-relaxed text-muted-foreground">
+                <p className="text-sm leading-relaxed text-muted-foreground">
                   {near
                     ? "Your location is saved once for alerts. It isn't followed as you move."
                     : "We ask your browser for your location only when you tap this, and save it once for alerts."}
@@ -285,7 +285,7 @@ export function AlertSettings({ userId }: { userId: string }) {
                 aria-describedby={`${budgetId}-hint`}
               />
             </InputGroup>
-            <FieldDescription id={`${budgetId}-hint`} className="text-xs">
+            <FieldDescription id={`${budgetId}-hint`} className="text-sm">
               Monthly rent. Leave it empty for any rent.
             </FieldDescription>
           </Field>

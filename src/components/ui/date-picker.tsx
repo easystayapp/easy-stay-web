@@ -155,7 +155,7 @@ export function DatePicker({ value, onChange, min, max, required, disabled, id, 
 
         <div ref={grid} role="grid" aria-label={`${MONTHS[shown.m]} ${shown.y}`} onKeyDown={onKey} className="grid grid-cols-7 gap-0.5">
           {WEEKDAYS.map((w) => (
-            <span key={w} role="columnheader" aria-hidden className="py-1 text-center text-[11px] font-bold text-muted-2">
+            <span key={w} role="columnheader" aria-hidden className="py-1 text-center text-xs font-bold text-muted-2">
               {w}
             </span>
           ))}

@@ -61,7 +61,7 @@ export default function OwnerLandingPage() {
       ) : (
         <ErrorNote>Sign-in isn&apos;t configured yet. Add your Firebase keys to .env.local.</ErrorNote>
       )}
-      <p className="text-center text-xs text-muted-foreground">
+      <p className="text-center text-sm text-muted-foreground">
         By continuing you agree to EasyStay&apos;s <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.
       </p>
     </div>
@@ -74,15 +74,15 @@ export default function OwnerLandingPage() {
         <div aria-hidden className="pointer-events-none absolute -top-32 -right-24 size-[420px] rounded-full bg-blush-2/70 blur-3xl" />
         <div className="container-page relative grid items-center gap-10 py-10 md:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] lg:gap-16">
           <div className="flex flex-col gap-6">
-            <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-xs font-bold text-brand-dark shadow-[var(--shadow-card)]">
+            <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-sm font-bold text-brand-dark shadow-[var(--shadow-card)]">
               <Image src="/brand/logo-mark.png" alt="" width={20} height={18} className="h-auto w-5" />
               For property owners
             </span>
             <div className="flex flex-col gap-3">
-              <h1 className="type-hero">
+              <h1 className="type-title">
                 List your property in <span className="text-brand">about 2 minutes</span>
               </h1>
-              <p className="max-w-xl text-base leading-relaxed text-muted-2 md:text-lg">
+              <p className="max-w-xl text-base leading-relaxed text-muted-2">
                 Reach people searching for a PG, room or flat right now. They call or WhatsApp you directly, with no middlemen and no brokerage.
               </p>
             </div>
@@ -108,10 +108,10 @@ export default function OwnerLandingPage() {
               <span className="flex size-10 items-center justify-center rounded-xl bg-blush text-brand"><PhoneCall className="size-5" /></span>
               <span className="flex flex-col leading-tight">
                 <span className="text-sm font-extrabold">Direct enquiries</span>
-                <span className="text-xs text-muted-foreground">Call or WhatsApp you</span>
+                <span className="text-sm text-muted-foreground">Call or WhatsApp you</span>
               </span>
             </div>
-            <div className="absolute top-[52%] left-2 flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-xs font-bold text-white shadow-[var(--shadow-pop)]">
+            <div className="absolute top-[52%] left-2 flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-sm font-bold text-white shadow-[var(--shadow-pop)]">
               <Wallet className="size-3.5" /> Free
             </div>
           </div>
@@ -127,7 +127,7 @@ export default function OwnerLandingPage() {
               <span className="flex size-11 items-center justify-center rounded-2xl bg-blush text-brand">
                 <Icon aria-hidden className="size-5" />
               </span>
-              <span className="text-[17px] font-extrabold">{title}</span>
+              <span className="text-base font-extrabold">{title}</span>
               <span className="text-sm leading-relaxed text-muted-foreground">{body}</span>
             </li>
           ))}
@@ -141,11 +141,11 @@ export default function OwnerLandingPage() {
           {STEPS.map((t, i) => (
             <li key={t} className="flex items-center gap-4 rounded-[22px] bg-surface p-5">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand font-extrabold text-white">{i + 1}</span>
-              <span className="text-[15px] font-bold">{t}</span>
+              <span className="text-base font-bold">{t}</span>
             </li>
           ))}
         </ol>
-        <p className="mt-4 flex gap-2.5 rounded-2xl bg-surface p-4 text-[13px] leading-relaxed text-muted-2">
+        <p className="mt-4 flex gap-2.5 rounded-2xl bg-surface p-4 text-sm leading-relaxed text-muted-2">
           <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
           We verify every owner before they can list: we call you and ask for proof of ownership on WhatsApp. Meanwhile you can still browse and contact other owners.
         </p>

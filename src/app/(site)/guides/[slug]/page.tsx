@@ -50,7 +50,7 @@ async function LiveAreas({ city, areas }: { city: string; areas: string[] }) {
           </li>
         ))}
       </ul>
-      <p className="text-xs text-muted-foreground">Live from current listings, per month.</p>
+      <p className="text-sm text-muted-foreground">Live from current listings, per month.</p>
     </section>
   );
 }
@@ -86,22 +86,22 @@ export default async function GuidePage({ params }: Params) {
   return (
     <article className="mx-auto flex max-w-[720px] flex-col gap-6 px-5 py-8 md:py-14">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(ld) }} />
-      <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-[13px] text-muted-foreground">
+      <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-sm text-muted-foreground">
         <Link href="/">Home</Link>
         <ChevronRight aria-hidden className="size-3.5" />
         <Link href="/guides">Guides</Link>
       </nav>
       <header className="flex flex-col gap-3">
-        <h1 className="type-article">{g.title}</h1>
+        <h1 className="type-title">{g.title}</h1>
         <p className="text-base leading-relaxed text-muted-2">{g.description}</p>
-        <p className="text-xs font-semibold text-muted-foreground">
+        <p className="text-sm font-semibold text-muted-foreground">
           Updated <time dateTime={g.updated}>{updated}</time> · {g.readMinutes} min read
         </p>
       </header>
 
       {g.liveCity && <LiveAreas city={g.liveCity.city} areas={g.liveCity.areas} />}
 
-      <div className="flex flex-col gap-5 text-[15px] leading-relaxed text-muted-2">
+      <div className="flex flex-col gap-5 text-base leading-relaxed text-muted-2">
         {g.sections.map((s) => (
           <section key={s.heading} className="flex flex-col gap-2.5">
             <h2 className="type-section mt-4 text-ink">{s.heading}</h2>

@@ -46,7 +46,7 @@ function SavedList() {
         <li key={p.id} className="flex gap-4 rounded-[20px] border border-line p-3 shadow-[var(--shadow-card)]">
           <PropertyImage src={p.coverUrl} alt={p.title} seed={p.id} className="size-24 shrink-0 rounded-[14px]" iconSize={26} />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className={`self-start rounded-md px-2 py-0.5 text-[10px] font-extrabold tracking-[0.06em] ${available ? "bg-ok-bg text-ok" : "bg-pause-bg text-pause"}`}>
+            <span className={`self-start rounded-md px-2 py-0.5 text-sm font-extrabold tracking-[0.06em] ${available ? "bg-ok-bg text-ok" : "bg-pause-bg text-pause"}`}>
               {available ? "AVAILABLE" : "NO LONGER AVAILABLE"}
             </span>
             {available ? (
@@ -57,14 +57,14 @@ function SavedList() {
             ) : (
               <span className="truncate text-base font-bold text-muted-foreground">{p.title}</span>
             )}
-            <span className="text-[13px] text-muted-foreground">
+            <span className="text-sm text-muted-foreground">
               {p.locality}, {p.city}
               {!available && " · rented or expired"}
             </span>
             {available ? (
               <span className="text-base font-extrabold text-brand">
                 {formatRupees(p.rent)}
-                <span className="text-xs font-semibold text-muted-foreground">/month</span>
+                <span className="text-sm font-semibold text-muted-foreground">/month</span>
               </span>
             ) : null}
           </div>
@@ -74,7 +74,7 @@ function SavedList() {
             aria-label={available ? `Remove ${p.title} from saved` : `Remove ${p.title}`}
             className="flex h-10 shrink-0 items-center self-start rounded-full px-2 text-brand hover:text-brand-dark"
           >
-            {available ? <Heart aria-hidden className="size-5 fill-brand" /> : <span className="text-[13px] font-bold">Remove</span>}
+            {available ? <Heart aria-hidden className="size-5 fill-brand" /> : <span className="text-sm font-bold">Remove</span>}
           </button>
         </li>
       ))}
@@ -86,7 +86,7 @@ export function SavedSection({ embedded = false }: { embedded?: boolean }) {
   return (
     <div className={embedded ? "flex flex-col gap-6" : "container-page flex flex-col gap-6 py-6 md:py-10"}>
       <div className="flex flex-col gap-1">
-        <h1 className="type-page">Saved properties</h1>
+        <h1 className="type-title">Saved properties</h1>
         <p className="text-sm text-muted-foreground">Places you liked, in one spot.</p>
       </div>
       <RequireAuth title="Log in to see saved places" subtitle="Your saved places stay in one spot, on every device.">

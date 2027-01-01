@@ -40,7 +40,7 @@ const OWNER_STEPS = ["Sign in", "Add your number", "Post your place"] as const;
 const SEGMENT =
   "flex min-h-14 min-w-0 items-center gap-3 rounded-2xl px-3 py-2 text-left transition-colors max-md:bg-surface md:hover:bg-surface md:focus-within:bg-surface";
 const SELECT_SEGMENT = "h-auto! border-0 shadow-none focus-visible:ring-2 focus-visible:ring-brand/30 data-[state=open]:bg-surface";
-const SEGMENT_LABEL = "text-xs leading-4 font-medium text-muted-foreground";
+const SEGMENT_LABEL = "text-sm leading-4 font-medium text-muted-foreground";
 const DIVIDER = "my-3 hidden w-px shrink-0 bg-line md:block";
 
 function SegmentIcon({ icon: Icon, className }: { icon: typeof MapPin; className?: string }) {
@@ -251,7 +251,7 @@ export function HomeView() {
               <SelectTrigger
                 size="sm"
                 aria-label="Your city"
-                className="h-9! gap-1.5 self-start rounded-full! border-0 bg-white pr-3 pl-3 text-[13px] font-extrabold text-brand-dark shadow-[0_1px_3px_rgba(30,27,31,0.08)] ring-1 ring-black/[0.04] transition-colors hover:bg-blush focus-visible:ring-2 focus-visible:ring-brand/30 data-[state=open]:bg-blush"
+                className="h-9! gap-1.5 self-start rounded-full! border-0 bg-white pr-3 pl-3 text-sm font-extrabold text-brand-dark shadow-[0_1px_3px_rgba(30,27,31,0.08)] ring-1 ring-black/[0.04] transition-colors hover:bg-blush focus-visible:ring-2 focus-visible:ring-brand/30 data-[state=open]:bg-blush"
               >
                 <MapPin aria-hidden className="size-4 text-brand" />
                 <SelectValue />
@@ -264,12 +264,12 @@ export function HomeView() {
                 ))}
               </SelectContent>
             </Select>
-            <h1 className="type-hero">
+            <h1 className="type-title">
               Find your stay.
               <br />
               <span className="text-brand">Connect directly.</span>
             </h1>
-            <p className="max-w-[520px] text-base leading-relaxed text-muted-2 md:text-lg">
+            <p className="max-w-[520px] text-base leading-relaxed text-muted-2">
               Browse available places without signing up. When you find the one, call or WhatsApp the owner — no
               brokers in between.
             </p>
@@ -301,7 +301,7 @@ export function HomeView() {
                     onChange={setQ}
                     placeholder={`Area in ${city}`}
                     className="static"
-                    inputClassName="h-6 text-[15px] leading-6 font-bold text-ink placeholder:font-semibold placeholder:text-muted-foreground/80"
+                    inputClassName="h-6 text-base leading-6 font-bold text-ink placeholder:font-semibold placeholder:text-muted-foreground/80"
                     listClassName="top-[calc(100%+12px)] left-0 w-full"
                   />
                 </span>
@@ -312,7 +312,7 @@ export function HomeView() {
                   <SegmentIcon icon={Building2} className="md:max-xl:hidden" />
                   <span className="flex min-w-0 flex-1 flex-col items-start">
                     <span className={SEGMENT_LABEL}>Type</span>
-                    <span className="truncate text-[15px] leading-6 font-bold text-ink">
+                    <span className="truncate text-base leading-6 font-bold text-ink">
                       <SelectValue />
                     </span>
                   </span>
@@ -330,7 +330,7 @@ export function HomeView() {
                   <SegmentIcon icon={Wallet} className="md:max-xl:hidden" />
                   <span className="flex min-w-0 flex-1 flex-col items-start">
                     <span className={SEGMENT_LABEL}>Budget</span>
-                    <span className="truncate text-[15px] leading-6 font-bold text-ink">
+                    <span className="truncate text-base leading-6 font-bold text-ink">
                       <SelectValue />
                     </span>
                   </span>
@@ -345,13 +345,13 @@ export function HomeView() {
               </Select>
               <button
                 type="submit"
-                className="flex min-h-14 flex-[1_1_100%] items-center justify-center gap-2 rounded-2xl bg-brand px-6 text-[15px] font-extrabold text-white shadow-[0_8px_18px_rgba(214,40,67,0.28)] transition-[background-color,transform] hover:bg-brand-dark active:scale-[0.98] md:flex-none"
+                className="flex min-h-14 flex-[1_1_100%] items-center justify-center gap-2 rounded-2xl bg-brand px-6 text-base font-extrabold text-white shadow-[0_8px_18px_rgba(214,40,67,0.28)] transition-[background-color,transform] hover:bg-brand-dark active:scale-[0.98] md:flex-none"
               >
                 <Search aria-hidden className="size-[18px]" strokeWidth={2.4} />
                 Search
               </button>
             </form>
-            <div className="flex flex-wrap items-center gap-2 text-[13px]">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="mr-1 flex items-center gap-1.5 font-bold text-muted-2">
                 <TrendingUp aria-hidden className="size-4 text-brand" />
                 Popular in {city}
@@ -447,7 +447,7 @@ export function HomeView() {
                       {o.rating.toFixed(1)}
                       <span className="font-medium text-muted-foreground">· {o.ratingCount} {o.ratingCount === 1 ? "rating" : "ratings"}</span>
                     </span>
-                    <span className="truncate text-xs text-muted-foreground">
+                    <span className="truncate text-sm text-muted-foreground">
                       {o.listings} {o.listings === 1 ? "listing" : "listings"} · {o.locality}
                     </span>
                   </span>
@@ -473,8 +473,8 @@ export function HomeView() {
                 className="flex flex-col gap-1.5 rounded-[20px] border-[1.5px] border-line px-[18px] py-5 text-ink hover:border-blush-line hover:text-ink"
               >
                 <Icon aria-hidden className="mb-1 size-6 text-brand" />
-                <span className="text-[17px] font-extrabold">{c.title}</span>
-                <span className="text-[13px] text-muted-foreground">{c.hint}</span>
+                <span className="text-base font-extrabold">{c.title}</span>
+                <span className="text-sm text-muted-foreground">{c.hint}</span>
               </Link>
             );
           })}
@@ -497,8 +497,8 @@ export function HomeView() {
               >
                 <span className="flex items-center justify-between gap-3">
                   <span className="flex flex-col">
-                    <span className="text-lg font-extrabold">{c.label}</span>
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-base font-extrabold">{c.label}</span>
+                    <span className="text-sm text-muted-foreground">
                       {c.state} · {c.localities.length} areas
                     </span>
                   </span>
@@ -508,7 +508,7 @@ export function HomeView() {
                 </span>
                 <span className="flex flex-wrap gap-1.5">
                   {c.popular.slice(0, 4).map((l) => (
-                    <span key={l} className="rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-muted-2">
+                    <span key={l} className="rounded-full bg-surface px-2.5 py-1 text-sm font-semibold text-muted-2">
                       {l}
                     </span>
                   ))}
@@ -530,8 +530,8 @@ export function HomeView() {
                     <Icon aria-hidden className="size-5" />
                   </span>
                   <span className="flex flex-col gap-0.5">
-                    <span className="text-[15px] font-extrabold">{h.title}</span>
-                    <span className="text-[13px] leading-relaxed text-muted-foreground">{h.body}</span>
+                    <span className="text-base font-extrabold">{h.title}</span>
+                    <span className="text-sm leading-relaxed text-muted-foreground">{h.body}</span>
                   </span>
                 </li>
               );
@@ -546,7 +546,7 @@ export function HomeView() {
           {home.steps.map((step, i) => (
             <li key={step.title} className="flex flex-col gap-2.5 rounded-[22px] bg-surface p-6">
               <span className="flex size-10 items-center justify-center rounded-xl bg-brand font-extrabold text-white">{i + 1}</span>
-              <span className="text-lg font-extrabold">{step.title}</span>
+              <span className="text-base font-extrabold">{step.title}</span>
               <span className="text-sm leading-relaxed text-muted-2">{step.body}</span>
             </li>
           ))}
@@ -560,13 +560,13 @@ export function HomeView() {
               <h2 className="type-section">
                 Own a PG, room or flat? Fill it faster.
               </h2>
-              <p className="max-w-md text-[15px] leading-relaxed text-muted-2">
+              <p className="max-w-md text-base leading-relaxed text-muted-2">
                 Reach people looking in your area right now, and talk to them directly. Listing takes about 2 minutes.
               </p>
               <ol className="flex flex-wrap gap-2" aria-label="How to list">
                 {OWNER_STEPS.map((step, i) => (
-                  <li key={step} className="flex items-center gap-2 rounded-full bg-white py-1.5 pr-3.5 pl-1.5 text-[13px] font-bold shadow-[var(--shadow-card)]">
-                    <span className="flex size-6 items-center justify-center rounded-full bg-brand text-xs font-extrabold text-white">{i + 1}</span>
+                  <li key={step} className="flex items-center gap-2 rounded-full bg-white py-1.5 pr-3.5 pl-1.5 text-sm font-bold shadow-[var(--shadow-card)]">
+                    <span className="flex size-6 items-center justify-center rounded-full bg-brand text-sm font-extrabold text-white">{i + 1}</span>
                     {step}
                   </li>
                 ))}
@@ -587,8 +587,8 @@ export function HomeView() {
                   <span className="flex size-10 items-center justify-center rounded-xl bg-blush text-brand">
                     <Icon aria-hidden className="size-5" />
                   </span>
-                  <span className="text-[15px] font-extrabold">{title}</span>
-                  <span className="text-[13px] leading-relaxed text-muted-foreground">{body}</span>
+                  <span className="text-base font-extrabold">{title}</span>
+                  <span className="text-sm leading-relaxed text-muted-foreground">{body}</span>
                 </li>
               ))}
             </ul>
@@ -620,7 +620,7 @@ export function HomeView() {
                   open={i === 0}
                   className="group rounded-2xl border border-line bg-white transition-colors open:border-blush-line open:bg-blush/50 hover:border-blush-line [&_summary::-webkit-details-marker]:hidden"
                 >
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-2xl px-5 py-4 text-left text-[15px] leading-snug font-bold text-ink outline-none focus-visible:ring-3 focus-visible:ring-brand/30">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-2xl px-5 py-4 text-left text-base leading-snug font-bold text-ink outline-none focus-visible:ring-3 focus-visible:ring-brand/30">
                     <span>{f.question}</span>
                     <Plus
                       aria-hidden
@@ -639,7 +639,7 @@ export function HomeView() {
         <Reveal className="container-page py-14 md:py-16">
           <div className="flex flex-wrap items-center justify-between gap-6 rounded-[28px] bg-ink p-8 text-white md:p-10">
             <div className="flex flex-[1_1_420px] flex-col gap-2">
-              <span className="text-[26px] font-extrabold tracking-tight md:text-[28px]">Own a PG, room or flat?</span>
+              <span className="text-2xl font-extrabold tracking-tight">Own a PG, room or flat?</span>
               <span className="text-base leading-normal text-[#D9D2D4]">
                 Turn on owner tools on your account and list in about 2 minutes. Free, and online until you take it off.
               </span>

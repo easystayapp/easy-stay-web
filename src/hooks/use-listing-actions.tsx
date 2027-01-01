@@ -85,11 +85,11 @@ export function useListingActions(onDone: () => void) {
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-2xl bg-surface p-3.5">
                 <div className="text-xs text-muted-foreground">Goes live</div>
-                <div className="text-[15px] font-extrabold">Today</div>
+                <div className="text-base font-extrabold">Today</div>
               </div>
               <div className="rounded-2xl bg-surface p-3.5">
                 <div className="text-xs text-muted-foreground">Stays online</div>
-                <div className="text-[15px] font-extrabold">Until you take it off</div>
+                <div className="text-base font-extrabold">Until you take it off</div>
               </div>
             </div>
           )}

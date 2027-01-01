@@ -146,7 +146,7 @@ export function NotificationBell() {
         >
           <Bell aria-hidden className="size-5" />
           {unread > 0 && (
-            <span className="absolute top-1.5 right-1.5 flex min-w-[18px] items-center justify-center rounded-full border-2 border-white bg-brand px-1 text-[10px] leading-[14px] font-extrabold text-white">
+            <span className="absolute top-1.5 right-1.5 flex min-w-[18px] items-center justify-center rounded-full border-2 border-white bg-brand px-1 text-sm leading-[14px] font-extrabold text-white">
               {unread > 9 ? "9+" : unread}
             </span>
           )}
@@ -154,10 +154,10 @@ export function NotificationBell() {
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(380px,calc(100vw-24px))] gap-0 p-0">
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
-          <span className="text-[15px] font-extrabold">Notifications</span>
+          <span className="text-base font-extrabold">Notifications</span>
           {/* Listing reminders are an owner's, and live in the Manage dashboard. */}
           {manager && (
-            <Link href="/manage/notifications" onClick={() => setOpen(false)} className="text-xs font-bold">
+            <Link href="/manage/notifications" onClick={() => setOpen(false)} className="text-sm font-bold">
               View all
             </Link>
           )}
@@ -171,7 +171,7 @@ export function NotificationBell() {
             <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
               <span className="flex size-11 items-center justify-center rounded-2xl bg-surface text-muted-foreground"><BellOff aria-hidden className="size-5" /></span>
               <span className="text-sm font-bold">You&apos;re all caught up</span>
-              <span className="text-xs text-muted-foreground">
+              <span className="text-sm text-muted-foreground">
                 {manager ? "New enquiries, rent your tenants report and reminders show up here." : "Rent reminders, replies from your owner and new places near you show up here."}
               </span>
             </div>
@@ -191,9 +191,9 @@ export function NotificationBell() {
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="flex items-baseline justify-between gap-2">
                         <span className="truncate text-sm font-bold">{r.title}</span>
-                        <span className="shrink-0 text-[11px] text-muted-foreground">{ago(r.at)}</span>
+                        <span className="shrink-0 text-sm text-muted-foreground">{ago(r.at)}</span>
                       </span>
-                      <span className="line-clamp-2 text-[13px] leading-snug text-muted-2">{r.body}</span>
+                      <span className="line-clamp-2 text-sm leading-snug text-muted-2">{r.body}</span>
                     </span>
                     {r.unread && <span aria-label="Unread" className="mt-1.5 size-2 shrink-0 rounded-full bg-brand" />}
                   </>

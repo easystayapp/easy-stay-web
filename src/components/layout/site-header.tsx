@@ -17,7 +17,7 @@ export function Logo({ compact }: { compact?: boolean }) {
   return (
     <Link href="/" className="flex shrink-0 items-center gap-2.5 text-ink hover:text-ink max-[399px]:gap-2" aria-label="EasyStay home">
       <Image src="/brand/logo-mark.png" alt="" width={34} height={30} className="h-auto w-[34px] max-[399px]:w-[30px]" priority />
-      <span className={cx("text-[22px] font-extrabold tracking-tight max-[399px]:text-[19px]", compact && "max-sm:sr-only")}>EasyStay</span>
+      <span className={cx("text-2xl font-extrabold tracking-tight", compact && "max-sm:sr-only")}>EasyStay</span>
     </Link>
   );
 }

@@ -86,7 +86,7 @@ export default function OwnerSetupPage() {
           <Avatar name={me.displayName || "E"} />
           <div className="flex flex-col">
             <span className="text-sm font-bold">Signed in with Google</span>
-            <span className="text-xs text-muted-foreground">{user.email}</span>
+            <span className="text-sm text-muted-foreground">{user.email}</span>
           </div>
         </div>
       )}
@@ -229,7 +229,7 @@ function RequestForm({
         <FieldLabel htmlFor="owner-phone">Mobile number</FieldLabel>
         <InputGroup className="h-[54px]">
           <InputGroupAddon>
-            <InputGroupText className="border-r border-input pr-3 text-[15px] font-bold text-foreground">+91</InputGroupText>
+            <InputGroupText className="border-r border-input pr-3 text-base font-bold text-foreground">+91</InputGroupText>
           </InputGroupAddon>
           <InputGroupInput
             id="owner-phone"
@@ -244,7 +244,7 @@ function RequestForm({
             className="font-bold"
           />
         </InputGroup>
-        <FieldDescription id="owner-phone-hint" className="text-xs">
+        <FieldDescription id="owner-phone-hint" className="text-sm">
           Seekers call and WhatsApp you on this number once you list. Add a separate WhatsApp number later in owner settings.
         </FieldDescription>
         <FieldError>{errors.phone}</FieldError>
@@ -271,7 +271,7 @@ function RequestForm({
           {geo ? `Pinned at ${geo.lat.toFixed(4)}, ${geo.lng.toFixed(4)}` : "Pin my current location (optional)"}
           {geo && <LocateFixed aria-hidden className="ml-1" />}
         </Button>
-        <FieldDescription className="text-xs">If you have several properties, add one. You can list all of them once verified.</FieldDescription>
+        <FieldDescription className="text-sm">If you have several properties, add one. You can list all of them once verified.</FieldDescription>
         <FieldError>{errors.address}</FieldError>
       </Field>
 
@@ -295,7 +295,7 @@ function PendingCard({ me, onEdit }: { me: Me; onEdit: () => void }) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-3 rounded-[24px] border border-[#F5E2B8] bg-warn-bg p-5">
-        <span className="flex items-center gap-2 text-[13px] font-semibold text-warn">
+        <span className="flex items-center gap-2 text-sm font-semibold text-warn">
           <Clock aria-hidden className="size-4" /> Step 3 of 3
         </span>
         <h2 className="type-group">Verification pending</h2>
@@ -304,7 +304,7 @@ function PendingCard({ me, onEdit }: { me: Me; onEdit: () => void }) {
           ownership on WhatsApp. This page unlocks as soon as you&apos;re approved. There&apos;s no need to reload.
         </p>
         {me.ownerRequestedAt && (
-          <span className="text-xs text-muted-foreground">Requested on {formatDate(new Date(me.ownerRequestedAt))}</span>
+          <span className="text-sm text-muted-foreground">Requested on {formatDate(new Date(me.ownerRequestedAt))}</span>
         )}
       </div>
 
@@ -336,13 +336,13 @@ function PendingCard({ me, onEdit }: { me: Me; onEdit: () => void }) {
             ["Property address", r.address],
           ].map(([k, v]) => (
             <div key={k} className="flex flex-col gap-0.5">
-              <dt className="text-xs font-semibold text-muted-foreground">{k}</dt>
+              <dt className="text-sm font-semibold text-muted-foreground">{k}</dt>
               <dd className="font-semibold break-words">{v}</dd>
             </div>
           ))}
           {r.geo && (
             <a
-              className="text-xs font-bold"
+              className="text-sm font-bold"
               href={`https://www.google.com/maps/search/?api=1&query=${r.geo.lat},${r.geo.lng}`}
               target="_blank"
               rel="noreferrer"

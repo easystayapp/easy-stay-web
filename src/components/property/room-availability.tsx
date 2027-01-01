@@ -16,10 +16,10 @@ function Option({ r, href, current, busy, onPick }: { r: RoomOption; href: strin
   const body = (
     <>
       <span className="flex min-w-0 flex-col leading-snug">
-        <span className="text-[15px] font-bold">{SHARING_LABEL[r.sharing]}</span>
-        <span className="text-[13px] text-muted-foreground">{open ? rents(r) : r.status === "full" ? "All taken" : "Not offered right now"}</span>
+        <span className="text-base font-bold">{SHARING_LABEL[r.sharing]}</span>
+        <span className="text-sm text-muted-foreground">{open ? rents(r) : r.status === "full" ? "All taken" : "Not offered right now"}</span>
       </span>
-      <span className={cx("shrink-0 rounded-full px-2.5 py-1 text-[11px] leading-none font-bold", open ? "bg-emerald-50 text-emerald-700" : "bg-line-3 text-muted-foreground")}>
+      <span className={cx("shrink-0 rounded-full px-2.5 py-1 text-sm leading-none font-bold", open ? "bg-emerald-50 text-emerald-700" : "bg-line-3 text-muted-foreground")}>
         {open ? `${r.free} ${r.unit}${r.free === 1 ? "" : "s"} free` : r.status === "full" ? "Full" : "Not available"}
       </span>
     </>
@@ -72,13 +72,13 @@ export function RestingProperty({ p }: { p: PropertyPlace }) {
     <div className="container-page py-6 md:py-12">
       <article className="mx-auto max-w-2xl">
         <PhotoSlider photos={p.photos} alt={p.name} seed={p.id} priority sizes="(max-width: 703px) 100vw, 672px" className="aspect-[4/3] w-full rounded-[22px]" />
-        <h1 className="type-page mt-5">{p.name}</h1>
+        <h1 className="type-title mt-5">{p.name}</h1>
         {p.place && (
           <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-2">
             <MapPin className="size-4 shrink-0 text-brand" aria-hidden /> {p.place}
           </p>
         )}
-        <ul className="mt-4 mb-6 flex flex-wrap gap-2 text-[13px] font-semibold">
+        <ul className="mt-4 mb-6 flex flex-wrap gap-2 text-sm font-semibold">
           {p.facts.map((f) => <li key={f} className="rounded-full bg-surface px-3 py-1.5">{f}</li>)}
         </ul>
         <RoomAvailability rooms={p.rooms} />
