@@ -2,7 +2,7 @@
 
 import { BellRing, Building2, ChevronLeft, ChevronRight, DoorOpen, Flag, Heart, KeyRound, LifeBuoy, Star, type LucideIcon } from "lucide-react";
 import Link from "@/components/ui/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { RequireAuth } from "@/components/auth/guards";
 import { ToDashboard } from "@/components/auth/to-dashboard";
@@ -55,7 +55,6 @@ function PersonalDetails({ me }: { me: Me }) {
     tenant: `You live at ${stay?.placeName || "your stay"}. You can also browse, save and contact owners`,
     seeker: "You can browse, save and contact owners",
   }[role];
-  const router = useRouter();
   const toast = useToast();
   const [editing, setEditing] = useState(!me.displayName);
   const [name, setName] = useState(me.displayName);
@@ -169,10 +168,7 @@ function PersonalDetails({ me }: { me: Me }) {
         variant="outline"
         block
         className="md:hidden"
-        onClick={async () => {
-          await signOut();
-          router.push("/welcome");
-        }}
+        onClick={() => void signOut()}
       >
         Log out
       </Button>

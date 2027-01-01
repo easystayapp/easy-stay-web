@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "@/components/ui/link";
-import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useStay } from "@/components/stay/stay-provider";
 import { useAuth } from "@/hooks/use-auth";
@@ -31,7 +30,6 @@ export function dashboardProfileHref(tab: string | null): string {
 
 /** W7 · account side navigation (desktop); every section opens inside this page. */
 export function ProfileShell({ me, active, children }: { me: Me; active: ProfileTab; children: ReactNode }) {
-  const router = useRouter();
   const { signOut } = useAuth();
   const { living: lives, loading, caretaking } = useStay();
   // Unknown until the stay has loaded: offer nothing rather than flash the owner's links to a tenant.
@@ -84,10 +82,7 @@ export function ProfileShell({ me, active, children }: { me: Me; active: Profile
           <li>
             <button
               type="button"
-              onClick={async () => {
-                await signOut();
-                router.push("/welcome");
-              }}
+              onClick={() => void signOut()}
               className="w-full rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-brand-dark hover:bg-blush"
             >
               Log out

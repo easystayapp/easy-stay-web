@@ -8,14 +8,16 @@ import {
   signOut as fbSignOut,
   type User as FirebaseUser,
 } from "firebase/auth";
+import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LoginDialog, type LoginCopy } from "@/components/auth/login-dialog";
 import { api } from "@/lib/client/api";
 import { firebaseAuth, firebaseConfigured } from "@/lib/client/firebase-auth";
+import { markWelcomeSeen } from "@/lib/client/prefs";
 import type { Me } from "@/types/api";
 
 export interface AuthContextValue {
-  /** Firebase has reported the initial auth state. */
+  /** Firebase has reported the initial auth state, and nobody is on their way out (see `signOut`). */
   ready: boolean;
   configured: boolean;
   user: FirebaseUser | null;
@@ -28,6 +30,7 @@ export interface AuthContextValue {
   signInWithGoogle: () => Promise<Me | null>;
   /** Sign in with Apple, as in the app. Apple shares the name only on the first sign-in. */
   signInWithApple: () => Promise<Me | null>;
+  /** Signs out and opens the home page, wherever it was asked for. */
   signOut: () => Promise<void>;
   /** Opens the login dialog if needed; resolves true once signed in. */
   requireLogin: (copy?: LoginCopy) => Promise<boolean>;
@@ -37,6 +40,12 @@ export const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const configured = firebaseConfigured();
+  const router = useRouter();
+  const pathname = usePathname();
+  // The page being left after signing out. Until the home page is up it reads as still loading, so a
+  // page that needs an account doesn't ask the person who just left to log in again.
+  const [leaving, setLeaving] = useState<string | null>(null);
+  if (leaving !== null && leaving !== pathname) setLeaving(null);
   const [ready, setReady] = useState(!configured);
   const [user, setUser] = useState<FirebaseUser | null>(null);
   const [me, setMe] = useState<Me | null>(null);
@@ -105,10 +114,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [loadOnce, refreshMe]);
 
   const signOut = useCallback(async () => {
-    if (configured) await fbSignOut(firebaseAuth());
+    if (pathname !== "/") setLeaving(pathname);
+    try {
+      if (configured) await fbSignOut(firebaseAuth());
+    } catch (e) {
+      setLeaving(null); // still signed in: stay on the page
+      throw e;
+    }
     setMe(null);
     setMeError(false);
-  }, [configured]);
+    // On a phone the home page opens the welcome pages first for a newcomer, which this person isn't.
+    markWelcomeSeen();
+    // Replaced, not added: Back shouldn't return to a page that now needs a login.
+    router.replace("/");
+  }, [configured, pathname, router]);
 
   const requireLogin = useCallback(
     (copy?: LoginCopy) => {
@@ -129,8 +148,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const value = useMemo<AuthContextValue>(
-    () => ({ ready, configured, user, me, meError, refreshMe, signInWithGoogle, signInWithApple, signOut, requireLogin }),
-    [ready, configured, user, me, meError, refreshMe, signInWithGoogle, signInWithApple, signOut, requireLogin],
+    () => ({ ready: ready && leaving === null, configured, user, me, meError, refreshMe, signInWithGoogle, signInWithApple, signOut, requireLogin }),
+    [ready, leaving, configured, user, me, meError, refreshMe, signInWithGoogle, signInWithApple, signOut, requireLogin],
   );
 
   return (
