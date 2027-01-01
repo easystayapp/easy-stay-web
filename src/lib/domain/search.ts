@@ -174,9 +174,9 @@ export function activeFilterCount(f: SearchFilters): number {
   );
 }
 
-/** Sharing options relevant to the selected property types. */
+/** Sharing options relevant to the selected property types, each once: a room and a hotel share theirs. */
 export function sharingOptionsFor(types: PropertyType[]): SharingOption[] {
-  return (types.length ? types : PROPERTY_TYPES).flatMap((t) => SHARING_BY_TYPE[t]);
+  return [...new Set((types.length ? types : PROPERTY_TYPES).flatMap((t) => SHARING_BY_TYPE[t]))];
 }
 
 /* ------------------------------------------------------------ matching */

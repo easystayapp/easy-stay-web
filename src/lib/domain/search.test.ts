@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { makeProperty } from "@/test/factories";
-import { emptyFilters, inCity, matchesFilters, sortProperties } from "./search";
+import { emptyFilters, inCity, matchesFilters, sharingOptionsFor, sortProperties } from "./search";
 
 test("featured come first, chosen sort kept inside each group", () => {
   const now = new Date();
@@ -55,4 +55,11 @@ test("a listing with too few ratings to show a score passes no rating filter, an
   expect(matchesFilters(many, { ...f, ownerRated4: true, areaRated4: true })).toBe(true);
   expect(matchesFilters(one, f)).toBe(true);
   expect(sortProperties([one, many], "top_rated").map((p) => p.id)).toEqual(["three-at-4.3", "one-five-star"]);
+});
+
+test("each sharing option is offered once, though rooms and hotels have the same ones", () => {
+  const all = sharingOptionsFor([]);
+  expect(all).toEqual([...new Set(all)]);
+  expect(all).toContain("single_room");
+  expect(sharingOptionsFor(["room", "hotel"])).toEqual(["single_room", "1rk"]);
 });
