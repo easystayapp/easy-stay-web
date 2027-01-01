@@ -110,7 +110,7 @@ function SearchView() {
               key={`${s.kind}-${s.href ?? s.label}`}
               type="button"
               onClick={() => (s.href ? router.push(s.href) : go(s.label, s.query))}
-              className="flex items-center gap-4 rounded-[14px] px-2 py-3 text-left hover:bg-surface"
+              className="flex items-center gap-4 rounded-[14px] px-2 py-3 text-left hover:bg-white/60"
             >
               {s.kind === "property" && s.imageUrl ? (
                 <Photo src={s.imageUrl} sizes="40px" alt="" loading="lazy" decoding="async" className="size-10 shrink-0 rounded-xl object-cover" />

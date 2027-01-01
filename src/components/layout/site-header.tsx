@@ -58,7 +58,7 @@ export function SiteHeader() {
   }, [pathname]);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur" style={{ viewTransitionName: "site-header" }}>
+    <header className="sticky top-0 z-40 glass-bar border-b" style={{ viewTransitionName: "site-header" }}>
       <div className="container-page flex items-center gap-x-4 gap-y-4 py-4 md:flex-wrap md:gap-x-8">
         <Logo />
         <nav aria-label="Main" className="hidden flex-1 flex-wrap gap-x-6 gap-y-2 md:flex">

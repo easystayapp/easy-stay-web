@@ -3,10 +3,10 @@ import type { ReactNode } from "react";
 import { cx } from "@/lib/client/cx";
 import { RENT_STATE_LABEL, type TenantRent } from "@/lib/stay/stay";
 
-/** A bordered card of My Stay. */
-export function Panel({ children, className, tone = "plain" }: { children: ReactNode; className?: string; tone?: "plain" | "soft" | "blush" }) {
+/** A glass card of My Stay; `blush` has a pink edge, for what needs doing. */
+export function Panel({ children, className, tone = "plain" }: { children: ReactNode; className?: string; tone?: "plain" | "blush" }) {
   return (
-    <div className={cx("rounded-[20px] p-4", tone === "plain" && "border border-line bg-white", tone === "soft" && "bg-surface-2", tone === "blush" && "bg-blush", className)}>{children}</div>
+    <div className={cx("rounded-[20px] p-4", "glass", tone === "blush" && "border-blush-line", className)}>{children}</div>
   );
 }
 

@@ -37,7 +37,7 @@ function Room({ r, href, current, busy, onPick }: { r: RoomOption; href: string 
     </>
   );
   const box = "flex h-full items-center justify-between gap-4 rounded-2xl border px-4 py-4";
-  if (!open || !href) return <div className={cx(box, "border-line-3 bg-surface")}>{body}</div>;
+  if (!open || !href) return <div className={cx(box, "border-line-3 bg-surface/60")}>{body}</div>;
   // Still a link, so it can be opened in a new tab or copied; a plain click changes the page in place.
   const pick = (e: MouseEvent) => {
     if (!onPick || !r.listingId || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -45,7 +45,7 @@ function Room({ r, href, current, busy, onPick }: { r: RoomOption; href: string 
     if (!current) onPick(r.listingId);
   };
   return (
-    <Link href={href} scroll={false} prefetch={onPick ? false : null} onClick={pick} aria-current={current ? "true" : undefined} aria-busy={busy || undefined} className={cx(box, busy && "animate-pulse", "text-ink no-underline hover:text-ink", current ? "border-brand bg-blush" : "border-line bg-white hover:border-brand")}>
+    <Link href={href} scroll={false} prefetch={onPick ? false : null} onClick={pick} aria-current={current ? "true" : undefined} aria-busy={busy || undefined} className={cx(box, busy && "animate-pulse", "text-ink no-underline hover:text-ink", current ? "border-brand bg-blush" : "glass-inset hover:border-brand")}>
       {body}
     </Link>
   );
@@ -72,7 +72,7 @@ export function RoomAvailability({ rooms, path = null, current = null, pending =
   const shown = all || rooms.length <= SHOWN_FIRST ? rooms : rooms.filter((r) => first.includes(r) || (!!r.listingId && r.listingId === marked));
   const floors = [...new Set(shown.map((r) => r.floor))];
   return (
-    <section aria-labelledby="availability-heading" className="flex flex-col gap-6 rounded-[22px] border border-line bg-white p-6 shadow-[var(--shadow-card)]">
+    <section aria-labelledby="availability-heading" className="flex flex-col gap-6 glass rounded-[22px] p-6">
       <h2 id="availability-heading" className="type-group">Room availability</h2>
       {floors.map((floor) => (
         <section key={floor} aria-labelledby={`${headings}-${floor}`} className="flex flex-col gap-2">
@@ -111,7 +111,7 @@ export function RestingProperty({ p }: { p: PropertyPlace }) {
           {p.facts.map((f) => <li key={f} className="chip bg-surface font-semibold text-muted-2">{f}</li>)}
         </ul>
         <RoomAvailability rooms={p.rooms} />
-        <section className="mt-6 rounded-[22px] bg-surface p-6">
+        <section className="glass mt-6 rounded-[22px] p-6">
           <h2 className="type-group">No rooms available right now</h2>
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Nothing at this property is free to book at the moment. Check back later, or see what else is free{p.city ? ` in ${p.city}` : ""}.</p>
           <ButtonLink href={p.city ? `/properties?${new URLSearchParams({ city: p.city })}` : "/properties"} size="sm" className="mt-4">Find another room</ButtonLink>

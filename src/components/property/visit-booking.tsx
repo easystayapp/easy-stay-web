@@ -69,7 +69,7 @@ export function VisitStatus({ v, propertyId }: { v: Visit; propertyId: string })
   };
 
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-line bg-surface-2 p-4">
+    <div className="flex flex-col gap-4 glass-inset rounded-2xl p-4">
       <div className="flex items-start gap-4">
         <span className={cx("grid size-9 shrink-0 place-items-center rounded-xl", s.tone)}>
           <Icon aria-hidden className="size-[18px]" />

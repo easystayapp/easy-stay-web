@@ -15,7 +15,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 export function OwnerCard({ owner, verified }: { owner: OwnerProfile; verified?: boolean }) {
   const rated = owner.ownerRating != null;
   return (
-    <div className="flex h-full flex-col gap-6 rounded-[22px] border border-line bg-white p-6 shadow-[var(--shadow-card)]">
+    <div className="flex h-full flex-col gap-6 glass rounded-[22px] p-6">
       <div className="flex items-center gap-4">
         <Avatar name={owner.name} size={60} />
         <div className="flex min-w-0 flex-col gap-2">

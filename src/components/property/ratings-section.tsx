@@ -60,12 +60,12 @@ export function RatingsSection({
             stayed a month or more with rent paid, and their rating counts double. <Link href="/help#ratings">How ratings work</Link>
           </InfoTip>
         </h3>
-        <button type="button" onClick={onRate} className="text-sm font-bold text-brand hover:text-brand-dark">
+        <button type="button" onClick={onRate} className="text-sm font-bold text-brand-dark hover:text-ink">
           Rate this property
         </button>
       </div>
 
-      <div className="grid gap-6 rounded-[20px] bg-surface p-6 sm:grid-cols-[160px_1fr]">
+      <div className="glass grid gap-6 rounded-[20px] p-6 sm:grid-cols-[160px_1fr]">
         <div className="flex flex-col items-start gap-2">
           {hasScore ? (
             <>

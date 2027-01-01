@@ -182,7 +182,7 @@ export function SafetySection({ safety }: { safety: SafetyBadge | null }) {
     <section aria-labelledby="safety-title" className="flex flex-col gap-4">
       <h2 id="safety-title" className="type-group">Safety & verification</h2>
       {nothing || !safety ? (
-        <div className="flex items-start gap-4 rounded-2xl bg-surface p-4">
+        <div className="glass flex items-start gap-4 rounded-2xl p-4">
           <ShieldQuestion aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
           <p className="flex items-center gap-1 text-sm text-muted-2">
             Not verified by EasyStay yet.
@@ -190,7 +190,7 @@ export function SafetySection({ safety }: { safety: SafetyBadge | null }) {
           </p>
         </div>
       ) : (
-        <div className="flex flex-col gap-4 rounded-2xl border border-line p-4">
+        <div className="glass flex flex-col gap-4 rounded-2xl p-4">
           {safety.healthScore != null && (
             <div className="flex items-center gap-4">
               <ScoreRing score={safety.healthScore} />

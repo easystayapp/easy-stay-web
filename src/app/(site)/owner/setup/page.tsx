@@ -82,7 +82,7 @@ export default function OwnerSetupPage() {
       <PageHeader back="/owner" title={approvedOff ? "Turn on owner tools" : "Become an owner"} />
 
       {user && me && (
-        <div className="flex items-center gap-4 rounded-2xl bg-surface p-4">
+        <div className="flex items-center gap-4 glass rounded-2xl p-4">
           <Avatar name={me.displayName || "E"} />
           <div className="flex flex-col">
             <span className="text-sm font-bold">Signed in with Google</span>
@@ -329,7 +329,7 @@ function PendingCard({ me, onEdit }: { me: Me; onEdit: () => void }) {
       </ol>
 
       {r && (
-        <dl className="grid gap-4 rounded-[20px] border border-line p-4 text-sm">
+        <dl className="grid gap-4 glass rounded-[20px] p-4 text-sm">
           {[
             ["Name", r.name],
             ["Mobile", formatPhone(r.phone)],

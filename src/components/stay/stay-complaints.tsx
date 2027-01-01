@@ -90,7 +90,7 @@ export function StayComplaints({ stay, repo, uid, now }: { stay: MyStay; repo: S
       ) : all === null ? (
         <div className="h-20 animate-pulse rounded-[20px] bg-surface" role="status" aria-label="Loading your complaints" />
       ) : mine.length === 0 ? (
-        <Panel tone="soft">
+        <Panel>
           <p className="text-sm leading-relaxed font-medium text-muted-2">
             {ended
               ? "You raised no complaints during this stay."

@@ -20,7 +20,7 @@ export function SkeletonRegion({ label, className, children }: { label: string; 
 /** Mirrors <PropertyCard>: image, title row, locality, facts, rent, contact buttons. */
 export function PropertyCardSkeleton({ imageHeight = "h-[180px]" }: { imageHeight?: string }) {
   return (
-    <div className="flex flex-col overflow-hidden rounded-[20px] border border-line bg-white">
+    <div className="flex flex-col glass overflow-hidden rounded-[20px]">
       <Skeleton className={cx("rounded-none", imageHeight)} />
       <div className="flex flex-col gap-4 px-4 pt-4 pb-4">
         <div className="flex items-start justify-between gap-4">
@@ -63,7 +63,7 @@ export function PropertyGridSkeleton({ count = 6, label = "Loading properties", 
 export function ResultsPageSkeleton() {
   return (
     <div className="container-page grid gap-8 py-6 md:py-8 lg:grid-cols-[280px_1fr]">
-      <aside className="hidden self-start rounded-[20px] border border-line p-6 lg:block">
+      <aside className="hidden glass self-start rounded-[20px] p-6 lg:block">
         <Skeleton className="mb-6 h-6 w-24" />
         {Array.from({ length: 5 }, (_, i) => (
           <div key={i} className="mb-6 flex flex-col gap-4">
@@ -133,7 +133,7 @@ export function PropertyDetailSkeleton() {
           </div>
         </div>
         <aside className="hidden lg:block">
-          <div className="flex flex-col gap-4 rounded-[24px] border border-line p-6">
+          <div className="flex flex-col gap-4 glass-float rounded-[24px] p-6">
             <Skeleton className="h-9 w-40" />
             <Skeleton className="h-12 w-full rounded-xl" />
             <Skeleton className="h-14 w-full rounded-[14px]" />
@@ -151,7 +151,7 @@ export function PropertyDetailSkeleton() {
 /** Rows with a square thumbnail and two or three text lines (inbox, saved, listings). */
 export function ListRowsSkeleton({ rows = 4, label = "Loading" }: { rows?: number; label?: string }) {
   return (
-    <SkeletonRegion label={label} className="divide-y divide-line overflow-hidden rounded-[20px] border border-line">
+    <SkeletonRegion label={label} className="divide-y divide-line glass overflow-hidden rounded-[20px]">
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="flex gap-4 px-4 py-4">
           <Skeleton className="size-14 shrink-0 rounded-xl" />
@@ -174,7 +174,7 @@ export function CardListSkeleton({ rows = 3, label = "Loading" }: { rows?: numbe
   return (
     <SkeletonRegion label={label} className="flex flex-col gap-4">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex flex-col gap-4 rounded-[20px] border border-line p-4">
+        <div key={i} className="flex flex-col gap-4 glass rounded-[20px] p-4">
           <div className="flex justify-between gap-4">
             <Skeleton className="h-5 w-2/5" />
             <Skeleton className="h-6 w-20" />

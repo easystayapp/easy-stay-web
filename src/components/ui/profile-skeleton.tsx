@@ -18,7 +18,7 @@ const subscribe = () => () => {};
 /** A rounded group of link rows. `heights` are the real row heights; the last row absorbs rounding. */
 function RowsBox({ heights, total }: { heights: number[]; total: number }) {
   return (
-    <div className="flex flex-col divide-y divide-line overflow-hidden rounded-[20px] border border-line" style={{ height: total }}>
+    <div className="flex flex-col divide-y divide-line glass overflow-hidden rounded-[20px]" style={{ height: total }}>
       {heights.map((h, i) => {
         const last = i === heights.length - 1;
         return (
@@ -42,7 +42,7 @@ const Title = ({ children }: { children?: React.ReactNode }) => (
 
 function AccountCard() {
   return (
-    <div className="flex items-center gap-4 rounded-[22px] border border-line p-6">
+    <div className="flex items-center gap-4 glass rounded-[22px] p-6">
       <Skeleton className="size-14 shrink-0 rounded-full" />
       <div className="flex h-16 flex-1 flex-col justify-center gap-2">
         <Skeleton className="h-5 w-40" />
@@ -56,7 +56,7 @@ function AccountCard() {
 
 function RoleBanner() {
   return (
-    <div className="flex min-h-[68px] flex-col justify-center gap-2 rounded-2xl bg-surface px-4">
+    <div className="flex min-h-[68px] flex-col justify-center gap-2 glass rounded-2xl px-4">
       <Skeleton className="h-3 w-14 bg-white" />
       <Skeleton className="h-3.5 w-64 max-w-full bg-white" />
     </div>
@@ -94,7 +94,7 @@ export function ProfileSkeleton({ tab }: { tab?: string | null }) {
   const current = tab && TABS.includes(tab) ? tab : "details";
   return (
     <SkeletonRegion label="Loading your profile" className="container-page grid gap-8 py-6 md:grid-cols-[260px_1fr] md:py-10">
-      <div className="hidden self-start rounded-[22px] border border-line p-4 md:block">
+      <div className="hidden self-start glass rounded-[22px] p-4 md:block">
         <div className="mb-4 flex items-center gap-4 border-b border-line pb-4">
           <Skeleton className="size-11 rounded-full" />
           <div className="flex flex-col gap-2">

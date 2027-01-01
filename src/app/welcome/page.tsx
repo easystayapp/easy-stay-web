@@ -17,14 +17,15 @@ const DESTINATION: Record<Audience, { href: string; icon: typeof Search }> = {
 export default function WelcomePage() {
   const { welcome } = useCatalog();
   return (
-    <main className="mx-auto flex min-h-dvh max-w-[480px] flex-col gap-8 px-6 py-10">
-      <div className="flex flex-col items-center gap-6 rounded-[28px] bg-blush px-6 py-10 text-center">
-        <Image src="/brand/logo-full.png" alt="EasyStay" width={170} height={155} priority className="h-auto w-[150px]" />
-        <p className="text-base font-bold text-brand-dark">Find your stay. Connect directly.</p>
-      </div>
-      <div className="flex flex-col gap-2">
-        <h1 className="type-title">Welcome to EasyStay</h1>
-        <p className="text-base text-muted-foreground">Find your perfect place or list your property.</p>
+    <main className="glass-page mx-auto flex min-h-dvh max-w-[480px] flex-col gap-8 px-6 py-10">
+      <div aria-hidden className="glass-light" />
+      <div className="flex flex-col items-center gap-6 py-8 text-center">
+        {/* The mark alone: the heading says the name. */}
+        <Image src="/brand/logo-mark.png" alt="" width={110} height={97} priority className="h-auto w-[110px]" />
+        <div className="flex flex-col gap-2">
+          <h1 className="type-title">Welcome to EasyStay</h1>
+          <p className="text-base font-bold text-brand-dark">Find your stay. Connect directly.</p>
+        </div>
       </div>
       <div className="flex flex-col gap-4">
         {welcome.roles.map((r) => {
@@ -35,7 +36,7 @@ export default function WelcomePage() {
               key={r.audience}
               href={href}
               onClick={markWelcomeSeen}
-              className="flex items-center gap-4 rounded-[20px] border-[1.5px] border-line p-4 text-ink hover:border-brand hover:text-ink"
+              className="flex items-center gap-4 glass rounded-[20px] p-4 text-ink hover:border-brand hover:text-ink"
             >
               <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-blush text-brand">
                 <Icon aria-hidden className="size-[22px]" />

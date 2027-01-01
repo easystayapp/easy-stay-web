@@ -30,7 +30,7 @@ export function SiteFooter() {
   const offerListing = ownerOn || !(living || (!!me && stayLoading));
 
   return (
-    <footer className="mt-4 border-t border-line bg-surface max-md:pb-20">
+    <footer className="mt-4 border-t border-white bg-white/50 max-md:pb-20">
       <div className="container-page grid gap-10 py-12 md:grid-cols-[1.4fr_repeat(3,1fr)] lg:grid-cols-[1.6fr_repeat(4,1fr)]">
         <div className="flex flex-col gap-4 md:col-span-4 lg:col-span-1">
           <Link href="/" aria-label="EasyStay home" className="flex items-center gap-2 text-ink hover:text-ink">

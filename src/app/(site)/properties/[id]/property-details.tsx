@@ -471,7 +471,7 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
 
         <div className="mt-6 flex min-w-0 flex-col gap-10 md:col-span-2 md:mt-4 lg:col-span-1 lg:col-start-1 lg:row-start-3">
           {/* Phones and tablets have no booking card: the rent, and sharing right under it, go here. */}
-          <div className="-mb-4 flex flex-col gap-4 rounded-[22px] border border-line bg-white p-6 shadow-[var(--shadow-card)] lg:hidden">
+          <div className="-mb-4 flex flex-col gap-4 glass rounded-[22px] p-6 lg:hidden">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
               <span className="flex items-baseline gap-1">
                 <span className="text-2xl leading-none font-extrabold text-brand">{formatRupees(p.rent)}</span>
@@ -487,7 +487,7 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
           <RoomAvailability rooms={rooms} path={path} current={id} pending={pending} onPick={pick} />
 
           {/* Highlights */}
-          <div className="flex flex-col gap-4 rounded-[22px] border border-line bg-white p-4 shadow-[var(--shadow-card)] sm:p-6">
+          <div className="flex flex-col gap-4 glass rounded-[22px] p-4 sm:p-6">
             <dl className="grid grid-cols-3 gap-2 sm:gap-4">
               {stats.map(([Icon, k, v]) => (
                 <div key={k} className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
@@ -549,7 +549,7 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
               </p>
             )}
             {!p.viewerIsOwner && (
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-[22px] border border-line bg-surface-2 px-6 py-4">
+              <div className="flex flex-wrap items-center justify-between gap-4 glass rounded-[22px] px-6 py-4">
                 <span className="flex items-center gap-2">
                   <SosButton place={`${p.title}, ${p.locality}, ${p.city}`} compact />
                   <InfoTip label="About SOS">Feel unsafe on a visit? SOS calls emergency services or shares where you are with someone you trust.</InfoTip>
@@ -599,7 +599,7 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
                   <Button variant="outline" size="sm" onClick={retry}>Try again</Button>
                 </div>
               ) : (
-                <div role="status" aria-label="Loading reviews" className="h-40 animate-pulse rounded-[20px] bg-surface motion-reduce:animate-none" />
+                <div role="status" aria-label="Loading reviews" className="glass h-40 animate-pulse rounded-[20px] motion-reduce:animate-none" />
               )}
             </div>
           </div>
@@ -608,7 +608,7 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
         {/* Booking card: starts level with the photos and follows the scroll */}
         <aside className="hidden lg:col-start-2 lg:row-span-2 lg:row-start-2 lg:block">
           <div className="sticky top-24 flex flex-col gap-4">
-            <div className="flex flex-col gap-4 rounded-[24px] border border-line bg-white p-6 shadow-[var(--shadow-card)]">
+            <div className="flex flex-col gap-4 glass-float rounded-[24px] p-6">
               <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
                 <div className="flex items-baseline gap-1">
                   <span className="text-2xl font-extrabold text-brand">{formatRupees(p.rent)}</span>
@@ -622,7 +622,7 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
                 </span>
               </div>
               <ShareRow title={p.title} text={shareText} />
-              <div className="flex justify-between rounded-xl bg-surface px-4 py-4 text-sm">
+              <div className="glass-inset flex justify-between rounded-xl px-4 py-4 text-sm">
                 <span className="font-semibold text-muted-foreground">Security deposit</span>
                 <span className="font-bold">{p.deposit != null ? formatRupees(p.deposit) : "Ask owner"}</span>
               </div>
@@ -638,7 +638,7 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
       <SimilarStays p={p} />
 
       {/* Phone action bar */}
-      <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t min-[380px]:gap-4 border-line bg-white px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 glass-bar border-t min-[380px]:gap-4 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden">
         {ownerControls ? (
           <div className="flex-1">{ownerControls}</div>
         ) : !live ? (

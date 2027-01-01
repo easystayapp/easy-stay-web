@@ -42,7 +42,7 @@ export function BottomNav() {
     <nav
       aria-label="App"
       className={cx(
-        "fixed inset-x-0 bottom-0 z-40 grid h-20 items-center border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden",
+        "fixed inset-x-0 bottom-0 z-40 grid h-20 items-center glass-bar border-t pb-[env(safe-area-inset-bottom)] md:hidden",
         items.length === 5 ? "grid-cols-5" : "grid-cols-4",
       )}
       style={{ viewTransitionName: "site-tabbar" }}
@@ -54,7 +54,7 @@ export function BottomNav() {
           aria-current={active ? "page" : undefined}
           className={cx(
             "press flex flex-col items-center gap-1 text-sm font-bold",
-            active ? "text-brand hover:text-brand" : "text-muted-foreground hover:text-ink",
+            active ? "text-brand-dark hover:text-brand-dark" : "text-muted-foreground hover:text-ink",
           )}
         >
           <Icon aria-hidden className="size-[22px]" strokeWidth={active ? 2.3 : 1.9} />

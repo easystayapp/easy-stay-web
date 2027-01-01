@@ -171,14 +171,14 @@ function AvailableNear({ city, areas, latest, failed, onRetry }: { city: string;
       {items === undefined ? (
         <PropertyGridSkeleton count={3} label={`Loading stays near ${place}`} imageHeight="h-[220px]" grid={CARD_GRID} />
       ) : items === null ? (
-        <div role="alert" className="flex flex-col items-center gap-4 rounded-[20px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
+        <div role="alert" className="flex flex-col items-center gap-4 glass rounded-[20px] px-6 py-10 text-center text-sm text-muted-foreground">
           <p>We couldn&apos;t load stays near {place}. Check your connection and try again.</p>
           <Button variant="outline" size="sm" onClick={() => (area ? load(area) : onRetry())}>
             Try again
           </Button>
         </div>
       ) : items.length === 0 ? (
-        <div role="status" className="flex flex-col items-center gap-4 rounded-[20px] bg-surface px-6 py-10 text-center text-sm text-muted-foreground">
+        <div role="status" className="flex flex-col items-center gap-4 glass rounded-[20px] px-6 py-10 text-center text-sm text-muted-foreground">
           <p>No listings in {place} yet. Check back soon — or list your own place.</p>
           {area && (
             <Button variant="outline" size="sm" onClick={() => setArea("")}>
@@ -243,7 +243,7 @@ export function HomeView() {
   return (
     <>
       {/* No z-index or clipping on the section itself: the location suggestions open past its foot. */}
-      <section className="relative bg-blush">
+      <section className="relative">
         <AmbientLight />
         <div className="container-page relative flex flex-wrap items-center gap-12 py-10 md:py-16">
           <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-6">
@@ -280,7 +280,7 @@ export function HomeView() {
                 const b = home.budgets[budget];
                 router.push(href({ q: q.trim(), types: type ? [type] : [], minRent: b?.minRent ?? null, maxRent: b?.maxRent ?? null }));
               }}
-              className="flex flex-wrap items-stretch gap-2 rounded-[22px] border border-white bg-white p-2 shadow-[var(--shadow-pop)] md:flex-nowrap"
+              className="flex flex-wrap items-stretch gap-2 glass rounded-[22px] p-2 md:flex-nowrap"
             >
               <div
                 className={cx(SEGMENT, "relative flex-[2_1_240px] cursor-text")}
@@ -428,7 +428,7 @@ export function HomeView() {
             <span className="text-sm text-muted-foreground">Ranked by what their tenants say</span>
           </div>
           {feed.owners.length === 0 ? (
-            <p className="rounded-[20px] bg-surface px-6 py-8 text-center text-sm text-muted-foreground">
+            <p className="glass rounded-[20px] px-6 py-8 text-center text-sm text-muted-foreground">
               No owner ratings in {city} yet. Rate a place you contacted and help others find great owners.
             </p>
           ) : (
@@ -437,7 +437,7 @@ export function HomeView() {
               <li key={o.propertyId}>
                 <Link
                   href={listingPath({ id: o.propertyId, slug: o.slug, propertySlug: o.propertySlug })}
-                  className="lift flex items-center gap-4 rounded-[22px] border-[1.5px] border-line bg-white p-4 text-ink hover:border-blush-line hover:text-ink hover:shadow-[var(--shadow-card)]"
+                  className="lift flex items-center gap-4 glass rounded-[22px] p-4 text-ink hover:border-blush-line hover:text-ink"
                 >
                   <Avatar name={o.name} size={52} />
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
@@ -470,7 +470,7 @@ export function HomeView() {
               <Link
                 key={c.title}
                 href={href(f)}
-                className="flex flex-col gap-2 rounded-[20px] border-[1.5px] border-line px-4 py-4 text-ink hover:border-blush-line xl:py-6 hover:text-ink"
+                className="flex flex-col gap-2 glass rounded-[20px] px-4 py-4 text-ink hover:border-blush-line xl:py-6 hover:text-ink"
               >
                 <span className="flex items-center gap-2">
                   <Icon aria-hidden className="size-5 shrink-0 text-brand xl:size-6" />
@@ -495,7 +495,7 @@ export function HomeView() {
                 key={c.id}
                 href={`/pg/${c.id}`}
                 onClick={() => setCity(c.label)}
-                className="group flex flex-col gap-4 rounded-[22px] border-[1.5px] border-line p-6 text-ink transition-colors hover:border-blush-line hover:bg-blush/40 hover:text-ink"
+                className="group flex flex-col gap-4 glass rounded-[22px] p-6 text-ink transition-colors hover:border-blush-line hover:bg-blush/40 hover:text-ink"
               >
                 <span className="flex items-center justify-between gap-4">
                   <span className="flex flex-col">
@@ -546,7 +546,7 @@ export function HomeView() {
         <h2 className="mb-6 type-section">How EasyStay works</h2>
         <ol className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-4">
           {home.steps.map((step, i) => (
-            <li key={step.title} className="flex flex-col gap-4 rounded-[22px] bg-surface p-6">
+            <li key={step.title} className="flex flex-col gap-4 glass rounded-[22px] p-6">
               <span className="flex items-center gap-4">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand font-extrabold text-white">{i + 1}</span>
                 <span className="min-w-0 text-base leading-snug font-extrabold">{step.title}</span>
@@ -559,7 +559,7 @@ export function HomeView() {
 
       {pitchOwners && (
         <Reveal aria-label="For property owners" className="container-page pt-14 md:pt-16">
-          <div className="grid gap-8 rounded-[28px] bg-blush p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-center lg:gap-12 lg:p-10">
+          <div className="grid gap-8 glass rounded-[28px] p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-center lg:gap-12 lg:p-10">
             <div className="flex flex-col gap-6">
               <h2 className="type-section">
                 Own a PG, room or flat? Fill it faster.
@@ -569,7 +569,7 @@ export function HomeView() {
               </p>
               <ol className="flex flex-wrap gap-2" aria-label="How to list">
                 {OWNER_STEPS.map((step, i) => (
-                  <li key={step} className="flex items-center gap-2 rounded-full bg-white py-2 pr-4 pl-2 text-sm font-bold shadow-[var(--shadow-card)]">
+                  <li key={step} className="flex items-center gap-2 glass-inset rounded-full py-2 pr-4 pl-2 text-sm font-bold">
                     <span className="flex size-6 items-center justify-center rounded-full bg-brand text-sm font-extrabold text-white">{i + 1}</span>
                     {step}
                   </li>
@@ -587,7 +587,7 @@ export function HomeView() {
             </div>
             <ul className="grid gap-4 sm:grid-cols-2">
               {OWNER_BENEFITS.map(({ icon: Icon, title, body }) => (
-                <li key={title} className="flex flex-col gap-4 rounded-[20px] bg-white p-6 shadow-[var(--shadow-card)]">
+                <li key={title} className="flex flex-col gap-4 glass-inset rounded-[20px] p-6">
                   <span className="flex items-center gap-4">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blush text-brand">
                       <Icon aria-hidden className="size-5" />
@@ -613,7 +613,7 @@ export function HomeView() {
               <p className="text-sm leading-relaxed text-muted-foreground">
                 Quick answers about searching, contacting owners and listing a place on EasyStay.
               </p>
-              <Link href="/help" className="mt-1 inline-flex w-fit items-center gap-2 text-sm font-bold text-brand hover:text-brand-dark">
+              <Link href="/help" className="mt-1 inline-flex w-fit items-center gap-2 text-sm font-bold text-brand-dark hover:text-ink">
                 Visit the help centre
                 <ArrowRight aria-hidden className="size-4" />
               </Link>
@@ -624,7 +624,7 @@ export function HomeView() {
                 <details
                   key={f.question}
                   open={i === 0}
-                  className="group rounded-2xl border border-line bg-white transition-colors open:border-blush-line open:bg-blush/50 hover:border-blush-line [&_summary::-webkit-details-marker]:hidden"
+                  className="group glass rounded-2xl transition-colors open:border-blush-line hover:border-blush-line [&_summary::-webkit-details-marker]:hidden"
                 >
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-2xl px-6 py-4 text-left text-base leading-snug font-bold text-ink outline-none focus-visible:ring-3 focus-visible:ring-brand/30">
                     <span>{f.question}</span>

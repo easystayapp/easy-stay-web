@@ -160,7 +160,7 @@ export function AlertSettings({ userId }: { userId: string }) {
     <form onSubmit={save} className="mx-auto flex max-w-[640px] flex-col gap-6 px-4 py-6 sm:px-6 md:py-10" noValidate>
       <PageHeader back="/profile" title="New place alerts" subtitle="Hear about new places that match what you're looking for." />
 
-      <div className="rounded-[20px] border border-line px-4 py-1">
+      <div className="glass rounded-[20px] px-4 py-1">
         <SwitchRow
           checked={prefs.enabled}
           onChange={(on) => edit((p) => ({ ...p, enabled: on }))}
@@ -169,7 +169,7 @@ export function AlertSettings({ userId }: { userId: string }) {
         />
       </div>
 
-      <p className="flex items-start gap-4 rounded-2xl bg-surface p-4 text-sm leading-relaxed text-muted-2">
+      <p className="flex items-start gap-4 glass rounded-2xl p-4 text-sm leading-relaxed text-muted-2">
         <BellRing aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
         <span>
           Alerts arrive as a notification in the EasyStay app, and in the notification list on this site. To get them on your phone,

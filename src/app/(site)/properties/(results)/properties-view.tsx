@@ -123,8 +123,8 @@ function ResultsView({ initial, serverCity }: { initial: InitialResults | null; 
   return (
     <div className="container-page grid gap-8 py-6 md:py-8 lg:grid-cols-[264px_1fr]">
       {/* Web sidebar */}
-      <aside className="hidden self-start rounded-[20px] border border-line lg:sticky lg:top-24 lg:block lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-white px-4 pt-4 pb-3">
+      <aside className="hidden glass self-start rounded-[20px] lg:sticky lg:top-24 lg:block lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-white/90 px-4 pt-4 pb-3 backdrop-blur">
           <span className="text-base font-extrabold">Filters</span>
           <button type="button" className="text-sm font-bold text-brand hover:text-brand-dark" onClick={() => apply(resetFilters(filters))}>
             Reset

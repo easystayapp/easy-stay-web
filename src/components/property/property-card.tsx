@@ -183,7 +183,7 @@ export function PropertyCard({ p, imageHeight = "h-[180px]", priority = false }:
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
       }}
-      className="lift group relative flex h-full flex-col overflow-hidden rounded-[20px] border border-line bg-white text-ink shadow-[var(--shadow-card)] transition-shadow hover:shadow-[var(--shadow-pop)]"
+      className="lift group relative flex h-full flex-col glass overflow-hidden rounded-[20px] text-ink transition-shadow hover:shadow-[var(--shadow-pop)]"
     >
       <div className={cx("relative shrink-0", imageHeight)}>
         <Link href={href} tabIndex={-1} aria-hidden="true" draggable={false} className="relative z-10 block size-full">
@@ -250,7 +250,7 @@ export function PropertyRow({ p }: { p: Card }) {
   return (
     <Link
       href={listingPath(p)}
-      className="flex gap-4 rounded-[20px] border border-line bg-white p-4 text-ink shadow-[var(--shadow-card)] hover:text-ink"
+      className="flex gap-4 glass rounded-[20px] p-4 text-ink hover:text-ink"
     >
       <PropertyImage src={p.coverUrl} alt={p.title} seed={p.id} className="size-[108px] shrink-0 rounded-[14px]" iconSize={28} />
       <div className="flex min-w-0 flex-1 flex-col gap-2">

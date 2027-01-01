@@ -30,7 +30,7 @@ export function StayRent({ stay, repo, now }: { stay: MyStay; repo: StayRepo; no
     <div className="flex flex-col gap-4">
       {toPay && <PayBox stay={stay} repo={repo} month={toPay} now={now} />}
 
-      <Panel tone="soft" className="flex flex-col gap-2">
+      <Panel className="flex flex-col gap-2">
         <Fact label="Rent" value={`${formatRupees(t.rent)} / month`} />
         <Fact label="Rent due on" value={`${ordinal(rentDueDay(t))} of every month`} />
         {t.reminderPause && t.reminderPause.until > now && <Fact label="Promised for" value={dateLabel(t.reminderPause.until)} />}

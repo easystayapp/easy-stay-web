@@ -55,7 +55,7 @@ export function ProfileShell({ me, active, children }: { me: Me; active: Profile
   ];
   return (
     <div className="container-page grid gap-8 py-6 md:grid-cols-[260px_1fr] md:py-10">
-      <nav aria-label="Account" className="hidden self-start rounded-[22px] border border-line p-4 md:sticky md:top-24 md:block">
+      <nav aria-label="Account" className="hidden self-start glass rounded-[22px] p-4 md:sticky md:top-24 md:block">
         <div className="mb-4 flex items-center gap-4 border-b border-line pb-4">
           <Avatar name={me.displayName || "E"} />
           <div className="flex min-w-0 flex-col">

@@ -101,7 +101,7 @@ export function ClaimView({ token }: { token: string }) {
         </p>
       </header>
 
-      <ul className="flex flex-col divide-y divide-line-3 rounded-[20px] border border-line bg-white">
+      <ul className="flex flex-col divide-y divide-line-3 glass rounded-[20px]">
         {preview.listings.map((l) => (
           <li key={l.id} className="flex items-center gap-4 p-4">
             <PropertyImage src={l.coverUrl} alt="" seed={l.id} className="size-14 shrink-0 rounded-xl" iconSize={20} />

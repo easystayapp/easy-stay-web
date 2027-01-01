@@ -90,7 +90,7 @@ function RateForm({ id }: { id: string }) {
     <form onSubmit={submit} className="mx-auto flex max-w-[640px] flex-col gap-6 px-4 pt-6 pb-32 sm:px-6 md:py-10" noValidate>
       <PageHeader back={`/properties/${id}`} title={data.rating ? "Edit your rating" : "Rate this property"} subtitle={`${data.property.title} · ${data.property.locality}`} />
 
-      <div className="flex items-center gap-4 rounded-[20px] bg-blush p-4">
+      <div className="flex items-center gap-4 glass rounded-[20px] p-4">
         <div className="flex h-16 w-20 items-center justify-center gap-1 rounded-2xl bg-white text-2xl font-extrabold">
           <Star aria-hidden className="size-5 fill-star text-star" />
           {combined}
@@ -111,7 +111,7 @@ function RateForm({ id }: { id: string }) {
         />
       </div>
 
-      <div className="flex flex-col divide-y divide-line-3 rounded-[20px] border border-line">
+      <div className="flex flex-col divide-y divide-line-3 glass rounded-[20px]">
         {factors.map((f) => (
           <div key={f} className="flex flex-wrap items-center justify-between gap-4 p-4">
             <div className="flex flex-col">

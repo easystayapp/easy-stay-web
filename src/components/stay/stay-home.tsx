@@ -71,7 +71,7 @@ export function StayHome({ stay, repo, uid, now }: { stay: MyStay; repo: StayRep
       </Panel>
 
       {ended && (
-        <Panel tone="soft">
+        <Panel>
           <p className="text-sm leading-relaxed font-medium text-muted-2">
             Your owner recorded your move-out, so this stay is closed. Your payments and deposit record stay here for you.
           </p>
@@ -476,7 +476,7 @@ function MoveOut({ stay, repo, now }: { stay: MyStay; repo: StayRepo; now: numbe
       <SectionTitle>Moving out</SectionTitle>
       {pending && <InfoNote>{pending}</InfoNote>}
       {notice ? (
-        <Panel tone="soft" className="flex flex-col gap-2">
+        <Panel className="flex flex-col gap-2">
           <span className="text-base font-extrabold">Moving out on {dateLabel(notice.date)}</span>
           <p className="text-sm leading-relaxed font-medium text-muted-2">
             {notice.confirmed

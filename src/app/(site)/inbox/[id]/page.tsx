@@ -37,7 +37,7 @@ function Bubble({ m, mine }: { m: Message; mine: boolean }) {
       <span
         className={cx(
           "rounded-[16px] px-4 py-3 text-sm leading-normal whitespace-pre-line",
-          mine ? "rounded-br-[4px] bg-brand text-white" : "rounded-bl-[4px] bg-surface text-ink",
+          mine ? "rounded-br-[4px] bg-brand text-white" : "rounded-bl-[4px] glass-inset text-ink",
         )}
       >
         {m.text}
@@ -177,7 +177,7 @@ function Thread({ id }: { id: string }) {
 
       {/* owner decision */}
       {owner && e.status === "open" && (
-        <div className="flex flex-col gap-4 rounded-[20px] border border-blush-line bg-blush p-4">
+        <div className="flex flex-col gap-4 glass rounded-[20px] border-blush-line p-4">
           <span className="text-sm font-bold text-brand-dark">
             Accept to share phone numbers{v?.status === "requested" ? " and confirm the visit" : ""}. Decline if it isn&apos;t a fit.
           </span>
@@ -190,7 +190,7 @@ function Thread({ id }: { id: string }) {
 
       {/* visit card */}
       {(v || (!owner && !closed)) && (
-        <div className="flex flex-col gap-4 rounded-[20px] border border-line p-4">
+        <div className="flex flex-col gap-4 glass rounded-[20px] p-4">
           <div className="flex items-start gap-4">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-info-bg text-info">
               <CalendarClock aria-hidden className="size-5" />
@@ -264,7 +264,7 @@ function Thread({ id }: { id: string }) {
       )}
 
       {/* composer */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white pb-[env(safe-area-inset-bottom)]">
+      <div className="fixed inset-x-0 bottom-0 z-30 glass-bar border-t pb-[env(safe-area-inset-bottom)]">
         <div className="container-page max-w-3xl py-4">
           {closed ? (
             <p className="text-center text-sm font-semibold text-muted-foreground">This conversation is closed.</p>

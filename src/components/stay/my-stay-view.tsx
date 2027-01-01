@@ -72,7 +72,7 @@ export function MyStayView({ tab }: { tab: StayTab }) {
           caretaker ? (
             <CaretakerNoStay />
           ) : tab === "rent" ? (
-            <Panel tone="soft" className="flex flex-col items-start gap-4">
+            <Panel className="flex flex-col items-start gap-4">
               <p className="text-sm leading-relaxed font-medium text-muted-2">Link your stay in My Stay with your owner’s invite code to pay rent and see your payments here.</p>
               <ButtonLink href="/my-stay" size="sm">
                 Open My Stay
@@ -134,7 +134,7 @@ function Intro({ action, children, again = false }: { action?: React.ReactNode; 
 /** In place of the invite code, for someone who looks after a place for its owner. */
 function CaretakerNoStay() {
   return (
-    <Panel tone="soft" className="flex flex-col items-start gap-4">
+    <Panel className="flex flex-col items-start gap-4">
       <span className="flex size-12 items-center justify-center rounded-2xl bg-white text-brand">
         <Building2 aria-hidden className="size-6" />
       </span>

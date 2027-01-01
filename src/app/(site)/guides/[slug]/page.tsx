@@ -38,7 +38,7 @@ async function LiveAreas({ city, areas }: { city: string; areas: string[] }) {
   }
   if (!rows.length) return null;
   return (
-    <section className="not-prose flex flex-col gap-4 rounded-2xl border border-line p-4 sm:p-6">
+    <section className="not-prose flex flex-col gap-4 glass rounded-[22px] p-4 sm:p-6">
       <h2 className="type-group text-ink">On EasyStay right now</h2>
       <ul className="divide-y divide-line text-sm">
         {rows.map((r) => (
@@ -101,10 +101,10 @@ export default async function GuidePage({ params }: Params) {
 
       {g.liveCity && <LiveAreas city={g.liveCity.city} areas={g.liveCity.areas} />}
 
-      <div className="flex flex-col gap-6 text-base leading-relaxed text-muted-2">
+      <div className="glass flex flex-col gap-8 rounded-[22px] p-6 text-base leading-relaxed text-muted-2 md:p-8">
         {g.sections.map((s) => (
           <section key={s.heading} className="flex flex-col gap-2">
-            <h2 className="type-section mt-4 text-ink">{s.heading}</h2>
+            <h2 className="type-section text-ink">{s.heading}</h2>
             {s.paragraphs?.map((p) => <p key={p.slice(0, 40)}>{p}</p>)}
             {s.bullets && (
               <ul className="list-disc space-y-2 pl-6">
@@ -115,7 +115,7 @@ export default async function GuidePage({ params }: Params) {
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-blush p-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 glass rounded-[22px] p-6">
         <span className="font-extrabold text-ink">Ready to look? Browse places and contact owners directly.</span>
         <Link href={g.liveCity ? `/pg/${g.liveCity.city}` : "/properties"} className="rounded-xl bg-brand px-4 py-3 text-sm font-bold text-white no-underline hover:bg-brand-dark hover:text-white">
           Find a stay

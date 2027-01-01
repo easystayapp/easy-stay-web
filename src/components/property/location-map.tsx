@@ -63,13 +63,13 @@ export function LocationMap({ title, address, locality, city, geo }: Props) {
 
   return (
     <section className="flex flex-col gap-4" aria-label={`Map of ${title}`}>
-      <div className="overflow-hidden rounded-[20px] border border-line">
+      <div className="glass rounded-[22px] p-2">
         <iframe
           title={`Map showing ${title}`}
           src={embed}
           loading="lazy"
           referrerPolicy="no-referrer-when-downgrade"
-          className="block h-[260px] w-full border-0 md:h-[340px]"
+          className="block h-[260px] w-full rounded-[14px] border-0 md:h-[340px]"
           allowFullScreen
         />
       </div>
@@ -87,7 +87,7 @@ export function LocationMap({ title, address, locality, city, geo }: Props) {
             href={`https://www.google.com/maps/search/?api=1&query=${q}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-sm font-bold"
+            className="text-sm font-bold text-brand-dark"
           >
             Open in Maps
           </a>

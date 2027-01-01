@@ -51,7 +51,7 @@ function Timeline({ c }: { c: MyCase }) {
 }
 
 /** One report or grievance with its progress. `className` is the card around it: the site's or the dashboard's. */
-export function CaseCard({ c, className = "rounded-[20px] border border-line p-4" }: { c: MyCase; className?: string }) {
+export function CaseCard({ c, className = "glass rounded-[20px] p-4" }: { c: MyCase; className?: string }) {
   const tone =
     c.status === "resolved" ? "bg-ok-bg text-ok" : c.status === "rejected" ? "bg-surface text-muted-2" : c.overdue ? "bg-blush text-brand-dark" : "bg-info-bg text-info";
   return (

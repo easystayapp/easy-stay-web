@@ -43,7 +43,7 @@ function SavedList() {
   return (
     <ul className="grid gap-4 md:grid-cols-2">
       {visible.map(({ property: p, available }) => (
-        <li key={p.id} className="flex min-w-0 flex-col gap-4 rounded-[20px] border border-line p-4 shadow-[var(--shadow-card)]">
+        <li key={p.id} className="flex min-w-0 flex-col gap-4 glass rounded-[20px] p-4">
           <div className="flex gap-4">
             <PropertyImage src={p.coverUrl} alt={p.title} seed={p.id} className="size-24 shrink-0 rounded-[14px]" iconSize={26} />
             <div className="flex min-w-0 flex-1 flex-col gap-1">

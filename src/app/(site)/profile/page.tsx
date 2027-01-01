@@ -25,7 +25,7 @@ import { formatPhone } from "@/lib/domain/format";
 
 function Row({ href, icon: Icon, label, hint, badge }: { href: string; icon: LucideIcon; label: string; hint?: string; badge?: number }) {
   return (
-    <Link href={href} scroll={false} className="flex items-center gap-4 px-4 py-4 text-ink hover:bg-surface hover:text-ink">
+    <Link href={href} scroll={false} className="flex items-center gap-4 px-4 py-4 text-ink hover:bg-white/60 hover:text-ink">
       <Icon aria-hidden className="size-5 text-brand" />
       <span className="flex flex-1 flex-col">
         <span className="text-base font-semibold">{label}</span>
@@ -81,7 +81,7 @@ function PersonalDetails({ me }: { me: Me }) {
     <div className="flex flex-col gap-6">
       <h1 className="type-title">Profile</h1>
 
-      <div className="flex flex-col gap-4 rounded-[22px] border border-line p-6">
+      <div className="flex flex-col gap-4 glass rounded-[22px] p-6">
         <div className="flex items-center gap-4">
           <Avatar name={me.displayName || "E"} size={56} />
           <div className="flex min-w-0 flex-1 flex-col">
@@ -90,7 +90,7 @@ function PersonalDetails({ me }: { me: Me }) {
             {me.phone && me.email && <span className="text-sm text-muted-foreground">{me.email}</span>}
           </div>
           {!editing && (
-            <button type="button" onClick={() => setEditing(true)} className="text-sm font-bold text-brand hover:text-brand-dark">
+            <button type="button" onClick={() => setEditing(true)} className="text-sm font-bold text-brand-dark hover:text-ink">
               Edit
             </button>
           )}
@@ -107,7 +107,7 @@ function PersonalDetails({ me }: { me: Me }) {
         {error && <ErrorNote>{error}</ErrorNote>}
       </div>
 
-      <div className={`flex flex-col gap-1 rounded-2xl px-4 py-4 ${role === "pendingOwner" ? "bg-warn-bg" : "bg-surface"}`}>
+      <div className={`flex flex-col gap-1 rounded-2xl px-4 py-4 ${role === "pendingOwner" ? "bg-warn-bg" : "glass"}`}>
         <span className="flex flex-wrap items-center gap-2">
           <span className={`text-sm font-extrabold tracking-[0.06em] ${role === "pendingOwner" ? "text-warn" : "text-muted-2"}`}>{siteRoleLabel(role, caretaking)}</span>
           {role === "owner" && caretaking !== "none" && <span className="chip bg-white text-ink">Also a caretaker</span>}
@@ -117,7 +117,7 @@ function PersonalDetails({ me }: { me: Me }) {
       </div>
 
       {me.ownerStatus !== "blocked" && !(living && me.ownerStatus !== "pending") && (
-        <Link href="/owner/setup" className="flex items-center gap-4 rounded-[20px] border-[1.5px] border-blush-line bg-blush p-4 text-ink hover:text-ink">
+        <Link href="/owner/setup" className="flex items-center gap-4 glass rounded-[20px] border-blush-line p-4 text-ink hover:text-ink">
           <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-white text-brand">
             <KeyRound aria-hidden className="size-[22px]" />
           </span>
@@ -137,7 +137,7 @@ function PersonalDetails({ me }: { me: Me }) {
         </Link>
       )}
 
-      <div className="divide-y divide-line overflow-hidden rounded-[20px] border border-line">
+      <div className="divide-y divide-line glass overflow-hidden rounded-[20px]">
         <Row
           href="/my-stay"
           icon={DoorOpen}

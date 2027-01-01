@@ -39,7 +39,7 @@ export function MyRatingsSection() {
       ) : (
         <ul className="flex flex-col gap-4">
           {items.map((r) => (
-            <li key={r.id} className="flex flex-col gap-2 rounded-[20px] border border-line p-4">
+            <li key={r.id} className="flex flex-col gap-2 glass rounded-[20px] p-4">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex flex-col">
                   <Link href={`/properties/${r.property.id}`} className="text-base font-bold text-ink hover:text-brand">

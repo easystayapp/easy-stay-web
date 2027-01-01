@@ -30,7 +30,7 @@ function Row({ e }: { e: InboxItem }) {
   const upcoming = upcomingVisit(e);
   return (
     <li>
-      <Link href={`/inbox/${encodeURIComponent(e.id)}`} className="flex gap-4 px-4 py-4 text-ink hover:bg-surface hover:text-ink">
+      <Link href={`/inbox/${encodeURIComponent(e.id)}`} className="flex gap-4 px-4 py-4 text-ink hover:bg-white/60 hover:text-ink">
         <PropertyImage src={e.propertyThumb} alt="" seed={e.propertyId} className="size-14 shrink-0 rounded-xl" iconSize={20} />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex items-baseline justify-between gap-2">
@@ -122,7 +122,7 @@ function Inbox({ me }: { me: Me }) {
           action={side === "seeker" ? <ButtonLink href="/properties" size="sm">Find a stay</ButtonLink> : undefined}
         />
       ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-[20px] border border-line">
+        <ul className="divide-y divide-line glass overflow-hidden rounded-[20px]">
           {items.map((e) => (
             <Row key={e.id} e={e} />
           ))}

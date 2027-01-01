@@ -87,7 +87,7 @@ export function SectionTabs({ tabs }: { tabs: Tab[] }) {
     <nav
       aria-label="Sections"
       style={{ top }}
-      className="sticky z-30 -mx-4 border-b border-line bg-white/95 px-4 backdrop-blur sm:-mx-6 sm:px-6 lg:mx-0 lg:rounded-t-none lg:px-0"
+      className="glass-bar sticky z-30 -mx-4 border-b px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:rounded-2xl lg:border lg:px-2"
     >
       <ul className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
         {tabs.map((t) => (
@@ -144,7 +144,7 @@ export function AboutCard({ text }: { text: string }) {
   }, [open, text, check]);
 
   return (
-    <div className="rounded-[20px] border border-line bg-white p-6 shadow-[var(--shadow-card)]">
+    <div className="glass rounded-[20px] p-6">
       <p ref={ref} className={cx("text-base leading-relaxed whitespace-pre-line text-muted-2", !open && "line-clamp-6")}>
         {text}
       </p>
@@ -173,7 +173,7 @@ export function OfferGrid({ offers, initial = 6 }: { offers: Offer[]; initial?: 
     <div className="flex flex-col gap-4">
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {shown.map((o) => (
-          <li key={o.label} className="flex min-h-14 items-center gap-4 rounded-2xl border border-line bg-white px-4 py-3 shadow-[var(--shadow-card)]">
+          <li key={o.label} className="flex min-h-14 items-center gap-4 glass rounded-2xl px-4 py-3">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-blush text-brand [&_svg]:size-[18px]">{o.icon}</span>
             <span className="text-sm font-semibold">{o.label}</span>
           </li>
@@ -198,7 +198,7 @@ export function OfferGrid({ offers, initial = 6 }: { offers: Offer[]; initial?: 
 /** "Available from · 19 Jan" tile: icon, quiet label, value. */
 export function InfoTile({ icon, label, value, hint }: { icon: ReactNode; label: string; value: string; hint?: string }) {
   return (
-    <div className="flex items-center gap-4 rounded-2xl border border-line bg-white p-4 shadow-[var(--shadow-card)]">
+    <div className="flex items-center gap-4 glass rounded-2xl p-4">
       <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-blush text-brand [&_svg]:size-5">{icon}</span>
       <span className="flex min-w-0 flex-col leading-tight">
         <span className="type-label">{label}</span>

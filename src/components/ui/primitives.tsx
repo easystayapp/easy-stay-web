@@ -154,7 +154,7 @@ export function Avatar({ name, size = 44, className }: { name: string; size?: nu
 /* ---------------------------------------------------- misc surfaces */
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cx("rounded-[20px] border border-line bg-white", className)}>{children}</div>;
+  return <div className={cx("glass rounded-[20px]", className)}>{children}</div>;
 }
 
 export function EmptyState({
@@ -169,7 +169,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-4 rounded-[22px] bg-surface px-6 py-12 text-center">
+    <div className="flex flex-col items-center gap-4 glass rounded-[22px] px-6 py-12 text-center">
       <span className="flex size-14 items-center justify-center rounded-2xl bg-white text-brand">{icon}</span>
       <h2 className="type-group">{title}</h2>
       <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">{body}</p>

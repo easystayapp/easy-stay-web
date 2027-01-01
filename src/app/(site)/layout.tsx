@@ -6,7 +6,8 @@ import { absoluteUrl, jsonLd, SITE_NAME } from "@/lib/seo";
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="glass-page flex min-h-dvh flex-col">
+      <div aria-hidden className="glass-light" />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{

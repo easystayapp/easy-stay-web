@@ -91,7 +91,7 @@ function AreaPill({ href, name, count, current }: { href: string; name: string; 
 
 function OwnerTile({ city, className }: { city: string; className?: string }) {
   return (
-    <div className={cx("flex flex-col items-start justify-center gap-4 rounded-[20px] bg-blush p-6 md:p-8", className)}>
+    <div className={cx("flex flex-col items-start justify-center gap-4 glass rounded-[20px] p-6 md:p-8", className)}>
       <div className="flex max-w-md flex-col gap-2">
         <h3 className="text-base leading-snug font-extrabold text-balance">Own a place in {city}?</h3>
         <p className="text-sm leading-relaxed text-muted-2">List at no cost. Seekers call or WhatsApp you themselves.</p>
@@ -145,7 +145,7 @@ export function LandingPage({ l }: { l: Landing }) {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(ld) }} />
 
-      <header className="relative bg-blush">
+      <header className="relative">
         <AmbientLight open />
         <div className="container-page relative flex flex-col gap-4 pt-6 pb-8 md:pt-8 md:pb-12">
           <nav aria-label="Breadcrumb">
@@ -214,7 +214,7 @@ export function LandingPage({ l }: { l: Landing }) {
               {l.listings.length in OWNER_TILE_COLUMNS && <OwnerTile city={l.city.label} className={OWNER_TILE_COLUMNS[l.listings.length]} />}
             </div>
           ) : (
-            <div className="flex flex-col items-center gap-4 rounded-[20px] bg-surface px-6 py-12 text-center">
+            <div className="flex flex-col items-center gap-4 glass rounded-[20px] px-6 py-12 text-center">
               <p className="max-w-md text-base leading-relaxed text-muted-2">
                 Nothing listed in {place} right now. {l.area ? `See what is available in the rest of ${l.city.label}` : "Look in another city"}, or list your own place.
               </p>
@@ -253,7 +253,7 @@ export function LandingPage({ l }: { l: Landing }) {
         {faqs.length > 0 && (
           <section aria-labelledby="faq-title" className="grid gap-4 lg:grid-cols-[1fr_2fr] lg:gap-12">
             <h2 id="faq-title" className={H2}>Renting in {place}: common questions</h2>
-            <div className="divide-y divide-line-2 border-y border-line-2">
+            <div className="glass divide-y divide-line-2 rounded-[22px] px-6">
               {faqs.map((f) => (
                 <div key={f.q} className="py-6">
                   <h3 className="text-base leading-snug font-bold">{f.q}</h3>
@@ -269,7 +269,7 @@ export function LandingPage({ l }: { l: Landing }) {
           <ul className={cx("grid gap-4 sm:grid-cols-2", guides.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4")}>
             {guides.map((g) => (
               <li key={g.slug}>
-                <Link href={`/guides/${g.slug}`} className="lift flex h-full flex-col gap-4 rounded-[20px] border border-line bg-white p-6 text-ink hover:border-blush-line hover:text-ink hover:shadow-[var(--shadow-card)]">
+                <Link href={`/guides/${g.slug}`} className="lift flex h-full flex-col gap-4 glass rounded-[20px] p-6 text-ink hover:border-blush-line hover:text-ink">
                   <span className="text-base leading-snug font-extrabold text-balance">{g.title}</span>
                   <span className="mt-auto text-sm font-semibold text-muted-foreground">{g.readMinutes} min read</span>
                 </Link>

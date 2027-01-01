@@ -31,7 +31,7 @@ export default function GuidesIndex() {
       <ul className="grid gap-4 sm:grid-cols-2">
         {GUIDES.map((g) => (
           <li key={g.slug}>
-            <Link href={`/guides/${g.slug}`} className="lift flex h-full flex-col gap-2 rounded-[22px] border-[1.5px] border-line bg-white p-6 text-ink hover:border-blush-line hover:text-ink hover:shadow-[var(--shadow-card)]">
+            <Link href={`/guides/${g.slug}`} className="lift flex h-full flex-col gap-2 glass rounded-[22px] p-6 text-ink hover:border-blush-line hover:text-ink">
               <span className="text-base leading-snug font-extrabold">{g.title}</span>
               <span className="text-sm leading-relaxed text-muted-2">{g.description}</span>
               <span className="mt-auto pt-1 text-sm font-semibold text-muted-foreground">{g.readMinutes} min read</span>
