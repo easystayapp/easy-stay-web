@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, Building2, ChevronLeft, ChevronRight, DoorOpen, Flag, Heart, KeyRound, LifeBuoy, Star, type LucideIcon } from "lucide-react";
+import { BellRing, Building2, ChevronLeft, ChevronRight, BedDouble, Flag, Heart, KeyRound, LifeBuoy, Star, type LucideIcon } from "lucide-react";
 import Link from "@/components/ui/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -140,7 +140,7 @@ function PersonalDetails({ me }: { me: Me }) {
       <div className="divide-y divide-line glass overflow-hidden rounded-[20px]">
         <Row
           href="/my-stay"
-          icon={DoorOpen}
+          icon={BedDouble}
           label="My Stay"
           hint={
             lives
