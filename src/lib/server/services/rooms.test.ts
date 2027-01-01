@@ -61,7 +61,7 @@ describe("rooms of a property on the website", () => {
   it("shows one card for the property, and the room that was opened on its page", async () => {
     const repos = await getRepositories();
     const units = repos.docs<{ id: string } & Record<string, unknown>>("units");
-    const r101 = await listing("Mens PG · Room 101", { unitId: "u101", rent: 6500, availableBeds: 2 });
+    const r101 = await listing("Mens PG · Room 101", { unitId: "u101", rent: 6500, availableBeds: 2, availableFrom: new Date("2099-01-19T00:00:00Z") });
     const r102 = await listing("Mens PG · Room 102", { unitId: "u102", rent: 6000, availableBeds: 1 });
     const r201 = await listing("Mens PG · Room 201", { unitId: "u201", status: "rented" });
     const unit = (floor: number, number: string, listingId: string | null, taken: boolean) => ({ buildingId: "b-mens", ownerId: "owner-rooms", floor, number, type: "PG_HOSTEL", listingId, beds: { A: { tenancyId: taken ? "t1" : null }, B: { tenancyId: taken ? "t2" : null } } });
@@ -78,15 +78,20 @@ describe("rooms of a property on the website", () => {
     const page = await getPropertyDetail(repos, r102.id, null);
     expect(page).toMatchObject({ title: "Mens PG", room: "Room 102", rent: 6000 });
 
-    // What is free, by sharing: no room numbers, and a rent only for what can be taken.
+    // Every room by floor: a rent, free beds and a link only for what can be taken, and never who lives there.
     await repos.docs("buildings").set("b-mens", { ownerId: "owner-rooms", kind: "PG", name: "Mens PG", city: "Hyderabad", state: "Telangana", locality: "Madhapur" });
     await units.set("u301", { ...unit(3, "301", null, true), size: "SINGLE_SHARING" });
     const whole = (await readWhole(repos, "b-mens"))!;
     expect(whole.open?.id).toBe(r102.id);
-    expect(whole.rooms).toContainEqual({ sharing: "2_sharing", status: "available", rentFrom: 6000, rentTo: 6500, free: 3, unit: "bed", listingId: r102.id });
-    expect(JSON.stringify(whole.rooms)).not.toMatch(/10[12]|201|301|t1/);
+    const shut = { rent: null, freeBeds: null, availableFrom: null, listingId: null };
+    expect(whole.rooms).toEqual([
+      { floor: 1, name: "Room 101", sharing: "2_sharing", status: "available", rent: 6500, freeBeds: 2, availableFrom: "2099-01-19T00:00:00.000Z", listingId: r101.id },
+      { floor: 1, name: "Room 102", sharing: "2_sharing", status: "available", rent: 6000, freeBeds: 1, availableFrom: null, listingId: r102.id },
+      { floor: 2, name: "Room 201", sharing: "2_sharing", status: "full", ...shut },
+    ]);
+    expect(JSON.stringify(whole.rooms)).not.toMatch(/t1|t2|tenancy/);
     await repos.properties.update(r101.id, { status: "paused" });
     await repos.properties.update(r102.id, { status: "paused" });
-    expect((await readWhole(repos, "b-mens"))!.rooms).toContainEqual(expect.objectContaining({ sharing: "2_sharing", status: "closed", rentFrom: null }));
+    expect((await readWhole(repos, "b-mens"))!.rooms).toContainEqual({ floor: 1, name: "Room 101", sharing: "2_sharing", status: "closed", ...shut });
   });
 });

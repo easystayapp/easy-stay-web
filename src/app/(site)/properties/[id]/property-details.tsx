@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Bath, BadgeCheck, BedDouble, Building2, CalendarClock, CalendarPlus, Car, ChevronLeft, Flag, Heart, Info, MapPin, Phone,
+  Bath, BadgeCheck, Building2, CalendarClock, CalendarPlus, Car, ChevronLeft, Flag, Heart, Info, MapPin, Phone,
   Snowflake, Sofa, User, Users, Utensils, Wallet, Wifi, WifiOff, Zap, type LucideIcon,
 } from "lucide-react";
 import dynamic from "next/dynamic";
@@ -284,7 +284,6 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
     [User, `For ${GENDER_LABEL[p.availableFor].toLowerCase()}`],
     [Utensils, p.food ? "Food available" : "No food"],
   ];
-  if (p.availableBeds) chips.push([BedDouble, `${p.availableBeds} bed${p.availableBeds === 1 ? "" : "s"} available`]);
   if (p.electricity) chips.push([Zap, ELECTRICITY_LABEL[p.electricity]]);
   if (p.safetyDetail?.ownerKycVerified) chips.push([BadgeCheck, "Verified owner"]);
 
@@ -482,7 +481,7 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
             <ShareRow title={p.title} text={shareText} className="border-t border-line-3 pt-3" />
           </div>
 
-          <RoomAvailability rooms={rooms} path={path} current={p.sharing} pending={pending} onPick={pick} />
+          <RoomAvailability rooms={rooms} path={path} current={id} pending={pending} onPick={pick} />
 
           {/* Highlights */}
           <div className="flex flex-col gap-4 rounded-[22px] border border-line bg-white p-4 shadow-[var(--shadow-card)] sm:p-5">

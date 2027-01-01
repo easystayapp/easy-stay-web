@@ -87,18 +87,22 @@ export interface PropertyCard {
   contactChannels: ContactChannel[];
 }
 
-/** What a property has of one sharing (or flat size) now. No room numbers. */
+/** One room or flat of a property, as anyone may see it: never who lives there. */
 export interface RoomOption {
+  /** 0 = ground floor. */
+  floor: number;
+  /** "Room 101", "Flat A-102". */
+  name: string;
   sharing: SharingOption;
   /** full: every bed is taken. closed: not offered online now. */
   status: "available" | "full" | "closed";
-  /** The rents of what is available; null otherwise. */
-  rentFrom: number | null;
-  rentTo: number | null;
-  /** How many beds, rooms or flats (`unit`) are free. */
-  free: number | null;
-  unit: "bed" | "room" | "flat" | null;
-  /** The cheapest one's listing, to open it. */
+  /** Only while it is available; null otherwise. */
+  rent: number | null;
+  /** How many of its beds are free; null when it is let whole, or not available. */
+  freeBeds: number | null;
+  /** When it can be moved into (ISO date); null for now, or when it is not available. */
+  availableFrom: string | null;
+  /** Its listing, to open it; null unless it is available. */
   listingId: string | null;
 }
 

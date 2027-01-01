@@ -33,7 +33,7 @@ const optionOf = async (q: Props["searchParams"]) => {
  * One fetch shared by metadata and the page. `param` is the listing's link name
  * ("sunrise-pg-kukatpally-hyderabad") or, on older links and printed codes, its id. A property with
  * rooms has one page, under its own name: it shows a room that is online, or the one in `?option=`,
- * lists what is available by sharing, and never says which room it is.
+ * lists every room by floor with what is free in it, and never says who lives there.
  *
  * - `place` set: no room of the property has a page now, so the property itself is shown.
  * - null: there is no such listing (the page answers "not found").

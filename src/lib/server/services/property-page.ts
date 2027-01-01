@@ -1,15 +1,15 @@
 /**
  * What the page of a whole property (a PG or a building of flats) shows: one of its rooms that is
- * online, and what is available in the others by sharing, never by room number. With none online it
+ * online, and every room by floor with what is free in it, never who lives there. With none online it
  * shows the property itself, so its link and its printed boards never lead nowhere. Used by the
  * website link (slugs.ts) and by QR codes (ops/qr-codes.ts), so both show the same.
  */
 import { effectiveStatus } from "@/lib/domain/listing";
-import { AMENITY_LABEL, SHARING_LABEL } from "@/lib/domain/catalog";
+import { AMENITY_LABEL } from "@/lib/domain/catalog";
 import { buildingFromFirestore, unitFromFirestore } from "@/lib/manage/mappers";
-import { type Building, type Unit, isFull } from "@/lib/manage/models";
+import { type Building, type Unit, isFull, unitName } from "@/lib/manage/models";
 import type { PropertySafety } from "@/lib/domain/ops";
-import type { Amenity, Gender, Property, SharingOption } from "@/lib/domain/types";
+import type { Amenity, Gender, Property } from "@/lib/domain/types";
 import type { PropertyPlace, RoomOption } from "@/types/api";
 import { SIZE } from "../repositories/firestore/schema";
 import { PATHS, type Repositories } from "../repositories/types";
@@ -81,37 +81,21 @@ export async function readWhole(repos: Repositories, buildingId: string): Promis
 }
 
 /**
- * What is available, one line per sharing (or flat size). A rent only for what can be taken now; for
- * the rest just that it is full or not offered: never a room number, or who lives there.
+ * Every room with its floor, lowest first. A rent, free beds and a listing only for what can be taken
+ * now; for the rest just that it is full or not offered: never what it costs, or who lives there.
  */
 function roomOptions(units: Unit[], listings: Map<string, Property>, live: Set<string>): RoomOption[] {
-  const groups = new Map<SharingOption, { open: Property[]; full: boolean }>();
-  for (const u of units) {
-    const l = u.listingId ? listings.get(u.listingId) : undefined;
-    const open = l && live.has(l.id) ? l : null;
-    const sharing = open?.sharing ?? SIZE.in(u.size) ?? l?.sharing;
-    if (!sharing) continue;
-    const g = groups.get(sharing) ?? { open: [], full: true };
-    if (open) g.open.push(open);
-    else if (l?.status !== "rented" && !(Object.keys(u.beds).length > 0 && isFull(u))) g.full = false;
-    groups.set(sharing, g);
-  }
-  const order = Object.keys(SHARING_LABEL);
-  return [...groups]
-    .sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))
-    .map(([sharing, g]) => {
-      const cheapest = g.open.sort((x, y) => x.rent - y.rent || x.id.localeCompare(y.id))[0];
-      if (!cheapest) return { sharing, status: g.full ? "full" : "closed", rentFrom: null, rentTo: null, free: null, unit: null, listingId: null };
-      const beds = g.open.every((l) => l.type === "pg" && l.availableBeds != null && l.availableBeds > 0);
-      return {
-        sharing,
-        status: "available",
-        rentFrom: cheapest.rent,
-        rentTo: g.open[g.open.length - 1].rent,
-        free: beds ? g.open.reduce((n, l) => n + (l.availableBeds ?? 0), 0) : g.open.length,
-        unit: beds ? "bed" : cheapest.type === "flat" ? "flat" : "room",
-        listingId: cheapest.id,
-      };
+  return units
+    .toSorted((a, b) => a.floor - b.floor || a.number.localeCompare(b.number, "en", { numeric: true }))
+    .flatMap((u): RoomOption[] => {
+      const l = u.listingId ? listings.get(u.listingId) : undefined;
+      const open = l && live.has(l.id) ? l : null;
+      const sharing = open?.sharing ?? SIZE.in(u.size) ?? l?.sharing;
+      if (!sharing) return [];
+      const room = { floor: u.floor, name: unitName(u), sharing };
+      if (open) return [{ ...room, status: "available", rent: open.rent, freeBeds: open.type === "pg" && open.availableBeds ? open.availableBeds : null, availableFrom: open.availableFrom?.toISOString() ?? null, listingId: open.id }];
+      const full = l?.status === "rented" || (Object.keys(u.beds).length > 0 && isFull(u));
+      return [{ ...room, status: full ? "full" : "closed", rent: null, freeBeds: null, availableFrom: null, listingId: null }];
     });
 }
 

@@ -141,7 +141,7 @@ test("a building's code follows whichever room is online", async () => {
   }
   // Paused or expired: no room to open, but still the property.
   for (const r of rooms) await repos.properties.update(r.listing!.id, { status: "paused" });
-  expect(await scanQrCode(repos, code)).toMatchObject({ status: "resting", property: { rooms: [{ sharing: "2_sharing", status: "closed", rentFrom: null, listingId: null }] } });
+  expect(await scanQrCode(repos, code)).toMatchObject({ status: "resting", property: { rooms: ["Room 101", "Room 102"].map((name) => ({ floor: 1, name, sharing: "2_sharing", status: "closed", rent: null, listingId: null })) } });
   expect(await resolveListing(repos, other)).toMatchObject({ id: null, slug, option: null });
   for (const r of rooms) await repos.properties.update(r.listing!.id, { status: "active", expiresAt: new Date(Date.now() - 1000) });
   expect((await scanQrCode(repos, code)).status).toBe("resting");

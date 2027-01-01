@@ -1,26 +1,38 @@
+"use client";
+
 import { MapPin } from "lucide-react";
 import Link from "@/components/ui/link";
-import type { MouseEvent } from "react";
+import { useId, useState, type MouseEvent } from "react";
 import { PhotoSlider } from "@/components/property/photo-slider";
-import { ButtonLink } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { cx } from "@/lib/client/cx";
 import { SHARING_LABEL } from "@/lib/domain/catalog";
-import { formatRupees } from "@/lib/domain/format";
+import { availabilityLabel, formatRupees } from "@/lib/domain/format";
 import type { PropertyPlace, RoomOption } from "@/types/api";
 
-const rents = (r: RoomOption) =>
-  r.rentFrom === null ? "" : r.rentTo !== null && r.rentTo > r.rentFrom ? `${formatRupees(r.rentFrom)} to ${formatRupees(r.rentTo)}/month` : `${formatRupees(r.rentFrom)}/month`;
+/** A property with more rooms than this starts with the ones that are free. */
+const SHOWN_FIRST = 12;
 
-function Option({ r, href, current, busy, onPick }: { r: RoomOption; href: string | null; current: boolean; busy: boolean; onPick?: (listingId: string) => void }) {
+const floorName = (floor: number) => (floor === 0 ? "Ground floor" : `Floor ${floor}`);
+
+const stateOf = (r: RoomOption) =>
+  r.status === "full" ? "Full" : r.status === "closed" ? "Not available" : r.freeBeds ? `${r.freeBeds} ${r.freeBeds === 1 ? "bed" : "beds"} free` : "Available";
+
+/** One room: its name, size and rent, and how many of its beds are free. */
+function Room({ r, href, current, busy, onPick }: { r: RoomOption; href: string | null; current: boolean; busy: boolean; onPick?: (listingId: string) => void }) {
   const open = r.status === "available";
+  // "From 19 Jan" while its tenant is still there; nothing once it can be moved into.
+  const when = open && r.availableFrom ? availabilityLabel(new Date(r.availableFrom)) : null;
   const body = (
     <>
       <span className="flex min-w-0 flex-col leading-snug">
-        <span className="text-base font-bold">{SHARING_LABEL[r.sharing]}</span>
-        <span className="text-sm text-muted-foreground">{open ? rents(r) : r.status === "full" ? "All taken" : "Not offered right now"}</span>
+        <span className="text-base font-bold break-words">{r.name}</span>
+        <span className="text-sm text-muted-foreground">{SHARING_LABEL[r.sharing]}</span>
+        {r.rent !== null && <span className="text-sm text-muted-foreground">{formatRupees(r.rent)}/month</span>}
       </span>
-      <span className={cx("shrink-0 rounded-full px-2.5 py-1 text-sm leading-none font-bold", open ? "bg-emerald-50 text-emerald-700" : "bg-line-3 text-muted-foreground")}>
-        {open ? `${r.free} ${r.unit}${r.free === 1 ? "" : "s"} free` : r.status === "full" ? "Full" : "Not available"}
+      <span className="flex shrink-0 flex-col items-end gap-1.5">
+        <span className={cx("rounded-full px-2.5 py-1 text-sm leading-none font-bold", open ? "bg-emerald-50 text-emerald-700" : "bg-line-3 text-muted-foreground")}>{stateOf(r)}</span>
+        {when && when !== "Available now" && <span suppressHydrationWarning className="text-sm font-semibold text-warn">{when}</span>}
       </span>
     </>
   );
@@ -40,28 +52,45 @@ function Option({ r, href, current, busy, onPick }: { r: RoomOption; href: strin
 }
 
 /**
- * What the property has free, by sharing or flat size (no room numbers). One that is free opens the
- * page with its rent; `current` is the one the page is showing. With `onPick` the page changes itself
+ * Every room of the property in a box of its own, under its floor. One that is free opens the page
+ * with its rent; `current` is the listing the page is showing. With `onPick` the page changes itself
  * instead of loading again, and `pending` is the listing on its way. Nothing for a listing that stands alone.
  */
 export function RoomAvailability({ rooms, path = null, current = null, pending = null, onPick }: {
   rooms: RoomOption[];
   path?: string | null;
-  current?: RoomOption["sharing"] | null;
+  current?: string | null;
   pending?: string | null;
   onPick?: (listingId: string) => void;
 }) {
+  const [all, setAll] = useState(false);
+  const headings = useId();
   if (!rooms.length) return null;
+  const marked = pending ?? current;
+  const free = rooms.filter((r) => r.status === "available");
+  const first = (free.length ? free : rooms).slice(0, SHOWN_FIRST);
+  const shown = all || rooms.length <= SHOWN_FIRST ? rooms : rooms.filter((r) => first.includes(r) || (!!r.listingId && r.listingId === marked));
+  const floors = [...new Set(shown.map((r) => r.floor))];
   return (
-    <section aria-labelledby="availability-heading" className="flex flex-col gap-4 rounded-[22px] border border-line bg-white p-5 shadow-[var(--shadow-card)]">
+    <section aria-labelledby="availability-heading" className="flex flex-col gap-5 rounded-[22px] border border-line bg-white p-5 shadow-[var(--shadow-card)]">
       <h2 id="availability-heading" className="type-group">Room availability</h2>
-      <ul className="grid gap-2 sm:grid-cols-2">
-        {rooms.map((r) => (
-          <li key={r.sharing}>
-            <Option r={r} href={path && r.listingId ? `${path}?${new URLSearchParams({ option: r.listingId })}` : null} current={pending ? r.listingId === pending : r.sharing === current} busy={!!pending && r.listingId === pending} onPick={onPick} />
-          </li>
-        ))}
-      </ul>
+      {floors.map((floor) => (
+        <section key={floor} aria-labelledby={`${headings}-${floor}`} className="flex flex-col gap-2">
+          <h3 id={`${headings}-${floor}`} className="text-sm font-semibold text-muted-2">{floorName(floor)}</h3>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {shown.filter((r) => r.floor === floor).map((r) => (
+              <li key={r.listingId ?? r.name}>
+                <Room r={r} href={path && r.listingId ? `${path}?${new URLSearchParams({ option: r.listingId })}` : null} current={!!r.listingId && r.listingId === marked} busy={!!pending && r.listingId === pending} onPick={onPick} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {rooms.length > SHOWN_FIRST && (all || shown.length < rooms.length) && (
+        <Button variant="neutral" size="sm" className="self-start" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? "Show fewer rooms" : `Show all ${rooms.length} rooms`}
+        </Button>
+      )}
     </section>
   );
 }
