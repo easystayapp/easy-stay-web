@@ -3,7 +3,7 @@
 import { ArrowLeft, Copy, UtensilsCrossed } from "lucide-react";
 import Link from "@/components/ui/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { CardHead, ConfirmButton, EmptyState, field } from "@/components/admin/ui";
 import { FoodPhotosCard } from "@/components/manage/food-photos";
 import { useManage, useManageAction } from "@/components/manage/manage-context";
@@ -11,6 +11,7 @@ import { MealTimeField } from "@/components/manage/time-field";
 import { Screen, Toolbar } from "@/components/manage/ui";
 import { useUnsavedGuard } from "@/components/manage/use-unsaved-guard";
 import { Button } from "@/components/ui/button";
+import { SlideThumb } from "@/components/ui/slide-thumb";
 import { MAX_MENU_ITEMS, MEALS, MENU_DAYS, copyDayToAll, menuDayOf, setMeal } from "@/lib/manage/extras";
 import type { Building, FoodMenuDoc } from "@/lib/manage/models";
 import { findBuilding } from "@/lib/manage/views";
@@ -37,13 +38,6 @@ function Editor({ building }: { building: Building }) {
   const { busy, run } = useManageAction();
   const [menu, setMenu] = useState<FoodMenuDoc>(building.foodMenu);
   const [day, setDay] = useState<string>(() => menuDayOf(now));
-  // On a phone the day row scrolls sideways: keep the chosen day (today, at first) in view, without moving the page.
-  const days = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const row = days.current;
-    const on = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (row && on && row.scrollWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
-  }, [day]);
   const back = `/manage/properties/${building.id}`;
   // Edited and not saved: the browser asks before the tab closes, and the back link asks before it leaves.
   const [saved, setSaved] = useState(false);
@@ -74,7 +68,8 @@ function Editor({ building }: { building: Building }) {
         <Button size="sm" loading={busy} onClick={() => void save()}>Save menu</Button>
       </Toolbar>
 
-      <div ref={days} role="group" aria-label="Day" className="admin-card relative mb-4 inline-flex max-w-full overflow-x-auto rounded-full p-1">
+      <div role="group" aria-label="Day" className="glass-track relative mb-4 inline-flex max-w-full overflow-x-auto rounded-full p-1 [scrollbar-width:none]">
+        <SlideThumb className="thumb" />
         {MENU_DAYS.map((d) => {
           const filled = Object.keys(menu[d] ?? {}).length;
           return (
@@ -83,7 +78,7 @@ function Editor({ building }: { building: Building }) {
               type="button"
               aria-pressed={d === day}
               onClick={() => setDay(d)}
-              className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${d === day ? "bg-brand text-white" : "text-muted-2 hover:bg-blush hover:text-brand-dark"}`}
+              className={`relative z-[1] shrink-0 rounded-full px-4 py-2 text-sm font-bold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${d === day ? "thumb-on text-brand-dark" : "text-muted-2 hover:text-brand-dark"}`}
             >
               {DAY_LABEL[d].slice(0, 3)}
               <span className="sr-only">: {filled} of 4 meals set</span>

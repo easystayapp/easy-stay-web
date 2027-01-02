@@ -4,6 +4,7 @@ import * as React from "react"
 import { cn } from "cn"
 import { Select as SelectPrimitive } from "radix-ui"
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
+import { SlideThumb } from "@/components/ui/slide-thumb"
 
 function Select({
   ...props
@@ -43,7 +44,7 @@ function SelectTrigger({
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        "flex w-fit items-center justify-between gap-2 rounded-[14px] border-[1.5px] border-input bg-white py-2 pr-3 pl-4 text-sm font-semibold text-foreground whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground data-[size=default]:h-12 data-[size=sm]:h-10 data-[size=sm]:rounded-[min(var(--radius-md),10px)] *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "flex w-fit items-center justify-between gap-2 rounded-[14px] border-[1.5px] border-input bg-white/70 py-2 pr-3 pl-4 text-sm font-semibold text-foreground whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground data-[size=default]:h-12 data-[size=sm]:h-10 data-[size=sm]:rounded-[min(var(--radius-md),10px)] *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
@@ -70,7 +71,7 @@ function SelectContent({
         data-slot="select-content"
         data-align-trigger={position === "item-aligned"}
         className={cn(
-          "relative z-50 max-h-[min(22rem,var(--radix-select-content-available-height))] min-w-44 origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-2xl border border-border bg-white text-foreground shadow-[var(--shadow-sheet)] duration-200 ease-emphasized data-closed:duration-100 data-closed:ease-exit data-[align-trigger=true]:animate-none data-[side=bottom]:slide-in-from-top-1 data-[side=top]:slide-in-from-bottom-1 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-[0.98] data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-[0.98]",
+          "relative z-50 max-h-[min(22rem,var(--radix-select-content-available-height))] min-w-44 origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-[20px] glass-menu text-foreground duration-200 ease-emphasized data-closed:duration-100 data-closed:ease-exit data-[align-trigger=true]:animate-none data-[side=bottom]:slide-in-from-top-1 data-[side=top]:slide-in-from-bottom-1 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-[0.98] data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-[0.98]",
           className,
         )}
         position={position}
@@ -86,6 +87,7 @@ function SelectContent({
             position === "popper" && "w-full min-w-(--radix-select-trigger-width)"
           )}
         >
+          <SlideThumb menu className="thumb-tint rounded-xl" />
           {children}
         </SelectPrimitive.Viewport>
         <SelectScrollCues />
@@ -116,7 +118,7 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-[10px] py-2 pr-10 pl-3 text-sm font-semibold text-ink outline-hidden transition-colors select-none focus:bg-blush focus:text-brand-dark data-[state=checked]:font-bold data-[state=checked]:text-brand-dark not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
+        "relative z-[1] flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-xl py-2 pr-10 pl-3 text-sm font-semibold text-ink outline-hidden transition-colors select-none focus:text-brand-dark data-[state=checked]:font-bold data-[state=checked]:text-brand-dark not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         className
       )}
       {...props}
@@ -176,7 +178,7 @@ function SelectScrollCues() {
   }, [])
 
   const cue =
-    "pointer-events-none absolute inset-x-0 z-10 flex h-7 justify-center from-white from-40% to-white/0 text-muted-foreground opacity-0 transition-opacity duration-150 data-show:opacity-100 motion-reduce:transition-none"
+    "pointer-events-none absolute inset-x-0 z-10 flex h-7 justify-center from-white/95 from-40% to-white/0 text-muted-foreground opacity-0 transition-opacity duration-150 data-show:opacity-100 motion-reduce:transition-none"
   return (
     <>
       <div ref={up} aria-hidden data-slot="select-scroll-cue" className={cn(cue, "top-0 items-start bg-linear-to-b pt-1")}>

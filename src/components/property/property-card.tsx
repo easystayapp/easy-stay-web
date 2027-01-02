@@ -208,7 +208,7 @@ export function PropertyCard({ p, imageHeight = "h-[180px]", priority = false }:
         {/* Action: solid round button that reacts to hover and press */}
         <SaveButton
           id={p.id}
-          className="absolute top-3 right-4 z-20 size-8 transition-transform hover:scale-110 [&_svg]:size-4"
+          className="absolute top-3 right-4 z-20 size-8 transition-transform pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5 pointer-coarse:after:content-[''] hover:scale-110 [&_svg]:size-4"
         />
       </div>
       {/* Fills the card, so cards in a row are the same height with the price on the same line at the bottom. */}

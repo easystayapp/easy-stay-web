@@ -554,7 +554,7 @@ export function PropertyDetails({ id: pageId, rooms = [], path = null, initial =
                   <SosButton place={`${p.title}, ${p.locality}, ${p.city}`} compact />
                   <InfoTip label="About SOS">Feel unsafe on a visit? SOS calls emergency services or shares where you are with someone you trust.</InfoTip>
                 </span>
-                <button type="button" onClick={report} className="flex items-center gap-2 text-sm font-bold text-muted-2 hover:text-brand-dark">
+                <button type="button" onClick={report} className="-my-3 flex items-center py-3 gap-2 text-sm font-bold text-muted-2 hover:text-brand-dark">
                   <Flag aria-hidden className="size-4" />
                   Report this listing
                 </button>

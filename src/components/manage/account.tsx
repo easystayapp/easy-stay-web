@@ -5,6 +5,7 @@ import Link from "@/components/ui/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ErrorCallout, PageHeader } from "@/components/admin/ui";
+import { SlideThumb } from "@/components/ui/slide-thumb";
 import { errorMessage } from "@/lib/client/api";
 import { useBarTitle } from "./manage-shell";
 import { Loading } from "./ui";
@@ -34,7 +35,8 @@ const TABS = [
 export function ProfileTabs() {
   const path = usePathname();
   return (
-    <nav aria-label="Profile" className="admin-card mb-4 grid grid-cols-2 gap-1 rounded-2xl p-1 sm:inline-flex sm:max-w-full sm:gap-0 sm:overflow-x-auto sm:rounded-full">
+    <nav aria-label="Profile" className="glass-track relative mb-4 grid grid-cols-2 gap-1 rounded-3xl p-1 sm:inline-flex sm:max-w-full sm:gap-0 sm:overflow-x-auto sm:rounded-full">
+      <SlideThumb className="thumb" remember="manage-profile" />
       {TABS.map(([href, label]) => {
         const on = path === href;
         return (
@@ -42,8 +44,8 @@ export function ProfileTabs() {
             key={href}
             href={href}
             aria-current={on ? "page" : undefined}
-            className={`shrink-0 rounded-full px-1 py-1 text-center text-xs min-[360px]:text-[13px] sm:px-4 sm:text-sm font-bold whitespace-nowrap no-underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
-              on ? "bg-brand text-white shadow-[0_6px_14px_-8px_rgb(214_40_67/0.7)] hover:text-white" : "text-muted-2 hover:bg-blush hover:text-brand-dark"
+            className={`relative z-[1] shrink-0 rounded-full px-1 py-2.5 text-center text-xs min-[360px]:text-[13px] sm:px-4 sm:py-1 sm:text-sm font-bold whitespace-nowrap no-underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
+              on ? "thumb-on text-brand-dark hover:text-brand-dark" : "text-muted-2 hover:text-brand-dark"
             }`}
           >
             {label}

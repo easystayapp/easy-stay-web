@@ -4,6 +4,7 @@ import { Star, TriangleAlert } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { SlideThumb } from "@/components/ui/slide-thumb";
 import { cx } from "@/lib/client/cx";
 import { MIN_RATINGS_TO_SHOW, STATUS_LABEL } from "@/lib/domain/catalog";
 import { initial } from "@/lib/domain/format";
@@ -199,13 +200,14 @@ export function Segmented<T extends string>({
       aria-label={label}
       value={value ?? ""}
       onValueChange={(v) => v && onChange(v as T)}
-      className={cx("flex w-full gap-1 rounded-[14px] bg-surface p-1", className)}
+      className={cx("glass-track relative flex w-full gap-1 rounded-full p-1", className)}
     >
+      <SlideThumb className="thumb" />
       {options.map((o) => (
         <ToggleGroupItem
           key={o.value}
           value={o.value}
-          className="h-10 min-w-0 flex-1 rounded-[10px]! px-1 text-xs font-semibold sm:px-2 sm:text-sm text-muted-foreground hover:bg-transparent hover:text-ink data-[state=on]:bg-white data-[state=on]:font-bold data-[state=on]:text-brand data-[state=on]:shadow-[0_1px_3px_rgba(0,0,0,0.08)]"
+          className="relative z-[1] h-10 min-w-0 flex-1 rounded-full! px-1 text-xs font-semibold sm:px-2 sm:text-sm text-muted-2 hover:bg-transparent hover:text-ink data-[state=on]:bg-transparent data-[state=on]:font-bold data-[state=on]:text-brand-dark"
         >
           {o.label}
         </ToggleGroupItem>

@@ -60,7 +60,7 @@ export function RatingsSection({
             stayed a month or more with rent paid, and their rating counts double. <Link href="/help#ratings">How ratings work</Link>
           </InfoTip>
         </h3>
-        <button type="button" onClick={onRate} className="text-sm font-bold text-brand-dark hover:text-ink">
+        <button type="button" onClick={onRate} className="-my-3 py-3 text-sm font-bold text-brand-dark hover:text-ink">
           Rate this property
         </button>
       </div>

@@ -18,7 +18,7 @@ export function InfoTip({ label, children, className }: { label: string; childre
         aria-label={label}
         {...tip.trigger}
         className={cx(
-          "inline-flex size-6 shrink-0 items-center justify-center rounded-full align-middle text-muted-foreground transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-brand data-[state=open]:text-ink",
+          "relative inline-flex size-6 shrink-0 pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-[''] items-center justify-center rounded-full align-middle text-muted-foreground transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-brand data-[state=open]:text-ink",
           className,
         )}
       >

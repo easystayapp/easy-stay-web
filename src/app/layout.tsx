@@ -38,6 +38,9 @@ export const viewport: Viewport = {
   themeColor: "#D62843",
   width: "device-width",
   initialScale: 1,
+  // The page reaches the screen's edges, so env(safe-area-inset-*) has real values: without this they
+  // are all 0 and the bottom bars sit under the iPhone's home indicator.
+  viewportFit: "cover",
 };
 
 /**

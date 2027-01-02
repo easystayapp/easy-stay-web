@@ -9,6 +9,7 @@ import { AlertDialog, Dialog as DialogPrimitive } from "radix-ui";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PageSpinner } from "@/components/ui/page-spinner";
+import { SlideThumb } from "@/components/ui/slide-thumb";
 import { ADMIN_SESSION_EXPIRED, AdminApiError, adminFetch } from "@/lib/client/admin-api";
 import { firebaseAuth, firebaseConfigured } from "@/lib/client/firebase";
 import { type BarTitle, BarTitleCtx } from "./shell/bar-title";
@@ -323,7 +324,8 @@ function CollapseButton({ collapsed, onClick }: { collapsed: boolean; onClick: (
 function NavList({ path, compact = false, className = "", onNavigate }: { path: string; compact?: boolean; className?: string; onNavigate?: () => void }) {
   const badges = useQueueBadges();
   return (
-    <nav aria-label="Admin" className={className}>
+    <nav aria-label="Admin" className={`relative ${className}`}>
+      <SlideThumb className="thumb rounded-xl before:absolute before:top-2 before:bottom-2 before:left-0 before:w-[3px] before:rounded-full before:bg-brand" />
       {SECTIONS.map((section) => (
         <div key={section.title ?? "home"} className="mb-4 last:mb-0">
           {section.title &&
@@ -339,9 +341,9 @@ function NavList({ path, compact = false, className = "", onNavigate }: { path: 
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
                     title={compact ? (badge ? `${label} (${badge.text} waiting)` : label) : undefined}
-                    className={`relative flex h-9 items-center gap-2 rounded-xl text-sm font-medium whitespace-nowrap no-underline ${compact ? "justify-center" : "px-3"} ${
+                    className={`relative z-[1] flex h-9 items-center gap-2 rounded-xl text-sm font-medium whitespace-nowrap no-underline ${compact ? "justify-center" : "px-3"} ${
                       active
-                        ? "bg-white text-brand-dark shadow-[0_6px_16px_-10px_rgb(168_30_51/0.5)] before:absolute before:top-2 before:bottom-2 before:left-0 before:w-[3px] before:rounded-full before:bg-brand before:animate-in before:zoom-in-0 before:duration-300 before:ease-emphasized motion-reduce:before:animate-none hover:text-brand-dark"
+                        ? "thumb-on text-brand-dark hover:text-brand-dark"
                         : "text-ink/80 hover:bg-white/55 hover:text-ink"
                     } ${focusRing}`}
                   >

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ErrorNote } from "@/components/ui/primitives";
+import { SlideThumb } from "@/components/ui/slide-thumb";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { cx } from "@/lib/client/cx";
@@ -83,7 +84,8 @@ export function MyStayView({ tab }: { tab: StayTab }) {
           )
         ) : (
           <>
-            <nav aria-label="My Stay" className="grid grid-cols-2 gap-1 rounded-[14px] bg-surface p-1">
+            <nav aria-label="My Stay" className="glass-track relative grid grid-cols-2 gap-1 rounded-full p-1">
+              <SlideThumb className="thumb" remember="my-stay" />
               {(
                 [
                   ["stay", "/my-stay", "Stay"],
@@ -95,8 +97,8 @@ export function MyStayView({ tab }: { tab: StayTab }) {
                   href={href}
                   aria-current={tab === key ? "page" : undefined}
                   className={cx(
-                    "flex h-10 items-center justify-center rounded-[10px] text-sm",
-                    tab === key ? "bg-white font-bold text-brand shadow-[0_1px_3px_rgba(0,0,0,0.08)] hover:text-brand" : "font-semibold text-muted-foreground hover:text-ink",
+                    "relative z-[1] flex h-10 items-center justify-center rounded-full text-sm",
+                    tab === key ? "thumb-on font-bold text-brand-dark hover:text-brand-dark" : "font-semibold text-muted-2 hover:text-ink",
                   )}
                 >
                   {label}

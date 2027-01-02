@@ -30,7 +30,7 @@ export function SiteFooter() {
   const offerListing = ownerOn || !(living || (!!me && stayLoading));
 
   return (
-    <footer className="container-page mt-8 max-md:pb-24">
+    <footer className="container-page mt-8 max-md:pb-[calc(6rem+env(safe-area-inset-bottom))]">
       {/* Two columns of links on phones, so the footer isn't two screens long. */}
       <div className="grid grid-cols-2 gap-x-4 gap-y-8 border-t border-brand-dark/10 py-10 md:gap-10 md:py-12 md:grid-cols-[1.4fr_repeat(3,1fr)] lg:grid-cols-[1.6fr_repeat(4,1fr)]">
         <div className="col-span-2 flex flex-col gap-4 md:col-span-4 lg:col-span-1">

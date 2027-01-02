@@ -95,7 +95,7 @@ export function MultiSelect<T extends string>({
           list.current?.focus();
         }}
       >
-        <Command ref={list} label={label} className="outline-none">
+        <Command ref={list} label={label} className="bg-transparent outline-none">
           {searchable && <CommandInput placeholder={`Search ${label.toLowerCase()}`} />}
           <CommandList label={label}>
             <CommandEmpty>Nothing matches.</CommandEmpty>

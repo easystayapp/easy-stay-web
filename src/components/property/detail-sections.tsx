@@ -4,6 +4,7 @@ import { Check, ChevronDown, ChevronLeft, ChevronRight, Link2, Share2 } from "lu
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { PropertyCard } from "@/components/property/property-card";
 import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
+import { SlideThumb } from "@/components/ui/slide-thumb";
 import { api } from "@/lib/client/api";
 import { cx } from "@/lib/client/cx";
 import type { PropertyCard as Card, PropertyDetail } from "@/types/api";
@@ -89,7 +90,8 @@ export function SectionTabs({ tabs }: { tabs: Tab[] }) {
       style={{ top }}
       className="glass-bar sticky z-30 -mx-4 border-b px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:rounded-2xl lg:border lg:px-2"
     >
-      <ul className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
+      <ul className="relative flex gap-1 overflow-x-auto [scrollbar-width:none]">
+        <SlideThumb as="li" className="rounded-none after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-full after:bg-brand" />
         {tabs.map((t) => (
           <li key={t.id} className="shrink-0">
             <a
@@ -111,10 +113,6 @@ export function SectionTabs({ tabs }: { tabs: Tab[] }) {
               )}
             >
               {t.label}
-              <span
-                aria-hidden
-                className={cx("absolute inset-x-3 bottom-0 h-[3px] rounded-full bg-brand transition-opacity", active === t.id ? "opacity-100" : "opacity-0")}
-              />
             </a>
           </li>
         ))}

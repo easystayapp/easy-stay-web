@@ -7,6 +7,7 @@ import { BANNER_PRINT_MM, BANNER_SIZE_MM, HEADLINE_MAX, type Measure, PHONE_MAX,
 import { canvasMeasure, downloadPdf, downloadPng, embeddedFontCss, loadPosterFont, printPoster, siteFontFamily } from "@/components/manage/poster-export";
 import { AMENITY_LABEL } from "@/components/manage/ui";
 import { Button } from "@/components/ui/button";
+import { SlideThumb } from "@/components/ui/slide-thumb";
 import { errorMessage } from "@/lib/client/api";
 import type { AmenityCode, Building } from "@/lib/manage/models";
 
@@ -52,7 +53,8 @@ function Pills({ legend, options, value, onChange }: { legend: string; options: 
   return (
     <fieldset>
       <legend className="mb-2 block text-xs font-bold text-ink">{legend}</legend>
-      <div className="flex flex-wrap gap-2">
+      <div className="relative flex flex-wrap gap-2">
+        <SlideThumb className="thumb-brand z-[1]" />
         {options.map(([v, label]) => (
           <button
             key={v}
@@ -60,7 +62,7 @@ function Pills({ legend, options, value, onChange }: { legend: string; options: 
             aria-pressed={v === value}
             onClick={() => onChange(v)}
             className={`rounded-full border-[1.5px] px-4 py-2 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
-              v === value ? "border-brand bg-brand text-white" : "border-border bg-white text-muted-2 hover:border-blush-line hover:text-brand-dark"
+              v === value ? "thumb-on-brand relative z-[2] border-transparent text-white" : "border-border bg-white text-muted-2 hover:border-blush-line hover:text-brand-dark"
             }`}
           >
             {label}

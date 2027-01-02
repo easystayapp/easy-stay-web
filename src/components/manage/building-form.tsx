@@ -28,6 +28,7 @@ import { type BuildingInput, buildingInputErrors } from "@/lib/manage/repo";
 import { cn } from "cn";
 import { useManage, useManageAction } from "./manage-context";
 import { Dictation } from "@/components/ui/voice-button";
+import { SlideThumb } from "@/components/ui/slide-thumb";
 import { AMENITY_LABEL, ELECTRICITY_LABEL, FURNISHING_LABEL, GENDER_LABEL, KIND_LABEL, Problem, floorLabel } from "./ui";
 import { useUnsavedGuard } from "./use-unsaved-guard";
 
@@ -400,7 +401,7 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
      </div>
 
       {/* On a narrower screen the same actions ride along the bottom. */}
-      <div className="sticky bottom-2 z-20 mt-4 @4xl:hidden">
+      <div className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-20 mt-4 @4xl:hidden">
         <div className="admin-float flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl p-2">
           {/* On a phone there is room for the buttons only, so the line shows just when something is wrong. */}
           <p className={`min-w-0 px-2 text-xs font-semibold ${fixNote ? "w-full pt-1 text-brand-dark sm:w-auto sm:flex-1 sm:pt-0" : "hidden flex-1 text-muted-2 sm:block"}`} role={fixNote ? "alert" : undefined}>
@@ -521,7 +522,8 @@ export function SuggestInput({ id, value, onChange, options, placeholder, disabl
         }}
       />
       {show && (
-        <ul id={listId} role="listbox" className="absolute inset-x-0 top-full z-20 mt-2 max-h-56 origin-top animate-in overflow-y-auto rounded-xl border border-ink/10 bg-white p-2 shadow-[0_18px_40px_-18px_rgb(30_27_31/0.35)] duration-200 ease-emphasized fade-in-0 slide-in-from-top-1 motion-reduce:slide-in-from-top-0">
+        <ul id={listId} role="listbox" className="absolute inset-x-0 top-full z-20 mt-2 max-h-56 origin-top animate-in overflow-y-auto rounded-[20px] glass-menu p-2 duration-200 ease-emphasized fade-in-0 slide-in-from-top-1 motion-reduce:slide-in-from-top-0">
+          <SlideThumb as="li" menu className="thumb-tint rounded-xl" />
           {shown.map((o, i) => (
             <li
               key={o}
@@ -532,7 +534,7 @@ export function SuggestInput({ id, value, onChange, options, placeholder, disabl
               onMouseDown={(e) => e.preventDefault()}
               onMouseEnter={() => setActive(i)}
               onClick={() => pick(o)}
-              className={`flex min-h-9 cursor-pointer items-center rounded-lg px-3 py-2 text-sm font-medium ${i === current ? "bg-blush text-brand-dark" : "text-ink"}`}
+              className={`relative z-[1] flex min-h-9 cursor-pointer items-center rounded-xl px-3 py-2 text-sm font-medium ${i === current ? "text-brand-dark" : "text-ink"}`}
             >
               {o}
             </li>

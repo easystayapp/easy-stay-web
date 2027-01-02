@@ -19,6 +19,7 @@ import { type SeekerMove, VisitError, moveVisit, requestVisit } from "@/lib/visi
 import type { PropertyDetail } from "@/types/api";
 import { Dictation } from "@/components/ui/voice-button";
 import { InfoNote } from "@/components/stay/parts";
+import { SlideThumb } from "@/components/ui/slide-thumb";
 import { visitDayMonth, visitDayText, visitDays, visitEndsAtIST, visitWeekday } from "./visit-days";
 
 /** Kept on this device until the connection is back: something to say, not a failure to try again. */
@@ -203,8 +204,9 @@ export function BookVisitDialog({ p, onClose }: { p: PropertyDetail; onClose: ()
               role="radiogroup"
               aria-label="Visit day"
               onKeyDown={(e) => onRadioGroupKeyDown(e, (i) => pickDay(days[i]))}
-              className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
+              className="relative -mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
             >
+              <SlideThumb className="thumb-brand z-[1] rounded-xl" />
               {days.map((x, i) => {
                 const on = x.at === day;
                 return (
@@ -218,7 +220,7 @@ export function BookVisitDialog({ p, onClose }: { p: PropertyDetail; onClose: ()
                     onClick={() => pickDay(x)}
                     className={cx(
                       "flex h-14 w-[58px] shrink-0 flex-col items-center justify-center rounded-xl border-[1.5px] text-sm leading-tight transition-colors disabled:opacity-40",
-                      on ? "border-brand bg-brand font-bold text-white" : "border-line bg-white font-semibold text-ink hover:border-input",
+                      on ? "thumb-on-brand relative z-[2] border-transparent font-bold text-white" : "border-line bg-white font-semibold text-ink hover:border-input",
                     )}
                   >
                     <span>{i === 0 ? "Today" : i === 1 ? "Tmrw" : visitWeekday(x.at)}</span>
@@ -235,8 +237,9 @@ export function BookVisitDialog({ p, onClose }: { p: PropertyDetail; onClose: ()
               role="radiogroup"
               aria-label="Visit time"
               onKeyDown={(e) => onRadioGroupKeyDown(e, (i) => setSlot(slots[i]))}
-              className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+              className="relative grid grid-cols-2 gap-2 sm:grid-cols-3"
             >
+              <SlideThumb className="thumb-brand z-[1] rounded-[10px]" />
               {slots.map((s, i) => {
                 const ok = !!chosen?.slots.includes(s);
                 const on = slot === s;
@@ -251,7 +254,7 @@ export function BookVisitDialog({ p, onClose }: { p: PropertyDetail; onClose: ()
                     onClick={() => setSlot(on ? null : s)}
                     className={cx(
                       "h-10 rounded-[10px] border-[1.5px] px-1 text-sm transition-colors disabled:opacity-35",
-                      on ? "border-brand bg-brand font-bold text-white" : "border-line bg-white font-semibold text-ink hover:border-input",
+                      on ? "thumb-on-brand relative z-[2] border-transparent font-bold text-white" : "border-line bg-white font-semibold text-ink hover:border-input",
                     )}
                   >
                     {slotLabel(s)}
