@@ -79,7 +79,7 @@ export function PhotoViewer({
             else return;
             e.preventDefault();
           }}
-          className="fixed inset-0 z-[70] flex flex-col text-white outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
+          className="fixed inset-0 z-[70] flex flex-col pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-white outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
         >
           <div className="flex items-center gap-4 px-4 pt-4 pb-2 md:px-6 md:pt-6">
             <DialogPrimitive.Title className="min-w-0 flex-1 truncate text-base font-bold">{title}</DialogPrimitive.Title>

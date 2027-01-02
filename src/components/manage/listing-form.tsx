@@ -477,13 +477,13 @@ export function ListingForm({
      </div>
 
       {/* On a narrower screen the same buttons ride along the bottom. */}
-      <div className="sticky bottom-2 z-20 mt-4 @4xl:hidden">
+      <div className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-20 mt-4 @4xl:hidden">
         <div className="admin-float flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl p-2">
           <p className={`min-w-0 px-2 text-xs font-semibold ${barNote ? "w-full pt-1 text-brand-dark sm:w-auto sm:flex-1 sm:pt-0" : "hidden flex-1 text-muted-2 sm:block"}`} role={barNote ? "alert" : undefined}>
             {barNote ?? (pending ? (stepsDone === steps.length ? (shared ? "Ready to save." : "Ready to publish.") : `${stepsDone} of ${steps.length} done for publishing.`) : "")}
           </p>
-          <span className="ml-auto flex items-center gap-2">
-            <ButtonLink href={backend.listHref} size="sm" variant="ghost" onClick={confirmLeave}>Cancel</ButtonLink>
+          <span className="ml-auto flex items-center gap-2 max-[359px]:gap-1">
+            <ButtonLink href={backend.listHref} size="sm" variant="ghost" className="max-[359px]:px-2" onClick={confirmLeave}>Cancel</ButtonLink>
             <Button type="submit" size="sm" variant={publishable ? "neutral" : "primary"} loading={busy === "save"} disabled={busy !== null}>{saveLabel}</Button>
             {publishable && <Button size="sm" loading={busy === "publish"} disabled={busy !== null} onClick={() => void save(true)}>Publish</Button>}
           </span>

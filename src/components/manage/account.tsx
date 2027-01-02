@@ -42,7 +42,7 @@ export function ProfileTabs() {
             key={href}
             href={href}
             aria-current={on ? "page" : undefined}
-            className={`shrink-0 rounded-full px-1 py-1 text-center text-xs min-[360px]:text-[13px] sm:px-4 sm:text-sm font-bold whitespace-nowrap no-underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
+            className={`shrink-0 rounded-full px-1 py-2.5 text-center text-xs min-[360px]:text-[13px] sm:px-4 sm:py-1 sm:text-sm font-bold whitespace-nowrap no-underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
               on ? "bg-brand text-white shadow-[0_6px_14px_-8px_rgb(214_40_67/0.7)] hover:text-white" : "text-muted-2 hover:bg-blush hover:text-brand-dark"
             }`}
           >

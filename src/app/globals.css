@@ -144,6 +144,8 @@
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;
+    /* Held sideways, a phone's notch covers one edge (viewport-fit=cover in the root layout). */
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
   a {
     @apply text-brand;

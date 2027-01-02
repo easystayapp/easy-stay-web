@@ -170,7 +170,7 @@ function Form({ owner }: { owner: OwnerSettingsDTO }) {
         </section>
 
         {/* Stays in view while scrolling the form, so the change is never left unsaved by accident. */}
-        <div className="admin-card sticky bottom-4 z-10 mb-6 flex items-center justify-between gap-4 rounded-2xl px-6 py-3">
+        <div className="admin-card sticky bottom-[max(1rem,env(safe-area-inset-bottom))] z-10 mb-6 flex items-center justify-between gap-4 rounded-2xl px-6 py-3">
           <span className={`text-sm ${dirty ? "font-semibold text-ink" : "text-muted-2"}`} aria-live="polite">
             {dirty ? "You have unsaved changes." : "Everything is saved."}
           </span>

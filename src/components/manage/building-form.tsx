@@ -400,7 +400,7 @@ export function BuildingForm({ existing }: { existing: Building | null }) {
      </div>
 
       {/* On a narrower screen the same actions ride along the bottom. */}
-      <div className="sticky bottom-2 z-20 mt-4 @4xl:hidden">
+      <div className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-20 mt-4 @4xl:hidden">
         <div className="admin-float flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl p-2">
           {/* On a phone there is room for the buttons only, so the line shows just when something is wrong. */}
           <p className={`min-w-0 px-2 text-xs font-semibold ${fixNote ? "w-full pt-1 text-brand-dark sm:w-auto sm:flex-1 sm:pt-0" : "hidden flex-1 text-muted-2 sm:block"}`} role={fixNote ? "alert" : undefined}>

@@ -111,7 +111,7 @@ export function ManageShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="admin-ui isolate min-h-screen text-ink selection:bg-coral/25 selection:text-ink">
       <div aria-hidden className="admin-canvas fixed inset-0 -z-10" />
-      <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-20 h-2 backdrop-blur-xl md:h-4" />
+      <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-20 h-[calc(0.5rem+env(safe-area-inset-top))] backdrop-blur-xl md:h-4" />
       {waiting ? (
         <PageSpinner label="Opening your dashboard" />
       ) : !user || !me || step === "name" ? (
@@ -188,7 +188,7 @@ function Frame({ me, children }: { me: Me; children: React.ReactNode }) {
     });
 
   return (
-    <div className="flex min-h-screen gap-4 p-2 animate-in fade-in-0 duration-300 ease-emphasized md:p-4">
+    <div className="flex min-h-screen gap-4 p-2 pt-[calc(0.5rem+env(safe-area-inset-top))] animate-in fade-in-0 duration-300 ease-emphasized md:p-4">
       <aside
         className={`admin-chrome hidden shrink-0 flex-col rounded-2xl lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-2rem)] motion-safe:transition-[width] motion-safe:duration-200 motion-safe:ease-out ${
           collapsed ? "lg:w-[4.75rem]" : "lg:w-64"
@@ -207,7 +207,7 @@ function Frame({ me, children }: { me: Me; children: React.ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col gap-4">
-        <header className="admin-chrome sticky top-2 z-30 flex h-16 items-center gap-2 rounded-2xl px-3 md:top-4 md:px-4" style={{ viewTransitionName: "dash-bar" }}>
+        <header className="admin-chrome sticky top-[calc(0.5rem+env(safe-area-inset-top))] z-30 flex h-16 items-center gap-2 rounded-2xl px-3 md:top-4 md:px-4" style={{ viewTransitionName: "dash-bar" }}>
           <DialogPrimitive.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
             <DialogPrimitive.Trigger asChild>
               <button type="button" className={`press flex size-10 shrink-0 items-center justify-center rounded-xl text-ink hover:bg-white/60 lg:hidden ${focusRing}`}>
@@ -219,7 +219,7 @@ function Frame({ me, children }: { me: Me; children: React.ReactNode }) {
               <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-ink/30 duration-300 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-200 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
               <DialogPrimitive.Content
                 aria-describedby={undefined}
-                className="admin-float fixed inset-y-2 left-2 z-50 flex w-[min(20rem,85vw)] flex-col rounded-2xl text-ink outline-none duration-[380ms] ease-emphasized data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=closed]:duration-200 data-[state=closed]:ease-exit data-[state=open]:animate-in data-[state=open]:slide-in-from-left motion-reduce:fade-in-0 motion-reduce:fade-out-0 motion-reduce:[--tw-enter-translate-x:0] motion-reduce:[--tw-exit-translate-x:0]"
+                className="admin-float fixed top-[calc(0.5rem+env(safe-area-inset-top))] bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-[max(0.5rem,env(safe-area-inset-left))] z-50 flex w-[min(20rem,85vw)] flex-col rounded-2xl text-ink outline-none duration-[380ms] ease-emphasized data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=closed]:duration-200 data-[state=closed]:ease-exit data-[state=open]:animate-in data-[state=open]:slide-in-from-left motion-reduce:fade-in-0 motion-reduce:fade-out-0 motion-reduce:[--tw-enter-translate-x:0] motion-reduce:[--tw-exit-translate-x:0]"
               >
                 <DialogPrimitive.Title className="sr-only">Menu</DialogPrimitive.Title>
                 <div className="flex h-16 items-center justify-between border-b border-line pr-3 pl-6">
@@ -273,7 +273,7 @@ function Brand({ compact = false }: { compact?: boolean }) {
       href="/manage"
       aria-label={compact ? "EasyStay Manage" : undefined}
       title={compact ? "EasyStay Manage" : undefined}
-      className={`flex shrink-0 items-center gap-2 rounded-lg whitespace-nowrap text-ink no-underline hover:text-ink ${focusRing}`}
+      className={`flex min-h-10 shrink-0 items-center gap-2 rounded-lg whitespace-nowrap text-ink no-underline hover:text-ink ${focusRing}`}
     >
       <Image src="/brand/logo-mark.png" alt="" width={34} height={30} className="h-auto w-[30px]" priority />
       {!compact && (

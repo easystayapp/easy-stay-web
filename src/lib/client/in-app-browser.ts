@@ -15,6 +15,14 @@ const APPS: [name: string, pattern: RegExp][] = [
   ["WeChat", /MicroMessenger/i],
 ];
 
+/**
+ * The site opened from an iPhone's home screen as its own window (Safari's `navigator.standalone`; no
+ * other browser has it). Firebase can't follow the Google window from there, so sign-in may never finish.
+ */
+export function iosHomeScreenApp(nav: object): boolean {
+  return "standalone" in nav && nav.standalone === true;
+}
+
 /** The app whose built-in browser this is ("Instagram"), "this app" for an unnamed Android web view, or null in a real browser. */
 export function inAppBrowser(userAgent: string): string | null {
   for (const [name, pattern] of APPS) if (pattern.test(userAgent)) return name;

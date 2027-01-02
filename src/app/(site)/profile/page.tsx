@@ -86,11 +86,11 @@ function PersonalDetails({ me }: { me: Me }) {
           <Avatar name={me.displayName || "E"} size={56} />
           <div className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-base font-extrabold">{me.displayName || "Add your name"}</span>
-            <span className="text-sm text-muted-foreground">{me.phone ? formatPhone(me.phone) : me.email}</span>
-            {me.phone && me.email && <span className="text-sm text-muted-foreground">{me.email}</span>}
+            <span className="text-sm wrap-anywhere text-muted-foreground">{me.phone ? formatPhone(me.phone) : me.email}</span>
+            {me.phone && me.email && <span className="text-sm wrap-anywhere text-muted-foreground">{me.email}</span>}
           </div>
           {!editing && (
-            <button type="button" onClick={() => setEditing(true)} className="text-sm font-bold text-brand-dark hover:text-ink">
+            <button type="button" onClick={() => setEditing(true)} className="-m-3 shrink-0 p-3 text-sm font-bold text-brand-dark hover:text-ink">
               Edit
             </button>
           )}

@@ -171,7 +171,7 @@ function RateForm({ id }: { id: string }) {
       </p>
       {error && <ErrorNote>{error}</ErrorNote>}
 
-      <div className="fixed inset-x-0 bottom-0 border-t border-line bg-white px-6 pt-4 pb-6 md:static md:border-0 md:p-0">
+      <div className="fixed inset-x-0 bottom-0 border-t border-line bg-white px-6 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:static md:border-0 md:p-0">
         <Button type="submit" size="lg" block loading={busy}>
           {data.rating ? "Update rating" : "Submit rating"}
         </Button>

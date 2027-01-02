@@ -13,11 +13,11 @@ import { NotificationBell } from "@/components/layout/notification-bell";
 import { Avatar } from "@/components/ui/primitives";
 import { cx } from "@/lib/client/cx";
 
-export function Logo({ compact }: { compact?: boolean }) {
+export function Logo({ compact, className }: { compact?: boolean; className?: string }) {
   return (
-    <Link href="/" className="flex shrink-0 items-center gap-2 text-ink hover:text-ink max-[399px]:gap-2" aria-label="EasyStay home">
+    <Link href="/" className="flex min-h-11 shrink-0 items-center gap-2 text-ink hover:text-ink" aria-label="EasyStay home">
       <Image src="/brand/logo-mark.png" alt="" width={34} height={30} className="h-auto w-[34px] max-[399px]:w-[30px]" priority />
-      <span className={cx("text-2xl font-extrabold tracking-tight", compact && "max-sm:sr-only")}>EasyStay</span>
+      <span className={cx("text-2xl font-extrabold tracking-tight", compact && "max-sm:sr-only", className)}>EasyStay</span>
     </Link>
   );
 }
@@ -63,9 +63,10 @@ export function SiteHeader() {
   }, [pathname]);
 
   return (
-    <header className={cx("sticky top-0 z-40 border-b transition-[background-color,border-color,box-shadow] duration-200", scrolled ? "glass-bar" : "border-transparent")} style={{ viewTransitionName: "site-header" }}>
+    <header className={cx("sticky top-0 z-40 border-b pt-[env(safe-area-inset-top)] transition-[background-color,border-color,box-shadow] duration-200", scrolled ? "glass-bar" : "border-transparent")} style={{ viewTransitionName: "site-header" }}>
       <div className="container-page flex items-center gap-x-4 gap-y-4 py-4 md:flex-wrap md:gap-x-8">
-        <Logo />
+        {/* The narrowest phones have no room for the name beside the bell, the profile and "List". */}
+        <Logo className={user ? "max-[359px]:sr-only" : undefined} />
         <nav aria-label="Main" className="hidden flex-1 flex-wrap gap-x-6 gap-y-2 md:flex">
           <Link href="/properties" className={navLink(pathname.startsWith("/properties"))}>
             Find a stay
@@ -97,7 +98,7 @@ export function SiteHeader() {
             <span className="max-md:sr-only">Saved</span>
           </Link>
           {!ready ? (
-            <span className="h-11 w-24" />
+            <span className="h-11 w-24 max-[399px]:w-[74px]" />
           ) : user ? (
             <Link href={ownerOn ? "/manage/profile" : "/profile"} aria-label="Profile" className="flex items-center gap-2 text-ink hover:text-ink">
               <Avatar name={me?.displayName || "E"} size={40} />

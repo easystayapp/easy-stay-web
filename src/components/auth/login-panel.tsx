@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { ErrorNote } from "@/components/ui/primitives";
 import { api, errorMessage } from "@/lib/client/api";
 import { APPLE_SIGN_IN_ENABLED } from "@/lib/client/firebase-auth";
-import { inAppBrowser } from "@/lib/client/in-app-browser";
+import { inAppBrowser, iosHomeScreenApp } from "@/lib/client/in-app-browser";
 import type { LoginCopy } from "./login-dialog";
 
 /** The user agent never changes while the page is open. */
@@ -59,6 +59,7 @@ export function LoginPanel({
   const [name, setName] = useState("");
   // Opened from Instagram, Facebook…: their built-in browser can't do Google sign-in (null on the server and in a real browser).
   const embedded = useSyncExternalStore(noSubscription, () => inAppBrowser(navigator.userAgent), () => null);
+  const homeScreen = useSyncExternalStore(noSubscription, () => iosHomeScreenApp(navigator), () => false);
   const [copied, setCopied] = useState(false);
   const copyLink = () => void navigator.clipboard?.writeText(window.location.href).then(() => setCopied(true), () => {});
 
@@ -126,11 +127,13 @@ export function LoginPanel({
         <ErrorNote>Sign-in isn&apos;t available right now. Please try again in a little while.</ErrorNote>
       ) : (
         <>
-          {embedded && (
+          {(embedded || homeScreen) && (
             <div role="note" className="rounded-xl border border-line-2 bg-secondary/60 p-4 text-sm">
-              <p className="font-semibold">Open this page in Chrome or Safari to sign in.</p>
+              <p className="font-semibold">Open this page in {embedded ? "Chrome or Safari" : "Safari"} to sign in.</p>
               <p className="mt-1 text-muted-foreground">
-                Google doesn&apos;t allow sign-in inside {embedded === "this app" ? "an app" : embedded}&apos;s built-in browser. Use the menu (⋮ or ···) and choose “Open in browser”, or copy the link.
+                {embedded
+                  ? `Google doesn't allow sign-in inside ${embedded === "this app" ? "an app" : embedded}'s built-in browser. Use the menu (⋮ or ···) and choose “Open in browser”, or copy the link.`
+                  : "Google sign-in may not finish when EasyStay is opened from the home screen. Copy the link and paste it in Safari."}
               </p>
               <Button variant="neutral" size="sm" className="mt-2 border-line-2" onClick={copyLink}>
                 {copied ? "Link copied" : "Copy link"}
