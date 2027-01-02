@@ -4,6 +4,7 @@ import { Fragment, type ReactNode } from "react";
 import type { Page } from "@/lib/domain/content";
 import { getRepositories } from "@/lib/server/repositories";
 import { getPage, legalPage } from "@/lib/server/services/content";
+import { SUPPORT_EMAIL, supportMail } from "@/lib/support";
 import { ProsePage } from "./prose-page";
 
 async function load(slug: string): Promise<Page | null> {
@@ -26,10 +27,19 @@ async function load(slug: string): Promise<Page | null> {
   }
 }
 
-/** `**bold**` → <b>bold</b>; everything else is plain text. */
+/** `**bold**` → <b>bold</b>, and our email address → a mail link; everything else is plain text. */
 function rich(text: string): ReactNode {
   return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
-    part.startsWith("**") && part.endsWith("**") ? <b key={i}>{part.slice(2, -2)}</b> : <Fragment key={i}>{part}</Fragment>,
+    part.startsWith("**") && part.endsWith("**") ? (
+      <b key={i}>{part.slice(2, -2)}</b>
+    ) : (
+      part.split(SUPPORT_EMAIL).map((words, j) => (
+        <Fragment key={`${i}-${j}`}>
+          {j > 0 && <a href={supportMail()}>{SUPPORT_EMAIL}</a>}
+          {words}
+        </Fragment>
+      ))
+    ),
   );
 }
 
@@ -43,7 +53,7 @@ export async function contentMetadata(slug: string): Promise<Metadata> {
 }
 
 /** A help/about/terms/privacy page whose text lives in the database (`pages/{slug}`). */
-export async function ContentPage({ slug }: { slug: string }) {
+export async function ContentPage({ slug, children }: { slug: string; /** After the page's own text. */ children?: ReactNode }) {
   const page = await load(slug);
   if (!page) notFound();
   return (
@@ -63,6 +73,7 @@ export async function ContentPage({ slug }: { slug: string }) {
           )}
         </Fragment>
       ))}
+      {children}
     </ProsePage>
   );
 }

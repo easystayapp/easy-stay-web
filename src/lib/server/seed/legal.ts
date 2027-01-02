@@ -6,13 +6,14 @@
  * Change them here, together with the app's copy.
  *
  * Every blank in the drafts is a value in LEGAL. Until EasyStay fills one in it
- * keeps its `[PLACEHOLDER]` text, and `missingLegalValues()` lists it.
+ * keeps its `[PLACEHOLDER]` here, the pages leave it out, and `missingLegalValues()` lists it.
  * The drafts are not legal advice: have them checked before publishing.
  */
+import { SUPPORT_EMAIL } from "@/lib/support";
 import type { Page, PageSection } from "@/lib/domain/content";
 
 export const LEGAL = {
-  supportEmail: "[SUPPORT EMAIL]",
+  supportEmail: SUPPORT_EMAIL,
   supportPhone: "[SUPPORT PHONE]",
   legalName: "[LEGAL NAME OF THE BUSINESS]",
   address: "[ADDRESS]",
@@ -61,23 +62,6 @@ export const LEGAL_LABELS: Record<LegalKey, string> = {
   refundPolicy: "Refund policy",
 };
 
-/**
- * A legal page with its blanks filled from what the team saved. Only a value still holding its
- * `[PLACEHOLDER]` here can be filled that way: one written into LEGAL above always wins.
- */
-export function fillLegal(page: Page, values: Record<string, string>): Page {
-  const swaps = LEGAL_KEYS.flatMap((k) => (isBlank(LEGAL[k]) && values[k]?.trim() ? [[LEGAL[k], values[k].trim()] as const] : []));
-  if (!swaps.length) return page;
-  const fill = (t: string) => swaps.reduce((out, [blank, value]) => out.replaceAll(blank, value), t);
-  return {
-    ...page,
-    title: fill(page.title),
-    intro: page.intro == null ? null : fill(page.intro),
-    sections: page.sections.map((s) => ({ ...s, heading: s.heading == null ? null : fill(s.heading), paragraphs: s.paragraphs.map(fill), items: s.items.map(fill) })),
-  };
-}
-
-const L = LEGAL;
 const section = (heading: string | null, paragraphs: string[] = [], items: string[] = []): PageSection => ({
   anchor: null,
   heading,
@@ -85,11 +69,19 @@ const section = (heading: string | null, paragraphs: string[] = [], items: strin
   items,
 });
 
-export const LEGAL_PAGES: Page[] = [
+/**
+ * The pages, with their blanks filled from what the team saved (Admin › Site pages); a value written
+ * into LEGAL above always wins. Words that need a value nobody has given yet are left out, so visitors
+ * never read a [PLACEHOLDER]; `given(key, words)` marks them. The admin console still lists what is missing.
+ */
+function pagesWith(saved: Record<string, string>): Page[] {
+  const L = Object.fromEntries(LEGAL_KEYS.map((k) => [k, isBlank(LEGAL[k]) ? saved[k]?.trim() || "" : LEGAL[k]])) as Record<LegalKey, string>;
+  const given = (key: LegalKey, words: string, otherwise = "") => (L[key] ? words : otherwise);
+  return [
   {
     slug: "terms",
     title: `Terms and Conditions`,
-    intro: `Effective date: ${L.effectiveDate}. These terms apply to the EasyStay mobile app and the website easystay.in (together "EasyStay"), operated by ${L.legalName}, ${L.address} ("we"). By using EasyStay you agree to them, and to our Privacy Policy.`,
+    intro: `${given("effectiveDate", `Effective date: ${L.effectiveDate}. `)}These terms apply to the EasyStay mobile app and the website easystay.in (together "EasyStay"${given("legalName", "", given("address", "", ', or "we"'))})${given("legalName", `, operated by ${L.legalName}`)}${given("address", `, ${L.address}`)}${given("legalName", ' ("we")', given("address", ' ("we")'))}. By using EasyStay you agree to them, and to our Privacy Policy.`,
     sections: [
       section(
         `1. What EasyStay does`,
@@ -140,10 +132,10 @@ export const LEGAL_PAGES: Page[] = [
         `5. Premium plans`,
         [
           `**Free premium.** When we verify you as an owner you get every premium feature, including caretakers, free for 6 months. For owners verified before 1 January 2027 the 6 months start on 1 January 2027. The app shows the end date and reminds you 30, 7 and 1 days before it.`,
-          `**Plans and prices.** After the free period you keep the Free plan at no cost. Premium costs ₹499 per month and Multi-user (Premium plus caretakers) ₹999 per month, including ${L.taxNote}. The higher price shown next to each (₹1999 and ₹3999) is the plan's ${L.standardPriceNote}, and the discount shown is worked out from the two prices.`,
-          `**How to pay.** Ask for a plan in the app (Plans). We call you on your registered number, you pay us by ${L.paymentMethod}, and we activate the plan for the months you paid. We record the amount, the payment reference and the date. Plans do not renew automatically; we remind you 3 days before a plan ends.`,
+          `**Plans and prices.** After the free period you keep the Free plan at no cost. Premium costs ₹499 per month and Multi-user (Premium plus caretakers) ₹999 per month${given("taxNote", `, including ${L.taxNote}`)}. ${given("standardPriceNote", `The higher price shown next to each (₹1999 and ₹3999) is the plan's ${L.standardPriceNote}, and the discount shown is worked out from the two prices.`, "The discount shown is worked out from the higher price shown next to each (₹1999 and ₹3999).")}`,
+          `**How to pay.** Ask for a plan in the app (Plans). We call you on your registered number, you pay us${given("paymentMethod", ` by ${L.paymentMethod}`)}, and we activate the plan for the months you paid. We record the amount, the payment reference and the date. Plans do not renew automatically; we remind you 3 days before a plan ends.`,
           `**When a plan or the free period ends.** Free features keep working and nothing is deleted. Premium features are locked until a plan is active again, and caretakers can't manage your places until Multi-user is active.`,
-          `**Refunds.** ${L.refundPolicy} We may change prices for the future with notice in the app; a plan you have paid for keeps its price until it ends.`,
+          `${given("refundPolicy", `**Refunds.** ${L.refundPolicy}`, "**Price changes.**")} We may change prices for the future with notice in the app; a plan you have paid for keeps its price until it ends.`,
         ],
         [],
       ),
@@ -199,14 +191,14 @@ export const LEGAL_PAGES: Page[] = [
       section(
         `13. Changes and law`,
         [
-          `We may update these terms and will change the date above. These terms are governed by the laws of India, with courts at ${L.city} having jurisdiction.`,
+          `We may update these terms${given("effectiveDate", " and will change the date above")}. These terms are governed by the laws of India${given("city", `, with courts at ${L.city} having jurisdiction`)}.`,
         ],
         [],
       ),
       section(
         `14. Contact`,
         [
-          `${L.supportEmail} · ${L.supportPhone}`,
+          `${L.supportEmail}${given("supportPhone", ` · ${L.supportPhone}`)}`,
         ],
         [],
       ),
@@ -215,7 +207,7 @@ export const LEGAL_PAGES: Page[] = [
   {
     slug: "privacy",
     title: `Privacy Policy`,
-    intro: `Effective date: ${L.effectiveDate}. This policy explains what the EasyStay app and the website easystay.in (together "EasyStay"), operated by ${L.legalName}, ${L.address}, collect and why. The app and the website share one account and one database.`,
+    intro: `${given("effectiveDate", `Effective date: ${L.effectiveDate}. `)}This policy explains what the EasyStay app and the website easystay.in (together "EasyStay")${given("legalName", `, operated by ${L.legalName}`)}${given("address", `, ${L.address}`)}${given("legalName", ",", given("address", ","))} collect and why. The app and the website share one account and one database.`,
     sections: [
       section(
         `1. What we collect`,
@@ -288,7 +280,7 @@ export const LEGAL_PAGES: Page[] = [
       section(
         `5. Your choices and rights`,
         [
-          `You can ask us for a summary of the personal data we hold about you, and ask us to correct, complete or erase it, by writing to the contact below. We reply within ${L.privacyReplyDays} days. If an owner has recorded you as a tenant, ask that owner or contact us to see, correct or remove your details.`,
+          `You can ask us for a summary of the personal data we hold about you, and ask us to correct, complete or erase it, by writing to the contact below.${given("privacyReplyDays", ` We reply within ${L.privacyReplyDays} days.`)} If an owner has recorded you as a tenant, ask that owner or contact us to see, correct or remove your details.`,
         ],
         [
           `Change your name: Menu → Account settings.`,
@@ -315,7 +307,7 @@ export const LEGAL_PAGES: Page[] = [
       section(
         `8. Changes and contact`,
         [
-          `We will post updates here and change the date above. Questions, requests and grievances: ${L.grievanceOfficer}, ${L.supportEmail}, ${L.address}.`,
+          `We will post updates here${given("effectiveDate", " and change the date above")}. Questions, requests and grievances: ${given("grievanceOfficer", `${L.grievanceOfficer}, `)}${L.supportEmail}${given("address", `, ${L.address}`)}.`,
         ],
         [],
       ),
@@ -340,7 +332,7 @@ export const LEGAL_PAGES: Page[] = [
       section(
         `Without the app`,
         [
-          `Email ${L.supportEmail} from the address you sign in with and ask us to delete your EasyStay account. We will delete it and reply within ${L.deletionReplyDays} days.`,
+          `Email ${L.supportEmail} from the address you sign in with and ask us to delete your EasyStay account. We will delete it and reply${given("deletionReplyDays", ` within ${L.deletionReplyDays} days`, " to you")}.`,
         ],
         [],
       ),
@@ -360,6 +352,12 @@ export const LEGAL_PAGES: Page[] = [
       ),
     ],
   },
-];
+  ];
+}
+
+export const LEGAL_PAGES = pagesWith({});
+
+/** A legal page with the saved values in it. */
+export const fillLegal = (page: Page, values: Record<string, string>): Page => pagesWith(values).find((p) => p.slug === page.slug) ?? page;
 
 export const LEGAL_SLUGS = LEGAL_PAGES.map((p) => p.slug);

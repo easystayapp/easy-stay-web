@@ -169,31 +169,32 @@ test("a team mark left on a listing doesn't let the team end a purchase the owne
 test("the legal pages keep the app's wording; a super admin fills their blanks", async () => {
   await repos.docs<Raw>("userMeta").set("u10", { admin: true });
   const added = makeAuth("u10");
-  expect(JSON.stringify(await getPage(repos, "terms"))).toContain(LEGAL.supportEmail);
+  expect(JSON.stringify(await getPage(repos, "terms"))).not.toContain("operated by");
   const start = await getSiteContent(repos, added);
   expect(start.legal.canEdit).toBe(false);
-  expect(start.legal.items.find((i) => i.key === "supportEmail")).toMatchObject({ value: "", fixed: false, example: LEGAL.supportEmail });
+  expect(start.legal.items.find((i) => i.key === "supportPhone")).toMatchObject({ value: "", fixed: false, example: LEGAL.supportPhone });
+  // Written in code, so it is shown there and not edited.
+  expect(start.legal.items.find((i) => i.key === "supportEmail")).toMatchObject({ value: LEGAL.supportEmail, fixed: true });
 
-  await expect(saveLegalDetails(repos, added, { values: { supportEmail: "help@example.com" } })).rejects.toThrow("Only a super admin");
-  await expect(saveLegalDetails(repos, admin, { values: { supportEmail: "not an email" } })).rejects.toThrow("real support email");
+  await expect(saveLegalDetails(repos, added, { values: { supportPhone: "98765 43210" } })).rejects.toThrow("Only a super admin");
   await expect(saveLegalDetails(repos, admin, { values: { legalName: "[TBD]" } })).rejects.toThrow("square brackets");
   await expect(saveLegalDetails(repos, admin, { values: { deletionReplyDays: "soon" } })).rejects.toThrow("number of days");
 
-  const d = await saveLegalDetails(repos, admin, { values: { supportEmail: "help@example.com", legalName: "Example Stays LLP", unknownKey: "x" } });
+  const d = await saveLegalDetails(repos, admin, { values: { supportPhone: "98765 43210", legalName: "Example Stays LLP", unknownKey: "x" } });
   expect(d.legal.items.find((i) => i.key === "legalName")?.value).toBe("Example Stays LLP");
   for (const slug of ["terms", "privacy", "delete-account"]) {
     const text = JSON.stringify(await getPage(repos, slug));
-    expect(text).not.toContain(LEGAL.supportEmail);
+    expect(text).not.toContain(LEGAL.supportPhone);
     expect(text).not.toContain(LEGAL.legalName);
   }
   const terms = JSON.stringify(await getPage(repos, "terms"));
   expect(terms).toContain("Example Stays LLP");
-  expect(terms).toContain(LEGAL.address); // still a blank
+  expect(terms).not.toContain(LEGAL.address); // still missing: left out
   expect((await getPage(repos, "terms"))!.sections.length).toBeGreaterThan(5);
 
-  // An emptied value puts the blank back.
-  await saveLegalDetails(repos, admin, { values: { supportEmail: "help@example.com" } });
-  expect(JSON.stringify(await getPage(repos, "terms"))).toContain(LEGAL.legalName);
+  // An emptied value is left out again.
+  await saveLegalDetails(repos, admin, { values: { supportPhone: "98765 43210" } });
+  expect(JSON.stringify(await getPage(repos, "terms"))).not.toContain("operated by");
 });
 
 test("the team sees visit requests newest first; a super admin removes one with a reason", async () => {
