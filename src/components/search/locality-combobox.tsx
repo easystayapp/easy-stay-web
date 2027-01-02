@@ -47,7 +47,7 @@ export interface LocalitySelection {
 }
 
 const TYPE_NOUN: Record<PropertyType, string> = TYPE_PLURAL;
-const TYPE_ICON = { pg: Building2, room: BedDouble, flat: House, hotel: Hotel } as const;
+export const TYPE_ICON = { pg: Building2, room: BedDouble, flat: House, hotel: Hotel } as const;
 
 /** "Gachibowli (Telecom Nagar, …)" → area "Gachibowli", detail "Telecom Nagar, …". */
 function split(name: string): Pick<AreaOption, "area" | "detail"> {

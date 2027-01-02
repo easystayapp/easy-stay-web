@@ -1,17 +1,19 @@
 "use client";
 
 import { Photo } from "@/components/ui/photo";
-import { Building2, ChevronLeft, Clock, MapPin, Search } from "lucide-react";
+import { Building2, ChevronLeft, Clock, MapPin, Search, TrendingUp } from "lucide-react";
 import Link from "@/components/ui/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { useBack } from "@/hooks/use-back";
+import { useCatalog } from "@/hooks/use-catalog";
 import { useCity } from "@/hooks/use-city";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { Chip } from "@/components/ui/primitives";
+import { TYPE_ICON } from "@/components/search/locality-combobox";
 import { api } from "@/lib/client/api";
 import { addRecentSearch, clearRecentSearches, recentSearches, type RecentSearch } from "@/lib/client/prefs";
 import { PROPERTY_TYPE_LABEL } from "@/lib/domain/catalog";
+import { popularLocalities } from "@/lib/domain/content";
 import type { Suggestion } from "@/types/api";
 import { emptyFilters, normalizeText, serializeFilters } from "@/lib/domain/search";
 import { PROPERTY_TYPES, type PropertyType } from "@/lib/domain/types";
@@ -35,6 +37,8 @@ function SearchView() {
   const router = useRouter();
   const params = useSearchParams();
   const { city } = useCity();
+  const { cities } = useCatalog();
+  const popular = popularLocalities(cities, city);
   const back = useBack("/");
   const [q, setQ] = useState(params.get("q") ?? "");
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -71,24 +75,25 @@ function SearchView() {
   };
 
   return (
-    <div className="mx-auto flex max-w-[640px] flex-col gap-8 px-4 py-6 sm:px-6 md:py-10">
+    // On a phone it fills the screen, so the footer starts below it.
+    <div className="mx-auto flex max-w-[640px] flex-col gap-8 px-4 py-6 max-md:min-h-[calc(100dvh-5rem)] sm:px-6 md:py-10">
       {/* The search field leads this page; its name is for screen readers. */}
       <h1 className="sr-only">Search for a place to stay</h1>
       <form
         role="search"
-        className="flex items-center gap-4"
+        className="flex items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           if (q.trim()) go(q.trim(), { q: q.trim() });
         }}
       >
         {/* Back to where the visitor came from (the results, when editing a search); home when there is nothing behind. */}
-        <Link href={back.href} onClick={back.onClick} aria-label="Back" className="flex size-11 shrink-0 items-center justify-center rounded-[14px] border-[1.5px] border-line text-ink">
+        <Link href={back.href} onClick={back.onClick} aria-label="Back" className="press glass flex size-12 shrink-0 items-center justify-center rounded-full text-ink hover:text-ink">
           <ChevronLeft aria-hidden className="size-5" />
         </Link>
-        <InputGroup className="flex-1 border-brand">
-          <InputGroupAddon>
-            <Search aria-hidden className="size-[18px] text-brand" />
+        <InputGroup className="flex-1 rounded-full border border-line shadow-[0_8px_16px_-8px_rgb(122_24_42/0.2)]">
+          <InputGroupAddon className="pl-4">
+            <Search aria-hidden className="size-[18px] text-brand" strokeWidth={2.4} />
           </InputGroupAddon>
           <InputGroupInput
             autoFocus
@@ -97,7 +102,7 @@ function SearchView() {
             aria-label="Search area, PG, room or flat"
             placeholder="Search area, PG, room or flat"
             enterKeyHint="search"
-            className="font-bold"
+            className="pr-4 font-bold placeholder:font-medium"
           />
         </InputGroup>
       </form>
@@ -156,14 +161,41 @@ function SearchView() {
 
       <div className="flex flex-col gap-4">
         <h2 className="type-group">Search by type</h2>
-        <div className="flex flex-wrap gap-2">
-          {PROPERTY_TYPES.map((t) => (
-            <Chip key={t} onClick={() => go(`${PROPERTY_TYPE_LABEL[t]} in ${city}`, { q: "", type: t })}>
-              {PROPERTY_TYPE_LABEL[t]}
-            </Chip>
-          ))}
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {PROPERTY_TYPES.map((t) => {
+            const Icon = TYPE_ICON[t];
+            return (
+              <button
+                key={t}
+                type="button"
+                onClick={() => go(`${PROPERTY_TYPE_LABEL[t]} in ${city}`, { q: "", type: t })}
+                className="press glass flex min-h-14 items-center gap-3 rounded-[20px] px-3 text-left text-sm font-bold text-ink hover:border-blush-line"
+              >
+                <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-blush text-brand">
+                  <Icon className="size-[18px]" />
+                </span>
+                {PROPERTY_TYPE_LABEL[t]}
+              </button>
+            );
+          })}
         </div>
       </div>
+
+      {popular.length > 0 && (
+        <div className="flex flex-col gap-4">
+          <h2 className="flex items-center gap-2 type-group">
+            <TrendingUp aria-hidden className="size-4 text-brand" />
+            Popular in {city}
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {popular.map((l) => (
+              <button key={l} type="button" onClick={() => go(l, { q: l })} className="press h-10 rounded-full border border-line bg-white px-4 text-sm font-semibold text-ink hover:text-brand-dark">
+                {l}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
