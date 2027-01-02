@@ -423,7 +423,26 @@
   .slide-thumb[data-menu] {
     transition-duration: 200ms, 200ms, 200ms, 120ms;
   }
+  /* Held, it follows the finger and lifts a little; the words it is over take the chosen colour. */
+  [data-held] > .slide-thumb {
+    transition-duration: 90ms, 160ms, 160ms, 120ms;
+    --lift: 1.04;
+  }
+  /* A hold is for sliding, so no link preview, text selection or dragging the link away. */
+  [data-hold] :is(a, button, [role="option"]) {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  @media (hover: none) {
+    [data-hold] :is(a, button, [role="option"]) {
+      -webkit-user-drag: none;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
+    [data-held] > .slide-thumb {
+      --lift: 1;
+    }
     .slide-thumb {
       transition: opacity 160ms;
     }
@@ -435,6 +454,20 @@
       outline-offset: -2px;
     }
   }
+}
+[data-held] > .thumb-brand ~ .thumb-on-brand:not([data-over]) {
+  color: var(--color-ink);
+}
+[data-held] > .thumb-brand ~ [data-over] {
+  position: relative;
+  z-index: 2; /* this highlight lies over the pills not chosen */
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: #fff;
+}
+[data-held] > .thumb-tint ~ [data-over] {
+  color: var(--color-brand-dark);
 }
 @utility dash-title {
   font-size: 1.375rem;

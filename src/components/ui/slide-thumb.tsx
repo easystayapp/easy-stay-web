@@ -2,14 +2,13 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { cx } from "@/lib/client/cx";
+import { type Box, holdSlide } from "@/lib/client/hold-slide";
 
 /** What marks the chosen item of a tab row, a pill row or a list of links. */
 const CHOSEN = ':is([aria-pressed="true"],[aria-selected="true"],[aria-checked="true"],[aria-current="page"],[aria-current="true"],[data-state="on"])';
 /** What marks the row a pointer or the arrow keys are on, in a menu. */
 const ACTIVE_ROW = ':is([data-highlighted],[data-selected="true"],[role="option"][aria-selected="true"]:not([cmdk-item]))';
 const WATCHED = ["aria-pressed", "aria-selected", "aria-checked", "aria-current", "data-state", "data-highlighted", "data-selected"];
-
-type Box = { x: number; y: number; w: number; h: number };
 
 /** Where `el` sits in `track`, before any transform (a dialog still zooming in), so never mid-animation. */
 function boxIn(track: HTMLElement, el: HTMLElement): Box {
@@ -34,7 +33,7 @@ const useBrowserLayoutEffect = typeof window === "undefined" ? useEffect : useLa
  * stay plain buttons and links.
  *
  * Items keep a background of their own (`thumb-on…` in globals.css) for the server's render; it goes
- * clear once this is in place. A row wider than the screen also scrolls its chosen item to the middle.
+ * clear once this is in place. On a touch screen it can also be held and slid (lib/client/hold-slide). A row wider than the screen also scrolls its chosen item to the middle.
  */
 export function SlideThumb({
   menu = false,
@@ -61,6 +60,10 @@ export function SlideThumb({
 
     let at: Box | null = null;
     let item: HTMLElement | null = null;
+    /** Under the finger, the highlight is the finger's; once let go it waits on its pick to be chosen. */
+    let held = false;
+    let waiting = false;
+    let waited = 0;
     const sized = new ResizeObserver(() => place(false));
     sized.observe(track);
 
@@ -68,7 +71,7 @@ export function SlideThumb({
       if (!slide) thumb.style.transition = "none";
       thumb.style.width = `${to.w}px`;
       thumb.style.height = `${to.h}px`;
-      thumb.style.transform = `translate(${to.x}px, ${to.y}px)`;
+      thumb.style.transform = `translate(${to.x}px, ${to.y}px) scale(var(--lift, 1))`;
       if (slide) return;
       void thumb.offsetWidth; // the jump is drawn before transitions come back
       thumb.style.transition = "";
@@ -88,7 +91,10 @@ export function SlideThumb({
     };
 
     const place = (slide: boolean) => {
+      if (held) return;
       const next = track.querySelector<HTMLElement>(query);
+      if (waiting && next === item) return;
+      waiting = false;
       if (next !== item) {
         if (item) sized.unobserve(item);
         if (next) sized.observe(next);
@@ -110,6 +116,32 @@ export function SlideThumb({
       thumb.setAttribute("data-on", "");
       track.setAttribute("data-slide", "");
     };
+
+    const letGo = holdSlide(track, {
+      menu,
+      boxOf: (el) => boxIn(track, el),
+      follow: (to) => {
+        held = true;
+        window.clearTimeout(gone);
+        window.clearTimeout(waited);
+        draw(to, at !== null);
+        at = to;
+        thumb.setAttribute("data-on", "");
+        track.setAttribute("data-slide", "");
+      },
+      drop: (picked) => {
+        held = false;
+        if (!picked) return place(true);
+        at = boxIn(track, picked);
+        draw(at, true);
+        waiting = true;
+        // A link's page can take a while. Anything still not chosen by then wasn't going to be.
+        waited = window.setTimeout(() => {
+          waiting = false;
+          place(true);
+        }, picked.matches("a") ? 4000 : 400);
+      },
+    });
 
     let frame = 0;
     const index = () => [...track.querySelectorAll("a")].findIndex((a) => a.matches(query));
@@ -137,6 +169,8 @@ export function SlideThumb({
     return () => {
       cancelAnimationFrame(frame);
       window.clearTimeout(gone);
+      window.clearTimeout(waited);
+      letGo();
       changed.disconnect();
       sized.disconnect();
       track.removeAttribute("data-slide");

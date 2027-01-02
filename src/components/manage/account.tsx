@@ -24,31 +24,34 @@ export function AccountScreen({ title, description, children }: { title: string;
   );
 }
 
+/** Address, name, and the short name that lets all four share one row on a phone. */
 const TABS = [
-  ["/manage/profile", "Your details"],
-  ["/manage/profile/saved", "Saved properties"],
-  ["/manage/profile/ratings", "My ratings"],
-  ["/manage/profile/reports", "Reports & grievances"],
+  ["/manage/profile", "Your details", "Details"],
+  ["/manage/profile/saved", "Saved properties", "Saved"],
+  ["/manage/profile/ratings", "My ratings", "Ratings"],
+  ["/manage/profile/reports", "Reports & grievances", "Reports"],
 ] as const;
 
 /** The parts of the profile, as tabs that are links: each has its own address. */
 export function ProfileTabs() {
   const path = usePathname();
   return (
-    <nav aria-label="Profile" className="glass-track relative mb-4 grid grid-cols-2 gap-1 rounded-3xl p-1 sm:inline-flex sm:max-w-full sm:gap-0 sm:overflow-x-auto sm:rounded-full">
+    <nav aria-label="Profile" className="glass-track relative mb-4 flex gap-1 rounded-full p-1 sm:inline-flex sm:max-w-full sm:gap-0 sm:overflow-x-auto">
       <SlideThumb className="thumb" remember="manage-profile" />
-      {TABS.map(([href, label]) => {
+      {TABS.map(([href, label, short]) => {
         const on = path === href;
         return (
           <Link
             key={href}
             href={href}
+            aria-label={label}
             aria-current={on ? "page" : undefined}
-            className={`relative z-[1] shrink-0 rounded-full px-1 py-2.5 text-center text-xs min-[360px]:text-[13px] sm:px-4 sm:py-1 sm:text-sm font-bold whitespace-nowrap no-underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
+            className={`relative z-[1] min-w-0 flex-1 rounded-full px-1 py-2.5 text-center text-[13px] sm:flex-none sm:px-4 sm:py-1 sm:text-sm font-bold whitespace-nowrap no-underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
               on ? "thumb-on text-brand-dark hover:text-brand-dark" : "text-muted-2 hover:text-brand-dark"
             }`}
           >
-            {label}
+            <span className="sm:hidden">{short}</span>
+            <span className="max-sm:hidden">{label}</span>
           </Link>
         );
       })}
