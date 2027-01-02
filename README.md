@@ -100,6 +100,12 @@ Server functions run in **Mumbai (`bom1`, see `vercel.json`)**, next to the Fire
 3. Redeploy (`npx vercel deploy --prod`, or push to `main`).
 4. Allow the production domain everywhere it's checked:
    - Firebase → Authentication → Settings → Authorized domains: add `your-app.vercel.app` and your custom domain.
+   - iPhone sign-in in the same tab (Safari and Chrome). Until this is done, iPhones use a sign-in window, as everywhere else. In this order, because sign-in fails for everyone if the last step comes first:
+     1. Deploy, and check that `https://www.easystay.in/__/auth/handler` opens (an almost empty page, not the site's 404).
+     2. Google Cloud console → APIs & Services → Credentials → the Firebase project's *Web client* → Authorized redirect URIs: add `https://www.easystay.in/__/auth/handler`. Keep the `firebaseapp.com` one: the apps use it.
+     3. Apple Developer → Identifiers → the Services ID → Sign in with Apple → Configure: add the domain `www.easystay.in` and the same return URL (only if Apple sign-in is on).
+     4. Firebase → Authentication → Settings → Authorized domains: check `www.easystay.in` is there.
+     5. Set `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=www.easystay.in` for Production only, and redeploy. To undo, set it back and redeploy.
    - R2 bucket CORS: add `https://your-app.vercel.app` and your custom domain to `AllowedOrigins`.
    - Google Cloud → OAuth consent screen: app name, support email, then **Publish**.
 5. `npm run deploy:firestore -- --env=prod` once for the composite indexes, then verify: sign in, turn on owner tools and add a listing with photos.

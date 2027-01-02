@@ -5,6 +5,9 @@ import { photoRoot } from "./src/lib/domain/photos";
 // Read when the site is built: changing R2_PUBLIC_URL needs a new deployment.
 const photos = photoRoot(process.env.R2_PUBLIC_URL);
 
+/** Firebase's own copy of its sign-in pages. */
+const firebaseProject = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   // For <Photo>, which runs in the browser too.
@@ -17,6 +20,11 @@ const nextConfig: NextConfig = {
     imageSizes: [64, 128, 256, 384],
     // A photo's address never changes what it shows (a new photo gets a new one): keep each size for a month.
     minimumCacheTTL: 31 * 24 * 60 * 60,
+  },
+  // Google and Apple sign-in on the site's own address, for browsers that block other sites' storage
+  // (src/lib/client/redirect-sign-in.ts). Passed through, never redirected: Firebase requires that.
+  async rewrites() {
+    return firebaseProject ? [{ source: "/__/auth/:path*", destination: `https://${firebaseProject}.firebaseapp.com/__/auth/:path*` }] : [];
   },
   async redirects() {
     return [
@@ -38,8 +46,6 @@ const nextConfig: NextConfig = {
     // style, image and connection the pages make (Firebase, R2, maps) before it can be switched on.
     const security = [
       { key: "X-Content-Type-Options", value: "nosniff" },
-      // Nothing frames the site: no clickjacking.
-      { key: "X-Frame-Options", value: "DENY" },
       { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
       // Camera and location are used by the site's own pages only (photos, "near me"), never by an embed.
       { key: "Permissions-Policy", value: "camera=(self), geolocation=(self), microphone=(self)" },
@@ -48,6 +54,8 @@ const nextConfig: NextConfig = {
     const noindex = [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
     return [
       { source: "/:path*", headers: security },
+      // Nothing frames the site: no clickjacking. Except Firebase's sign-in helper, which works in a hidden frame.
+      { source: "/((?!__/auth/).*)", headers: [{ key: "X-Frame-Options", value: "DENY" }] },
       // The admin console says nothing about where a link was followed from. src/proxy.ts sets the
       // same header there; a later rule replaces an earlier one, so it holds whichever is applied
       // last, and on the paths the proxy skips (static files).

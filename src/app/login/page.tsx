@@ -32,7 +32,8 @@ function LoginView() {
           <X aria-hidden className="size-[18px]" />
         </Link>
         <LoginPanel
-          step={step}
+          // Already signed in without a name: signed in with the tab itself, or left before giving one.
+          step={ready && user && me && !me.displayName ? "name" : step}
           onStep={setStep}
           onDone={() => router.replace(next)}
           copy={{

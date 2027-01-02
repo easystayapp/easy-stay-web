@@ -11,8 +11,8 @@ export interface LoginCopy {
 }
 
 /** Login over the current page, so the user lands right back where they were. */
-export function LoginDialog({ copy, onClose, onDone }: { copy?: LoginCopy; onClose: () => void; onDone: () => void }) {
-  const [step, setStep] = useState<"choose" | "name">("choose");
+export function LoginDialog({ copy, firstStep = "choose", onClose, onDone }: { copy?: LoginCopy; firstStep?: "choose" | "name"; onClose: () => void; onDone: () => void }) {
+  const [step, setStep] = useState<"choose" | "name">(firstStep);
   const { user } = useAuth();
   return (
     <AppDialog open onClose={user ? onDone : onClose} title={copy?.title ?? "Log in"} hideTitle>

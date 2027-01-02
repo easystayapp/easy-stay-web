@@ -15,6 +15,9 @@ const config = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
+/** Where sign-in is served from: see `./redirect-sign-in`. */
+export const AUTH_DOMAIN = config.authDomain;
+
 /** Show "Continue with Apple" only once the Apple provider is on in Firebase Auth. */
 export const APPLE_SIGN_IN_ENABLED = process.env.NEXT_PUBLIC_APPLE_SIGN_IN === "1";
 

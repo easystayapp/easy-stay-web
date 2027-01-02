@@ -247,6 +247,7 @@ function firebaseErrorMessage(code: string): string {
   const map: Record<string, string> = {
     "auth/popup-closed-by-user": "Sign-in was cancelled.",
     "auth/cancelled-popup-request": "Sign-in was cancelled.",
+    "auth/redirect-cancelled-by-user": "Sign-in was cancelled.",
     "auth/popup-blocked": "Your browser blocked the sign-in window. Allow pop-ups and try again.",
     "auth/too-many-requests": "Too many attempts. Please wait a few minutes and try again.",
     "auth/account-exists-with-different-credential": "This email already has an EasyStay account. Try the other sign-in button (Google or Apple).",

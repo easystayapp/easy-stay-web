@@ -10,7 +10,8 @@ async function headersFor(path: string, host: string): Promise<Record<string, st
   const out: Record<string, string> = {};
   for (const r of rules) {
     const prefix = r.source.replace(/\/:path\*$/, "");
-    const onPath = r.source.endsWith("/:path*") ? path === prefix || path.startsWith(`${prefix}/`) || prefix === "" : path === r.source;
+    // "/(pattern)" is a regular expression; the rest are a path, or a path and all under it.
+    const onPath = r.source.startsWith("/(") ? new RegExp(`^${r.source}$`).test(path) : r.source.endsWith("/:path*") ? path === prefix || path.startsWith(`${prefix}/`) || prefix === "" : path === r.source;
     const onHost = (r.has ?? []).every((h) => h.type === "host" && new RegExp(`^${h.value}$`).test(host));
     if (onPath && onHost) for (const h of r.headers) out[h.key.toLowerCase()] = h.value;
   }
@@ -55,4 +56,11 @@ test("the testing site is kept out of search engines, the real one is not", asyn
     for (const path of ["/", "/properties/sunrise-pg"]) expect(await headersFor(path, host)).toMatchObject({ "x-robots-tag": "noindex, nofollow" });
   }
   for (const host of ["easystay.in", "www.easystay.in", "uateasystay.in"]) expect(await headersFor("/", host)).not.toHaveProperty("x-robots-tag");
+});
+
+test("only Firebase's sign-in helper may be framed", async () => {
+  const helper = await headersFor("/__/auth/iframe", "www.easystay.in");
+  expect(helper).not.toHaveProperty("x-frame-options");
+  expect(helper).toMatchObject({ "x-content-type-options": "nosniff" });
+  for (const path of ["/__/other", "/__/authx", "/login/__/auth/iframe"]) expect(await headersFor(path, "www.easystay.in")).toMatchObject({ "x-frame-options": "DENY" });
 });

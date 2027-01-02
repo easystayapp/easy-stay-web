@@ -3,17 +3,22 @@
 import {
   GoogleAuthProvider,
   OAuthProvider,
+  getRedirectResult,
   onIdTokenChanged,
   signInWithPopup,
+  signInWithRedirect,
   signOut as fbSignOut,
+  type AuthProvider as SignInProvider,
   type User as FirebaseUser,
 } from "firebase/auth";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LoginDialog, type LoginCopy } from "@/components/auth/login-dialog";
-import { api } from "@/lib/client/api";
-import { firebaseAuth, firebaseConfigured } from "@/lib/client/firebase-auth";
+import { useToast } from "@/hooks/use-toast";
+import { api, errorMessage } from "@/lib/client/api";
+import { AUTH_DOMAIN, firebaseAuth, firebaseConfigured } from "@/lib/client/firebase-auth";
 import { markWelcomeSeen } from "@/lib/client/prefs";
+import { cameBack, rememberReturn, signsInHere, takeReturn } from "@/lib/client/redirect-sign-in";
 import type { Me } from "@/types/api";
 
 export interface AuthContextValue {
@@ -26,8 +31,11 @@ export interface AuthContextValue {
   /** Signed in, but the profile could not be loaded (network or server error): offer a retry with `refreshMe`. */
   meError: boolean;
   refreshMe: () => Promise<Me | null>;
-  /** Resolves with the profile of the person who signed in (null when it could not be loaded). */
-  signInWithGoogle: () => Promise<Me | null>;
+  /**
+   * Resolves with the profile of the person who signed in (null when it could not be loaded). On an
+   * iPhone the tab itself may go to Google instead: then the page loads afresh, and opens `after`.
+   */
+  signInWithGoogle: (after?: string) => Promise<Me | null>;
   /** Sign in with Apple, as in the app. Apple shares the name only on the first sign-in. */
   signInWithApple: () => Promise<Me | null>;
   /** Signs out and opens the home page, wherever it was asked for. */
@@ -50,7 +58,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<FirebaseUser | null>(null);
   const [me, setMe] = useState<Me | null>(null);
   const [meError, setMeError] = useState(false);
-  const [dialog, setDialog] = useState<{ copy?: LoginCopy } | null>(null);
+  const [dialog, setDialog] = useState<{ copy?: LoginCopy; step?: "name" } | null>(null);
+  const toast = useToast();
   const pending = useRef<((ok: boolean) => void) | null>(null);
 
   const refreshMe = useCallback(async () => {
@@ -100,18 +109,50 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   }, [configured, loadOnce]);
 
-  const signInWithGoogle = useCallback(async () => {
-    const { user: u } = await signInWithPopup(firebaseAuth(), new GoogleAuthProvider());
-    return (await loadOnce(u.uid)) ?? refreshMe();
-  }, [loadOnce, refreshMe]);
+  // Back from signing in with the tab itself (lib/client/redirect-sign-in). The listener above signs the
+  // person in; what the sign-in window would have been followed by is picked up here.
+  useEffect(() => {
+    const back = configured ? takeReturn() : null;
+    if (!back) return;
+    void (async () => {
+      try {
+        const result = await getRedirectResult(firebaseAuth());
+        if (!result) return toast("Sign-in didn't finish. Please try again.", "error");
+        const m = (await loadOnce(result.user.uid)) ?? (await refreshMe());
+        if (back.after) router.replace(back.after);
+        else if (back.dialog && m && !m.displayName) setDialog({ step: "name" });
+      } catch (e) {
+        toast(errorMessage(e), "error");
+      }
+    })();
+  }, [configured, loadOnce, refreshMe, router, toast]);
 
-  const signInWithApple = useCallback(async () => {
+  const signInWith = useCallback(
+    async (provider: SignInProvider, after?: string) => {
+      const auth = firebaseAuth();
+      if (signsInHere(navigator, window.location.host, AUTH_DOMAIN)) {
+        rememberReturn({ after, dialog: pending.current !== null });
+        try {
+          return await Promise.race([signInWithRedirect(auth, provider), cameBack()]);
+        } catch (e) {
+          takeReturn(); // it never left, or came back without an answer
+          throw e;
+        }
+      }
+      const { user: u } = await signInWithPopup(auth, provider);
+      return (await loadOnce(u.uid)) ?? refreshMe();
+    },
+    [loadOnce, refreshMe],
+  );
+
+  const signInWithGoogle = useCallback((after?: string) => signInWith(new GoogleAuthProvider(), after), [signInWith]);
+
+  const signInWithApple = useCallback(() => {
     const provider = new OAuthProvider("apple.com");
     provider.addScope("email");
     provider.addScope("name");
-    const { user: u } = await signInWithPopup(firebaseAuth(), provider);
-    return (await loadOnce(u.uid)) ?? refreshMe();
-  }, [loadOnce, refreshMe]);
+    return signInWith(provider);
+  }, [signInWith]);
 
   const signOut = useCallback(async () => {
     if (pathname !== "/") setLeaving(pathname);
@@ -156,7 +197,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider value={value}>
       {children}
       {dialog && (
-        <LoginDialog copy={dialog.copy} onClose={() => closeDialog(false)} onDone={() => closeDialog(true)} />
+        <LoginDialog copy={dialog.copy} firstStep={dialog.step} onClose={() => closeDialog(false)} onDone={() => closeDialog(true)} />
       )}
     </AuthContext.Provider>
   );

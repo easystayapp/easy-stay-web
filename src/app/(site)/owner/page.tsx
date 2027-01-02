@@ -26,7 +26,7 @@ export default function OwnerLandingPage() {
     setError(null);
     setBusy(true);
     try {
-      await signInWithGoogle();
+      await signInWithGoogle("/owner/setup");
       router.push("/owner/setup");
     } catch (e) {
       setError(errorMessage(e));
