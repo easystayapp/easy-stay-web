@@ -12,6 +12,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { NotOwnerYet } from "@/components/auth/guards";
 import { LoginPanel } from "@/components/auth/login-panel";
 import { PageSpinner } from "@/components/ui/page-spinner";
+import { SlideThumb } from "@/components/ui/slide-thumb";
 import { useAuth } from "@/hooks/use-auth";
 import { complaintWaiting, visitNeedsAnswer } from "@/lib/manage/community";
 import { isActive as staying, monthKey, unpaidMonths } from "@/lib/manage/models";
@@ -328,7 +329,8 @@ function NavList({ path, compact = false, tenant = false, className = "" }: { pa
   const here = navPath(path, data);
   const shown = (i: NavItem) => (isOwner || !i.owner) && !(tenant && i.notTenant);
   return (
-    <nav aria-label="Manage" className={className}>
+    <nav aria-label="Manage" className={`relative ${className}`}>
+      <SlideThumb className="thumb rounded-xl before:absolute before:top-2 before:bottom-2 before:left-0 before:w-[3px] before:rounded-full before:bg-brand" />
       {SECTIONS.filter((s) => s.items.some(shown)).map((section) => (
         <div key={section.title ?? "home"} className="mb-4 last:mb-0">
           {section.title &&
@@ -344,9 +346,9 @@ function NavList({ path, compact = false, tenant = false, className = "" }: { pa
                     href={href}
                     aria-current={active ? "page" : undefined}
                     title={compact ? (badge ? `${label} (${badge.text} waiting)` : label) : undefined}
-                    className={`relative flex h-9 items-center gap-2 rounded-xl text-sm font-medium whitespace-nowrap no-underline ${compact ? "justify-center" : "px-3"} ${
+                    className={`relative z-[1] flex h-9 items-center gap-2 rounded-xl text-sm font-medium whitespace-nowrap no-underline ${compact ? "justify-center" : "px-3"} ${
                       active
-                        ? "bg-white text-brand-dark shadow-[0_6px_16px_-10px_rgb(168_30_51/0.5)] before:absolute before:top-2 before:bottom-2 before:left-0 before:w-[3px] before:rounded-full before:bg-brand before:animate-in before:zoom-in-0 before:duration-300 before:ease-emphasized motion-reduce:before:animate-none hover:text-brand-dark"
+                        ? "thumb-on text-brand-dark hover:text-brand-dark"
                         : "text-ink/80 hover:bg-white/55 hover:text-ink"
                     } ${focusRing}`}
                   >

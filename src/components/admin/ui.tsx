@@ -9,6 +9,7 @@ import { adminFetch } from "@/lib/client/admin-api";
 import { ADMIN_IDLE, ADMIN_LOADING, createAdminCache } from "@/lib/client/admin-cache";
 import { firebaseAuth } from "@/lib/client/firebase";
 import type { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
+import { SlideThumb } from "@/components/ui/slide-thumb";
 import { BarActions, useBarTitle } from "./shell/bar-title";
 
 /**
@@ -250,7 +251,7 @@ export const Pill = ({ children, tone = "gray" }: { children: React.ReactNode; t
 );
 
 /**
- * Pill tabs on a admin-card track; the chosen one is a brand pill. `counts` adds a badge
+ * Pill tabs on a glass track; a clear pill glides to the chosen one. `counts` adds a badge
  * beside each label (a count of 0 still shows, so an empty tab reads as empty).
  */
 export function Segmented<T extends string>({
@@ -267,7 +268,8 @@ export function Segmented<T extends string>({
   counts?: Partial<Record<T, number>>;
 }) {
   return (
-    <div role="group" aria-label={label} className="admin-card inline-flex max-w-full overflow-x-auto rounded-full p-1">
+    <div role="group" aria-label={label} className="glass-track relative inline-flex max-w-full overflow-x-auto rounded-full p-1 [scrollbar-width:none]">
+      <SlideThumb className="thumb" />
       {options.map(([v, text]) => {
         const on = v === value;
         const n = counts?.[v];
@@ -277,16 +279,16 @@ export function Segmented<T extends string>({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(v)}
-            className={`group inline-flex shrink-0 items-center gap-2 rounded-full py-2 text-sm font-bold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
+            className={`group relative z-[1] inline-flex shrink-0 items-center gap-2 rounded-full py-2 text-sm font-bold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
               n === undefined ? "px-3 sm:px-4" : "pr-2 pl-3 sm:pl-4"
-            } ${on ? "bg-brand text-white shadow-[0_6px_14px_-8px_rgb(214_40_67/0.7)]" : "text-muted-2 hover:bg-blush hover:text-brand-dark"}`}
+            } ${on ? "thumb-on text-brand-dark" : "text-muted-2 hover:text-brand-dark"}`}
           >
             {text}
             {n !== undefined && (
               <span
                 className={`inline-flex h-5 min-w-6 items-center justify-center rounded-full px-2 text-[11px] leading-none font-bold tabular-nums transition-colors ${
                   on
-                    ? "bg-white text-brand shadow-[0_1px_2px_rgb(0_0_0/0.12)]"
+                    ? "bg-brand text-white"
                     : n === 0
                       ? "bg-ink/[0.05] text-muted-2/70"
                       : "bg-blush text-brand-dark ring-1 ring-brand/10 ring-inset group-hover:bg-white"

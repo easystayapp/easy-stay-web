@@ -16,6 +16,7 @@ import {
   InputGroupAddon,
 } from "@/components/ui/input-group"
 import { SearchIcon, CheckIcon } from "lucide-react"
+import { SlideThumb } from "@/components/ui/slide-thumb"
 
 function Command({
   className,
@@ -90,6 +91,7 @@ function CommandInput({
 
 function CommandList({
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof CommandPrimitive.List>) {
   return (
@@ -100,7 +102,10 @@ function CommandList({
         className
       )}
       {...props}
-    />
+    >
+      <SlideThumb menu className="thumb-tint rounded-xl" />
+      {children}
+    </CommandPrimitive.List>
   )
 }
 
@@ -155,7 +160,7 @@ function CommandItem({
     <CommandPrimitive.Item
       data-slot="command-item"
       className={cn(
-        "group/command-item relative flex min-h-10 cursor-pointer items-center gap-2 rounded-[10px] px-3 py-2 text-sm font-semibold text-ink outline-hidden select-none in-data-[slot=dialog-content]:rounded-lg! data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-selected:bg-blush data-selected:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-selected:*:[svg]:text-foreground",
+        "group/command-item relative z-[1] flex min-h-10 cursor-pointer items-center gap-2 rounded-[10px] px-3 py-2 text-sm font-semibold text-ink outline-hidden select-none in-data-[slot=dialog-content]:rounded-lg! data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-selected:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-selected:*:[svg]:text-foreground",
         className
       )}
       {...props}

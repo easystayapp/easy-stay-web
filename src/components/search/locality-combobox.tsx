@@ -1,6 +1,7 @@
 "use client";
 
 import { Photo } from "@/components/ui/photo";
+import { SlideThumb } from "@/components/ui/slide-thumb";
 import { BedDouble, Building2, Hotel, House, MapPin, TrendingUp } from "lucide-react";
 import { Fragment, useEffect, useId, useMemo, useState } from "react";
 import { useCatalog } from "@/hooks/use-catalog";
@@ -259,10 +260,11 @@ export function LocalityCombobox({
           // Keep focus in the input while clicking an option.
           onMouseDown={(e) => e.preventDefault()}
           className={cn(
-            "absolute top-[calc(100%+14px)] -left-3.5 z-50 flex w-[calc(100%+28px)] min-w-[260px] flex-col gap-1 rounded-2xl border border-border bg-white p-2 shadow-[var(--shadow-sheet)] origin-top animate-in fade-in-0 zoom-in-[0.98] slide-in-from-top-1 duration-200 ease-emphasized motion-reduce:zoom-in-100 motion-reduce:slide-in-from-top-0",
+            "absolute top-[calc(100%+14px)] -left-3.5 z-50 flex w-[calc(100%+28px)] min-w-[260px] flex-col gap-1 rounded-[20px] glass-menu p-2 origin-top animate-in fade-in-0 zoom-in-[0.98] slide-in-from-top-1 duration-200 ease-emphasized motion-reduce:zoom-in-100 motion-reduce:slide-in-from-top-0",
             listClassName,
           )}
         >
+          <SlideThumb as="li" menu className="thumb-tint rounded-xl" />
           {options.map((o, i) => {
             const Icon = o.kind === "type" ? TYPE_ICON[o.type] : o.kind === "listing" ? Building2 : o.popular ? TrendingUp : MapPin;
             const prev = options[i - 1];
@@ -295,8 +297,7 @@ export function LocalityCombobox({
                   onMouseEnter={() => setActive(i)}
                   onClick={() => pick(o)}
                   className={cn(
-                    "flex min-h-11 cursor-pointer items-center gap-4 rounded-[10px] px-3 py-2 text-sm text-ink",
-                    i === active && "bg-blush",
+                    "relative z-[1] flex min-h-11 cursor-pointer items-center gap-4 rounded-xl px-3 py-2 text-sm text-ink",
                     divider && "mt-1 border-t border-line pt-4",
                   )}
                 >

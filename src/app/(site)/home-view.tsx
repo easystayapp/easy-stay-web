@@ -4,7 +4,7 @@ import { ArrowRight, BadgeCheck, BedDouble, Building2, CalendarClock, ChartColum
 import Image from "next/image";
 import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { FeaturedCarousel } from "@/components/property/featured-carousel";
 import { PropertyCard } from "@/components/property/property-card";
 import { LocalityCombobox } from "@/components/search/locality-combobox";
@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Avatar } from "@/components/ui/primitives";
 import { CARD_GRID, PropertyGridSkeleton } from "@/components/ui/skeleton";
 import { Reveal } from "@/components/ui/reveal";
+import { SlideThumb } from "@/components/ui/slide-thumb";
 import { api } from "@/lib/client/api";
 import { cx } from "@/lib/client/cx";
 import { welcomeSeen } from "@/lib/client/prefs";
@@ -86,20 +87,13 @@ const lastFeeds = new Map<string, HomeFeed>();
 
 /** One row of pills, one chosen. On phones it scrolls sideways to the screen's edges, with the chosen one in view. */
 function PillRow({ label, options, value, onPick }: { label: string; options: { value: string; label: string }[]; value: string; onPick: (value: string) => void }) {
-  const row = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = row.current;
-    const on = el?.querySelector<HTMLElement>("[aria-pressed=true]");
-    // Moves the row only: scrollIntoView would also move the page.
-    if (el && on) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2;
-  }, [value]);
   return (
     <div
-      ref={row}
       role="group"
       aria-label={label}
       className="relative -mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:-mx-6 sm:px-6 md:mx-0 md:flex-wrap md:px-0 [&::-webkit-scrollbar]:hidden"
     >
+      <SlideThumb className="thumb-brand z-[1]" />
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -110,7 +104,7 @@ function PillRow({ label, options, value, onPick }: { label: string; options: { 
             onClick={() => onPick(o.value)}
             className={cx(
               "min-h-11 shrink-0 rounded-full border px-4 text-sm font-bold whitespace-nowrap transition-colors md:min-h-10",
-              on ? "border-brand bg-brand text-white" : "border-line-2 bg-white text-ink hover:border-blush-line hover:bg-blush hover:text-brand-dark",
+              on ? "thumb-on-brand relative z-[2] border-transparent text-white" : "border-line-2 bg-white/70 text-ink hover:border-blush-line hover:bg-blush hover:text-brand-dark",
             )}
           >
             {o.label}
@@ -421,45 +415,6 @@ export function HomeView() {
         </Reveal>
       )}
 
-      {feed && (
-        <Reveal className="container-page pt-14 md:pt-16">
-          <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="type-section">Top rated owners in {city}</h2>
-            <span className="text-sm text-muted-foreground">Ranked by what their tenants say</span>
-          </div>
-          {feed.owners.length === 0 ? (
-            <p className="glass rounded-[20px] px-6 py-8 text-center text-sm text-muted-foreground">
-              No owner ratings in {city} yet. Rate a place you contacted and help others find great owners.
-            </p>
-          ) : (
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-4">
-            {feed.owners.map((o) => (
-              <li key={o.propertyId}>
-                <Link
-                  href={listingPath({ id: o.propertyId, slug: o.slug, propertySlug: o.propertySlug })}
-                  className="lift flex items-center gap-4 glass rounded-[22px] p-4 text-ink hover:border-blush-line hover:text-ink"
-                >
-                  <Avatar name={o.name} size={52} />
-                  <span className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="truncate text-base font-extrabold">{o.name}</span>
-                    <span className="flex items-center gap-1 text-sm font-bold">
-                      <Star aria-hidden className="size-4 fill-current text-star" />
-                      {o.rating.toFixed(1)}
-                      <span className="font-medium text-muted-foreground">· {o.ratingCount} {o.ratingCount === 1 ? "rating" : "ratings"}</span>
-                    </span>
-                    <span className="truncate text-sm text-muted-foreground">
-                      {o.listings} {o.listings === 1 ? "listing" : "listings"} · {o.locality}
-                    </span>
-                  </span>
-                  <ArrowRight aria-hidden className="size-4 shrink-0 text-brand" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-          )}
-        </Reveal>
-      )}
-
       <Reveal className="container-page pt-14 md:pt-16">
         <h2 className="mb-6 type-section">Browse by type</h2>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
@@ -518,6 +473,45 @@ export function HomeView() {
               </Link>
             ))}
           </div>
+        </Reveal>
+      )}
+
+      {feed && (
+        <Reveal className="container-page pt-14 md:pt-16">
+          <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="type-section">Top rated owners in {city}</h2>
+            <span className="text-sm text-muted-foreground">Ranked by what their tenants say</span>
+          </div>
+          {feed.owners.length === 0 ? (
+            <p className="glass rounded-[20px] px-6 py-8 text-center text-sm text-muted-foreground">
+              No owner ratings in {city} yet. Rate a place you contacted and help others find great owners.
+            </p>
+          ) : (
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-4">
+            {feed.owners.map((o) => (
+              <li key={o.propertyId}>
+                <Link
+                  href={listingPath({ id: o.propertyId, slug: o.slug, propertySlug: o.propertySlug })}
+                  className="lift flex items-center gap-4 glass rounded-[22px] p-4 text-ink hover:border-blush-line hover:text-ink"
+                >
+                  <Avatar name={o.name} size={52} />
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="truncate text-base font-extrabold">{o.name}</span>
+                    <span className="flex items-center gap-1 text-sm font-bold">
+                      <Star aria-hidden className="size-4 fill-current text-star" />
+                      {o.rating.toFixed(1)}
+                      <span className="font-medium text-muted-foreground">· {o.ratingCount} {o.ratingCount === 1 ? "rating" : "ratings"}</span>
+                    </span>
+                    <span className="truncate text-sm text-muted-foreground">
+                      {o.listings} {o.listings === 1 ? "listing" : "listings"} · {o.locality}
+                    </span>
+                  </span>
+                  <ArrowRight aria-hidden className="size-4 shrink-0 text-brand" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          )}
         </Reveal>
       )}
 

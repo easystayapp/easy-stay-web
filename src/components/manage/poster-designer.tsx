@@ -6,6 +6,7 @@ import { CardHead, Field, field } from "@/components/admin/ui";
 import { HEADLINE_MAX, PHONE_MAX, POSTER_SIZE_MM, type Measure, type PosterListing, type PosterSpec, posterChips, posterHeadlines, posterSvg } from "@/components/manage/poster-art";
 import { canvasMeasure, downloadPdf, downloadPng, embeddedFontCss, loadPosterFont, printPoster, siteFontFamily } from "@/components/manage/poster-export";
 import { Button } from "@/components/ui/button";
+import { SlideThumb } from "@/components/ui/slide-thumb";
 import { adminFetch } from "@/lib/client/admin-api";
 import { errorMessage } from "@/lib/client/api";
 import type { ListingStatus } from "@/lib/domain/types";
@@ -122,7 +123,8 @@ export function PosterDesigner({ l, lead }: { l: PosterSubject; lead?: string })
 
           <fieldset>
             <legend className="mb-2 block text-xs font-bold text-ink">Headline</legend>
-            <div className="flex flex-wrap gap-2">
+            <div className="relative flex flex-wrap gap-2">
+              <SlideThumb className="thumb-brand z-[1]" />
               {[...headlines, CUSTOM].map((h) => {
                 const on = choice === h;
                 return (
@@ -131,8 +133,8 @@ export function PosterDesigner({ l, lead }: { l: PosterSubject; lead?: string })
                     type="button"
                     aria-pressed={on}
                     onClick={() => setChoice(h)}
-                    className={`rounded-full px-4 py-2 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
-                      on ? "bg-brand text-white" : "border-[1.5px] border-border bg-white text-muted-2 hover:border-blush-line hover:text-brand-dark"
+                    className={`rounded-full border-[1.5px] px-4 py-2 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${
+                      on ? "thumb-on-brand relative z-[2] border-transparent text-white" : "border-border bg-white text-muted-2 hover:border-blush-line hover:text-brand-dark"
                     }`}
                   >
                     {h === CUSTOM ? "Your own" : h}

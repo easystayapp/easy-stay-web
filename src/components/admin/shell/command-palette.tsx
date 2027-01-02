@@ -2,6 +2,7 @@
 
 import { Command as CommandPrimitive, defaultFilter } from "cmdk";
 import { signOut } from "firebase/auth";
+import { SlideThumb } from "@/components/ui/slide-thumb";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { CornerDownLeft, LogOut, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -39,7 +40,7 @@ export function useCommandShortcut(setOpen: (fn: (open: boolean) => boolean) => 
 }
 
 const itemClass =
-  "flex min-h-10 cursor-pointer items-center gap-4 rounded-lg px-3 py-2 text-sm font-semibold text-ink select-none data-[selected=true]:bg-blush data-[selected=true]:text-brand-dark data-[selected=true]:**:[svg]:text-brand";
+  "relative z-[1] flex min-h-10 cursor-pointer items-center gap-4 rounded-xl px-3 py-2 text-sm font-semibold text-ink select-none data-[selected=true]:text-brand-dark data-[selected=true]:**:[svg]:text-brand";
 const groupClass = "p-2 **:[[cmdk-group-heading]]:px-3 **:[[cmdk-group-heading]]:pt-2 **:[[cmdk-group-heading]]:pb-1 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-semibold **:[[cmdk-group-heading]]:text-muted-2";
 
 /** Jump to any page, or look up a user (email, phone, name) or a listing (id). */
@@ -80,6 +81,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
               />
             </div>
             <CommandPrimitive.List className="max-h-[min(60vh,26rem)] overflow-y-auto overscroll-contain">
+              <SlideThumb menu className="thumb-tint rounded-xl" />
               <CommandPrimitive.Empty className="px-4 py-8 text-center text-sm text-muted-2">
                 Nothing matches. Try an email, a phone number or an id.
               </CommandPrimitive.Empty>

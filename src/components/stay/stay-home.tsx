@@ -19,6 +19,7 @@ import { Fact, InfoNote, Panel, SectionTitle, dateLabel, ordinal } from "./parts
 import { StayComplaints } from "./stay-complaints";
 import { DatePicker } from "@/components/ui/date-picker";
 import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
+import { SlideThumb } from "@/components/ui/slide-thumb";
 
 const DAY_LABEL: Record<string, string> = { MON: "Monday", TUE: "Tuesday", WED: "Wednesday", THU: "Thursday", FRI: "Friday", SAT: "Saturday", SUN: "Sunday" };
 const DAY_SHORT: Record<string, string> = { MON: "Mon", TUE: "Tue", WED: "Wed", THU: "Thu", FRI: "Fri", SAT: "Sat", SUN: "Sun" };
@@ -364,7 +365,8 @@ function WeeklyMenu({ menu, today }: { menu: MyStay["foodMenu"]; today: string }
   return (
     <section className="flex flex-col gap-4">
       <SectionTitle id={`${id}-title`}>Weekly menu</SectionTitle>
-      <div role="tablist" aria-labelledby={`${id}-title`} className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1">
+      <div role="tablist" aria-labelledby={`${id}-title`} className="relative -mx-1 flex gap-2 overflow-x-auto px-1 py-1 [scrollbar-width:none]">
+        <SlideThumb className="thumb-brand z-[1]" />
         {MENU_DAYS.map((d, i) => {
           const on = d === day;
           return (
@@ -382,7 +384,7 @@ function WeeklyMenu({ menu, today }: { menu: MyStay["foodMenu"]; today: string }
               tabIndex={on ? 0 : -1}
               onClick={() => setDay(d)}
               onKeyDown={(e) => onKey(e, i)}
-              className={`relative inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-3 text-sm font-bold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${on ? "border-brand bg-brand text-white" : "border-line bg-white text-ink hover:border-input"}`}
+              className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-3 text-sm font-bold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${on ? "thumb-on-brand relative z-[2] border-transparent text-white" : "border-line bg-white/70 text-ink hover:border-input"}`}
             >
               {DAY_SHORT[d]}
               {d === today && <span aria-hidden className={`size-1.5 rounded-full ${on ? "bg-white" : "bg-brand"}`} />}
