@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, SearchX, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { ChevronLeft, Search, SearchX, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import Link from "@/components/ui/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
@@ -135,49 +135,54 @@ function ResultsView({ initial, serverCity }: { initial: InitialResults | null; 
         </div>
       </aside>
 
-      <section className="flex min-w-0 flex-col gap-6">
+      <section className="flex min-w-0 flex-col gap-4 md:gap-6">
         {/* Desktop search lives in the page, not the header (phones have the bar below). */}
         <div className="hidden md:block">
           <ListingSearch />
         </div>
 
-        <div className="flex items-center gap-4 md:hidden">
+        <div className="flex items-center gap-2 md:hidden">
           {/* Back when the page before is ours; from a shared link or a search engine, home. */}
           <Link
             href={back.href}
             onClick={back.onClick}
             aria-label="Back"
-            className="flex size-11 shrink-0 items-center justify-center rounded-[14px] border-[1.5px] border-line text-ink"
+            className="press glass flex size-12 shrink-0 items-center justify-center rounded-full text-ink hover:text-ink"
           >
             <ChevronLeft aria-hidden className="size-5" />
           </Link>
           <Link
             href={`/search${filters.q ? `?q=${encodeURIComponent(filters.q)}` : ""}`}
-            className="flex h-11 flex-1 items-center rounded-[14px] bg-surface px-4 text-sm font-bold text-ink"
+            className="glass flex h-12 min-w-0 flex-1 items-center gap-3 rounded-full px-4 text-sm font-bold text-ink hover:text-ink"
           >
-            {filters.q || `Anywhere in ${filters.city}`}
+            <Search aria-hidden className="size-[18px] shrink-0 text-brand" strokeWidth={2.4} />
+            <span className="truncate">{filters.q || `Anywhere in ${filters.city}`}</span>
           </Link>
         </div>
 
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0 [&::-webkit-scrollbar]:hidden">
           <button
             type="button"
             onClick={() => {
               setSheet(filters);
               setSheetOpen(true);
             }}
-            className="flex h-9 shrink-0 items-center gap-2 rounded-full bg-brand px-4 text-sm font-bold text-white lg:hidden"
+            className={cx(
+              "press flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-bold lg:hidden",
+              // Red once filters are on.
+              count ? "border-brand bg-brand text-white" : "border-line bg-white text-ink",
+            )}
           >
-            <SlidersHorizontal aria-hidden className="size-3.5" />
+            <SlidersHorizontal aria-hidden className={cx("size-4", !count && "text-brand")} />
             Filters{count ? ` · ${count}` : ""}
           </button>
           {!filters.womenFirst && (
             <button
               type="button"
               onClick={() => apply({ ...filters, womenFirst: true, page: 1 })}
-              className="flex h-8 shrink-0 items-center gap-2 rounded-full border-[1.5px] border-tag-line bg-white px-3 text-sm font-bold text-tag-dark hover:bg-tag-bg lg:hidden"
+              className="press flex h-10 shrink-0 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-bold text-ink lg:hidden"
             >
-              <Sparkles aria-hidden className="size-3.5" />
+              <Sparkles aria-hidden className="size-4 text-tag-dark" />
               Women-First
             </button>
           )}
@@ -187,25 +192,24 @@ function ResultsView({ initial, serverCity }: { initial: InitialResults | null; 
               type="button"
               onClick={c.remove}
               aria-label={`Remove filter ${c.label}`}
-              className="flex h-8 shrink-0 items-center gap-2 rounded-full bg-tag-bg px-3 text-sm font-semibold text-tag-dark hover:bg-tag-bg-hover"
+              className="flex h-10 shrink-0 items-center gap-2 rounded-full bg-tag-bg px-4 text-sm font-semibold lg:h-8 lg:px-3 text-tag-dark hover:bg-tag-bg-hover"
             >
               {c.label}
-              <X aria-hidden className="size-3" />
+              <X aria-hidden className="size-3.5 lg:size-3" />
             </button>
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div ref={heading} className="flex min-w-0 scroll-mt-24 flex-col gap-1">
-            <h1 className="type-title">{searchHeading(search, areas)}</h1>
-            <p aria-live="polite" className="min-h-5 text-sm text-muted-foreground">
-              {data ? `${data.total} ${data.total === 1 ? "place" : "places"} found` : ""}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Label htmlFor="sort" className="text-muted-foreground">Sort</Label>
+        {/* On a phone the title has a line to itself, with the count and the order side by side under it. */}
+        <div ref={heading} className="grid scroll-mt-24 pt-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1">
+          <h1 className="type-title max-md:col-span-2 max-md:text-2xl">{searchHeading(search, areas)}</h1>
+          <p aria-live="polite" className="min-h-5 text-sm text-muted-foreground md:row-start-2">
+            {data ? `${data.total} ${data.total === 1 ? "place" : "places"} found` : ""}
+          </p>
+          <div className="flex items-center gap-2 md:col-start-2 md:row-span-2 md:row-start-1">
+            <Label htmlFor="sort" className="text-muted-foreground max-md:sr-only">Sort</Label>
             <Select value={filters.sort} onValueChange={(v) => sortBy(v as SearchSort)} disabled={locating}>
-              <SelectTrigger id="sort" size="sm" className="min-w-40 text-sm" aria-busy={locating}>
+              <SelectTrigger id="sort" size="sm" className="text-sm max-md:border max-md:border-line max-md:data-[size=sm]:rounded-full max-md:bg-white md:min-w-40" aria-busy={locating}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent position="popper" align="end">

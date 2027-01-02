@@ -72,9 +72,22 @@ export function ResultsPageSkeleton() {
           </div>
         ))}
       </aside>
-      <section className="flex min-w-0 flex-col gap-6">
+      <section className="flex min-w-0 flex-col gap-4 md:gap-6">
         <Skeleton className="hidden h-14 w-full rounded-full md:block" />
-        <Skeleton className="h-9 w-72" />
+        {/* The phone's search bar, pills, title, and count beside the order. */}
+        <div className="flex gap-2 md:hidden">
+          <Skeleton className="size-12 shrink-0 rounded-full" />
+          <Skeleton className="h-12 flex-1 rounded-full" />
+        </div>
+        <div className="flex gap-2 pb-1 md:hidden">
+          <Skeleton className="h-10 w-24 rounded-full" />
+          <Skeleton className="h-10 w-36 rounded-full" />
+        </div>
+        <Skeleton className="h-7 w-64 max-w-full md:h-9 md:w-72" />
+        <div className="-mt-3 flex items-center justify-between md:hidden">
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-10 w-28 rounded-full" />
+        </div>
         <PropertyGridSkeleton />
       </section>
     </div>
