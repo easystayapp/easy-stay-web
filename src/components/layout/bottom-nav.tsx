@@ -25,13 +25,13 @@ export function BottomNav() {
   if (HIDE_ON.some((re) => re.test(pathname))) return null;
   const owner = !!me?.ownerToolsOn;
   const manages = owner || caretaker;
-  const items: { href: string; label: string; icon: LucideIcon; active: boolean; raised?: boolean }[] = [
+  const items: { href: string; label: string; icon: LucideIcon; active: boolean; filled?: boolean }[] = [
     { href: "/", label: "Home", icon: House, active: pathname === "/" },
     manages
       ? { href: "/manage", label: "Manage", icon: Building2, active: false }
       : { href: "/search", label: "Search", icon: Search, active: pathname === "/search" || pathname === "/properties" },
-    // In the middle of the five, raised in a red circle.
-    ...(stay !== null || (!manages && caretaking === "none") ? [{ href: "/my-stay", label: "My Stay", icon: BedDouble, active: pathname === "/my-stay", raised: true }] : []),
+    // In the middle of the five, in a red circle.
+    ...(stay !== null || (!manages && caretaking === "none") ? [{ href: "/my-stay", label: "My Stay", icon: BedDouble, active: pathname === "/my-stay", filled: true }] : []),
     living
       ? { href: "/my-stay/rent", label: "Rent", icon: IndianRupee, active: pathname === "/my-stay/rent" }
       : owner
@@ -50,19 +50,18 @@ export function BottomNav() {
       style={{ viewTransitionName: "site-tabbar" }}
     >
       <SlideThumb className="thumb-tint rounded-[23px]" />
-      {items.map(({ href, label, icon: Icon, active, raised }) => (
+      {items.map(({ href, label, icon: Icon, active, filled }) => (
         <Link
           key={href}
           href={href}
           aria-current={active ? "page" : undefined}
           className={cx(
             "press relative z-[1] flex h-14 min-w-0 items-center justify-center rounded-[23px] transition-colors",
-            active ? "thumb-on-tint text-brand-dark hover:text-brand-dark" : raised ? "text-ink hover:text-ink" : "text-muted-foreground hover:text-ink",
+            active ? "thumb-on-tint text-brand-dark hover:text-brand-dark" : filled ? "text-ink hover:text-ink" : "text-muted-foreground hover:text-ink",
           )}
         >
-          {raised ? (
-            // Rises out of the bar.
-            <span className={cx("-mt-6 flex size-13 items-center justify-center rounded-full border-4 border-white text-white shadow-[0_8px_16px_-4px_rgb(168_30_51/0.45)] transition-colors", active ? "bg-brand-dark" : "bg-brand")}>
+          {filled ? (
+            <span className={cx("flex size-11 items-center justify-center rounded-full text-white shadow-[0_4px_10px_-4px_rgb(168_30_51/0.45)] transition-colors", active ? "bg-brand-dark" : "bg-brand")}>
               <Icon aria-hidden className="size-6" strokeWidth={2.2} />
             </span>
           ) : (

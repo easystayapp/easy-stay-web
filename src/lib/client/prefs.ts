@@ -105,6 +105,14 @@ export function clearRecentSearches() {
   write("es.recent", null);
 }
 
+/** This device's answer to "install the site" (lib/client/install.ts): when it was dismissed, or "installed". */
+export function installAnswer(): string | null {
+  return read("es.install");
+}
+export function storeInstallAnswer(answer: string) {
+  write("es.install", answer);
+}
+
 export function welcomeSeen(): boolean {
   return read("es.welcomed") === "1";
 }

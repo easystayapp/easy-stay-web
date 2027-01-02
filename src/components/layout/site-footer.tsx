@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { InstallLink } from "@/components/layout/install-app";
 import Link from "@/components/ui/link";
 import { useAuth } from "@/hooks/use-auth";
 import { useStay } from "@/components/stay/stay-provider";
@@ -90,6 +91,7 @@ export function SiteFooter() {
           <li><Link href="/terms" className={linkClass}>Terms of use</Link></li>
           <li><Link href="/privacy" className={linkClass}>Privacy policy</Link></li>
           <li><Link href="/delete-account" className={linkClass}>Delete your account</Link></li>
+          <InstallLink className={linkClass} />
         </Column>
       </div>
 

@@ -338,6 +338,7 @@ export function HomeView() {
                 </SelectContent>
               </Select>
               <button
+                id="home-search"
                 type="submit"
                 className="flex min-h-14 flex-[1_1_100%] items-center justify-center gap-2 rounded-2xl bg-brand px-6 text-base font-extrabold text-white shadow-[0_8px_18px_rgba(214,40,67,0.28)] transition-[background-color,transform] hover:bg-brand-dark active:scale-[0.98] md:flex-none"
               >
